@@ -3,9 +3,12 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { FaPlus } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
+import { FilterChip } from '@/components/global/filter-chip';
 import { Markdown } from '@/components/global/markdown';
+import { mrParams, rowKey, TableGroup, TableHeader } from '@/components/global/mr-table';
 import { Button } from '@/components/ui/button';
 import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inbox-sync';
 import { useSetting } from '@/hooks/use-setting';
@@ -25,21 +28,6 @@ import { COPY } from '@/constants';
 
 export const Route = createFileRoute('/inbox/')({ component: InboxPage });
 
-type Tab = 'needs' | 'mine' | 'merged' | 'closed';
-const TABS: Tab[] = ['needs', 'mine', 'merged', 'closed'];
-
-const rowKey = (row: MergeRequestRow) => `${row.instanceId}:${row.projectId}:${row.iid}`;
-
-/** Which day-group a time falls into, newest groups first. */
-function dayGroup(iso: string, now = Date.now()) {
-  const time = Date.parse(iso);
-  const startOfDay = new Date(now).setHours(0, 0, 0, 0);
-  if (time >= startOfDay) return 0;
-  if (time >= startOfDay - 86_400_000) return 1;
-  if (time >= startOfDay - 6 * 86_400_000) return 2;
-  return 3;
-}
-
 function reasonLine(row: MergeRequestRow) {
   if (row.hasConflicts) return { text: COPY.inbox.conflicts, tone: 'text-negative' };
   if (row.reason === 'review') return { text: COPY.inbox.reasons.review, tone: 'text-info' };
@@ -47,14 +35,46 @@ function reasonLine(row: MergeRequestRow) {
   return { text: COPY.inbox.reasons.mine, tone: 'text-foreground-subtle' };
 }
 
-type ListRowProps = {
+/** The design's segmented control. */
+function Seg<T extends string>({
+  value,
+  options,
+  onChange
+}: {
+  value: T;
+  options: Array<{ value: T; label: string; disabled?: boolean }>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className='inline-flex gap-0.5 rounded-[10px] bg-well p-[3px] ring-1 ring-white/7'>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type='button'
+          disabled={option.disabled}
+          onClick={() => onChange(option.value)}
+          className={cn(
+            'inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-foreground-muted',
+            value === option.value &&
+              'bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),inset_0_1px_0_rgba(255,255,255,0.06)]'
+          )}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type SplitRowProps = {
   row: MergeRequestRow;
   selected: boolean;
   onSelect: () => void;
   onOpen: () => void;
 };
 
-function ListRow({ row, selected, onSelect, onOpen }: ListRowProps) {
+/** A row of the split layout: a narrow card, with the preview on the right. */
+function SplitRow({ row, selected, onSelect, onOpen }: SplitRowProps) {
   const reason = reasonLine(row);
   return (
     <button
@@ -87,11 +107,6 @@ function ListRow({ row, selected, onSelect, onOpen }: ListRowProps) {
             {row.projectPath.split('/').pop()} !{row.iid}
           </span>
           <span className='flex-1' />
-          {row.comments > 0 && (
-            <span className='rounded-md bg-flag/12 px-1.5 py-px text-[11px] text-flag tabular-nums'>
-              {row.comments}
-            </span>
-          )}
           <span className='text-[11.5px] text-foreground-subtle tabular-nums'>
             {formatAge(toUnixSeconds(row.updatedAt))}
           </span>
@@ -112,119 +127,7 @@ function ListRow({ row, selected, onSelect, onOpen }: ListRowProps) {
   );
 }
 
-/** One full-width row, for the list layout. */
-function WideRow({ row, onOpen }: { row: MergeRequestRow; onOpen: () => void }) {
-  const reason = reasonLine(row);
-  return (
-    <button
-      type='button'
-      onClick={onOpen}
-      className='relative flex h-14 w-full items-center gap-3 rounded-lg px-3 text-left transition-colors hover:bg-white/4'
-    >
-      {row.reason === 'review' && (
-        <span
-          className='absolute top-1/2 left-0.5 size-[5px] -translate-y-1/2 rounded-full bg-info'
-          aria-hidden
-        />
-      )}
-      <Avatar
-        name={row.author.name}
-        instanceId={row.instanceId}
-        src={row.author.avatarUrl}
-        size={28}
-      />
-      <span className='flex min-w-0 flex-1 flex-col justify-center gap-0.5'>
-        <span className='flex min-w-0 items-center gap-2'>
-          <span className='truncate text-[13.5px] font-medium'>{row.title}</span>
-          {row.draft && (
-            <span className='shrink-0 rounded bg-white/6 px-1.5 py-px text-[10.5px] text-foreground-muted'>
-              {COPY.inbox.draft}
-            </span>
-          )}
-        </span>
-        <span className='flex min-w-0 items-center gap-1.5 text-xs text-foreground-subtle'>
-          <span className='shrink-0 font-mono'>
-            {row.projectPath.split('/').pop()} !{row.iid}
-          </span>
-          <span>·</span>
-          <span className='shrink-0'>{row.author.name}</span>
-          <span>·</span>
-          <span className='min-w-0 truncate font-mono'>
-            {row.sourceBranch} → {row.targetBranch}
-          </span>
-        </span>
-      </span>
-      <span className={cn('hidden shrink-0 text-xs md:block', reason.tone)}>{reason.text}</span>
-      {row.comments > 0 && (
-        <span className='shrink-0 rounded-md bg-flag/12 px-1.5 py-px text-[11px] text-flag tabular-nums'>
-          {row.comments}
-        </span>
-      )}
-      <span className='w-10 shrink-0 text-right text-xs text-foreground-subtle tabular-nums'>
-        {formatAge(toUnixSeconds(row.updatedAt))}
-      </span>
-    </button>
-  );
-}
-
-function Groups({
-  rows,
-  wide,
-  selectedKey,
-  onSelect,
-  onOpen
-}: {
-  rows: MergeRequestRow[];
-  wide: boolean;
-  selectedKey: string | null;
-  onSelect: (row: MergeRequestRow) => void;
-  onOpen: (row: MergeRequestRow) => void;
-}) {
-  const groups = COPY.inbox.days.map((label, index) => ({
-    label,
-    rows: rows.filter((row) => dayGroup(row.updatedAt) === index)
-  }));
-  return (
-    <>
-      {groups.map(
-        (group) =>
-          group.rows.length > 0 && (
-            <section key={group.label} className='pb-1'>
-              <h2 className='flex items-center gap-2 px-3 pt-3 pb-1 text-xs font-medium text-foreground-subtle'>
-                {group.label}
-                <span className='tabular-nums'>{group.rows.length}</span>
-                <span className='flex-1' />
-                <span className='font-normal'>{COPY.inbox.newestFirst}</span>
-              </h2>
-              {group.rows.map((row) =>
-                wide ? (
-                  <WideRow key={rowKey(row)} row={row} onOpen={() => onOpen(row)} />
-                ) : (
-                  <ListRow
-                    key={rowKey(row)}
-                    row={row}
-                    selected={rowKey(row) === selectedKey}
-                    onSelect={() => onSelect(row)}
-                    onOpen={() => onOpen(row)}
-                  />
-                )
-              )}
-            </section>
-          )
-      )}
-    </>
-  );
-}
-
-function mrParams(row: MergeRequestRow) {
-  return {
-    instance: String(row.instanceId),
-    project: String(row.projectId),
-    iid: String(row.iid)
-  };
-}
-
-/** The right side: a quick look at the selected merge request, with the way into the review. */
+/** The right side of the split layout: a quick look at the selected merge request. */
 function Preview({ row }: { row: MergeRequestRow }) {
   const { data } = useQuery(mergeRequestQuery(row.instanceId, row.projectId, row.iid));
   const reason = reasonLine(row);
@@ -303,17 +206,31 @@ function Preview({ row }: { row: MergeRequestRow }) {
   );
 }
 
+const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
+
+const STATUSES = [COPY.inbox.views.open, COPY.inbox.views.merged, COPY.inbox.views.closed];
+
 function InboxPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>('needs');
+  const [status, setStatus] = useState<string[]>(STATUSES);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [layout, setLayout] = useSetting('inboxLayout');
-  const wide = layout === 'list';
+  const [repositories, setRepositories] = useState<string[]>([]);
+  const [authors, setAuthors] = useState<string[]>([]);
+  const [conflictsOnly, setConflictsOnly] = useState(false);
+  const split = layout === 'split';
+  const shows = (label: string) => status.includes(label);
   const { addLocalRepo } = useShellActions();
   const { data: instances = [], isSuccess: hostsLoaded } = useQuery(instancesQuery);
   const { data: open = [] } = useQuery(inboxQuery);
-  const merged = useQuery({ ...pastMergeRequestsQuery('merged'), enabled: tab === 'merged' });
-  const closed = useQuery({ ...pastMergeRequestsQuery('closed'), enabled: tab === 'closed' });
+  const merged = useQuery({
+    ...pastMergeRequestsQuery('merged'),
+    enabled: shows(COPY.inbox.views.merged)
+  });
+  const closed = useQuery({
+    ...pastMergeRequestsQuery('closed'),
+    enabled: shows(COPY.inbox.views.closed)
+  });
   const { data: sync = EMPTY_SYNC } = useQuery<InboxSyncState>({
     queryKey: INBOX_SYNC_KEY,
     queryFn: () => EMPTY_SYNC,
@@ -338,113 +255,162 @@ function InboxPage() {
     );
   }
 
-  const needs = open.filter((row) => row.reason === 'review' || row.reason === 'assigned');
-  const mine = open.filter((row) => row.reason === 'mine');
-  const counts: Record<Tab, number | null> = {
-    needs: needs.length,
-    mine: mine.length,
-    merged: null,
-    closed: null
-  };
-  const rows =
-    tab === 'needs'
-      ? needs
-      : tab === 'mine'
-        ? mine
-        : tab === 'merged'
-          ? (merged.data ?? [])
-          : (closed.data ?? []);
-  const loading = (tab === 'merged' && merged.isPending) || (tab === 'closed' && closed.isPending);
-  const selected = rows.find((row) => rowKey(row) === selectedKey) ?? rows[0] ?? null;
+  const repoName = (row: MergeRequestRow) => row.projectPath;
+  const keep = (row: MergeRequestRow) =>
+    (repositories.length === 0 || repositories.includes(repoName(row))) &&
+    (authors.length === 0 || authors.includes(row.author.name)) &&
+    (!conflictsOnly || row.hasConflicts);
+  // Oldest first: the one that has waited longest comes first.
+  const byAge = (rows: MergeRequestRow[]) =>
+    rows.filter(keep).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
+  const openRows = shows(copy.views.open) ? byAge([...open]) : [];
+  const groups = [
+    { title: copy.groups.review, rows: openRows.filter((row) => row.reason === 'review') },
+    { title: copy.groups.assigned, rows: openRows.filter((row) => row.reason === 'assigned') },
+    { title: copy.groups.mine, rows: openRows.filter((row) => row.reason === 'mine') },
+    {
+      title: copy.views.merged,
+      rows: shows(copy.views.merged) ? byAge([...(merged.data ?? [])]).reverse() : []
+    },
+    {
+      title: copy.views.closed,
+      rows: shows(copy.views.closed) ? byAge([...(closed.data ?? [])]).reverse() : []
+    }
+  ];
+  const source = [
+    ...(shows(copy.views.open) ? open : []),
+    ...(shows(copy.views.merged) ? (merged.data ?? []) : []),
+    ...(shows(copy.views.closed) ? (closed.data ?? []) : [])
+  ];
+  const oldestFirst = groups.flatMap((group) => group.rows);
+  const needsCount = open.filter((row) => row.reason === 'review').length;
+  const loading =
+    (shows(copy.views.merged) && merged.isPending) ||
+    (shows(copy.views.closed) && closed.isPending);
+  const selected = oldestFirst.find((row) => rowKey(row) === selectedKey) ?? oldestFirst[0] ?? null;
   const openOverview = (row: MergeRequestRow) =>
     void navigate({ to: '/mr/$instance/$project/$iid', params: mrParams(row) });
 
-  return (
-    <section className='flex min-h-0 flex-1'>
-      <div
-        className={cn(
-          'flex shrink-0 flex-col',
-          wide ? 'min-w-0 flex-1' : 'w-[400px] shadow-[inset_-1px_0_0_rgba(255,255,255,0.06)]'
+  const empty = (
+    <div className='px-4 py-12 text-center'>
+      <p className='text-[13px] font-medium'>
+        {sync.running || sync.at === null ? copy.refreshing : copy.emptyTitle}
+      </p>
+      {sync.at !== null && <p className='mt-1 text-xs text-foreground-subtle'>{copy.emptyBody}</p>}
+    </div>
+  );
+
+  const header = (
+    <div className='px-6 pt-5'>
+      <div className='flex items-center gap-3'>
+        <h1 className='text-[22px] leading-7 font-semibold tracking-[-0.015em]'>{copy.title}</h1>
+        <span className='text-sm text-foreground-subtle tabular-nums'>{needsCount}</span>
+        <span className='flex-1' />
+        {sync.errors.length > 0 && (
+          <span className='text-xs text-negative' data-tip={sync.errors.join(' · ')}>
+            {copy.syncFailed}
+          </span>
         )}
-      >
-        <header className={cn('pt-4 pb-2.5', wide ? 'px-5' : 'px-3.5')}>
-          <div className='flex items-center gap-2'>
-            <h1 className='text-[18px] font-semibold'>{copy.title}</h1>
-            <span className='text-sm text-foreground-subtle tabular-nums'>{needs.length}</span>
-            <span className='flex-1' />
-            {sync.errors.length > 0 && (
-              <span className='text-xs text-negative' title={sync.errors.join(' · ')}>
-                {copy.syncFailed}
-              </span>
-            )}
-            <div className='inline-flex gap-0.5 rounded-[10px] bg-well p-[3px] ring-1 ring-white/7'>
-              {(['list', 'split'] as const).map((item) => (
-                <button
-                  key={item}
-                  type='button'
-                  onClick={() => setLayout(item)}
-                  className={cn(
-                    'h-[26px] rounded-[7px] px-2.5 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground',
-                    layout === item &&
-                      'bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
-                  )}
-                >
-                  {copy.layouts[item]}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className='mt-3 flex gap-1 overflow-x-auto'>
-            {TABS.map((item) => (
-              <button
-                key={item}
-                type='button'
-                onClick={() => {
-                  setTab(item);
-                  setSelectedKey(null);
-                }}
-                className={cn(
-                  'inline-flex h-[30px] shrink-0 items-center gap-[7px] rounded-[9px] px-3 text-[13.5px] font-medium whitespace-nowrap text-foreground-muted transition-colors hover:bg-white/4 hover:text-foreground',
-                  tab === item &&
-                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)] hover:bg-secondary'
-                )}
-              >
-                {copy.tabs[item]}
-                {counts[item] !== null && (
-                  <span className='text-xs text-foreground-subtle tabular-nums'>
-                    {counts[item]}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </header>
-        <div className='min-h-0 flex-1 overflow-y-auto px-2 pb-4'>
+        <Seg
+          value={split ? 'split' : 'table'}
+          options={[
+            { value: 'split', label: copy.layouts.split },
+            { value: 'table', label: copy.layouts.table }
+          ]}
+          onChange={setLayout}
+        />
+      </div>
+      <div className='mt-4 flex items-center gap-2 pb-2.5'>
+        <FilterChip
+          label={copy.filters.status}
+          options={STATUSES}
+          selected={status}
+          onChange={(next) => {
+            setStatus(next);
+            setSelectedKey(null);
+          }}
+        />
+        {!split && (
+          <>
+            <FilterChip
+              label={copy.filters.repository}
+              options={unique(source.map(repoName))}
+              selected={repositories}
+              onChange={setRepositories}
+            />
+            <FilterChip
+              label={copy.filters.author}
+              options={unique(source.map((row) => row.author.name))}
+              selected={authors}
+              onChange={setAuthors}
+            />
+            <button
+              type='button'
+              onClick={() => setConflictsOnly((value) => !value)}
+              className={cn(
+                'inline-flex h-8 items-center gap-2 rounded-[10px] bg-[#1A1A19] pr-3 pl-2.5 text-[13.5px] text-foreground-muted shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07)] transition-colors hover:text-foreground',
+                conflictsOnly && 'text-foreground'
+              )}
+            >
+              <FaPlus size={10} className='text-foreground-subtle' />
+              {copy.filters.conflictsOnly}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  if (!split) {
+    return (
+      <section className='flex min-h-0 flex-1 flex-col'>
+        {header}
+        <TableHeader />
+        <div className='flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-6 pb-6'>
           {loading ? (
-            <p className='px-4 py-8 text-center text-xs text-foreground-subtle'>
+            <p className='py-10 text-center text-xs text-foreground-subtle'>
               {COPY.mrList.loading}
             </p>
-          ) : rows.length === 0 ? (
-            <div className='px-4 py-10 text-center'>
-              <p className='text-[13px] font-medium'>
-                {sync.running || sync.at === null ? copy.refreshing : copy.emptyTitle}
-              </p>
-              {sync.at !== null && (
-                <p className='mt-1 text-xs text-foreground-subtle'>{copy.emptyBody}</p>
-              )}
-            </div>
+          ) : oldestFirst.length === 0 ? (
+            empty
           ) : (
-            <Groups
-              rows={rows}
-              wide={wide}
-              selectedKey={selected ? rowKey(selected) : null}
-              onSelect={(row) => setSelectedKey(rowKey(row))}
-              onOpen={openOverview}
-            />
+            groups.map((group) => (
+              <TableGroup
+                key={group.title}
+                title={group.title}
+                rows={group.rows}
+                onOpen={openOverview}
+              />
+            ))
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className='flex min-h-0 flex-1'>
+      <div className='flex w-[400px] shrink-0 flex-col shadow-[inset_-1px_0_0_rgba(255,255,255,0.06)]'>
+        {header}
+        <div className='min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-4'>
+          {loading ? (
+            <p className='py-8 text-center text-xs text-foreground-subtle'>{COPY.mrList.loading}</p>
+          ) : oldestFirst.length === 0 ? (
+            empty
+          ) : (
+            oldestFirst.map((row) => (
+              <SplitRow
+                key={rowKey(row)}
+                row={row}
+                selected={selected !== null && rowKey(row) === rowKey(selected)}
+                onSelect={() => setSelectedKey(rowKey(row))}
+                onOpen={() => openOverview(row)}
+              />
+            ))
           )}
         </div>
       </div>
-      {wide ? null : selected ? (
+      {selected ? (
         <Preview key={rowKey(selected)} row={selected} />
       ) : (
         <div className='grid min-w-0 flex-1 place-items-center text-[13px] text-foreground-subtle'>

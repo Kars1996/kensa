@@ -1,0 +1,196 @@
+import { useEffect, useRef, useState } from 'react';
+
+import { useQuery } from '@tanstack/react-query';
+import { FaCheck, FaChevronDown, FaRegComment, FaTimes } from 'react-icons/fa';
+
+import { Avatar } from '@/components/global/avatar';
+import { formatAge } from '@/lib/format';
+import type { MergeRequestRow } from '@/lib/ipc';
+import { toUnixSeconds } from '@/lib/people';
+import { mergeRequestQuery } from '@/lib/queries';
+import { cn } from '@/lib/utils';
+
+import { COPY } from '@/constants';
+
+export const rowKey = (row: MergeRequestRow) => `${row.instanceId}:${row.projectId}:${row.iid}`;
+
+export function mrParams(row: MergeRequestRow) {
+  return {
+    instance: String(row.instanceId),
+    project: String(row.projectId),
+    iid: String(row.iid)
+  };
+}
+
+const TABLE_COLUMNS = 'grid grid-cols-[36px_170px_minmax(0,1fr)_36px_56px_56px_70px_24px] gap-3';
+
+/** `true` once the element has been on screen. Detail requests wait for it, so a long table stays cheap. */
+function useSeen() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || seen) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setSeen(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [seen]);
+  return { ref, seen };
+}
+
+const CI_STYLE: Record<string, string> = {
+  success: 'bg-positive text-[#0c0c0b]',
+  failed: 'bg-negative text-[#0c0c0b]',
+  running: 'bg-info text-[#0c0c0b]',
+  pending: 'bg-warning text-[#0c0c0b]',
+  canceled: 'bg-foreground-subtle text-[#0c0c0b]',
+  manual: 'bg-foreground-subtle text-[#0c0c0b]'
+};
+
+function CiDot({ status }: { status: string | null }) {
+  if (!status) return <span className='text-center text-xs text-foreground-subtle'>—</span>;
+  const style = CI_STYLE[status] ?? 'bg-foreground-subtle text-[#0c0c0b]';
+  return (
+    <span
+      data-tip={status}
+      className={cn('grid size-4 place-items-center justify-self-center rounded-full', style)}
+    >
+      {status === 'success' && <FaCheck size={8} />}
+      {status === 'failed' && <FaTimes size={8} />}
+    </span>
+  );
+}
+
+/** One row of the table. Pipeline and approvals load once the row is on screen. */
+export function TableRow({ row, onOpen }: { row: MergeRequestRow; onOpen: () => void }) {
+  const { ref, seen } = useSeen();
+  const { data } = useQuery({
+    ...mergeRequestQuery(row.instanceId, row.projectId, row.iid),
+    enabled: seen
+  });
+  const approvals = data?.approvals;
+  return (
+    <div ref={ref}>
+      <button
+        type='button'
+        onClick={onOpen}
+        className={cn(
+          TABLE_COLUMNS,
+          'h-[38px] w-full items-center rounded-lg px-2.5 text-left transition-colors hover:bg-[#1F1F1D]'
+        )}
+      >
+        <span className='inline-flex items-center gap-[5px] font-mono text-[11px] text-foreground-muted'>
+          <span className='size-1.5 rounded-full bg-[#FC6D26]' />
+          GL
+        </span>
+        <span className='truncate font-mono text-[12.5px] text-foreground-subtle'>
+          {row.projectPath.split('/').pop()}{' '}
+          <span className='text-foreground-muted'>!{row.iid}</span>
+        </span>
+        <span className='flex min-w-0 items-center gap-2'>
+          <span className='truncate text-sm'>{row.title}</span>
+          {row.draft && (
+            <span className='shrink-0 rounded-md bg-white/6 px-1.5 py-px text-[11px] text-foreground-muted'>
+              {COPY.inbox.draft}
+            </span>
+          )}
+          {row.hasConflicts && (
+            <span className='shrink-0 rounded-md bg-negative/12 px-1.5 py-px text-[11px] text-negative'>
+              {COPY.inbox.conflictsShort}
+            </span>
+          )}
+        </span>
+        <CiDot status={data?.pipelineStatus ?? null} />
+        <span className='text-[12.5px] text-foreground-muted tabular-nums'>
+          {approvals
+            ? `${approvals.approvalsRequired - approvals.approvalsLeft}/${approvals.approvalsRequired}`
+            : '—'}
+        </span>
+        <span className='inline-flex items-center gap-[5px] text-[12.5px] text-foreground-muted'>
+          {row.comments > 0 && (
+            <>
+              <FaRegComment size={11} />
+              {row.comments}
+            </>
+          )}
+        </span>
+        <span className='text-right text-xs text-foreground-subtle tabular-nums'>
+          {formatAge(toUnixSeconds(row.updatedAt))}
+        </span>
+        <Avatar
+          name={row.author.name}
+          instanceId={row.instanceId}
+          src={row.author.avatarUrl}
+          size={22}
+        />
+      </button>
+    </div>
+  );
+}
+
+/** A collapsible band, like "Needs your review 3" in the design. */
+export function TableGroup({
+  title,
+  rows,
+  onOpen
+}: {
+  title: string;
+  rows: MergeRequestRow[];
+  onOpen: (row: MergeRequestRow) => void;
+}) {
+  const [open, setOpen] = useState(true);
+  if (rows.length === 0) return null;
+  return (
+    <section className='flex flex-col gap-px'>
+      <button
+        type='button'
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className='flex h-[30px] items-center gap-2 rounded-lg bg-[#1A1A19] px-2.5 text-[13px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.05)]'
+      >
+        <FaChevronDown
+          size={10}
+          className={cn(
+            'text-foreground-subtle transition-transform duration-150',
+            !open && '-rotate-90'
+          )}
+        />
+        <span className='font-medium'>{title}</span>
+        <span className='text-foreground-subtle tabular-nums'>{rows.length}</span>
+      </button>
+      {open && (
+        <div className='pt-px'>
+          {rows.map((row) => (
+            <TableRow key={rowKey(row)} row={row} onOpen={() => onOpen(row)} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function TableHeader() {
+  const columns = COPY.inbox.columns;
+  return (
+    <div
+      className={cn(
+        TABLE_COLUMNS,
+        'px-[34px] pt-3.5 pb-1.5 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'
+      )}
+    >
+      <span />
+      <span>{columns.repository}</span>
+      <span>{columns.title}</span>
+      <span className='text-center'>{columns.ci}</span>
+      <span>{columns.approvals}</span>
+      <span />
+      <span className='text-right'>{columns.waiting}</span>
+      <span />
+    </div>
+  );
+}

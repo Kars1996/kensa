@@ -6,7 +6,7 @@ export const SETTING_DEFAULTS = {
   localReposOpen: true,
   repoListWidth: 320,
   diffStyle: 'unified' as 'unified' | 'split',
-  inboxLayout: 'list' as 'list' | 'split',
+  inboxLayout: 'table' as 'table' | 'split',
   notifyReviewRequests: true,
   notifyReReviews: true,
   notifyReplies: true,

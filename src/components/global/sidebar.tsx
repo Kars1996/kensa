@@ -4,7 +4,17 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import type { IconType } from 'react-icons';
-import { FaChevronRight, FaCog, FaFolderOpen, FaInbox, FaPlus } from 'react-icons/fa';
+import {
+  FaAt,
+  FaChevronRight,
+  FaCodeBranch,
+  FaCog,
+  FaFlag,
+  FaFolderOpen,
+  FaInbox,
+  FaPlus,
+  FaRegEye
+} from 'react-icons/fa';
 
 import {
   Sidebar as SidebarRoot,
@@ -16,6 +26,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem
 } from '@/components/ui/sidebar';
+import { useInboxCounts } from '@/hooks/use-inbox-counts';
 import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inbox-sync';
 import { useSetting } from '@/hooks/use-setting';
 import { formatAge } from '@/lib/format';
@@ -41,16 +52,24 @@ const NAV_BUTTON_CLASS = cn(
   'data-active:shadow-[inset_0_1px_0_rgba(255,255,255,0.045)]'
 );
 
-type ItemProps = { to: '/inbox' | '/settings'; icon: IconType; label: string };
+type ItemProps = {
+  to: '/inbox' | '/reviewing' | '/mine' | '/mentions' | '/flagged' | '/settings';
+  icon: IconType;
+  label: string;
+  count?: number;
+};
 
-function SidebarItem({ to, icon: Icon, label }: ItemProps) {
+function SidebarItem({ to, icon: Icon, label, count }: ItemProps) {
   const { pathname } = useLocation();
   const active = pathname === to || pathname.startsWith(`${to}/`);
   return (
     <SidebarMenuItem>
       <SidebarMenuButton isActive={active} render={<Link to={to} />} className={NAV_BUTTON_CLASS}>
         <Icon size={14} />
-        <span>{label}</span>
+        <span className='flex-1 truncate'>{label}</span>
+        {count !== undefined && count > 0 && (
+          <span className='text-xs text-foreground-subtle tabular-nums'>{count}</span>
+        )}
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
@@ -95,7 +114,7 @@ function LocalRepos() {
         </button>
         <button
           type='button'
-          title={COPY.localRepo.add}
+          data-tip={COPY.localRepo.add}
           aria-label={COPY.localRepo.add}
           onClick={addLocalRepo}
           className='mr-1 grid size-5 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-white/8 hover:text-foreground'
@@ -202,7 +221,7 @@ function SyncStatus() {
           : COPY.inbox.synced(formatAge(sync.at / 1000));
   return (
     <div
-      title={sync.errors.join(' · ')}
+      data-tip={sync.errors.join(' · ')}
       className='flex h-8 items-center gap-2 rounded-lg bg-[#141413] px-2.5 text-xs text-foreground-muted ring-1 ring-white/5'
     >
       <span
@@ -217,6 +236,7 @@ function SyncStatus() {
 }
 
 export function Sidebar() {
+  const counts = useInboxCounts();
   return (
     <SidebarRoot aria-label={COPY.sidebar.label}>
       <SidebarHeader className='p-2 pb-0'>
@@ -226,7 +246,31 @@ export function Sidebar() {
       <SidebarContent className='p-2'>
         <SidebarGroup className='p-0'>
           <SidebarMenu className='gap-0.5'>
-            <SidebarItem to='/inbox' icon={FaInbox} label={COPY.sidebar.reviewRequests} />
+            <SidebarItem
+              to='/inbox'
+              icon={FaInbox}
+              label={COPY.sidebar.reviewRequests}
+              count={counts.review}
+            />
+            <SidebarItem
+              to='/reviewing'
+              icon={FaRegEye}
+              label={COPY.sidebar.reviewing}
+              count={counts.reviewing}
+            />
+            <SidebarItem
+              to='/mine'
+              icon={FaCodeBranch}
+              label={COPY.sidebar.mine}
+              count={counts.mine}
+            />
+            <SidebarItem
+              to='/mentions'
+              icon={FaAt}
+              label={COPY.sidebar.mentions}
+              count={counts.mentions}
+            />
+            <SidebarItem to='/flagged' icon={FaFlag} label={COPY.sidebar.flagged} />
             <SidebarItem to='/settings' icon={FaCog} label={COPY.sidebar.settings} />
           </SidebarMenu>
         </SidebarGroup>
