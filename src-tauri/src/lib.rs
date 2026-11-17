@@ -53,6 +53,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::inbox::get_merge_request,
         commands::inbox::get_merge_request_patch,
         commands::inbox::get_merge_request_commits,
+        commands::inbox::get_merge_request_pipeline,
         commands::inbox::get_merge_request_versions,
         commands::inbox::get_range_patch,
         commands::inbox::get_merge_request_file,

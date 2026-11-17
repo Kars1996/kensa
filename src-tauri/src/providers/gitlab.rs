@@ -1303,6 +1303,86 @@ pub async fn merge_request_versions(api: &Api, project_id: i32, iid: i32) -> App
         .collect())
 }
 
+/// One job of a pipeline.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineJob {
+    pub id: i32,
+    pub name: String,
+    pub stage: String,
+    pub status: String,
+    pub duration_secs: Option<f64>,
+    pub web_url: String,
+}
+
+/// The latest pipeline of a merge request with its jobs.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PipelineInfo {
+    pub id: i32,
+    pub status: String,
+    pub web_url: String,
+    pub jobs: Vec<PipelineJob>,
+}
+
+#[derive(Deserialize)]
+struct RawPipelineRef {
+    id: i32,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    web_url: String,
+}
+
+#[derive(Deserialize)]
+struct RawJob {
+    id: i32,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    stage: String,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    duration: Option<f64>,
+    #[serde(default)]
+    web_url: String,
+}
+
+/// The latest pipeline of a merge request, or `None` when it has not run one.
+pub async fn merge_request_pipeline(
+    api: &Api,
+    project_id: i32,
+    iid: i32,
+) -> AppResult<Option<PipelineInfo>> {
+    let pipelines: Vec<RawPipelineRef> = api
+        .get(&format!("{}/pipelines", mr_path(project_id, iid)))
+        .await?;
+    // GitLab lists the newest first.
+    let Some(latest) = pipelines.into_iter().next() else {
+        return Ok(None);
+    };
+    let jobs: Vec<RawJob> = api
+        .get_all(&format!("projects/{project_id}/pipelines/{}/jobs", latest.id))
+        .await?;
+    Ok(Some(PipelineInfo {
+        id: latest.id,
+        status: latest.status,
+        web_url: latest.web_url,
+        jobs: jobs
+            .into_iter()
+            .map(|job| PipelineJob {
+                id: job.id,
+                name: job.name,
+                stage: job.stage,
+                status: job.status,
+                duration_secs: job.duration,
+                web_url: job.web_url,
+            })
+            .collect(),
+    }))
+}
+
 /// What one commit changed, as a git patch.
 pub async fn commit_patch(api: &Api, project_id: i32, sha: &str) -> AppResult<String> {
     let files: Vec<RawDiff> = api

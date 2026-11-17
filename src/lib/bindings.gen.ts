@@ -76,6 +76,8 @@ export const commands = {
 	getMergeRequestPatch: (instanceId: number, projectId: number, iid: number, headSha: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_merge_request_patch", { instanceId, projectId, iid, headSha }, options),
 	/**  The commits of a merge request, the first one made first. */
 	getMergeRequestCommits: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MrCommit[]>("get_merge_request_commits", { instanceId, projectId, iid }, options),
+	/**  The latest pipeline of a merge request with its jobs. */
+	getMergeRequestPipeline: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<PipelineInfo | null>("get_merge_request_pipeline", { instanceId, projectId, iid }, options),
 	/**  The pushes to a merge request, the newest first. */
 	getMergeRequestVersions: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MrVersion[]>("get_merge_request_versions", { instanceId, projectId, iid }, options),
 	/**
@@ -495,6 +497,24 @@ export type Person = {
 	name: string,
 	username: string,
 	avatarUrl: string | null,
+};
+
+/**  The latest pipeline of a merge request with its jobs. */
+export type PipelineInfo = {
+	id: number,
+	status: string,
+	webUrl: string,
+	jobs: PipelineJob[],
+};
+
+/**  One job of a pipeline. */
+export type PipelineJob = {
+	id: number,
+	name: string,
+	stage: string,
+	status: string,
+	durationSecs: number | null,
+	webUrl: string,
 };
 
 export type RangeKind = 

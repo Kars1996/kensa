@@ -133,6 +133,19 @@ pub async fn get_merge_request_patch(
     Ok(patch)
 }
 
+/// The latest pipeline of a merge request with its jobs.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_merge_request_pipeline(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+) -> CommandResult<Option<gitlab::PipelineInfo>> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::merge_request_pipeline(&api, project_id, iid).await
+}
+
 /// The commits of a merge request, the first one made first.
 #[tauri::command]
 #[specta::specta]
