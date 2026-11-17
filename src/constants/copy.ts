@@ -12,6 +12,20 @@ export const COPY = {
   devToolbar: {
     badge: 'DEV',
     hide: 'hide',
+    detail: {
+      close: 'Close details',
+      headers: 'Response headers',
+      noHeaders: 'No headers kept for this request.',
+      timing: 'Timing',
+      copyCurl: 'Copy as curl',
+      copyUrl: 'Copy URL',
+      rateLimited: 'The host is rate limiting. Wait for Retry-After.'
+    },
+    syncNow: 'Sync now',
+    syncing: 'Syncing…',
+    lastSync: (age: string) => `Last sync ${age} ago`,
+    cacheHint:
+      'Commit patches, file versions and merge request diffs. Kensa removes the oldest ones when the cache passes its cap.',
     diffIdle: 'diff – ms',
     closeDrawer: 'Close drawer',
     clear: 'Clear',
@@ -54,7 +68,175 @@ export const COPY = {
   },
   inbox: {
     title: 'Review requests',
-    empty: 'Connect a GitLab instance to see your review requests.'
+    refresh: 'Refresh',
+    refreshing: 'Refreshing…',
+    notConnectedTitle: 'Connect GitLab to see your reviews',
+    notConnectedBody:
+      'Kensa reads the merge requests that wait on you with a personal access token. The token stays in your keychain.',
+    connect: 'Connect GitLab',
+    emptyTitle: 'Nothing is waiting on you',
+    emptyBody: 'New review requests show up here within a minute of GitLab sending them.',
+    groups: {
+      review: 'Review requested',
+      assigned: 'Assigned to you',
+      mine: 'Your merge requests'
+    },
+    reasons: {
+      review: 'Asked you to review',
+      assigned: 'Assigned to you',
+      mine: 'Your merge request'
+    },
+    draft: 'Draft',
+    conflicts: 'Has conflicts with its target branch',
+    tabs: { needs: 'Needs me', mine: 'My merge requests', merged: 'Merged', closed: 'Closed' },
+    days: ['Today', 'Yesterday', 'This week', 'Earlier'],
+    newestFirst: 'newest first',
+    layouts: { list: 'List', split: 'Split' },
+    nothingSelected: 'Pick a merge request to see it here.',
+    startReview: 'Review changes',
+    overview: 'Open overview',
+    previewStatus: (status: string, approvalsLeft: number) =>
+      approvalsLeft > 0
+        ? `GitLab says: ${status}. ${approvalsLeft} more approval${approvalsLeft === 1 ? '' : 's'} needed.`
+        : `GitLab says: ${status}.`,
+    comments: (count: number) => (count === 1 ? '1 comment' : `${count} comments`),
+    synced: (age: string) => `Synced ${age} ago`,
+    syncedNow: 'Synced just now',
+    syncFailed: 'Could not sync',
+    staleHint: 'Showing the last saved list.'
+  },
+  mr: {
+    back: 'Review requests',
+    openInGitlab: 'Open in GitLab',
+    tabs: { overview: 'Overview', changes: 'Changes' },
+    description: 'Description',
+    noDescription: 'No description.',
+    edit: 'Edit',
+    save: 'Save',
+    saving: 'Saving…',
+    cancel: 'Cancel',
+    descriptionPlaceholder: 'Describe what changed and why.',
+    reviewers: 'Reviewers',
+    assignees: 'Assignees',
+    labels: 'Labels',
+    milestone: 'Milestone',
+    none: 'None',
+    add: 'Add',
+    searchPeople: 'Find a person…',
+    searchLabels: 'Find a label…',
+    noMatches: 'No matches.',
+    clearMilestone: 'No milestone',
+    pipeline: 'Pipeline',
+    state: 'State',
+    branches: (source: string, target: string) => `${source} → ${target}`,
+    loading: 'Loading…',
+    loadFailed: 'Could not load this merge request.',
+    actionFailed: 'GitLab could not finish that',
+    noChanges: 'This merge request has no changes.',
+    markDraft: 'Mark as draft',
+    markReady: 'Mark as ready',
+    close: 'Close merge request',
+    reopen: 'Reopen',
+    states: { opened: 'Open', merged: 'Merged', closed: 'Closed', locked: 'Locked' },
+    approvals: {
+      title: 'Approvals',
+      approve: 'Approve',
+      unapprove: 'Remove approval',
+      none: 'This host has no approval rules for this project.',
+      progress: (done: number, needed: number) => `${done} of ${needed} approvals`,
+      approved: 'Approved',
+      cannot: 'You cannot approve this merge request.',
+      approvedBy: 'Approved by'
+    },
+    merge: {
+      title: 'Merge',
+      ready: 'Ready to merge',
+      checking: 'GitLab is checking…',
+      merged: 'This merge request is merged.',
+      closed: 'This merge request is closed.',
+      squash: 'Squash commits',
+      removeBranch: 'Delete the source branch',
+      whenPipeline: 'Merge when the pipeline succeeds',
+      button: 'Merge',
+      buttonAuto: 'Merge when ready',
+      merging: 'Merging…',
+      confirmTitle: 'Merge this request?',
+      confirmBody: (source: string, target: string) =>
+        `Kensa asks GitLab to merge ${source} into ${target}. GitLab refuses if the branch changed since you looked.`,
+      confirm: 'Merge',
+      conflicts: 'This merge request has conflicts with its target branch.',
+      rebase: 'Rebase',
+      rebasing: 'Rebasing…',
+      resolve: 'Resolve in GitLab',
+      conflictHint:
+        'Rebase works when the changes do not overlap. If they do, GitLab opens its conflict editor.',
+      blockers: {
+        mergeable: 'Ready to merge',
+        checking: 'GitLab is checking mergeability',
+        unchecked: 'GitLab is checking mergeability',
+        preparing: 'GitLab is preparing the merge request',
+        ci_must_pass: 'The pipeline must pass first',
+        ci_still_running: 'The pipeline is still running',
+        not_approved: 'It needs more approvals',
+        discussions_not_resolved: 'Threads must be resolved',
+        draft_status: 'It is marked as a draft',
+        conflict: 'It has merge conflicts',
+        need_rebase: 'It needs a rebase',
+        blocked_status: 'Another merge request blocks it',
+        requested_changes: 'A reviewer requested changes',
+        jira_association_missing: 'It needs a linked issue',
+        external_status_checks: 'External checks have not passed',
+        merge_request_blocked: 'Another merge request blocks it',
+        not_open: 'It is not open',
+        security_policy_violations: 'A security policy blocks it'
+      }
+    }
+  },
+  review: {
+    activity: 'Activity',
+    placeholder: 'Leave a comment…',
+    replyPlaceholder: 'Reply…',
+    addToReview: 'Add to review',
+    commentNow: 'Comment now',
+    reply: 'Reply now',
+    pending: 'Pending',
+    deleteDraft: 'Discard this comment',
+    resolve: 'Resolve',
+    unresolve: 'Reopen thread',
+    failed: 'GitLab could not finish that',
+    submitReview: 'Submit review',
+    submitTitle: 'Submit your review',
+    submitBody: (count: number) =>
+      count === 0
+        ? 'You have no pending comments. Add a summary or approve.'
+        : count === 1
+          ? 'GitLab sends your 1 pending comment to everyone at once.'
+          : `GitLab sends your ${count} pending comments to everyone at once.`,
+    summaryPlaceholder: 'A summary for the author (optional)',
+    approveToo: 'Approve this merge request',
+    submit: 'Submit',
+    submitting: 'Submitting…'
+  },
+  editor: {
+    placeholder: 'Write in markdown, or drop a file here.',
+    bold: 'Bold',
+    italic: 'Italic',
+    code: 'Code',
+    bulletList: 'Bulleted list',
+    numberedList: 'Numbered list',
+    quote: 'Quote',
+    attach: 'Attach a file',
+    uploading: 'Uploading…',
+    uploadFailed: 'Could not upload the file',
+    imageUnavailable: 'Image unavailable'
+  },
+  mrList: {
+    open: 'Open',
+    merged: 'Merged',
+    closed: 'Closed',
+    loading: 'Loading…',
+    empty: 'Nothing here.',
+    loadFailed: 'Could not load merge requests.'
   },
   localRepo: {
     section: 'Local repositories',

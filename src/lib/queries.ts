@@ -79,3 +79,87 @@ export const instancesQuery = queryOptions({
   queryKey: queryKeys.instances,
   queryFn: () => commands.listInstances()
 });
+
+// The core emits `dev:network` for each request, so this never polls.
+export const networkLogQuery = queryOptions({
+  queryKey: queryKeys.networkLog,
+  queryFn: () => commands.getNetworkLog(),
+  staleTime: Infinity
+});
+
+// The saved merge requests answer at once. `useInboxSync` refreshes them from GitLab.
+export const inboxQuery = queryOptions({
+  queryKey: queryKeys.inbox,
+  queryFn: () => commands.getInbox(),
+  staleTime: Infinity
+});
+
+export const mergeRequestQuery = (instanceId: number, projectId: number, iid: number) =>
+  queryOptions({
+    queryKey: queryKeys.mergeRequest(instanceId, projectId, iid),
+    queryFn: () => commands.getMergeRequest(instanceId, projectId, iid),
+    staleTime: 60_000
+  });
+
+// A patch is cached by its head commit, so it never goes stale.
+export const mergeRequestPatchQuery = (
+  instanceId: number,
+  projectId: number,
+  iid: number,
+  headSha: string
+) =>
+  queryOptions({
+    queryKey: queryKeys.mergeRequestPatch(instanceId, projectId, iid, headSha),
+    queryFn: () => commands.getMergeRequestPatch(instanceId, projectId, iid, headSha),
+    staleTime: Infinity
+  });
+
+// Bytes the local cache holds. Git and network events invalidate it, so it never polls.
+export const cacheSizeQuery = queryOptions({
+  queryKey: queryKeys.cacheSize,
+  queryFn: () => commands.getCacheSize(),
+  staleTime: Infinity
+});
+
+// Merged and closed merge requests load live. They change rarely, so a minute is fresh enough.
+export const pastMergeRequestsQuery = (state: 'merged' | 'closed') =>
+  queryOptions({
+    queryKey: queryKeys.pastMergeRequests(state),
+    queryFn: () => commands.getPastMergeRequests(state),
+    staleTime: 60_000
+  });
+
+export const labelsQuery = (instanceId: number, projectId: number) =>
+  queryOptions({
+    queryKey: queryKeys.labels(instanceId, projectId),
+    queryFn: () => commands.listLabels(instanceId, projectId),
+    staleTime: 5 * 60_000
+  });
+
+export const milestonesQuery = (instanceId: number, projectId: number) =>
+  queryOptions({
+    queryKey: queryKeys.milestones(instanceId, projectId),
+    queryFn: () => commands.listMilestones(instanceId, projectId),
+    staleTime: 5 * 60_000
+  });
+
+export const membersQuery = (instanceId: number, projectId: number, query: string) =>
+  queryOptions({
+    queryKey: queryKeys.members(instanceId, projectId, query),
+    queryFn: () => commands.searchMembers(instanceId, projectId, query),
+    staleTime: 60_000
+  });
+
+export const discussionsQuery = (instanceId: number, projectId: number, iid: number) =>
+  queryOptions({
+    queryKey: queryKeys.discussions(instanceId, projectId, iid),
+    queryFn: () => commands.getDiscussions(instanceId, projectId, iid),
+    staleTime: 30_000
+  });
+
+export const draftsQuery = (instanceId: number, projectId: number, iid: number) =>
+  queryOptions({
+    queryKey: queryKeys.drafts(instanceId, projectId, iid),
+    queryFn: () => commands.getDraftNotes(instanceId, projectId, iid),
+    staleTime: 30_000
+  });

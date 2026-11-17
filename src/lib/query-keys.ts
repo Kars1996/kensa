@@ -3,6 +3,25 @@ export const queryKeys = {
   instances: ['instances'] as const,
   localRepos: ['local-repos'] as const,
   devLogs: ['dev-logs'] as const,
+  networkLog: ['network-log'] as const,
+  cacheSize: ['cache-size'] as const,
+  inbox: ['inbox'] as const,
+  asset: (instanceId: number, projectId: number, url: string) =>
+    ['asset', instanceId, projectId, url] as const,
+  discussions: (instanceId: number, projectId: number, iid: number) =>
+    ['merge-request', instanceId, projectId, iid, 'discussions'] as const,
+  drafts: (instanceId: number, projectId: number, iid: number) =>
+    ['merge-request', instanceId, projectId, iid, 'drafts'] as const,
+  pastMergeRequests: (state: string) => ['past-merge-requests', state] as const,
+  labels: (instanceId: number, projectId: number) => ['labels', instanceId, projectId] as const,
+  milestones: (instanceId: number, projectId: number) =>
+    ['milestones', instanceId, projectId] as const,
+  members: (instanceId: number, projectId: number, query: string) =>
+    ['members', instanceId, projectId, query] as const,
+  mergeRequest: (instanceId: number, projectId: number, iid: number) =>
+    ['merge-request', instanceId, projectId, iid] as const,
+  mergeRequestPatch: (instanceId: number, projectId: number, iid: number, sha: string) =>
+    ['merge-request', instanceId, projectId, iid, 'patch', sha] as const,
   // Every key below starts with the repo key, so one invalidation refreshes them all.
   repo: (repoId: number) => ['repo', repoId] as const,
   // Status, unpushed commits and branches come from one command, so they share one key.

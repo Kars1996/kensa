@@ -1,0 +1,67 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+
+import { commands, describeError, type CommentPosition } from '@/lib/ipc';
+import { queryKeys } from '@/lib/query-keys';
+import { useShellActions } from '@/lib/shell-context';
+
+import { COPY } from '@/constants';
+
+type CommentInput = {
+  body: string;
+  /** Set to answer in a thread. */
+  replyTo?: string | null;
+  /** Set to comment on a line of the diff. */
+  position?: CommentPosition | null;
+};
+
+/** Comments, threads and the pending review of one merge request. */
+export function useReviewActions(instanceId: number, projectId: number, iid: number) {
+  const queryClient = useQueryClient();
+  const { showError } = useShellActions();
+
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.discussions(instanceId, projectId, iid)
+      }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.drafts(instanceId, projectId, iid) })
+    ]);
+  const options = {
+    onError: (error: unknown) => showError(COPY.review.failed, describeError(error)),
+    onSettled: refresh
+  };
+
+  /** A comment that goes out now. */
+  const comment = useMutation({
+    mutationFn: ({ body, replyTo, position }: CommentInput) =>
+      position
+        ? commands.postDiffComment(instanceId, projectId, iid, body, position)
+        : commands.postComment(instanceId, projectId, iid, body, replyTo ?? null),
+    ...options
+  });
+  /** A comment saved in the pending review. Nobody sees it before the review is submitted. */
+  const draft = useMutation({
+    mutationFn: ({ body, replyTo, position }: CommentInput) =>
+      commands.addDraftNote(instanceId, projectId, iid, body, position ?? null, replyTo ?? null),
+    ...options
+  });
+  const removeDraft = useMutation({
+    mutationFn: (draftId: number) => commands.deleteDraftNote(instanceId, projectId, iid, draftId),
+    ...options
+  });
+  const resolve = useMutation({
+    mutationFn: ({ discussionId, resolved }: { discussionId: string; resolved: boolean }) =>
+      commands.resolveThread(instanceId, projectId, iid, discussionId, resolved),
+    ...options
+  });
+  const submit = useMutation({
+    mutationFn: ({ summary, approve }: { summary: string; approve: boolean }) =>
+      commands.submitReview(instanceId, projectId, iid, summary, approve),
+    onSuccess: (detail) => {
+      queryClient.setQueryData(queryKeys.mergeRequest(instanceId, projectId, iid), detail);
+    },
+    ...options
+  });
+
+  return { comment, draft, removeDraft, resolve, submit };
+}

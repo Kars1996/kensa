@@ -17,12 +17,19 @@ export function listenIpcEvents(queryClient: QueryClient) {
   });
 
   if (!import.meta.env.DEV) return;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  void listen('dev:log', () => {
-    if (timer) return;
-    timer = setTimeout(() => {
-      timer = undefined;
-      void queryClient.invalidateQueries({ queryKey: queryKeys.devLogs });
-    }, DEV_LOG_THROTTLE_MS);
-  });
+  const throttled = (event: string, key: readonly unknown[]) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void listen(event, () => {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        void queryClient.invalidateQueries({ queryKey: key });
+      }, DEV_LOG_THROTTLE_MS);
+    });
+  };
+  throttled('dev:log', queryKeys.devLogs);
+  throttled('dev:network', queryKeys.networkLog);
+  // Reading a commit or a merge request can add to the cache. Check its size after the burst.
+  throttled('dev:log', queryKeys.cacheSize);
+  throttled('dev:network', queryKeys.cacheSize);
 }
