@@ -1,0 +1,43 @@
+import { createFileRoute } from '@tanstack/react-router';
+
+import { useSetting } from '@/hooks/use-setting';
+import { cn } from '@/lib/utils';
+
+import { COPY } from '@/constants';
+
+import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings-page';
+
+export const Route = createFileRoute('/settings/diff')({ component: DiffSettingsPage });
+
+function DiffSettingsPage() {
+  const copy = COPY.settings.diff;
+  const [diffStyle, setDiffStyle] = useSetting('diffStyle');
+  const options = [
+    { value: 'unified', label: copy.unified },
+    { value: 'split', label: copy.split }
+  ] as const;
+  return (
+    <SettingsPage title={copy.title} description={copy.description}>
+      <SettingsGroup>
+        <SettingsRow title={copy.layout} hint={copy.layoutHint}>
+          <div className='inline-flex gap-0.5 rounded-[10px] bg-inset p-[3px] ring-1 ring-white/7'>
+            {options.map((option) => (
+              <button
+                key={option.value}
+                type='button'
+                onClick={() => setDiffStyle(option.value)}
+                className={cn(
+                  'h-[26px] rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground',
+                  diffStyle === option.value &&
+                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
+                )}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </SettingsRow>
+      </SettingsGroup>
+    </SettingsPage>
+  );
+}
