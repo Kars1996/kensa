@@ -10,6 +10,8 @@ export const commands = {
 	setSetting: (key: string, valueJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_setting", { key, valueJson }, options),
 	/**  Bytes the local cache uses on disk. */
 	getCacheSize: (options?: InvokeOptions) => __TAURI_INVOKE<number | null>("get_cache_size", undefined, options),
+	/**  What the cache holds, by kind, and its biggest rows. For the dev toolbar. */
+	getCacheBreakdown: (options?: InvokeOptions) => __TAURI_INVOKE<CacheBreakdown>("get_cache_breakdown", undefined, options),
 	/**  Delete cached diffs and file versions. They load again from git when needed. */
 	clearCache: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_cache", undefined, options),
 	listLocalRepos: (options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo[]>("list_local_repos", undefined, options),
@@ -72,15 +74,26 @@ export const commands = {
 	 *  is cached by that commit and later opens need no request.
 	 */
 	getMergeRequestPatch: (instanceId: number, projectId: number, iid: number, headSha: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_merge_request_patch", { instanceId, projectId, iid, headSha }, options),
+	/**  The commits of a merge request, the first one made first. */
+	getMergeRequestCommits: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MrCommit[]>("get_merge_request_commits", { instanceId, projectId, iid }, options),
+	/**  The pushes to a merge request, the newest first. */
+	getMergeRequestVersions: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MrVersion[]>("get_merge_request_versions", { instanceId, projectId, iid }, options),
+	/**
+	 *  The changes from one commit to another, or the changes of one commit when `from` is empty.
+	 *  Commits never change, so the patch is cached by the two ids.
+	 */
+	getRangePatch: (instanceId: number, projectId: number, fromSha: string, toSha: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_range_patch", { instanceId, projectId, fromSha, toSha }, options),
 	/**  A file of a merge request at one commit. Commits never change, so the text is cached. */
 	getMergeRequestFile: (instanceId: number, projectId: number, gitRef: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_merge_request_file", { instanceId, projectId, gitRef, path }, options),
 	/**  Merged or closed merge requests of every host. These load live and are not kept. */
 	getPastMergeRequests: (mrState: string, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestRow[]>("get_past_merge_requests", { mrState }, options),
 	/**
-	 *  An image behind GitLab's login, as a data URL the page can show. Saved after the first load.
-	 *  This covers avatars and the pictures in descriptions and comments.
+	 *  An image as a data URL the page can show. This covers avatars and the pictures in
+	 *  descriptions and comments.
 	 */
 	getAsset: (instanceId: number, projectId: number | null, url: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_asset", { instanceId, projectId, url }, options),
+	/**  Save an image to a file the user chose. */
+	saveAsset: (instanceId: number, projectId: number | null, url: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_asset", { instanceId, projectId, url, path }, options),
 	getDiscussions: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<Discussion[]>("get_discussions", { instanceId, projectId, iid }, options),
 	/**  Post a comment now. Give `reply_to` to answer in a thread. */
 	postComment: (instanceId: number, projectId: number, iid: number, body: string, replyTo: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("post_comment", { instanceId, projectId, iid, body, replyTo }, options),
@@ -147,6 +160,31 @@ export type Branch = {
 	current: boolean,
 	/**  `true` for a branch that exists only on a remote. */
 	remoteOnly: boolean,
+};
+
+export type CacheBreakdown = {
+	groups: CacheGroup[],
+	largest: CacheEntry[],
+	/**  Unix seconds of the oldest row, `None` when the cache is empty. */
+	oldest: number | null,
+};
+
+/**  One cached row, for the list of the biggest. */
+export type CacheEntry = {
+	/**  A local repo id, or a negative number for a host. */
+	owner: number,
+	key: string,
+	bytes: number | null,
+	/**  Unix seconds. */
+	createdAt: number | null,
+};
+
+/**  One kind of cached data: its rows and their size. */
+export type CacheGroup = {
+	/**  The start of the key: `mr`, `range`, `file`, `asset` or `commit`. */
+	kind: string,
+	entries: number | null,
+	bytes: number | null,
 };
 
 export type ChangeEntry = {
@@ -258,6 +296,12 @@ export type HttpEntry = {
 	status: number,
 	durationMs: number | null,
 	size: number | null,
+	/**  The headers Kensa sent. The token shows as hidden. */
+	requestHeaders?: ([string, string])[],
+	/**  What Kensa sent, as text. A file upload shows its name and size, not its bytes. */
+	requestBody: string | null,
+	/**  What the host answered, as text. Pictures and other binary data show their size only. */
+	responseBody: string | null,
 	/**  `net` for a request, `cache` for an answer from the local cache. */
 	from: string,
 	error: string | null,
@@ -359,8 +403,12 @@ export type MergeRequestRow = {
 	comments: number,
 	webUrl: string,
 	updatedAt: string,
-	/**  `review`, `assigned` or `mine`. */
+	/**  `review`, `assigned`, `mine` or `mention`. */
 	reason: string,
+	/**  The user has started a review of this request. */
+	reviewing?: boolean,
+	/**  The user has an unread mention on this request. */
+	mentioned?: boolean,
 };
 
 /**  The fields of a merge request Kensa can change. A field left out stays as it is. */
@@ -381,6 +429,26 @@ export type Milestone = {
 	title: string,
 };
 
+/**  A commit of a merge request. */
+export type MrCommit = {
+	sha: string,
+	shortSha: string,
+	title: string,
+	authorName: string,
+	committedAt: string,
+	/**  The commit before it. The old side of its diff. */
+	parentSha: string,
+};
+
+/**  One push to a merge request. Its head and base are the two sides of that push's diff. */
+export type MrVersion = {
+	id: number,
+	headSha: string,
+	baseSha: string,
+	startSha: string,
+	createdAt: string,
+};
+
 export type Note = {
 	id: number,
 	author: Person,
@@ -394,12 +462,23 @@ export type Note = {
 };
 
 /**  Where a comment sits in the diff. A new-side line has `new_line`. An old-side line has `old_line`. */
-export type NotePosition = {
+export type NotePosition = ({
 	oldPath?: string,
+} & {
+	old_path?: string,
+}) & ({
 	newPath?: string,
+} & {
+	new_path?: string,
+}) & ({
 	oldLine?: number | null,
+} & {
+	old_line?: number | null,
+}) & ({
 	newLine?: number | null,
-};
+} & {
+	new_line?: number | null,
+});
 
 export type Person = {
 	/**  The GitLab user id. Older saved rows have none, so it defaults to 0. */

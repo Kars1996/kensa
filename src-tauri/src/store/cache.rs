@@ -1,3 +1,5 @@
+use serde::Serialize;
+use specta::Type;
 use sqlx::SqlitePool;
 
 use crate::error::AppResult;
@@ -63,4 +65,74 @@ pub async fn total_size(db: &SqlitePool) -> AppResult<i64> {
 pub async fn clear_all(db: &SqlitePool) -> AppResult<()> {
     sqlx::query("DELETE FROM blob_cache").execute(db).await?;
     Ok(())
+}
+
+/// One kind of cached data: its rows and their size.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CacheGroup {
+    /// The start of the key: `mr`, `range`, `file`, `asset` or `commit`.
+    pub kind: String,
+    pub entries: f64,
+    pub bytes: f64,
+}
+
+/// One cached row, for the list of the biggest.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CacheEntry {
+    /// A local repo id, or a negative number for a host.
+    pub owner: i32,
+    pub key: String,
+    pub bytes: f64,
+    /// Unix seconds.
+    pub created_at: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CacheBreakdown {
+    pub groups: Vec<CacheGroup>,
+    pub largest: Vec<CacheEntry>,
+    /// Unix seconds of the oldest row, `None` when the cache is empty.
+    pub oldest: Option<f64>,
+}
+
+/// What the blob cache holds, by kind, and its biggest rows.
+pub async fn breakdown(db: &SqlitePool) -> AppResult<CacheBreakdown> {
+    let groups: Vec<(String, i64, i64)> = sqlx::query_as(
+        "SELECT CASE WHEN instr(key, ':') > 0 THEN substr(key, 1, instr(key, ':') - 1) ELSE key END AS kind,
+                COUNT(*), COALESCE(SUM(size), 0)
+         FROM blob_cache GROUP BY kind ORDER BY SUM(size) DESC",
+    )
+    .fetch_all(db)
+    .await?;
+    let largest: Vec<(i32, String, i64, i64)> = sqlx::query_as(
+        "SELECT repo_id, key, size, created_at FROM blob_cache ORDER BY size DESC LIMIT 25",
+    )
+    .fetch_all(db)
+    .await?;
+    let (oldest,): (Option<i64>,) = sqlx::query_as("SELECT MIN(created_at) FROM blob_cache")
+        .fetch_one(db)
+        .await?;
+    Ok(CacheBreakdown {
+        groups: groups
+            .into_iter()
+            .map(|(kind, entries, bytes)| CacheGroup {
+                kind,
+                entries: entries as f64,
+                bytes: bytes as f64,
+            })
+            .collect(),
+        largest: largest
+            .into_iter()
+            .map(|(owner, key, bytes, created_at)| CacheEntry {
+                owner,
+                key: key.chars().take(240).collect(),
+                bytes: bytes as f64,
+                created_at: created_at as f64,
+            })
+            .collect(),
+        oldest: oldest.map(|value| value as f64),
+    })
 }

@@ -30,6 +30,15 @@ pub async fn get_cache_size(state: State<'_, AppState>) -> Result<f64, AppError>
     Ok(crate::store::cache::total_size(state.db().await?).await? as f64)
 }
 
+/// What the cache holds, by kind, and its biggest rows. For the dev toolbar.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_cache_breakdown(
+    state: State<'_, AppState>,
+) -> Result<crate::store::cache::CacheBreakdown, AppError> {
+    crate::store::cache::breakdown(state.db().await?).await
+}
+
 /// Delete cached diffs and file versions. They load again from git when needed.
 #[tauri::command]
 #[specta::specta]

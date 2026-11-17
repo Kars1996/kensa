@@ -91,20 +91,25 @@ fn api_message(bytes: &[u8]) -> Option<String> {
     })
 }
 
-/// Response headers that help when something goes wrong. No cookies, no tokens.
+/// Response headers for the dev log. Cookies and anything that could carry a token are left out.
 fn safe_headers(headers: &HeaderMap) -> Vec<(String, String)> {
     headers
         .iter()
         .filter_map(|(name, value)| {
             let name = name.as_str();
-            let keep = name.starts_with("ratelimit")
-                || matches!(
-                    name,
-                    "retry-after" | "x-request-id" | "content-type" | "x-total" | "x-next-page" | "x-gitlab-meta"
-                );
-            keep.then(|| (name.to_owned(), value.to_str().unwrap_or_default().to_owned()))
+            let secret = matches!(name, "set-cookie" | "cookie" | "authorization" | "private-token");
+            (!secret).then(|| (name.to_owned(), value.to_str().unwrap_or_default().to_owned()))
         })
         .collect()
+}
+
+/// The headers Kensa sends, for the dev log. The token is hidden.
+fn sent_headers(content_type: Option<&str>) -> Vec<(String, String)> {
+    let mut list = vec![("private-token".to_owned(), "[hidden]".to_owned())];
+    if let Some(content_type) = content_type {
+        list.push(("content-type".to_owned(), content_type.to_owned()));
+    }
+    list
 }
 
 fn describe_network_error(error: &reqwest::Error) -> String {
@@ -185,6 +190,11 @@ impl Api {
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.parse::<usize>().ok());
         let headers = safe_headers(response.headers());
+        let content_type = headers
+            .iter()
+            .find(|(name, _)| name == "content-type")
+            .map(|(_, value)| value.clone())
+            .unwrap_or_default();
         let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
         let error = if status.is_success() {
             None
@@ -198,7 +208,7 @@ impl Api {
                 other => api_message(&bytes).unwrap_or_else(|| format!("GitLab answered with {other}.")),
             })
         };
-        devtools::record_http(
+        devtools::record_http_detail(
             method.as_str(),
             self.host(),
             &url,
@@ -209,6 +219,13 @@ impl Api {
             bytes.len(),
             headers,
             error.as_deref(),
+            devtools::Exchange {
+                request_headers: sent_headers(body.map(|_| "application/json")),
+                request_body: body
+                    .and_then(|body| serde_json::to_string_pretty(body).ok())
+                    .map(|text| text.chars().take(8000).collect()),
+                response_body: devtools::preview(&bytes, &content_type),
+            },
         );
         match (status.is_success(), error) {
             (true, _) => Ok((bytes, next_page)),
@@ -364,10 +381,27 @@ impl Api {
             }
         };
         let status = response.status();
+        let headers = safe_headers(response.headers());
         let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
         let error = (!status.is_success())
             .then(|| api_message(&bytes).unwrap_or_else(|| format!("GitLab answered with {status}.")));
-        devtools::record_http("POST", self.host(), &url, &path, u32::from(status.as_u16()), started_at, elapsed, size, Vec::new(), error.as_deref());
+        devtools::record_http_detail(
+            "POST",
+            self.host(),
+            &url,
+            &path,
+            u32::from(status.as_u16()),
+            started_at,
+            elapsed,
+            size,
+            headers,
+            error.as_deref(),
+            devtools::Exchange {
+                request_headers: sent_headers(Some("multipart/form-data")),
+                request_body: Some(format!("multipart/form-data\nfile: {file_name} ({size} bytes)")),
+                response_body: devtools::preview(&bytes, "application/json"),
+            },
+        );
         if let Some(message) = error {
             return Err(AppError::Network(message));
         }
@@ -456,8 +490,14 @@ pub struct MergeRequestRow {
     pub comments: i32,
     pub web_url: String,
     pub updated_at: String,
-    /// `review`, `assigned` or `mine`.
+    /// `review`, `assigned`, `mine` or `mention`.
     pub reason: String,
+    /// The user has started a review of this request.
+    #[serde(default)]
+    pub reviewing: bool,
+    /// The user has an unread mention on this request.
+    #[serde(default)]
+    pub mentioned: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -517,13 +557,14 @@ pub struct UploadedFile {
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct NotePosition {
-    #[serde(default)]
+    // GitLab writes snake_case. The page gets camelCase.
+    #[serde(default, alias = "old_path")]
     pub old_path: String,
-    #[serde(default)]
+    #[serde(default, alias = "new_path")]
     pub new_path: String,
-    #[serde(default)]
+    #[serde(default, alias = "old_line")]
     pub old_line: Option<i32>,
-    #[serde(default)]
+    #[serde(default, alias = "new_line")]
     pub new_line: Option<i32>,
 }
 
@@ -769,6 +810,8 @@ fn to_row(raw: &RawMr, instance_id: i32, reason: &str) -> MergeRequestRow {
         web_url: raw.web_url.clone(),
         updated_at: raw.updated_at.clone(),
         reason: reason.to_owned(),
+        reviewing: false,
+        mentioned: false,
     }
 }
 
@@ -795,8 +838,84 @@ pub async fn inbox(api: &Api, instance_id: i32, user_id: i32) -> AppResult<Vec<M
             }
         }
     }
+    // Two more lookups. A failure in either leaves the rows as they are.
+    let (mentions, states) = tokio::join!(mentions(api), review_states(api, &rows, user_id));
+    for raw in mentions {
+        match rows
+            .iter_mut()
+            .find(|row| row.project_id == raw.project_id && row.iid == raw.iid)
+        {
+            Some(row) => row.mentioned = true,
+            None => {
+                let mut row = to_row(&raw, instance_id, "mention");
+                row.mentioned = true;
+                rows.push(row);
+            }
+        }
+    }
+    for (project_id, iid) in states {
+        if let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.project_id == project_id && row.iid == iid)
+        {
+            row.reviewing = true;
+        }
+    }
     rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
     Ok(rows)
+}
+
+#[derive(Deserialize)]
+struct RawTodo {
+    #[serde(default)]
+    target: Option<serde_json::Value>,
+}
+
+/// Open merge requests where the user is mentioned or addressed, from their to-do list.
+async fn mentions(api: &Api) -> Vec<RawMr> {
+    let mut found = Vec::new();
+    for action in ["mentioned", "directly_addressed"] {
+        let todos: AppResult<Vec<RawTodo>> = api
+            .get_all(&format!("todos?type=MergeRequest&state=pending&action={action}"))
+            .await;
+        for todo in todos.unwrap_or_default() {
+            let raw = todo
+                .target
+                .and_then(|target| serde_json::from_value::<RawMr>(target).ok());
+            if let Some(raw) = raw.filter(|raw| raw.state == "opened") {
+                found.push(raw);
+            }
+        }
+    }
+    found
+}
+
+#[derive(Deserialize)]
+struct RawReviewer {
+    user: RawPerson,
+    #[serde(default)]
+    state: String,
+}
+
+/// The requests the user has started reviewing, as `(project id, iid)`.
+async fn review_states(api: &Api, rows: &[MergeRequestRow], user_id: i32) -> Vec<(i32, i32)> {
+    let lookups = rows.iter().filter(|row| row.reason == "review").map(|row| async move {
+        let reviewers: AppResult<Vec<RawReviewer>> = api
+            .get(&format!(
+                "projects/{}/merge_requests/{}/reviewers",
+                row.project_id, row.iid
+            ))
+            .await;
+        let started = reviewers.unwrap_or_default().iter().any(|reviewer| {
+            reviewer.user.id == user_id && !matches!(reviewer.state.as_str(), "" | "unreviewed")
+        });
+        started.then_some((row.project_id, row.iid))
+    });
+    futures_util::future::join_all(lookups)
+        .await
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 pub async fn merge_request(
@@ -1025,6 +1144,10 @@ pub async fn merge_request_patch(
     let files: Vec<RawDiff> = api
         .get_all(&format!("projects/{project_id}/merge_requests/{iid}/diffs"))
         .await?;
+    Ok(files_to_patch(files))
+}
+
+fn files_to_patch(files: Vec<RawDiff>) -> String {
     let mut patch = String::new();
     for file in files {
         let (old, new) = (&file.old_path, &file.new_path);
@@ -1050,7 +1173,125 @@ pub async fn merge_request_patch(
             patch.push('\n');
         }
     }
-    Ok(patch)
+    patch
+}
+
+/// A commit of a merge request.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MrCommit {
+    pub sha: String,
+    pub short_sha: String,
+    pub title: String,
+    pub author_name: String,
+    pub committed_at: String,
+    /// The commit before it. The old side of its diff.
+    pub parent_sha: String,
+}
+
+#[derive(Deserialize)]
+struct RawCommit {
+    id: String,
+    #[serde(default)]
+    short_id: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    author_name: String,
+    #[serde(default)]
+    committed_date: String,
+    #[serde(default)]
+    parent_ids: Vec<String>,
+}
+
+/// The commits of a merge request, the first one made first.
+pub async fn merge_request_commits(api: &Api, project_id: i32, iid: i32) -> AppResult<Vec<MrCommit>> {
+    let raw: Vec<RawCommit> = api
+        .get_all(&format!("projects/{project_id}/merge_requests/{iid}/commits"))
+        .await?;
+    let mut commits: Vec<MrCommit> = raw
+        .into_iter()
+        .map(|commit| MrCommit {
+            short_sha: if commit.short_id.is_empty() {
+                commit.id.chars().take(8).collect()
+            } else {
+                commit.short_id
+            },
+            sha: commit.id,
+            title: commit.title,
+            author_name: commit.author_name,
+            committed_at: commit.committed_date,
+            parent_sha: commit.parent_ids.into_iter().next().unwrap_or_default(),
+        })
+        .collect();
+    // GitLab lists the newest first.
+    commits.reverse();
+    Ok(commits)
+}
+
+/// One push to a merge request. Its head and base are the two sides of that push's diff.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MrVersion {
+    pub id: i32,
+    pub head_sha: String,
+    pub base_sha: String,
+    pub start_sha: String,
+    pub created_at: String,
+}
+
+#[derive(Deserialize)]
+struct RawVersion {
+    id: i32,
+    #[serde(default)]
+    head_commit_sha: String,
+    #[serde(default)]
+    base_commit_sha: String,
+    #[serde(default)]
+    start_commit_sha: String,
+    #[serde(default)]
+    created_at: String,
+}
+
+/// The pushes to a merge request, the newest first.
+pub async fn merge_request_versions(api: &Api, project_id: i32, iid: i32) -> AppResult<Vec<MrVersion>> {
+    let raw: Vec<RawVersion> = api
+        .get_all(&format!("projects/{project_id}/merge_requests/{iid}/versions"))
+        .await?;
+    Ok(raw
+        .into_iter()
+        .map(|version| MrVersion {
+            id: version.id,
+            head_sha: version.head_commit_sha,
+            base_sha: version.base_commit_sha,
+            start_sha: version.start_commit_sha,
+            created_at: version.created_at,
+        })
+        .collect())
+}
+
+/// What one commit changed, as a git patch.
+pub async fn commit_patch(api: &Api, project_id: i32, sha: &str) -> AppResult<String> {
+    let files: Vec<RawDiff> = api
+        .get_all(&format!("projects/{project_id}/repository/commits/{sha}/diff"))
+        .await?;
+    Ok(files_to_patch(files))
+}
+
+#[derive(Deserialize)]
+struct RawCompare {
+    #[serde(default)]
+    diffs: Vec<RawDiff>,
+}
+
+/// What changed from one commit to another, as a git patch.
+pub async fn range_patch(api: &Api, project_id: i32, from: &str, to: &str) -> AppResult<String> {
+    let compare: RawCompare = api
+        .get(&format!(
+            "projects/{project_id}/repository/compare?from={from}&to={to}&straight=true"
+        ))
+        .await?;
+    Ok(files_to_patch(compare.diffs))
 }
 
 #[derive(Deserialize)]

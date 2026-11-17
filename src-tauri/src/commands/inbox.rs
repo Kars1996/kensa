@@ -118,6 +118,59 @@ pub async fn get_merge_request_patch(
     Ok(patch)
 }
 
+/// The commits of a merge request, the first one made first.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_merge_request_commits(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+) -> CommandResult<Vec<gitlab::MrCommit>> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::merge_request_commits(&api, project_id, iid).await
+}
+
+/// The pushes to a merge request, the newest first.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_merge_request_versions(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+) -> CommandResult<Vec<gitlab::MrVersion>> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::merge_request_versions(&api, project_id, iid).await
+}
+
+/// The changes from one commit to another, or the changes of one commit when `from` is empty.
+/// Commits never change, so the patch is cached by the two ids.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_range_patch(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    from_sha: String,
+    to_sha: String,
+) -> CommandResult<String> {
+    let db = state.db().await?;
+    let namespace = -instance_id;
+    let key = format!("range:{project_id}:{from_sha}:{to_sha}");
+    if let Some(patch) = cache::get(db, namespace, &key).await? {
+        return Ok(patch);
+    }
+    let api = api_for(&state, instance_id).await?;
+    let patch = if from_sha.is_empty() {
+        gitlab::commit_patch(&api, project_id, &to_sha).await?
+    } else {
+        gitlab::range_patch(&api, project_id, &from_sha, &to_sha).await?
+    };
+    cache::put(db, namespace, &key, &patch).await?;
+    Ok(patch)
+}
+
 /// A file of a merge request at one commit. Commits never change, so the text is cached.
 #[tauri::command]
 #[specta::specta]
@@ -254,15 +307,12 @@ pub async fn list_milestones(
     gitlab::milestones(&api, project_id).await
 }
 
-/// An image behind GitLab's login, as a data URL the page can show. Saved after the first load.
-/// This covers avatars and the pictures in descriptions and comments.
-#[tauri::command]
-#[specta::specta]
-pub async fn get_asset(
-    state: State<'_, AppState>,
+/// An image behind GitLab's login, as a data URL. Saved after the first load.
+async fn image_data_url(
+    state: &State<'_, AppState>,
     instance_id: i32,
     project_id: Option<i32>,
-    url: String,
+    url: &str,
 ) -> CommandResult<Option<String>> {
     let db = state.db().await?;
     let namespace = -instance_id;
@@ -270,15 +320,15 @@ pub async fn get_asset(
     if let Some(data_url) = cache::get(db, namespace, &key).await? {
         return Ok(Some(data_url));
     }
-    let api = api_for(&state, instance_id).await?;
+    let api = api_for(state, instance_id).await?;
     // A project upload loads through the API, which accepts the token. Other pictures use the web address.
     let mut found = None;
-    if let (Some(project_id), Some((secret, name))) = (project_id, gitlab::upload_parts(&url)) {
+    if let (Some(project_id), Some((secret, name))) = (project_id, gitlab::upload_parts(url)) {
         found = api.get_upload(project_id, &secret, &name).await;
     }
     let found = match found {
         Some(found) => Some(found),
-        None => api.get_image(&url).await?,
+        None => api.get_image(url).await?,
     };
     let Some((content_type, bytes)) = found else {
         return Ok(None);
@@ -289,6 +339,43 @@ pub async fn get_asset(
     );
     cache::put(db, namespace, &key, &data_url).await?;
     Ok(Some(data_url))
+}
+
+/// An image as a data URL the page can show. This covers avatars and the pictures in
+/// descriptions and comments.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_asset(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: Option<i32>,
+    url: String,
+) -> CommandResult<Option<String>> {
+    image_data_url(&state, instance_id, project_id, &url).await
+}
+
+/// Save an image to a file the user chose.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_asset(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: Option<i32>,
+    url: String,
+    path: String,
+) -> CommandResult<()> {
+    let data_url = image_data_url(&state, instance_id, project_id, &url)
+        .await?
+        .ok_or_else(|| AppError::NotFound("that image".to_owned()))?;
+    let encoded = data_url
+        .split_once(',')
+        .map(|(_, rest)| rest)
+        .ok_or_else(|| AppError::Io("the image is damaged".to_owned()))?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded.as_bytes())
+        .map_err(|_| AppError::Io("the image is damaged".to_owned()))?;
+    std::fs::write(path, bytes)?;
+    Ok(())
 }
 
 /// Upload a file to a project, for the description or a comment. The data comes as base64 text.

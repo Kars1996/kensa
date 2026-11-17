@@ -11,6 +11,8 @@ use tauri::{AppHandle, Emitter};
 const MAX_ENTRIES: usize = 500;
 /// The longest detail text kept for one entry.
 const MAX_DETAIL: usize = 600;
+/// The most of a request or answer body kept for the detail view.
+const MAX_BODY: usize = 8000;
 
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -43,6 +45,13 @@ pub struct HttpEntry {
     pub status: u32,
     pub duration_ms: f64,
     pub size: f64,
+    /// The headers Kensa sent. The token shows as hidden.
+    #[serde(default)]
+    pub request_headers: Vec<(String, String)>,
+    /// What Kensa sent, as text. A file upload shows its name and size, not its bytes.
+    pub request_body: Option<String>,
+    /// What the host answered, as text. Pictures and other binary data show their size only.
+    pub response_body: Option<String>,
     /// `net` for a request, `cache` for an answer from the local cache.
     pub from: String,
     pub error: Option<String>,
@@ -109,7 +118,39 @@ pub fn clear() {
     }
 }
 
-/// Add one HTTP request to the network log. It holds the path, never headers or tokens.
+/// The parts of a request and its answer that only the detail view needs.
+#[derive(Default)]
+pub struct Exchange {
+    pub request_headers: Vec<(String, String)>,
+    pub request_body: Option<String>,
+    pub response_body: Option<String>,
+}
+
+/// A body as text for the log: JSON pretty-printed, other text as it is, binary data as its size.
+pub fn preview(bytes: &[u8], content_type: &str) -> Option<String> {
+    if bytes.is_empty() {
+        return None;
+    }
+    let textual = ["json", "text", "xml", "html", "javascript", "x-www-form"]
+        .iter()
+        .any(|kind| content_type.contains(kind));
+    let text = std::str::from_utf8(bytes).ok().filter(|_| textual);
+    let Some(text) = text else {
+        return Some(format!("[{} bytes of {}]", bytes.len(), if content_type.is_empty() { "data" } else { content_type }));
+    };
+    let pretty = serde_json::from_str::<serde_json::Value>(text)
+        .ok()
+        .and_then(|value| serde_json::to_string_pretty(&value).ok())
+        .unwrap_or_else(|| text.to_owned());
+    if pretty.chars().count() > MAX_BODY {
+        let cut: String = pretty.chars().take(MAX_BODY).collect();
+        Some(format!("{cut}\n… {} bytes in all", bytes.len()))
+    } else {
+        Some(pretty)
+    }
+}
+
+/// Add one HTTP request to the network log. It holds the path, never tokens.
 #[allow(clippy::too_many_arguments)]
 pub fn record_http(
     method: &str,
@@ -122,6 +163,24 @@ pub fn record_http(
     size: usize,
     headers: Vec<(String, String)>,
     error: Option<&str>,
+) {
+    record_http_detail(method, host, url, path, status, started_at, duration_ms, size, headers, error, Exchange::default());
+}
+
+/// Like `record_http`, with the request headers and the bodies for the detail view.
+#[allow(clippy::too_many_arguments)]
+pub fn record_http_detail(
+    method: &str,
+    host: &str,
+    url: &str,
+    path: &str,
+    status: u32,
+    started_at: f64,
+    duration_ms: f64,
+    size: usize,
+    headers: Vec<(String, String)>,
+    error: Option<&str>,
+    exchange: Exchange,
 ) {
     if !cfg!(debug_assertions) {
         return;
@@ -139,6 +198,9 @@ pub fn record_http(
         status,
         duration_ms,
         size: size as f64,
+        request_headers: exchange.request_headers,
+        request_body: exchange.request_body,
+        response_body: exchange.response_body,
         from: "net".to_owned(),
         error: error.map(|text| text.chars().take(MAX_DETAIL).collect()),
     };
