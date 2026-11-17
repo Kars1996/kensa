@@ -39,3 +39,21 @@ pub async fn replace(db: &SqlitePool, instance_id: i32, rows: &[MergeRequestRow]
     transaction.commit().await?;
     Ok(())
 }
+
+/// The `owner/name` of a cached request, for hosts that address a repository by name.
+pub async fn project_path(
+    db: &SqlitePool,
+    instance_id: i32,
+    project_id: i32,
+) -> AppResult<Option<String>> {
+    let row: Option<(String,)> = sqlx::query_as(
+        "SELECT row_json FROM merge_requests WHERE instance_id = ? AND project_id = ? LIMIT 1",
+    )
+    .bind(instance_id)
+    .bind(project_id)
+    .fetch_optional(db)
+    .await?;
+    Ok(row
+        .and_then(|(json,)| serde_json::from_str::<MergeRequestRow>(&json).ok())
+        .map(|row| row.project_path))
+}

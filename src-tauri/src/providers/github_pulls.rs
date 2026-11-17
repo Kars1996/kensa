@@ -1,0 +1,543 @@
+//! Pull requests in the shape of GitLab merge requests, so the same pages show them.
+
+use std::time::Instant;
+
+use serde::Deserialize;
+
+use crate::devtools;
+use crate::error::{AppError, AppResult};
+use crate::providers::github::{client, get, API};
+use crate::providers::gitlab::{
+    ApprovalState, CommentPosition, Discussion, MergeRequestDetail, MergeRequestRow, Milestone,
+    MrCommit, Note, NotePosition, Person,
+};
+
+/// One request with a body. Used for comments and reviews.
+async fn send_json(
+    method: reqwest::Method,
+    token: &str,
+    path: &str,
+    body: &serde_json::Value,
+) -> AppResult<serde_json::Value> {
+    let url = format!("{API}/{path}");
+    let started_at = devtools::now_ms();
+    let timer = Instant::now();
+    let sent = client()?
+        .request(method.clone(), &url)
+        .bearer_auth(token)
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .json(body)
+        .send()
+        .await;
+    let elapsed = timer.elapsed().as_secs_f64() * 1000.0;
+    let response = sent.map_err(|_| AppError::Network("Could not reach GitHub.".to_owned()))?;
+    let status = response.status();
+    let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
+    let message = (!status.is_success()).then(|| {
+        serde_json::from_slice::<serde_json::Value>(&bytes)
+            .ok()
+            .and_then(|value| value.get("message").and_then(|m| m.as_str()).map(str::to_owned))
+            .unwrap_or_else(|| format!("GitHub answered with {}.", status.as_u16()))
+    });
+    devtools::record_http_detail(
+        method.as_str(),
+        "api.github.com",
+        &url,
+        path,
+        u32::from(status.as_u16()),
+        started_at,
+        elapsed,
+        bytes.len(),
+        Vec::new(),
+        message.as_deref(),
+        devtools::Exchange {
+            request_headers: vec![("authorization".to_owned(), "[hidden]".to_owned())],
+            request_body: serde_json::to_string_pretty(body).ok(),
+            response_body: devtools::preview(&bytes, "application/json"),
+        },
+    );
+    if let Some(message) = message {
+        return Err(AppError::Network(message));
+    }
+    Ok(serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null))
+}
+
+#[derive(Deserialize)]
+struct GhUser {
+    #[serde(default)]
+    id: i64,
+    login: String,
+    #[serde(default)]
+    avatar_url: Option<String>,
+}
+
+fn person(user: GhUser) -> Person {
+    Person {
+        id: user.id as i32,
+        name: user.login.clone(),
+        username: user.login,
+        avatar_url: user.avatar_url,
+    }
+}
+
+#[derive(Deserialize)]
+struct GhRef {
+    #[serde(rename = "ref", default)]
+    name: String,
+    #[serde(default)]
+    sha: String,
+}
+
+#[derive(Deserialize)]
+struct GhLabel {
+    name: String,
+}
+
+#[derive(Deserialize)]
+struct GhMilestone {
+    id: i64,
+    title: String,
+}
+
+#[derive(Deserialize)]
+struct GhPull {
+    number: i32,
+    title: String,
+    #[serde(default)]
+    body: Option<String>,
+    #[serde(default)]
+    state: String,
+    #[serde(default)]
+    merged: bool,
+    #[serde(default)]
+    draft: bool,
+    user: GhUser,
+    head: GhRef,
+    base: GhRef,
+    #[serde(default)]
+    labels: Vec<GhLabel>,
+    #[serde(default)]
+    requested_reviewers: Vec<GhUser>,
+    #[serde(default)]
+    assignees: Vec<GhUser>,
+    #[serde(default)]
+    mergeable_state: Option<String>,
+    #[serde(default)]
+    created_at: String,
+    #[serde(default)]
+    updated_at: String,
+    html_url: String,
+    #[serde(default)]
+    comments: i32,
+    #[serde(default)]
+    review_comments: i32,
+    #[serde(default)]
+    milestone: Option<GhMilestone>,
+}
+
+#[derive(Deserialize)]
+struct GhReview {
+    user: Option<GhUser>,
+    #[serde(default)]
+    state: String,
+}
+
+fn pull_path(full_name: &str, number: i32) -> String {
+    format!("repos/{full_name}/pulls/{number}")
+}
+
+/// A pull request in the shape of a GitLab merge request.
+pub async fn pull_detail(
+    token: &str,
+    instance_id: i32,
+    project_id: i32,
+    full_name: &str,
+    number: i32,
+    login: &str,
+) -> AppResult<MergeRequestDetail> {
+    let path = pull_path(full_name, number);
+    let reviews_path = format!("{path}/reviews?per_page=100");
+    let (pull, reviews) = tokio::join!(
+        get::<GhPull>(token, &path),
+        get::<Vec<GhReview>>(token, &reviews_path)
+    );
+    let pull = pull?;
+    // The latest word of each reviewer counts.
+    let mut latest: Vec<(GhUser, String)> = Vec::new();
+    for review in reviews.unwrap_or_default() {
+        let Some(user) = review.user else { continue };
+        if review.state == "COMMENTED" || review.state == "PENDING" {
+            continue;
+        }
+        latest.retain(|(known, _)| known.login != user.login);
+        latest.push((user, review.state));
+    }
+    let approved_by: Vec<Person> = latest
+        .into_iter()
+        .filter(|(_, state)| state == "APPROVED")
+        .map(|(user, _)| person(user))
+        .collect();
+    let user_has_approved = approved_by.iter().any(|item| item.username == login);
+    let is_open = pull.state == "open";
+    let state = if pull.merged {
+        "merged"
+    } else if is_open {
+        "opened"
+    } else {
+        "closed"
+    };
+    let status = pull.mergeable_state.clone().unwrap_or_default();
+    let author = Person {
+        id: pull.user.id as i32,
+        name: pull.user.login.clone(),
+        username: pull.user.login.clone(),
+        avatar_url: pull.user.avatar_url.clone(),
+    };
+    let row = MergeRequestRow {
+        instance_id,
+        project_id,
+        iid: pull.number,
+        title: pull.title.clone(),
+        project_path: full_name.to_owned(),
+        author,
+        source_branch: pull.head.name.clone(),
+        target_branch: pull.base.name.clone(),
+        draft: pull.draft,
+        has_conflicts: status == "dirty",
+        comments: pull.comments + pull.review_comments,
+        web_url: pull.html_url.clone(),
+        updated_at: pull.updated_at.clone(),
+        reason: String::new(),
+        reviewing: false,
+        mentioned: false,
+    };
+    Ok(MergeRequestDetail {
+        row,
+        description: pull.body.unwrap_or_default(),
+        state: state.to_owned(),
+        labels: pull.labels.into_iter().map(|label| label.name).collect(),
+        reviewers: pull.requested_reviewers.into_iter().map(person).collect(),
+        assignees: pull.assignees.into_iter().map(person).collect(),
+        head_sha: pull.head.sha,
+        merge_status: status,
+        base_sha: pull.base.sha,
+        start_sha: String::new(),
+        created_at: pull.created_at,
+        pipeline_status: None,
+        milestone: pull.milestone.map(|milestone| Milestone {
+            id: milestone.id as i32,
+            title: milestone.title,
+        }),
+        squash: false,
+        blocking_discussions_resolved: true,
+        remove_source_branch: false,
+        merge_error: None,
+        approvals: Some(ApprovalState {
+            approved: !approved_by.is_empty(),
+            approvals_required: 1,
+            approvals_left: if approved_by.is_empty() { 1 } else { 0 },
+            approved_by,
+            user_has_approved,
+            user_can_approve: is_open && pull.user.login != login,
+        }),
+    })
+}
+
+#[derive(Deserialize)]
+struct GhFile {
+    filename: String,
+    #[serde(default)]
+    previous_filename: Option<String>,
+    #[serde(default)]
+    status: String,
+    #[serde(default)]
+    patch: Option<String>,
+}
+
+/// Files with their hunks as one git patch, the same shape the local views read.
+fn files_to_patch(files: Vec<GhFile>) -> String {
+    let mut patch = String::new();
+    for file in files {
+        let new = &file.filename;
+        let old = file.previous_filename.as_deref().unwrap_or(new);
+        patch.push_str(&format!("diff --git a/{old} b/{new}\n"));
+        match file.status.as_str() {
+            "added" => patch.push_str("new file mode 100644\n"),
+            "removed" => patch.push_str("deleted file mode 100644\n"),
+            "renamed" => patch.push_str(&format!("rename from {old}\nrename to {new}\n")),
+            _ => {}
+        }
+        let Some(hunks) = file.patch.filter(|text| !text.trim().is_empty()) else {
+            // Binary and very large files come with no text.
+            if !matches!(file.status.as_str(), "renamed" | "added" | "removed") {
+                patch.push_str(&format!("Binary files a/{old} and b/{new} differ\n"));
+            }
+            continue;
+        };
+        let from = if file.status == "added" { "/dev/null".to_owned() } else { format!("a/{old}") };
+        let to = if file.status == "removed" { "/dev/null".to_owned() } else { format!("b/{new}") };
+        patch.push_str(&format!("--- {from}\n+++ {to}\n{hunks}"));
+        if !hunks.ends_with('\n') {
+            patch.push('\n');
+        }
+    }
+    patch
+}
+
+async fn all_files(token: &str, path: &str) -> AppResult<Vec<GhFile>> {
+    let mut files = Vec::new();
+    for page in 1..=30 {
+        let chunk: Vec<GhFile> = get(token, &format!("{path}?per_page=100&page={page}")).await?;
+        let last = chunk.len() < 100;
+        files.extend(chunk);
+        if last {
+            break;
+        }
+    }
+    Ok(files)
+}
+
+/// The changes of a pull request as one git patch.
+pub async fn pull_patch(token: &str, full_name: &str, number: i32) -> AppResult<String> {
+    let path = format!("{}/files", pull_path(full_name, number));
+    Ok(files_to_patch(all_files(token, &path).await?))
+}
+
+#[derive(Deserialize)]
+struct GhFiles {
+    #[serde(default)]
+    files: Vec<GhFile>,
+}
+
+/// What changed from one commit to another.
+pub async fn range_patch(token: &str, full_name: &str, from: &str, to: &str) -> AppResult<String> {
+    let compare: GhFiles = get(token, &format!("repos/{full_name}/compare/{from}...{to}")).await?;
+    Ok(files_to_patch(compare.files))
+}
+
+/// What one commit changed.
+pub async fn commit_patch(token: &str, full_name: &str, sha: &str) -> AppResult<String> {
+    let commit: GhFiles = get(token, &format!("repos/{full_name}/commits/{sha}")).await?;
+    Ok(files_to_patch(commit.files))
+}
+
+#[derive(Deserialize)]
+struct GhCommitAuthor {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    date: String,
+}
+
+#[derive(Deserialize)]
+struct GhCommitBody {
+    #[serde(default)]
+    message: String,
+    author: Option<GhCommitAuthor>,
+    committer: Option<GhCommitAuthor>,
+}
+
+#[derive(Deserialize)]
+struct GhParent {
+    sha: String,
+}
+
+#[derive(Deserialize)]
+struct GhCommit {
+    sha: String,
+    commit: GhCommitBody,
+    #[serde(default)]
+    parents: Vec<GhParent>,
+}
+
+/// The commits of a pull request, the first one made first.
+pub async fn pull_commits(token: &str, full_name: &str, number: i32) -> AppResult<Vec<MrCommit>> {
+    let commits: Vec<GhCommit> =
+        get(token, &format!("{}/commits?per_page=100", pull_path(full_name, number))).await?;
+    Ok(commits
+        .into_iter()
+        .map(|item| MrCommit {
+            short_sha: item.sha.chars().take(8).collect(),
+            title: item.commit.message.lines().next().unwrap_or_default().to_owned(),
+            author_name: item.commit.author.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
+            committed_at: item
+                .commit
+                .committer
+                .or(item.commit.author)
+                .map(|a| a.date)
+                .unwrap_or_default(),
+            parent_sha: item.parents.into_iter().next().map(|p| p.sha).unwrap_or_default(),
+            sha: item.sha,
+        })
+        .collect())
+}
+
+/// A file at one commit, as text. Missing and binary files give `None`.
+pub async fn file_text(
+    token: &str,
+    full_name: &str,
+    git_ref: &str,
+    path: &str,
+) -> AppResult<Option<String>> {
+    let url = format!("{API}/repos/{full_name}/contents/{path}?ref={git_ref}");
+    let response = client()?
+        .get(&url)
+        .bearer_auth(token)
+        .header("Accept", "application/vnd.github.raw+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .send()
+        .await
+        .map_err(|_| AppError::Network("Could not reach GitHub.".to_owned()))?;
+    if !response.status().is_success() {
+        return Ok(None);
+    }
+    let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
+    Ok(if bytes.contains(&0) {
+        None
+    } else {
+        Some(String::from_utf8_lossy(&bytes).into_owned())
+    })
+}
+
+#[derive(Deserialize)]
+struct GhComment {
+    id: i64,
+    user: Option<GhUser>,
+    #[serde(default)]
+    body: String,
+    #[serde(default)]
+    created_at: String,
+    #[serde(default)]
+    in_reply_to_id: Option<i64>,
+    #[serde(default)]
+    path: Option<String>,
+    #[serde(default)]
+    line: Option<i32>,
+    #[serde(default)]
+    original_line: Option<i32>,
+    #[serde(default)]
+    side: Option<String>,
+}
+
+fn note_of(comment: GhComment) -> Note {
+    let position = comment.path.as_ref().map(|path| {
+        let line = comment.line.or(comment.original_line);
+        let left = comment.side.as_deref() == Some("LEFT");
+        NotePosition {
+            old_path: path.clone(),
+            new_path: path.clone(),
+            old_line: if left { line } else { None },
+            new_line: if left { None } else { line },
+        }
+    });
+    Note {
+        id: comment.id as i32,
+        author: comment.user.map(person).unwrap_or(Person {
+            id: 0,
+            name: "ghost".to_owned(),
+            username: "ghost".to_owned(),
+            avatar_url: None,
+        }),
+        body: comment.body,
+        created_at: comment.created_at,
+        system: false,
+        resolvable: false,
+        resolved: false,
+        position,
+    }
+}
+
+/// Review threads and plain comments, as the discussions of a GitLab merge request.
+pub async fn discussions(token: &str, full_name: &str, number: i32) -> AppResult<Vec<Discussion>> {
+    let path = pull_path(full_name, number);
+    let inline_path = format!("{path}/comments?per_page=100");
+    let plain_path = format!("repos/{full_name}/issues/{number}/comments?per_page=100");
+    let (inline, plain) = tokio::join!(
+        get::<Vec<GhComment>>(token, &inline_path),
+        get::<Vec<GhComment>>(token, &plain_path)
+    );
+    let mut threads: Vec<(i64, Vec<GhComment>)> = Vec::new();
+    for comment in inline? {
+        let root = comment.in_reply_to_id.unwrap_or(comment.id);
+        match threads.iter_mut().find(|(id, _)| *id == root) {
+            Some((_, list)) => list.push(comment),
+            None => threads.push((root, vec![comment])),
+        }
+    }
+    let mut result: Vec<Discussion> = threads
+        .into_iter()
+        .map(|(root, list)| Discussion {
+            id: root.to_string(),
+            notes: list.into_iter().map(note_of).collect(),
+            resolvable: false,
+            resolved: false,
+        })
+        .collect();
+    for comment in plain.unwrap_or_default() {
+        result.push(Discussion {
+            id: format!("issue-{}", comment.id),
+            notes: vec![note_of(comment)],
+            resolvable: false,
+            resolved: false,
+        });
+    }
+    let at = |discussion: &Discussion| {
+        discussion.notes.first().map(|note| note.created_at.clone()).unwrap_or_default()
+    };
+    result.sort_by_key(at);
+    Ok(result)
+}
+
+/// A comment on the conversation, or a reply in a review thread.
+pub async fn post_comment(
+    token: &str,
+    full_name: &str,
+    number: i32,
+    body: &str,
+    reply_to: Option<&str>,
+) -> AppResult<()> {
+    let payload = serde_json::json!({ "body": body });
+    let path = match reply_to.and_then(|id| id.parse::<i64>().ok()) {
+        Some(id) => format!("{}/comments/{id}/replies", pull_path(full_name, number)),
+        None => format!("repos/{full_name}/issues/{number}/comments"),
+    };
+    send_json(reqwest::Method::POST, token, &path, &payload).await.map(|_| ())
+}
+
+/// A comment on a line of the diff.
+pub async fn post_diff_comment(
+    token: &str,
+    full_name: &str,
+    number: i32,
+    body: &str,
+    position: &CommentPosition,
+) -> AppResult<()> {
+    let (line, side) = match (position.new_line, position.old_line) {
+        (Some(line), _) => (line, "RIGHT"),
+        (None, Some(line)) => (line, "LEFT"),
+        _ => return Err(AppError::InvalidInput("Pick a line to comment on.".to_owned())),
+    };
+    let payload = serde_json::json!({
+        "body": body,
+        "commit_id": position.head_sha,
+        "path": position.new_path,
+        "line": line,
+        "side": side,
+    });
+    let path = format!("{}/comments", pull_path(full_name, number));
+    send_json(reqwest::Method::POST, token, &path, &payload).await.map(|_| ())
+}
+
+/// Send a review. `event` is COMMENT, APPROVE or REQUEST_CHANGES.
+pub async fn submit_review(
+    token: &str,
+    full_name: &str,
+    number: i32,
+    body: &str,
+    event: &str,
+) -> AppResult<()> {
+    let payload = serde_json::json!({ "body": body, "event": event });
+    let path = format!("{}/reviews", pull_path(full_name, number));
+    send_json(reqwest::Method::POST, token, &path, &payload).await.map(|_| ())
+}

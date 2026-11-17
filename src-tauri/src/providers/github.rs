@@ -8,11 +8,11 @@ use crate::error::{AppError, AppResult};
 use crate::providers::gitlab::{Connection, MergeRequestRow, Person};
 use crate::providers::remote::RemoteRepo;
 
-const API: &str = "https://api.github.com";
+pub(crate) const API: &str = "https://api.github.com";
 /// What Kensa stores as the address of github.com.
 pub const BASE_URL: &str = "https://github.com";
 
-fn client() -> AppResult<Client> {
+pub(crate) fn client() -> AppResult<Client> {
     Client::builder()
         .user_agent("Kensa")
         .build()
@@ -20,7 +20,10 @@ fn client() -> AppResult<Client> {
 }
 
 /// One GET. It goes to the dev network log like every GitLab request.
-async fn get<T: serde::de::DeserializeOwned>(token: &str, path_and_query: &str) -> AppResult<T> {
+pub(crate) async fn get<T: serde::de::DeserializeOwned>(
+    token: &str,
+    path_and_query: &str,
+) -> AppResult<T> {
     let url = format!("{API}/{path_and_query}");
     let started_at = devtools::now_ms();
     let timer = Instant::now();

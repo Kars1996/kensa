@@ -4,7 +4,7 @@ use specta::Type;
 use tauri::State;
 
 use crate::error::AppError;
-use crate::providers::github;
+use crate::providers::{github, github_pulls};
 use crate::providers::gitlab::{
     self, Api, CommentPosition, Discussion, DraftNote, LabelInfo, Member, MergeOptions,
     MergeRequestDetail, MergeRequestRow, MergeRequestUpdate, Milestone, UploadedFile,
@@ -22,6 +22,30 @@ async fn api_for(state: &State<'_, AppState>, instance_id: i32) -> CommandResult
         .ok_or_else(|| AppError::NotFound(format!("instance {instance_id}")))?;
     let token = secrets::read_token(instance_id)?;
     Api::new(&instance.base_url, &token, instance.ca_path.as_deref())
+}
+
+/// For a GitHub host, the token, the login and the `owner/name` of the repository.
+/// `None` for any other host, which the GitLab code then handles.
+async fn github_target(
+    state: &State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+) -> CommandResult<Option<(String, String, String)>> {
+    let db = state.db().await?;
+    let Some(instance) = instances::find(db, instance_id).await? else {
+        return Ok(None);
+    };
+    if instance.kind != "github" {
+        return Ok(None);
+    }
+    let full_name = merge_requests::project_path(db, instance_id, project_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("that repository. Refresh the inbox.".to_owned()))?;
+    Ok(Some((secrets::read_token(instance_id)?, instance.username, full_name)))
+}
+
+fn unsupported() -> AppError {
+    AppError::InvalidInput("Kensa cannot do that on GitHub yet.".to_owned())
 }
 
 /// The user's id on a host. A host added before Kensa stored the id has none, so ask once.
@@ -102,6 +126,9 @@ pub async fn get_merge_request(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<MergeRequestDetail> {
+    if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::merge_request(&api, instance_id, project_id, iid).await
 }
@@ -125,8 +152,12 @@ pub async fn get_merge_request_patch(
     if cacheable && let Some(patch) = cache::get(db, namespace, &key).await? {
         return Ok(patch);
     }
-    let api = api_for(&state, instance_id).await?;
-    let patch = gitlab::merge_request_patch(&api, project_id, iid).await?;
+    let patch = if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        github_pulls::pull_patch(&token, &name, iid).await?
+    } else {
+        let api = api_for(&state, instance_id).await?;
+        gitlab::merge_request_patch(&api, project_id, iid).await?
+    };
     if cacheable {
         cache::put(db, namespace, &key, &patch).await?;
     }
@@ -142,6 +173,9 @@ pub async fn get_merge_request_pipeline(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<Option<gitlab::PipelineInfo>> {
+    if github_target(&state, instance_id, project_id).await?.is_some() {
+        return Ok(None);
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::merge_request_pipeline(&api, project_id, iid).await
 }
@@ -155,6 +189,9 @@ pub async fn get_merge_request_commits(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<Vec<gitlab::MrCommit>> {
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::pull_commits(&token, &name, iid).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::merge_request_commits(&api, project_id, iid).await
 }
@@ -168,6 +205,9 @@ pub async fn get_merge_request_versions(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<Vec<gitlab::MrVersion>> {
+    if github_target(&state, instance_id, project_id).await?.is_some() {
+        return Ok(Vec::new());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::merge_request_versions(&api, project_id, iid).await
 }
@@ -189,11 +229,19 @@ pub async fn get_range_patch(
     if let Some(patch) = cache::get(db, namespace, &key).await? {
         return Ok(patch);
     }
-    let api = api_for(&state, instance_id).await?;
-    let patch = if from_sha.is_empty() {
-        gitlab::commit_patch(&api, project_id, &to_sha).await?
+    let patch = if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        if from_sha.is_empty() {
+            github_pulls::commit_patch(&token, &name, &to_sha).await?
+        } else {
+            github_pulls::range_patch(&token, &name, &from_sha, &to_sha).await?
+        }
     } else {
-        gitlab::range_patch(&api, project_id, &from_sha, &to_sha).await?
+        let api = api_for(&state, instance_id).await?;
+        if from_sha.is_empty() {
+            gitlab::commit_patch(&api, project_id, &to_sha).await?
+        } else {
+            gitlab::range_patch(&api, project_id, &from_sha, &to_sha).await?
+        }
     };
     cache::put(db, namespace, &key, &patch).await?;
     Ok(patch)
@@ -215,8 +263,12 @@ pub async fn get_merge_request_file(
     if let Some(text) = cache::get(db, namespace, &key).await? {
         return Ok(Some(text));
     }
-    let api = api_for(&state, instance_id).await?;
-    let text = gitlab::repository_file(&api, project_id, &git_ref, &path).await?;
+    let text = if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        github_pulls::file_text(&token, &name, &git_ref, &path).await?
+    } else {
+        let api = api_for(&state, instance_id).await?;
+        gitlab::repository_file(&api, project_id, &git_ref, &path).await?
+    };
     if let Some(text) = &text {
         cache::put(db, namespace, &key, text).await?;
     }
@@ -268,6 +320,13 @@ pub async fn approve_merge_request(
     iid: i32,
     approve: bool,
 ) -> CommandResult<MergeRequestDetail> {
+    if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
+        if !approve {
+            return Err(unsupported());
+        }
+        github_pulls::submit_review(&token, &name, iid, "", "APPROVE").await?;
+        return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::approve(&api, project_id, iid, approve).await?;
     gitlab::merge_request(&api, instance_id, project_id, iid).await
@@ -431,6 +490,9 @@ pub async fn get_discussions(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<Vec<Discussion>> {
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::discussions(&token, &name, iid).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::discussions(&api, project_id, iid).await
 }
@@ -446,6 +508,9 @@ pub async fn post_comment(
     body: String,
     reply_to: Option<String>,
 ) -> CommandResult<()> {
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::post_comment(&token, &name, iid, &body, reply_to.as_deref()).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::post_note(&api, project_id, iid, &body, reply_to.as_deref()).await
 }
@@ -461,6 +526,9 @@ pub async fn post_diff_comment(
     body: String,
     position: CommentPosition,
 ) -> CommandResult<()> {
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::post_diff_comment(&token, &name, iid, &body, &position).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::post_diff_note(&api, project_id, iid, &body, &position).await
 }
@@ -487,6 +555,9 @@ pub async fn get_draft_notes(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<Vec<DraftNote>> {
+    if github_target(&state, instance_id, project_id).await?.is_some() {
+        return Ok(Vec::new());
+    }
     let api = api_for(&state, instance_id).await?;
     // A host older than 15.9 has no drafts. Then the review list is empty, not an error.
     Ok(gitlab::drafts(&api, project_id, iid).await.unwrap_or_default())
@@ -533,6 +604,15 @@ pub async fn submit_review(
     summary: String,
     decision: ReviewDecision,
 ) -> CommandResult<MergeRequestDetail> {
+    if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
+        let event = match decision {
+            ReviewDecision::Comment => "COMMENT",
+            ReviewDecision::Approve => "APPROVE",
+            ReviewDecision::RequestChanges => "REQUEST_CHANGES",
+        };
+        github_pulls::submit_review(&token, &name, iid, summary.trim(), event).await?;
+        return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
+    }
     let api = api_for(&state, instance_id).await?;
     let summary = summary.trim();
     if matches!(decision, ReviewDecision::RequestChanges) {
