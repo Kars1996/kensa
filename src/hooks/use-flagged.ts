@@ -4,12 +4,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 
 import { useSetting } from '@/hooks/use-setting';
 import { evaluateFlags, summarizePatch, type Flag } from '@/lib/flags';
-import {
-  inboxQuery,
-  instancesQuery,
-  mergeRequestPatchQuery,
-  mergeRequestQuery
-} from '@/lib/queries';
+import { inboxQuery, mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
 
 // Looking at every request would cost a patch each. The first ones are the ones that wait longest.
 const MAX_CHECKED = 20;
@@ -26,21 +21,17 @@ export function useFlagged() {
   const [rules] = useSetting('flagRules');
   const [categories] = useSetting('fileCategories');
   const { data: rows = [] } = useQuery(inboxQuery);
-  const { data: instances = [] } = useQuery(instancesQuery);
   const active = rules.some((rule) => rule.enabled);
   const waiting = useMemo(
     () =>
       active
         ? rows
-            .filter(
-              (row) =>
-                row.reason === 'review' &&
-                instances.find((item) => item.id === row.instanceId)?.kind !== 'github'
-            )
+
+            .filter((row) => row.reason === 'review')
             .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
             .slice(0, MAX_CHECKED)
         : [],
-    [rows, instances, active]
+    [rows, active]
   );
 
   const details = useQueries({

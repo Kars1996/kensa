@@ -175,7 +175,7 @@ export const COPY = {
   },
   mr: {
     back: 'Review requests',
-    openInGitlab: 'Open in GitLab',
+    openInGitlab: 'Open on the web',
     tabs: { overview: 'Overview', changes: 'Changes', commits: 'Commits', pipeline: 'Pipeline' },
     description: 'Description',
     noDescription: 'No description.',

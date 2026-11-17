@@ -84,7 +84,7 @@ export function TableRow({
   const github = instances.find((item) => item.id === row.instanceId)?.kind === 'github';
   const { data } = useQuery({
     ...mergeRequestQuery(row.instanceId, row.projectId, row.iid),
-    enabled: seen && !github
+    enabled: seen
   });
   const approvals = data?.approvals;
   return (
