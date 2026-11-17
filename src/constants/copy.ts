@@ -304,6 +304,8 @@ export const COPY = {
     commentNow: 'Comment now',
     reply: 'Reply now',
     pending: 'Pending',
+    moreContext: (lines: number) => `Show ${lines} lines either side`,
+    lessContext: 'Show less',
     deleteDraft: 'Discard this comment',
     resolve: 'Resolve',
     unresolve: 'Reopen thread',

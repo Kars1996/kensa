@@ -78,6 +78,8 @@ type SectionProps = {
   label?: string;
   notesFor?: (file: FileDiffMetadata) => LineNote[];
   onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
+  /** No file header, for a few lines of code inside another card. */
+  bare?: boolean;
 };
 
 // Rows are about 22px tall. This stands in for a diff that has not rendered yet.
@@ -115,7 +117,8 @@ const FileSection = memo(function FileSection({
   renderActions,
   label,
   notesFor,
-  onLineComment
+  onLineComment,
+  bare
 }: SectionProps) {
   const [open, setOpen] = useState(true);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -181,47 +184,51 @@ const FileSection = memo(function FileSection({
       id={fileAnchor(group, file.name)}
       className='scroll-mt-12 border-b border-white/6 last:border-b-0'
     >
-      <div className='sticky top-0 z-10 flex h-9 items-center bg-inset pr-2 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
-        <button
-          type='button'
-          disabled={!collapsible}
-          aria-expanded={open}
-          onClick={toggle}
-          className={cn(
-            'flex h-full min-w-0 flex-1 items-center gap-2 px-4 text-left',
-            collapsible && 'transition-colors hover:bg-white/3'
-          )}
-        >
-          {collapsible && (
-            <FaChevronRight
-              size={9}
-              className={cn(
-                'shrink-0 text-foreground-subtle transition-transform duration-200',
-                open && 'rotate-90'
-              )}
-            />
-          )}
-          <span className='min-w-0 flex-1 truncate text-[13px]'>
-            <span className='font-medium'>{name}</span>
-            <span className='ml-2 font-mono text-xs text-foreground-subtle'>
-              {file.prevName ? `${file.prevName} → ${dir}` : dir}
+      {!bare && (
+        <div className='sticky top-0 z-10 flex h-9 items-center bg-inset pr-2 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
+          <button
+            type='button'
+            disabled={!collapsible}
+            aria-expanded={open}
+            onClick={toggle}
+            className={cn(
+              'flex h-full min-w-0 flex-1 items-center gap-2 px-4 text-left',
+              collapsible && 'transition-colors hover:bg-white/3'
+            )}
+          >
+            {collapsible && (
+              <FaChevronRight
+                size={9}
+                className={cn(
+                  'shrink-0 text-foreground-subtle transition-transform duration-200',
+                  open && 'rotate-90'
+                )}
+              />
+            )}
+            <span className='min-w-0 flex-1 truncate text-[13px]'>
+              <span className='font-medium'>{name}</span>
+              <span className='ml-2 font-mono text-xs text-foreground-subtle'>
+                {file.prevName ? `${file.prevName} → ${dir}` : dir}
+              </span>
             </span>
-          </span>
-          {stats.added > 0 && (
-            <span className='font-mono text-xs text-positive'>+{stats.added}</span>
+            {stats.added > 0 && (
+              <span className='font-mono text-xs text-positive'>+{stats.added}</span>
+            )}
+            {stats.removed > 0 && (
+              <span className='font-mono text-xs text-negative'>−{stats.removed}</span>
+            )}
+          </button>
+          {label && (
+            <span className='mr-1 rounded-md bg-white/6 px-1.5 py-0.5 text-[11px] text-foreground-muted'>
+              {label}
+            </span>
           )}
-          {stats.removed > 0 && (
-            <span className='font-mono text-xs text-negative'>−{stats.removed}</span>
+          {renderActions && (
+            <div className='flex items-center gap-1 pl-2'>{renderActions(file)}</div>
           )}
-        </button>
-        {label && (
-          <span className='mr-1 rounded-md bg-white/6 px-1.5 py-0.5 text-[11px] text-foreground-muted'>
-            {label}
-          </span>
-        )}
-        {renderActions && <div className='flex items-center gap-1 pl-2'>{renderActions(file)}</div>}
-      </div>
-      {open && (
+        </div>
+      )}
+      {(open || bare) && (
         <div ref={bodyRef} style={ready ? undefined : { minHeight: estimate }}>
           {ready && (
             <FileDiff<LineMeta>
@@ -256,6 +263,7 @@ type Props = {
   notesFor?: (file: FileDiffMetadata) => LineNote[];
   /** Called when the user presses the + on a line. Setting it turns the + on. */
   onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
+  bare?: boolean;
 };
 
 /** Render every file of a git patch with @pierre/diffs, each under a slim header. */
@@ -268,7 +276,8 @@ export default function PatchView({
   renderActions,
   label,
   notesFor,
-  onLineComment
+  onLineComment,
+  bare
 }: Props) {
   const files = usePatchFiles(patch);
   return (
@@ -285,6 +294,7 @@ export default function PatchView({
           label={label}
           notesFor={notesFor}
           onLineComment={onLineComment}
+          bare={bare}
         />
       ))}
     </div>

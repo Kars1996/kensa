@@ -1,15 +1,23 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
-import { FaCheck, FaCircle, FaCodeBranch, FaRegFileAlt, FaTimes } from 'react-icons/fa';
+import {
+  FaCheck,
+  FaChevronDown,
+  FaCircle,
+  FaCodeBranch,
+  FaRegFileAlt,
+  FaTimes
+} from 'react-icons/fa';
 
+import { PatchView } from '@/components/diff/lazy-patch-view';
 import { Avatar } from '@/components/global/avatar';
 import { Markdown } from '@/components/global/markdown';
 import { Button } from '@/components/ui/button';
 import { useReviewActions } from '@/hooks/use-review-actions';
-import { codeAround } from '@/lib/diff-context';
+import { addedLines, codeAround, miniPatch, windowRows } from '@/lib/diff-context';
 import { formatAge } from '@/lib/format';
-import type { Discussion, DraftNote, Note } from '@/lib/ipc';
+import { commands, type Discussion, type DraftNote, type Note } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
 import {
   discussionsQuery,
@@ -39,7 +47,13 @@ function pathOf(position: Note['position'] | DraftNote['position']) {
   return position.newPath || position.oldPath || null;
 }
 
-/** The few lines of code a thread is about, with the colours of the diff. */
+const CONTEXT_RADIUS = 15;
+
+/**
+ * The code a thread is about, drawn by the diff renderer so it is highlighted like the diff.
+ * It starts with the few lines of the hunk. A button widens it to 15 lines either side, read
+ * from the file at the head commit.
+ */
 function CodeContext({
   position,
   context
@@ -48,34 +62,53 @@ function CodeContext({
   context: Context;
 }) {
   const { instanceId, projectId, iid } = context;
+  const [wide, setWide] = useState(false);
   const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
+  const headSha = detail?.headSha ?? '';
   const { data: patch } = useQuery({
-    ...mergeRequestPatchQuery(instanceId, projectId, iid, detail?.headSha ?? ''),
+    ...mergeRequestPatchQuery(instanceId, projectId, iid, headSha),
     enabled: Boolean(detail)
   });
   const path = pathOf(position);
-  const rows = patch && path ? codeAround(patch, path, position) : null;
-  if (!rows?.length) return null;
+  const newLine = position.newLine ?? null;
+  const { data: text } = useQuery({
+    queryKey: ['mr-file', instanceId, projectId, headSha, path],
+    queryFn: () => commands.getMergeRequestFile(instanceId, projectId, headSha, path ?? ''),
+    enabled: wide && Boolean(path) && headSha !== '',
+    staleTime: Infinity
+  });
+
+  const near = patch && path ? codeAround(patch, path, position) : null;
+  const rows =
+    wide && text && path && newLine !== null
+      ? windowRows(text, newLine, addedLines(patch ?? '', path), CONTEXT_RADIUS)
+      : near;
+  const mini = useMemo(
+    () => (rows?.length && path ? miniPatch(path, rows) : undefined),
+    [rows, path]
+  );
+  if (!mini) return null;
+  // A comment on a removed line has no line in the head file to widen around.
+  const canWiden = newLine !== null;
   return (
-    <div className='overflow-x-auto bg-inset py-1 font-mono text-[12px] leading-[20px] shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
-      {rows.map((row) => (
-        <div
-          key={`${row.oldLine}:${row.newLine}`}
-          className={cn(
-            'flex min-w-max',
-            row.kind === 'add' && 'bg-positive/10',
-            row.kind === 'del' && 'bg-negative/10'
-          )}
+    <div className='shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
+      <PatchView
+        patch={mini}
+        group={`thread-${path}-${newLine}-${wide}`}
+        diffStyle='unified'
+        collapsible={false}
+        bare
+      />
+      {canWiden && (
+        <button
+          type='button'
+          onClick={() => setWide((value) => !value)}
+          className='flex h-7 w-full items-center justify-center gap-1.5 bg-inset text-xs text-foreground-subtle transition-colors hover:text-foreground'
         >
-          <span className='w-10 shrink-0 pr-3 text-right text-foreground-subtle tabular-nums select-none'>
-            {row.newLine ?? row.oldLine}
-          </span>
-          <span className='w-4 shrink-0 text-foreground-subtle select-none'>
-            {row.kind === 'add' ? '+' : row.kind === 'del' ? '-' : ''}
-          </span>
-          <span className='pr-4 whitespace-pre text-[#E4E2DC]'>{row.text}</span>
-        </div>
-      ))}
+          <FaChevronDown size={9} className={cn('transition-transform', wide && 'rotate-180')} />
+          {wide ? copy.lessContext : copy.moreContext(CONTEXT_RADIUS)}
+        </button>
+      )}
     </div>
   );
 }
