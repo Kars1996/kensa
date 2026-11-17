@@ -588,6 +588,7 @@ The agent runs this list before every pull request and pastes it, ticked, into t
 - [ ] Logic lives in Rust modules; commands stay thin; no `unwrap` outside tests and start-up.
 - [ ] No token, header or note body reaches logs or the webview.
 - [ ] Every remote write and destructive git action comes from a user click.
+- [ ] The `PERFORMANCE.md` review checklist passes: FPS held, no screen blocks on a command, caches keyed.
 - [ ] Comments are needed and written in STE.
 - [ ] `UTILS_REGISTRY.md` checked and updated.
 - [ ] No compatibility shims; old paths removed.
