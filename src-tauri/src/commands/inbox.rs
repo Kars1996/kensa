@@ -1,5 +1,5 @@
 use base64::Engine;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
 
@@ -44,6 +44,15 @@ async fn user_id_for(
 #[specta::specta]
 pub async fn get_inbox(state: State<'_, AppState>) -> CommandResult<Vec<MergeRequestRow>> {
     merge_requests::all(state.db().await?).await
+}
+
+/// What the reviewer decides when sending a review.
+#[derive(Debug, Clone, Copy, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ReviewDecision {
+    Comment,
+    Approve,
+    RequestChanges,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -503,15 +512,29 @@ pub async fn submit_review(
     project_id: i32,
     iid: i32,
     summary: String,
-    approve: bool,
+    decision: ReviewDecision,
 ) -> CommandResult<MergeRequestDetail> {
     let api = api_for(&state, instance_id).await?;
-    if !summary.trim().is_empty() {
-        gitlab::create_draft(&api, project_id, iid, summary.trim(), None, None).await?;
+    let summary = summary.trim();
+    if matches!(decision, ReviewDecision::RequestChanges) {
+        // GitLab sets the reviewer state from a quick action in the summary note.
+        let body = if summary.is_empty() {
+            "/submit_review requested_changes".to_owned()
+        } else {
+            format!("{summary}\n\n/submit_review requested_changes")
+        };
+        gitlab::create_draft(&api, project_id, iid, &body, None, None).await?;
+    } else if !summary.is_empty() {
+        gitlab::create_draft(&api, project_id, iid, summary, None, None).await?;
     }
     gitlab::publish_drafts(&api, project_id, iid).await?;
-    if approve {
-        gitlab::approve(&api, project_id, iid, true).await?;
+    match decision {
+        ReviewDecision::Approve => gitlab::approve(&api, project_id, iid, true).await?,
+        // A review that asks for changes takes back an earlier approval.
+        ReviewDecision::RequestChanges => {
+            let _ = gitlab::approve(&api, project_id, iid, false).await;
+        }
+        ReviewDecision::Comment => {}
     }
     gitlab::merge_request(&api, instance_id, project_id, iid).await
 }

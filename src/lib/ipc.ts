@@ -37,6 +37,7 @@ export type {
   Person,
   RangeKind,
   RefLabel,
+  ReviewDecision,
   RepoStatus,
   Unpushed
 } from './bindings.gen';

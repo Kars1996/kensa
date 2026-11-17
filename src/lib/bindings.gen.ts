@@ -108,7 +108,7 @@ export const commands = {
 	 *  Submit the review: an optional summary, every pending comment at once, and an optional approval.
 	 *  This is a user action. Nothing in a draft reaches anyone before it.
 	 */
-	submitReview: (instanceId: number, projectId: number, iid: number, summary: string, approve: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("submit_review", { instanceId, projectId, iid, summary, approve }, options),
+	submitReview: (instanceId: number, projectId: number, iid: number, summary: string, decision: ReviewDecision, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("submit_review", { instanceId, projectId, iid, summary, decision }, options),
 	/**  Upload a file to a project, for the description or a comment. The data comes as base64 text. */
 	uploadFile: (instanceId: number, projectId: number, fileName: string, dataBase64: string, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_file", { instanceId, projectId, fileName, dataBase64 }, options),
 	/**  Change a merge request, then return its new state. */
@@ -525,6 +525,9 @@ export type RepoStatus = {
 	/**  Unstaged changes and untracked files. */
 	unstaged: ChangeEntry[],
 };
+
+/**  What the reviewer decides when sending a review. */
+export type ReviewDecision = "comment" | "approve" | "requestChanges";
 
 export type Unpushed = {
 	/**  `None` when HEAD is detached. */

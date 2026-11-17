@@ -13,7 +13,9 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { useReviewActions } from '@/hooks/use-review-actions';
+import type { ReviewDecision } from '@/lib/ipc';
 import { draftsQuery, mergeRequestQuery } from '@/lib/queries';
+import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
@@ -25,7 +27,7 @@ const copy = COPY.review;
 export function SubmitReview({ instanceId, projectId, iid }: Props) {
   const [open, setOpen] = useState(false);
   const [summary, setSummary] = useState('');
-  const [approve, setApprove] = useState(false);
+  const [decision, setDecision] = useState<ReviewDecision>('comment');
   const { data: drafts = [] } = useQuery(draftsQuery(instanceId, projectId, iid));
   const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
   const { submit } = useReviewActions(instanceId, projectId, iid);
@@ -33,14 +35,34 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
   const isOpen = detail?.state === 'opened';
   if (!isOpen) return null;
 
+  const options: Array<{ value: ReviewDecision; title: string; hint: string }> = [
+    { value: 'comment', title: copy.decisions.comment, hint: copy.decisions.commentHint },
+    ...(canApprove
+      ? [
+          {
+            value: 'approve' as const,
+            title: copy.decisions.approve,
+            hint: copy.decisions.approveHint
+          }
+        ]
+      : []),
+    {
+      value: 'requestChanges',
+      title: copy.decisions.requestChanges,
+      hint: copy.decisions.requestChangesHint
+    }
+  ];
+  // A review that does nothing has nothing to send.
+  const empty = decision === 'comment' && drafts.length === 0 && !summary.trim();
+
   const send = () =>
     submit.mutate(
-      { summary, approve },
+      { summary, decision },
       {
         onSuccess: () => {
           setOpen(false);
           setSummary('');
-          setApprove(false);
+          setDecision('comment');
         }
       }
     );
@@ -66,28 +88,44 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
             placeholder={copy.summaryPlaceholder}
-            rows={5}
+            rows={4}
             className='resize-none bg-well text-[13px]'
           />
-          {canApprove && (
-            <label className='flex items-center gap-2 text-[13px] text-foreground-muted'>
-              <input
-                type='checkbox'
-                checked={approve}
-                onChange={(event) => setApprove(event.target.checked)}
-                className='size-3.5 accent-[#6ea8f7]'
-              />
-              {copy.approveToo}
-            </label>
-          )}
+          <div role='radiogroup' className='flex flex-col gap-1.5'>
+            {options.map((option) => (
+              <button
+                key={option.value}
+                type='button'
+                role='radio'
+                aria-checked={decision === option.value}
+                onClick={() => setDecision(option.value)}
+                className={cn(
+                  'flex items-start gap-3 rounded-lg px-3 py-2.5 text-left ring-1 ring-white/8 transition-colors hover:bg-white/3',
+                  decision === option.value && 'bg-white/4 ring-white/20'
+                )}
+              >
+                <span
+                  className={cn(
+                    'mt-0.5 grid size-4 shrink-0 place-items-center rounded-full ring-1 ring-white/25',
+                    decision === option.value && 'ring-info'
+                  )}
+                >
+                  {decision === option.value && <span className='size-2 rounded-full bg-info' />}
+                </span>
+                <span className='min-w-0'>
+                  <span className='block text-[13px] font-medium'>{option.title}</span>
+                  <span className='block text-xs leading-4 text-foreground-subtle'>
+                    {option.hint}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
           <DialogFooter>
             <Button variant='ghost' onClick={() => setOpen(false)}>
               {COPY.mr.cancel}
             </Button>
-            <Button
-              disabled={submit.isPending || (drafts.length === 0 && !summary.trim() && !approve)}
-              onClick={send}
-            >
+            <Button disabled={submit.isPending || empty} onClick={send}>
               {submit.isPending ? copy.submitting : copy.submit}
             </Button>
           </DialogFooter>

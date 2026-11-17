@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { commands, describeError, type CommentPosition } from '@/lib/ipc';
+import { commands, describeError, type CommentPosition, type ReviewDecision } from '@/lib/ipc';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 
@@ -55,8 +55,8 @@ export function useReviewActions(instanceId: number, projectId: number, iid: num
     ...options
   });
   const submit = useMutation({
-    mutationFn: ({ summary, approve }: { summary: string; approve: boolean }) =>
-      commands.submitReview(instanceId, projectId, iid, summary, approve),
+    mutationFn: ({ summary, decision }: { summary: string; decision: ReviewDecision }) =>
+      commands.submitReview(instanceId, projectId, iid, summary, decision),
     onSuccess: (detail) => {
       queryClient.setQueryData(queryKeys.mergeRequest(instanceId, projectId, iid), detail);
     },
