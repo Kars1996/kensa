@@ -12,7 +12,9 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger
 } from '@/components/ui/context-menu';
+import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useRepoActions } from '@/hooks/use-repo-actions';
+import { useSetting } from '@/hooks/use-setting';
 import { ignoreOptions } from '@/lib/ignore-patterns';
 import type { ChangeEntry } from '@/lib/ipc';
 
@@ -41,6 +43,8 @@ function MenuItems({ repoId, repoPath, getTargets, onDiscard }: ItemsProps) {
     targets.map(({ entry }) => ({ path: entry.path, tracked: entry.status !== 'untracked' }))
   );
   const paths = targets.map((target) => target.entry.path);
+  const openInEditor = useOpenInEditor(repoId);
+  const [editor] = useSetting('editor');
 
   const reveal = () => {
     const separator = repoPath.includes('\\') ? '\\' : '/';
@@ -86,6 +90,11 @@ function MenuItems({ repoId, repoPath, getTargets, onDiscard }: ItemsProps) {
         {paths.length === 1 ? copy.copyPath : copy.copyPaths(paths.length)}
       </ContextMenuItem>
       {paths.length === 1 && <ContextMenuItem onClick={reveal}>{copy.reveal}</ContextMenuItem>}
+      {paths.length === 1 && (
+        <ContextMenuItem onClick={() => void openInEditor(paths[0])}>
+          {COPY.editorOpen.openFile(COPY.editorOpen.names[editor])}
+        </ContextMenuItem>
+      )}
     </>
   );
 }

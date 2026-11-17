@@ -18,6 +18,8 @@ export const SETTING_DEFAULTS = {
   notifyReplies: true,
   notifyApprovals: true,
   cloneDirectory: '',
+  editor: 'code' as 'code' | 'cursor' | 'zed' | 'custom',
+  editorCommand: '',
   diffWrap: false,
   viewedFiles: {} as Record<string, Record<string, string>>,
   snoozed: {} as Record<string, number>,

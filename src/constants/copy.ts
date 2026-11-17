@@ -358,6 +358,14 @@ export const COPY = {
     copyFailed: 'Could not copy the link',
     saved: 'Saved'
   },
+  editorOpen: {
+    failed: 'Could not open the editor',
+    names: { code: 'VS Code', cursor: 'Cursor', zed: 'Zed', custom: 'your editor' },
+    openIn: (name: string) => `Open in ${name}`,
+    openFolder: 'Open folder',
+    copyPath: 'Copy path',
+    openFile: (name: string) => `Open file in ${name}`
+  },
   clone: {
     title: 'Clone a repository',
     description:
@@ -502,6 +510,14 @@ export const COPY = {
       cancel: 'Cancel'
     },
     history: {
+      search: 'Search by message, author, hash or branch',
+      fetch: 'Fetch',
+      fetching: 'Fetching…',
+      fetchHint: 'Download what others have pushed, so their commits show here.',
+      loadMore: 'Load older commits',
+      count: (shown: number, total: number) =>
+        shown === total ? `${total} commits` : `${shown} of ${total} commits`,
+      noMatch: 'No commits match.',
       summary: (unpushed: number) =>
         unpushed === 0 ? 'Every commit is pushed.' : `${unpushed} not pushed yet`,
       loading: 'Reading history…',
@@ -607,6 +623,11 @@ export const COPY = {
     editor: {
       title: 'Editor and local repos',
       description: 'Desktop only. Kensa never pushes or commits on its own.',
+      openIn: 'Open files in',
+      openInHint: 'Used by Open in editor on a repo or a file. The editor must be on your PATH.',
+      custom: 'Custom command',
+      command: 'Command',
+      commandHint: 'Use {path} and {line}. Without {path}, the path is added at the end.',
       repos: 'Repositories on this computer',
       reposHint: 'Kensa lists the commits you have not pushed yet for each one.',
       noRepos: 'No repositories yet.',

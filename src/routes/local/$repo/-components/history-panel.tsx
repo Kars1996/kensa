@@ -1,9 +1,11 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
+import { Input } from '@/components/ui/input';
+import { useRepoActions } from '@/hooks/use-repo-actions';
 import { formatAge } from '@/lib/format';
 import type { GraphRow, RefLabel } from '@/lib/ipc';
 import { graphQuery, unpushedQuery } from '@/lib/queries';
@@ -85,9 +87,11 @@ type RowProps = {
   graphWidth: number;
   selected: boolean;
   unpushed: boolean;
+  /** A search result: no lines, since the commits are not in a row any more. */
+  flat: boolean;
 };
 
-function Row({ repoId, row, graphWidth, selected, unpushed }: RowProps) {
+function Row({ repoId, row, graphWidth, selected, unpushed, flat }: RowProps) {
   return (
     <Link
       to='/local/$repo/history'
@@ -100,7 +104,7 @@ function Row({ repoId, row, graphWidth, selected, unpushed }: RowProps) {
           'bg-sidebar-active shadow-[inset_0_1px_0_rgba(255,255,255,0.045)] hover:bg-sidebar-active'
       )}
     >
-      <GraphCell row={row} width={graphWidth} />
+      {flat ? <span className='w-3 shrink-0' /> : <GraphCell row={row} width={graphWidth} />}
       <span className='flex min-w-0 flex-1 flex-col justify-center gap-px'>
         <span className='flex min-w-0 items-center gap-1.5'>
           <span className='truncate text-[13px] font-medium'>{row.summary}</span>
@@ -131,10 +135,28 @@ type Props = { repoId: number; sha?: string };
 
 /** Every branch and merge as a graph. Hover a row for details. Click one to see its changes. */
 export function HistoryPanel({ repoId, sha }: Props) {
-  const { data: graph } = useQuery(graphQuery(repoId));
+  const [limit, setLimit] = useState(400);
+  const [search, setSearch] = useState('');
+  const { data: graph } = useQuery({
+    ...graphQuery(repoId, limit),
+    placeholderData: keepPreviousData
+  });
+  const { fetch } = useRepoActions(repoId);
   const { data: unpushed } = useQuery(unpushedQuery(repoId));
   const scrollRef = useRef<HTMLDivElement>(null);
-  const rows = graph?.rows ?? [];
+  const all = useMemo(() => graph?.rows ?? [], [graph]);
+  const needle = search.trim().toLowerCase();
+  const rows = useMemo(
+    () =>
+      needle === ''
+        ? all
+        : all.filter((row) =>
+            `${row.summary} ${row.author} ${row.shortSha} ${row.refs.map((ref) => ref.name).join(' ')}`
+              .toLowerCase()
+              .includes(needle)
+          ),
+    [all, needle]
+  );
   const unpushedShas = useMemo(
     () => new Set(unpushed?.commits.map((commit) => commit.sha)),
     [unpushed]
@@ -153,10 +175,26 @@ export function HistoryPanel({ repoId, sha }: Props) {
 
   return (
     <>
-      <p className='px-4 pt-1 pb-2 text-xs text-foreground-subtle'>
-        {unpushed
-          ? COPY.localRepo.history.summary(unpushed.commits.length)
-          : COPY.localRepo.history.loading}
+      <div className='flex items-center gap-2 px-3 pb-2'>
+        <Input
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={COPY.localRepo.history.search}
+          className='h-8 flex-1 text-[13px]'
+        />
+        <button
+          type='button'
+          disabled={fetch.isPending}
+          onClick={() => fetch.mutate()}
+          data-tip={COPY.localRepo.history.fetchHint}
+          className='h-8 rounded-lg bg-secondary px-3 text-[12.5px] transition-colors hover:bg-[#2d2d2b] disabled:opacity-50'
+        >
+          {fetch.isPending ? COPY.localRepo.history.fetching : COPY.localRepo.history.fetch}
+        </button>
+      </div>
+      <p className='px-4 pb-2 text-xs text-foreground-subtle'>
+        {COPY.localRepo.history.count(rows.length, all.length)}
+        {unpushed ? ` · ${COPY.localRepo.history.summary(unpushed.commits.length)}` : ''}
       </p>
       <div ref={scrollRef} className='min-h-0 flex-1 overflow-y-auto px-2 pb-3'>
         <div className='relative w-full' style={{ height: virtualizer.getTotalSize() }}>
@@ -174,14 +212,24 @@ export function HistoryPanel({ repoId, sha }: Props) {
                   graphWidth={graphWidth}
                   selected={sha === row.sha}
                   unpushed={unpushedShas.has(row.sha)}
+                  flat={needle !== ''}
                 />
               </div>
             );
           })}
         </div>
-        {graph?.truncated && (
-          <p className='px-3 py-2 text-xs text-foreground-subtle'>
-            {COPY.localRepo.history.truncated(rows.length)}
+        {graph?.truncated && needle === '' && (
+          <button
+            type='button'
+            onClick={() => setLimit((value) => value + 400)}
+            className='mx-3 my-2 h-8 w-[calc(100%-1.5rem)] rounded-lg bg-secondary text-[12.5px] transition-colors hover:bg-[#2d2d2b]'
+          >
+            {COPY.localRepo.history.loadMore}
+          </button>
+        )}
+        {rows.length === 0 && needle !== '' && (
+          <p className='px-3 py-4 text-center text-xs text-foreground-subtle'>
+            {COPY.localRepo.history.noMatch}
           </p>
         )}
       </div>
