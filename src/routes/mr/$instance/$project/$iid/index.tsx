@@ -1,0 +1,137 @@
+import { useQuery } from '@tanstack/react-query';
+import { createFileRoute } from '@tanstack/react-router';
+
+import { Button } from '@/components/ui/button';
+import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
+import { mergeRequestQuery } from '@/lib/queries';
+
+import { COPY } from '@/constants';
+
+import { Activity } from './-components/activity';
+import { ApprovalBox } from './-components/approval-box';
+import { DescriptionEditor } from './-components/description-editor';
+import { MergeBox } from './-components/merge-box';
+import { LabelsPicker, MilestonePicker, PeoplePicker } from './-components/pickers';
+
+export const Route = createFileRoute('/mr/$instance/$project/$iid/')({
+  component: OverviewPage
+});
+
+const DRAFT_PREFIX = /^\s*(draft|wip)\s*[:-]\s*/i;
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className='flex items-center gap-3 text-[13px]'>
+      <span className='w-24 shrink-0 text-foreground-subtle'>{label}</span>
+      <span className='min-w-0 truncate'>{value || '—'}</span>
+    </div>
+  );
+}
+
+function OverviewPage() {
+  const params = Route.useParams();
+  const instanceId = Number(params.instance);
+  const projectId = Number(params.project);
+  const iid = Number(params.iid);
+  const { data, isError } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
+  const { update, approve, merge, rebase } = useMergeRequestActions(instanceId, projectId, iid);
+
+  if (isError) return <p className='p-6 text-[13px] text-negative'>{COPY.mr.loadFailed}</p>;
+  if (!data) return <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.loading}</p>;
+
+  const open = data.state === 'opened';
+  const draft = DRAFT_PREFIX.test(data.row.title) || data.row.draft;
+  const toggleDraft = () =>
+    update.mutate({
+      title: draft ? data.row.title.replace(DRAFT_PREFIX, '') : `Draft: ${data.row.title}`
+    });
+
+  return (
+    <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-8 overflow-y-auto px-6 py-5'>
+      <div className='flex min-w-0 flex-col gap-6'>
+        <DescriptionEditor
+          key={data.description}
+          value={data.description}
+          saving={update.isPending}
+          instanceId={instanceId}
+          projectId={projectId}
+          projectPath={data.row.projectPath}
+          onSave={(description) => update.mutate({ description })}
+        />
+        <Activity context={{ instanceId, projectId, projectPath: data.row.projectPath, iid }} />
+        <div className='flex gap-2'>
+          {open && (
+            <Button variant='secondary' size='sm' disabled={update.isPending} onClick={toggleDraft}>
+              {draft ? COPY.mr.markReady : COPY.mr.markDraft}
+            </Button>
+          )}
+          <Button
+            variant='ghost'
+            size='sm'
+            disabled={update.isPending || data.state === 'merged'}
+            onClick={() => update.mutate({ stateEvent: open ? 'close' : 'reopen' })}
+          >
+            {open ? COPY.mr.close : COPY.mr.reopen}
+          </Button>
+        </div>
+      </div>
+      <aside className='flex flex-col gap-5'>
+        <div className='flex flex-col gap-2'>
+          <Fact
+            label={COPY.mr.state}
+            value={COPY.mr.states[data.state as keyof typeof COPY.mr.states] ?? data.state}
+          />
+          <Fact label={COPY.mr.pipeline} value={data.pipelineStatus ?? ''} />
+        </div>
+        <MergeBox
+          key={data.headSha}
+          detail={data}
+          merging={merge.isPending}
+          rebasing={rebase.isPending}
+          onRebase={() => rebase.mutate()}
+          onMerge={(options) =>
+            merge.mutate({
+              squash: options.squash,
+              removeSourceBranch: options.removeSourceBranch,
+              whenPipelineSucceeds: options.whenPipelineSucceeds,
+              sha: data.headSha
+            })
+          }
+        />
+        <ApprovalBox
+          instanceId={instanceId}
+          approvals={data.approvals}
+          open={open}
+          pending={approve.isPending}
+          onApprove={(value) => approve.mutate(value)}
+        />
+        <PeoplePicker
+          title={COPY.mr.reviewers}
+          instanceId={instanceId}
+          projectId={projectId}
+          people={data.reviewers}
+          onChange={(ids) => update.mutate({ reviewerIds: ids })}
+        />
+        <PeoplePicker
+          title={COPY.mr.assignees}
+          instanceId={instanceId}
+          projectId={projectId}
+          people={data.assignees}
+          onChange={(ids) => update.mutate({ assigneeIds: ids })}
+        />
+        <LabelsPicker
+          instanceId={instanceId}
+          projectId={projectId}
+          labels={data.labels}
+          onChange={(labels) => update.mutate({ labels })}
+        />
+        <MilestonePicker
+          instanceId={instanceId}
+          projectId={projectId}
+          milestone={data.milestone}
+          onChange={(id) => update.mutate({ milestoneId: id })}
+        />
+      </aside>
+    </div>
+  );
+}

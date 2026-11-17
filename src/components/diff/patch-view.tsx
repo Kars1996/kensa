@@ -62,6 +62,11 @@ const UNSAFE_CSS = `
 
 export type DiffStyle = 'unified' | 'split';
 
+/** Something to draw under a line of the diff, such as a thread or a comment box. */
+export type LineNote = { side: 'additions' | 'deletions'; lineNumber: number; content: ReactNode };
+
+type LineMeta = { content: ReactNode };
+
 type SectionProps = {
   file: FileDiffMetadata;
   group: string;
@@ -70,6 +75,8 @@ type SectionProps = {
   loadFiles?: FileDiffContentsLoader;
   renderActions?: (file: FileDiffMetadata) => ReactNode;
   label?: string;
+  notesFor?: (file: FileDiffMetadata) => LineNote[];
+  onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
 };
 
 // Rows are about 22px tall. This stands in for a diff that has not rendered yet.
@@ -105,7 +112,9 @@ const FileSection = memo(function FileSection({
   collapsible,
   loadFiles,
   renderActions,
-  label
+  label,
+  notesFor,
+  onLineComment
 }: SectionProps) {
   const [open, setOpen] = useState(true);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -156,9 +165,12 @@ const FileSection = memo(function FileSection({
       overflow: 'scroll',
       disableFileHeader: true,
       preferredHighlighter: 'highlights',
+      enableGutterUtility: Boolean(onLineComment),
+      onGutterUtilityClick: (range: { start: number; side?: 'additions' | 'deletions' }) =>
+        onLineComment?.(file, range.side ?? 'additions', range.start),
       unsafeCSS: UNSAFE_CSS
     }),
-    [diffStyle]
+    [diffStyle, onLineComment, file]
   ) as React.ComponentProps<typeof FileDiff>['options'];
 
   return (
@@ -209,7 +221,18 @@ const FileSection = memo(function FileSection({
       </div>
       {open && (
         <div ref={bodyRef} style={ready ? undefined : { minHeight: estimate }}>
-          {ready && <FileDiff fileDiff={hydrated ?? file} options={options} />}
+          {ready && (
+            <FileDiff<LineMeta>
+              fileDiff={hydrated ?? file}
+              options={options as never}
+              lineAnnotations={notesFor?.(file).map((note) => ({
+                side: note.side,
+                lineNumber: note.lineNumber,
+                metadata: { content: note.content }
+              }))}
+              renderAnnotation={(annotation) => annotation.metadata?.content}
+            />
+          )}
         </div>
       )}
     </section>
@@ -227,6 +250,10 @@ type Props = {
   renderActions?: (file: FileDiffMetadata) => ReactNode;
   /** A small tag in every file header, for example `Staged`. */
   label?: string;
+  /** Threads and comment boxes to draw under lines of each file. */
+  notesFor?: (file: FileDiffMetadata) => LineNote[];
+  /** Called when the user presses the + on a line. Setting it turns the + on. */
+  onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
 };
 
 /** Render every file of a git patch with @pierre/diffs, each under a slim header. */
@@ -237,7 +264,9 @@ export default function PatchView({
   collapsible = true,
   loadFiles,
   renderActions,
-  label
+  label,
+  notesFor,
+  onLineComment
 }: Props) {
   const files = usePatchFiles(patch);
   return (
@@ -252,6 +281,8 @@ export default function PatchView({
           loadFiles={loadFiles}
           renderActions={renderActions}
           label={label}
+          notesFor={notesFor}
+          onLineComment={onLineComment}
         />
       ))}
     </div>

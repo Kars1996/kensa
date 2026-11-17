@@ -9,6 +9,7 @@ import { Sidebar } from '@/components/global/sidebar';
 import { CollapsedToolbarMac } from '@/components/global/title-bar-mac';
 import { TitleBarWin } from '@/components/global/title-bar-win';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { useInboxSync } from '@/hooks/use-inbox-sync';
 import { useShellShortcuts } from '@/hooks/use-shell-shortcuts';
 import { isMac } from '@/lib/platform';
 import { settingsQuery } from '@/lib/queries';
@@ -40,6 +41,7 @@ function Shell() {
     devToolbarVisible
   } = useShell();
   useShellShortcuts();
+  useInboxSync();
   return (
     <div className='flex h-screen flex-col bg-background'>
       {!isMac && <TitleBarWin />}
