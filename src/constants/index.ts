@@ -6,7 +6,8 @@ export const SIDEBAR_MIN_WIDTH = 200;
 export const SIDEBAR_MAX_WIDTH = 360;
 // Dragging the edge left of this collapses the sidebar on release.
 export const SIDEBAR_COLLAPSE_AT = 150;
-export const SIDEBAR_WIDTH_STORAGE_KEY = 'kensa.sidebarWidth';
 export const WIN_TITLE_BAR_HEIGHT = 40;
 export const DEV_TOOLBAR_FOOTER_HEIGHT = 32;
 export const DEV_DRAWER_HEIGHT = 300;
+export const REPO_LIST_MIN_WIDTH = 240;
+export const REPO_LIST_MAX_WIDTH = 640;
