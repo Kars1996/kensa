@@ -1,0 +1,5 @@
+design/
+src/routeTree.gen.ts
+src-tauri/target
+src-tauri/gen
+package-lock.json
