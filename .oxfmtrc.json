@@ -1,0 +1,47 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": true,
+  "jsxSingleQuote": true,
+  "trailingComma": "none",
+  "bracketSpacing": true,
+  "bracketSameLine": false,
+  "arrowParens": "always",
+  "quoteProps": "as-needed",
+  "objectWrap": "preserve",
+  "endOfLine": "lf",
+  "insertFinalNewline": true,
+  "sortImports": {
+    "newlinesBetween": true,
+    "ignoreCase": true,
+    "order": "asc",
+    "internalPattern": ["@/"],
+    "customGroups": [
+      {
+        "groupName": "react-next",
+        "elementNamePattern": ["react", "react/**", "react-dom", "react-dom/**", "next", "next/**"]
+      },
+      {
+        "groupName": "constants",
+        "elementNamePattern": ["@/constants", "@/constants/**"]
+      }
+    ],
+    "groups": [
+      "react-next",
+      ["builtin", "external"],
+      "internal",
+      "constants",
+      ["parent", "sibling", "index"],
+      "style",
+      "unknown"
+    ]
+  },
+  "sortTailwindcss": {
+    "stylesheet": "./src/app/globals.css",
+    "functions": ["cn", "cva", "clsx"]
+  },
+  "ignorePatterns": [".next/**", "node_modules/**", "src/components/ui/**"]
+}
