@@ -1,0 +1,332 @@
+import { useState } from 'react';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { FaCheck, FaChevronDown, FaCodeBranch, FaEllipsisH, FaPlus, FaTrash } from 'react-icons/fa';
+
+import { Button } from '@/components/ui/button';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator
+} from '@/components/ui/command';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { isDirtySwitchError, useRepoActions } from '@/hooks/use-repo-actions';
+import { commands, describeError, type Branch } from '@/lib/ipc';
+import { branchesQuery, localReposQuery, statusQuery } from '@/lib/queries';
+import { queryKeys } from '@/lib/query-keys';
+import { useShellActions } from '@/lib/shell-context';
+
+import { COPY } from '@/constants';
+
+import { DiffStyleToggle } from './diff-style-toggle';
+import { NewBranchDialog } from './new-branch-dialog';
+
+type ConfirmProps = {
+  open: boolean;
+  title: string;
+  body: string;
+  confirm: string;
+  cancel: string;
+  destructive?: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+};
+
+function ConfirmDialog({
+  open,
+  title,
+  body,
+  confirm,
+  cancel,
+  destructive,
+  onConfirm,
+  onClose
+}: ConfirmProps) {
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{body}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <Button variant='ghost' onClick={onClose}>
+            {cancel}
+          </Button>
+          <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm}>
+            {confirm}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function BranchRow({
+  branch,
+  onSwitch,
+  onDelete
+}: {
+  branch: Branch;
+  onSwitch: () => void;
+  onDelete?: () => void;
+}) {
+  return (
+    <CommandItem value={branch.name} onSelect={onSwitch} className='group/branch gap-2'>
+      <span className='grid w-3 shrink-0 place-items-center text-foreground'>
+        {branch.current && <FaCheck size={10} />}
+      </span>
+      <span className='min-w-0 flex-1 truncate'>{branch.name}</span>
+      {onDelete && (
+        <button
+          type='button'
+          aria-label={COPY.localRepo.toolbar.deleteBranch}
+          title={COPY.localRepo.toolbar.deleteBranch}
+          onClick={(event) => {
+            event.stopPropagation();
+            onDelete();
+          }}
+          className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-white/10 hover:text-negative group-hover/branch:grid'
+        >
+          <FaTrash size={9} />
+        </button>
+      )}
+    </CommandItem>
+  );
+}
+
+function BranchPicker({ repoId }: { repoId: number }) {
+  const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [stashFor, setStashFor] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const { showError } = useShellActions();
+  const { data: status } = useQuery(statusQuery(repoId));
+  const { data: branches = [] } = useQuery(branchesQuery(repoId));
+  const { switchBranch, stashAndSwitch, createBranch, deleteBranch } = useRepoActions(repoId);
+  const label = status ? (status.branch ?? COPY.localRepo.toolbar.detached) : '…';
+  const local = branches.filter((branch) => !branch.remoteOnly);
+  const remote = branches.filter((branch) => branch.remoteOnly);
+
+  const switchTo = (name: string) => {
+    setOpen(false);
+    switchBranch.mutate(name, {
+      onError: (error) =>
+        isDirtySwitchError(error)
+          ? setStashFor(name)
+          : showError(COPY.localRepo.actionFailed, describeError(error))
+    });
+  };
+
+  return (
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+          className='flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors outline-none hover:bg-white/6 aria-expanded:bg-white/8'
+          aria-label={COPY.localRepo.toolbar.currentBranch}
+        >
+          <FaCodeBranch size={12} className='text-foreground-subtle' />
+          <span className='max-w-[220px] truncate font-medium'>{label}</span>
+          <FaChevronDown size={9} className='text-foreground-subtle' />
+        </PopoverTrigger>
+        <PopoverContent align='start' className='w-80 p-0'>
+          <Command>
+            <CommandInput placeholder={COPY.localRepo.toolbar.branchPlaceholder} />
+            <CommandList className='max-h-80'>
+              <CommandEmpty>{COPY.localRepo.toolbar.noBranches}</CommandEmpty>
+              <CommandGroup heading={COPY.localRepo.toolbar.local}>
+                {local.map((branch) => (
+                  <BranchRow
+                    key={branch.name}
+                    branch={branch}
+                    onSwitch={() => (branch.current ? setOpen(false) : switchTo(branch.name))}
+                    onDelete={branch.current ? undefined : () => setDeleting(branch.name)}
+                  />
+                ))}
+              </CommandGroup>
+              {remote.length > 0 && (
+                <CommandGroup heading={COPY.localRepo.toolbar.remote}>
+                  {remote.map((branch) => (
+                    <BranchRow
+                      key={`remote:${branch.name}`}
+                      branch={branch}
+                      onSwitch={() => switchTo(branch.name)}
+                    />
+                  ))}
+                </CommandGroup>
+              )}
+              <CommandSeparator />
+              <CommandGroup>
+                <CommandItem
+                  value='__new-branch'
+                  onSelect={() => {
+                    setOpen(false);
+                    setCreating(true);
+                  }}
+                  className='gap-2'
+                >
+                  <FaPlus size={10} className='w-3 text-foreground-subtle' />
+                  {COPY.localRepo.toolbar.newBranch}
+                </CommandItem>
+              </CommandGroup>
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+      <NewBranchDialog
+        open={creating}
+        from={status?.branch ?? undefined}
+        onOpenChange={setCreating}
+        onCreate={(name) => createBranch.mutate(name, { onSuccess: () => setCreating(false) })}
+        pending={createBranch.isPending}
+      />
+      <ConfirmDialog
+        open={stashFor !== null}
+        title={COPY.localRepo.stash.title}
+        body={COPY.localRepo.stash.body(stashFor ?? '')}
+        confirm={COPY.localRepo.stash.confirm}
+        cancel={COPY.localRepo.stash.cancel}
+        onClose={() => setStashFor(null)}
+        onConfirm={() => {
+          if (stashFor) stashAndSwitch.mutate(stashFor);
+          setStashFor(null);
+        }}
+      />
+      <ConfirmDialog
+        open={deleting !== null}
+        title={COPY.localRepo.deleteBranchConfirm.title}
+        body={COPY.localRepo.deleteBranchConfirm.body(deleting ?? '')}
+        confirm={COPY.localRepo.deleteBranchConfirm.confirm}
+        cancel={COPY.localRepo.deleteBranchConfirm.cancel}
+        destructive
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (deleting) deleteBranch.mutate(deleting);
+          setDeleting(null);
+        }}
+      />
+    </>
+  );
+}
+
+/** Pull when the branch is behind. Otherwise fetch. */
+function PullButton({ repoId }: { repoId: number }) {
+  const { data: status } = useQuery(statusQuery(repoId));
+  const { pull, fetch } = useRepoActions(repoId);
+  const behind = status?.behind ?? 0;
+  const busy = pull.isPending || fetch.isPending;
+  const label = pull.isPending
+    ? COPY.localRepo.toolbar.pulling
+    : fetch.isPending
+      ? COPY.localRepo.toolbar.fetching
+      : behind > 0
+        ? `${COPY.localRepo.toolbar.pull} ${behind}`
+        : COPY.localRepo.toolbar.fetch;
+  return (
+    <Button
+      variant='secondary'
+      size='sm'
+      disabled={busy || !status}
+      onClick={() => (behind > 0 ? pull.mutate() : fetch.mutate())}
+    >
+      {label}
+    </Button>
+  );
+}
+
+function PushButton({ repoId }: { repoId: number }) {
+  const { data: status } = useQuery(statusQuery(repoId));
+  const { push } = useRepoActions(repoId);
+  const unpublished = status !== undefined && status.upstream === null && status.branch !== null;
+  const ahead = status?.ahead ?? 0;
+  const label = push.isPending
+    ? COPY.localRepo.toolbar.pushing
+    : unpublished
+      ? COPY.localRepo.toolbar.publish
+      : ahead > 0
+        ? `${COPY.localRepo.toolbar.push} ${ahead}`
+        : COPY.localRepo.toolbar.pushed;
+  return (
+    <Button
+      variant='secondary'
+      size='sm'
+      disabled={
+        push.isPending || !status || status.branch === null || (!unpublished && ahead === 0)
+      }
+      onClick={() => push.mutate()}
+    >
+      {label}
+    </Button>
+  );
+}
+
+/** The bar above the repo page: branch picker on the left, sync and view controls on the right. */
+export function RepoToolbar({ repoId }: { repoId: number }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { data: repos } = useQuery(localReposQuery);
+  const { openPullRequest } = useRepoActions(repoId);
+  const repo = repos?.find((item) => item.id === repoId);
+
+  const remove = useMutation({
+    mutationFn: () => commands.removeLocalRepo(repoId),
+    onSuccess: async () => {
+      await navigate({ to: '/inbox' });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.localRepos });
+    }
+  });
+
+  return (
+    <header className='flex h-11 shrink-0 items-center gap-2 px-3 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
+      <h1 className='max-w-[200px] truncate text-[13px] font-semibold' title={repo?.path}>
+        {repo?.name}
+      </h1>
+      <span className='text-foreground-subtle'>/</span>
+      <BranchPicker repoId={repoId} />
+      <span className='flex-1' />
+      <DiffStyleToggle />
+      <PullButton repoId={repoId} />
+      <PushButton repoId={repoId} />
+      <Button
+        variant='secondary'
+        size='sm'
+        disabled={openPullRequest.isPending}
+        onClick={() => openPullRequest.mutate()}
+      >
+        {COPY.localRepo.toolbar.createPr}
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={COPY.localRepo.more}
+          className='grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors outline-none hover:bg-white/6 hover:text-foreground'
+        >
+          <FaEllipsisH size={12} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end'>
+          <DropdownMenuItem variant='destructive' onClick={() => remove.mutate()}>
+            {COPY.localRepo.remove}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </header>
+  );
+}

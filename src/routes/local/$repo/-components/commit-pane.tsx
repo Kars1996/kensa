@@ -1,0 +1,98 @@
+import { useMemo } from 'react';
+
+import { useQuery } from '@tanstack/react-query';
+
+import { PatchView } from '@/components/diff/lazy-patch-view';
+import {
+  fileAnchor,
+  fileStats,
+  patchTotals,
+  splitPath,
+  usePatchFiles
+} from '@/components/diff/patch-stats';
+import { scrollToFile } from '@/components/diff/scroll-to-file';
+import { useSetting } from '@/hooks/use-setting';
+import { fileLoader } from '@/lib/file-loader';
+import { formatAge } from '@/lib/format';
+import { commitDetailQuery } from '@/lib/queries';
+
+import { COPY } from '@/constants';
+
+type Props = { repoId: number; sha?: string };
+
+/** One commit: its message, a list of its files, and the diff of every file in one scrolling list. */
+export function CommitPane({ repoId, sha }: Props) {
+  const [diffStyle] = useSetting('diffStyle');
+  const { data } = useQuery({
+    ...commitDetailQuery(repoId, sha ?? ''),
+    enabled: Boolean(sha)
+  });
+  const files = usePatchFiles(data?.patch);
+  const loader = useMemo(
+    () => (sha ? fileLoader(repoId, { kind: 'commit', sha }) : undefined),
+    [repoId, sha]
+  );
+
+  if (!sha || !data) {
+    return (
+      <div className='grid flex-1 place-items-center p-8'>
+        <p className='max-w-xs text-center text-[13px] text-foreground-subtle'>
+          {sha ? COPY.localRepo.history.loadingCommit : COPY.localRepo.history.empty}
+        </p>
+      </div>
+    );
+  }
+  const { commit, patch } = data;
+  const totals = patchTotals(files);
+  return (
+    <>
+      <header className='px-5 pt-4 pb-3'>
+        <h2 className='text-[17px] leading-6 font-semibold tracking-tight'>{commit.summary}</h2>
+        <p className='mt-0.5 font-mono text-xs text-foreground-subtle'>
+          {commit.shortSha} · {commit.author} · {formatAge(commit.committedAt)}
+        </p>
+        {commit.body && (
+          <p className='mt-3 text-[13px] leading-5 whitespace-pre-wrap text-foreground-muted'>
+            {commit.body}
+          </p>
+        )}
+        <p className='mt-2.5 flex items-center gap-3 text-xs text-foreground-muted'>
+          <span>{COPY.localRepo.fileCount(files.length)}</span>
+          <span className='font-mono'>
+            <span className='text-positive'>+{totals.added}</span>{' '}
+            <span className='text-negative'>−{totals.removed}</span>
+          </span>
+        </p>
+        {files.length > 1 && (
+          <ul className='mt-3 max-h-40 overflow-y-auto rounded-lg bg-well p-1 ring-1 ring-white/7'>
+            {files.map((file) => {
+              const stats = fileStats(file);
+              const { dir, name } = splitPath(file.name);
+              return (
+                <li key={`${file.prevName ?? ''}>${file.name}`}>
+                  <button
+                    type='button'
+                    onClick={() => scrollToFile(fileAnchor(commit.sha, file.name))}
+                    className='flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-white/5'
+                  >
+                    <span className='min-w-0 flex-1 truncate'>
+                      <span className='font-medium'>{name}</span>
+                      <span className='ml-1.5 text-xs text-foreground-subtle'>{dir}</span>
+                    </span>
+                    {stats.added > 0 && (
+                      <span className='font-mono text-xs text-positive'>+{stats.added}</span>
+                    )}
+                    {stats.removed > 0 && (
+                      <span className='font-mono text-xs text-negative'>−{stats.removed}</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </header>
+      <PatchView patch={patch} group={commit.sha} diffStyle={diffStyle} loadFiles={loader} />
+    </>
+  );
+}

@@ -1,0 +1,259 @@
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+
+import { hydratePartialDiff } from '@pierre/diffs';
+import type { FileDiffMetadata, FileDiffContentsLoader } from '@pierre/diffs';
+import { FileDiff } from '@pierre/diffs/react';
+import { FaChevronRight } from 'react-icons/fa';
+
+import { cn } from '@/lib/utils';
+
+import { fileAnchor, fileStats, splitPath, usePatchFiles } from './patch-stats';
+
+// Match the Kōbō tokens. The renderer sets these variables itself, so !important wins.
+const UNSAFE_CSS = `
+* {
+  --diffs-bg: #161615 !important;
+  --diffs-bg-context: #161615 !important;
+  --diffs-bg-separator: #1a1a19 !important;
+  --diffs-fg: #d9d7d1 !important;
+  --diffs-fg-number: #55534e !important;
+  --diffs-addition-base: #5cc98a !important;
+  --diffs-deletion-base: #f28b9b !important;
+  --diffs-modified-base: #6ea8f7 !important;
+  --diffs-font-family: 'Geist Mono Variable', ui-monospace, monospace !important;
+}
+/* The rows that fold unchanged lines: one flat colour from edge to edge, no rounded corners. */
+[data-separator],
+[data-separator-wrapper],
+[data-separator-content],
+[data-expand-button],
+[data-expand-up],
+[data-expand-down],
+[data-expand-both] {
+  background-color: #1a1a19 !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+}
+[data-separator='line-info'] {
+  height: 28px;
+  margin-block: 0 !important;
+}
+[data-separator-content] {
+  font-family: 'Geist Variable', system-ui, sans-serif;
+  font-size: 12px;
+  color: #85837d;
+  transition: color 120ms;
+}
+[data-expand-index] [data-separator-content]:hover {
+  color: #d9d7d1;
+  text-decoration: none;
+}
+[data-expand-button] {
+  color: #85837d;
+  transition:
+    color 120ms,
+    background-color 120ms;
+}
+[data-expand-button]:hover {
+  color: #f2f1ee;
+  background-color: #262624 !important;
+}
+`;
+
+export type DiffStyle = 'unified' | 'split';
+
+type SectionProps = {
+  file: FileDiffMetadata;
+  group: string;
+  diffStyle: DiffStyle;
+  collapsible: boolean;
+  loadFiles?: FileDiffContentsLoader;
+  renderActions?: (file: FileDiffMetadata) => ReactNode;
+  label?: string;
+};
+
+// Rows are about 22px tall. This stands in for a diff that has not rendered yet.
+const ROW_HEIGHT = 22;
+// How far past the visible area a diff starts to render.
+const RENDER_MARGIN = '1200px 0px';
+
+/** `true` once the element is near the scroll area. It then stays true. */
+function useNearViewport(ref: React.RefObject<HTMLElement | null>) {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || near) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNear(true);
+          observer.disconnect();
+        }
+      },
+      { root: document.getElementById('diff-scroll'), rootMargin: RENDER_MARGIN }
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, near]);
+  return near;
+}
+
+const FileSection = memo(function FileSection({
+  file,
+  group,
+  diffStyle,
+  collapsible,
+  loadFiles,
+  renderActions,
+  label
+}: SectionProps) {
+  const [open, setOpen] = useState(true);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const near = useNearViewport(bodyRef);
+  // Collapsing a file shrinks the page under the reader. If its header is stuck at the top,
+  // put the header back where the file starts, so the view does not jump to another file.
+  const toggle = () => {
+    const section = sectionRef.current;
+    const scroller = document.getElementById('diff-scroll');
+    const stuck =
+      open &&
+      section &&
+      scroller &&
+      section.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
+    setOpen((value) => !value);
+    if (!stuck) return;
+    requestAnimationFrame(() => {
+      scroller.scrollTop +=
+        section.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+    });
+  };
+  // A patch holds only a few lines around each change. With the full file, the diff knows how
+  // many lines are hidden and can expand them.
+  const needsFiles = Boolean(loadFiles) && file.type !== 'new' && file.type !== 'deleted';
+  const [hydrated, setHydrated] = useState<FileDiffMetadata | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!near || !needsFiles || !loadFiles) return;
+    let current = true;
+    loadFiles(file)
+      .then((files) => current && setHydrated(hydratePartialDiff('clone', file, files)))
+      .catch(() => current && setFailed(true));
+    return () => {
+      current = false;
+    };
+  }, [near, needsFiles, loadFiles, file]);
+  const ready = near && (!needsFiles || hydrated !== null || failed);
+  const estimate =
+    (diffStyle === 'split' ? file.splitLineCount : file.unifiedLineCount) * ROW_HEIGHT;
+  const { dir, name } = splitPath(file.name);
+  const stats = fileStats(file);
+  const options = useMemo(
+    () => ({
+      theme: 'pierre-dark',
+      themeType: 'dark',
+      diffStyle,
+      overflow: 'scroll',
+      disableFileHeader: true,
+      preferredHighlighter: 'highlights',
+      unsafeCSS: UNSAFE_CSS
+    }),
+    [diffStyle]
+  ) as React.ComponentProps<typeof FileDiff>['options'];
+
+  return (
+    <section
+      ref={sectionRef}
+      id={fileAnchor(group, file.name)}
+      className='scroll-mt-12 border-b border-white/6 last:border-b-0'
+    >
+      <div className='sticky top-0 z-10 flex h-9 items-center bg-inset pr-2 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
+        <button
+          type='button'
+          disabled={!collapsible}
+          aria-expanded={open}
+          onClick={toggle}
+          className={cn(
+            'flex h-full min-w-0 flex-1 items-center gap-2 px-4 text-left',
+            collapsible && 'transition-colors hover:bg-white/3'
+          )}
+        >
+          {collapsible && (
+            <FaChevronRight
+              size={9}
+              className={cn(
+                'shrink-0 text-foreground-subtle transition-transform duration-200',
+                open && 'rotate-90'
+              )}
+            />
+          )}
+          <span className='min-w-0 flex-1 truncate text-[13px]'>
+            <span className='font-medium'>{name}</span>
+            <span className='ml-2 font-mono text-xs text-foreground-subtle'>
+              {file.prevName ? `${file.prevName} → ${dir}` : dir}
+            </span>
+          </span>
+          {stats.added > 0 && (
+            <span className='font-mono text-xs text-positive'>+{stats.added}</span>
+          )}
+          {stats.removed > 0 && (
+            <span className='font-mono text-xs text-negative'>−{stats.removed}</span>
+          )}
+        </button>
+        {label && (
+          <span className='mr-1 rounded-md bg-white/6 px-1.5 py-0.5 text-[11px] text-foreground-muted'>
+            {label}
+          </span>
+        )}
+        {renderActions && <div className='flex items-center gap-1 pl-2'>{renderActions(file)}</div>}
+      </div>
+      {open && (
+        <div ref={bodyRef} style={ready ? undefined : { minHeight: estimate }}>
+          {ready && <FileDiff fileDiff={hydrated ?? file} options={options} />}
+        </div>
+      )}
+    </section>
+  );
+});
+
+type Props = {
+  patch: string | undefined;
+  /** Names the group in element ids, so two lists can hold the same path. */
+  group: string;
+  diffStyle: DiffStyle;
+  collapsible?: boolean;
+  /** Loads full file text so a user can expand unchanged lines. */
+  loadFiles?: FileDiffContentsLoader;
+  renderActions?: (file: FileDiffMetadata) => ReactNode;
+  /** A small tag in every file header, for example `Staged`. */
+  label?: string;
+};
+
+/** Render every file of a git patch with @pierre/diffs, each under a slim header. */
+export default function PatchView({
+  patch,
+  group,
+  diffStyle,
+  collapsible = true,
+  loadFiles,
+  renderActions,
+  label
+}: Props) {
+  const files = usePatchFiles(patch);
+  return (
+    <div className='flex flex-col'>
+      {files.map((file) => (
+        <FileSection
+          key={`${file.prevName ?? ''}>${file.name}`}
+          file={file}
+          group={group}
+          diffStyle={diffStyle}
+          collapsible={collapsible}
+          loadFiles={loadFiles}
+          renderActions={renderActions}
+          label={label}
+        />
+      ))}
+    </div>
+  );
+}
