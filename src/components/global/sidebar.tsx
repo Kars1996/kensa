@@ -1,8 +1,10 @@
 import { useCallback, type PointerEvent as ReactPointerEvent } from 'react';
 
+import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
+import { AnimatePresence, motion } from 'motion/react';
 import type { IconType } from 'react-icons';
-import { FaCog, FaInbox } from 'react-icons/fa';
+import { FaChevronRight, FaCog, FaFolderOpen, FaInbox, FaPlus } from 'react-icons/fa';
 
 import {
   Sidebar as SidebarRoot,
@@ -14,8 +16,11 @@ import {
   SidebarMenuButton,
   SidebarMenuItem
 } from '@/components/ui/sidebar';
+import { useSetting } from '@/hooks/use-setting';
 import { isMac } from '@/lib/platform';
-import { useShell } from '@/lib/shell-context';
+import { localReposQuery } from '@/lib/queries';
+import { useShellActions } from '@/lib/shell-context';
+import { clampSidebarWidth } from '@/lib/sidebar-width';
 import { cn } from '@/lib/utils';
 
 import { COPY, SIDEBAR_COLLAPSE_AT, SIDEBAR_WIDTH } from '@/constants';
@@ -26,6 +31,14 @@ const DRAG_THRESHOLD = 3;
 const HIGHLIGHT_TOP = isMac ? 22 : 14;
 const HIGHLIGHT_BOTTOM = 22;
 
+const NAV_BUTTON_CLASS = cn(
+  'h-8 gap-2.5 rounded-lg px-2.5 text-[13px] text-foreground-muted',
+  'hover:bg-sidebar-accent hover:text-foreground',
+  // The top line is the design's sheen: a 1px highlight on the active row.
+  'data-active:bg-sidebar-active data-active:font-medium data-active:text-foreground',
+  'data-active:shadow-[inset_0_1px_0_rgba(255,255,255,0.045)]'
+);
+
 type ItemProps = { to: '/inbox' | '/settings'; icon: IconType; label: string };
 
 function SidebarItem({ to, icon: Icon, label }: ItemProps) {
@@ -33,17 +46,7 @@ function SidebarItem({ to, icon: Icon, label }: ItemProps) {
   const active = pathname === to || pathname.startsWith(`${to}/`);
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton
-        isActive={active}
-        render={<Link to={to} />}
-        className={cn(
-          'h-8 gap-2.5 rounded-lg px-2.5 text-[13px] text-foreground-muted',
-          'hover:bg-sidebar-accent hover:text-foreground',
-          // The top line is the design's sheen: a 1px highlight on the active row.
-          'data-active:bg-sidebar-active data-active:font-medium data-active:text-foreground',
-          'data-active:shadow-[inset_0_1px_0_rgba(255,255,255,0.045)]'
-        )}
-      >
+      <SidebarMenuButton isActive={active} render={<Link to={to} />} className={NAV_BUTTON_CLASS}>
         <Icon size={14} />
         <span>{label}</span>
       </SidebarMenuButton>
@@ -51,8 +54,76 @@ function SidebarItem({ to, icon: Icon, label }: ItemProps) {
   );
 }
 
+function RepoItem({ id, name }: { id: number; name: string }) {
+  const { pathname } = useLocation();
+  const to = `/local/${id}`;
+  const active = pathname === to || pathname.startsWith(`${to}/`);
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={active}
+        render={<Link to='/local/$repo/changes' params={{ repo: String(id) }} />}
+        className={NAV_BUTTON_CLASS}
+      >
+        <FaFolderOpen size={14} />
+        <span>{name}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+function LocalRepos() {
+  const { addLocalRepo } = useShellActions();
+  const { data: repos = [] } = useQuery(localReposQuery);
+  const [open, setOpen] = useSetting('localReposOpen');
+  return (
+    <SidebarGroup className='mt-3 p-0'>
+      <div className='group/section relative flex h-7 items-center'>
+        <button
+          type='button'
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className='flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-foreground-subtle transition-colors outline-none hover:text-foreground'
+        >
+          <FaChevronRight
+            size={9}
+            className={cn('shrink-0 transition-transform duration-200', open && 'rotate-90')}
+          />
+          <span className='truncate'>{COPY.localRepo.section}</span>
+        </button>
+        <button
+          type='button'
+          title={COPY.localRepo.add}
+          aria-label={COPY.localRepo.add}
+          onClick={addLocalRepo}
+          className='mr-1 grid size-5 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-white/8 hover:text-foreground'
+        >
+          <FaPlus size={9} />
+        </button>
+      </div>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className='overflow-hidden'
+          >
+            <SidebarMenu className='gap-0.5 pt-0.5'>
+              {repos.map((repo) => (
+                <RepoItem key={repo.id} id={repo.id} name={repo.name} />
+              ))}
+            </SidebarMenu>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </SidebarGroup>
+  );
+}
+
 function ResizeHandle() {
-  const { setSidebarCollapsed, setSidebarWidth, setSidebarDragging } = useShell();
+  const { setSidebarCollapsed, setSidebarWidth, setSidebarDragging } = useShellActions();
 
   const onPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -65,13 +136,15 @@ function ResizeHandle() {
       const startX = event.clientX;
       let rawX = startX;
       let moved = false;
+      const wrapper = document.querySelector<HTMLElement>('[data-slot="sidebar-wrapper"]');
 
       const onMove = (moveEvent: PointerEvent) => {
         rawX = moveEvent.clientX;
         if (!moved && Math.abs(rawX - startX) < DRAG_THRESHOLD) return;
         moved = true;
         setSidebarDragging(true);
-        setSidebarWidth(rawX, false);
+        // Write the width straight to the page. React renders once, when the drag ends.
+        wrapper?.style.setProperty('--sidebar-width', `${clampSidebarWidth(rawX)}px`);
       };
       const end = () => {
         handle.removeEventListener('pointermove', onMove);
@@ -122,6 +195,7 @@ export function Sidebar() {
             <SidebarItem to='/settings' icon={FaCog} label={COPY.sidebar.settings} />
           </SidebarMenu>
         </SidebarGroup>
+        <LocalRepos />
       </SidebarContent>
       <SidebarFooter className='p-2'>
         <div className='flex h-8 items-center gap-2 rounded-lg bg-[#141413] px-2.5 text-xs text-foreground-muted ring-1 ring-white/5'>

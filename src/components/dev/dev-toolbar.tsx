@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { FaTimes, FaTrash } from 'react-icons/fa';
 
+import { commands, type LogEntry } from '@/lib/ipc';
 import { isMac } from '@/lib/platform';
+import { devLogsQuery } from '@/lib/queries';
+import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 
 import { COPY, DEV_DRAWER_HEIGHT, DEV_TOOLBAR_FOOTER_HEIGHT, SHORTCUTS } from '@/constants';
@@ -62,9 +66,55 @@ function NetworkTable() {
   );
 }
 
-type DrawerProps = { tab: Tab; onTab: (tab: Tab) => void; onClose: () => void };
+function formatClock(ms: number) {
+  const date = new Date(ms);
+  const pad = (value: number, size = 2) => String(value).padStart(size, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+}
 
-function DevDrawer({ tab, onTab, onClose }: DrawerProps) {
+function LogRow({ entry }: { entry: LogEntry }) {
+  return (
+    <div className='border-b border-white/4 px-3 py-1 font-mono text-[11.5px] leading-[18px]'>
+      <div className='flex items-center gap-2.5'>
+        <span className='text-foreground-subtle'>{formatClock(entry.at ?? 0)}</span>
+        <span className={entry.ok ? 'text-positive' : 'text-negative'}>
+          {entry.ok ? 'ok' : 'fail'}
+        </span>
+        <span className='min-w-0 flex-1 truncate text-[#d9d7d1]'>{entry.command}</span>
+        <span className='text-foreground-muted tabular-nums'>
+          {Math.round(entry.durationMs ?? 0)} ms
+        </span>
+      </div>
+      {entry.detail && (
+        <div className='pl-[88px] whitespace-pre-wrap text-negative'>{entry.detail}</div>
+      )}
+    </div>
+  );
+}
+
+function LogsTable() {
+  const { data: logs = [] } = useQuery(devLogsQuery);
+  if (logs.length === 0) {
+    return <p className='p-4 text-xs text-foreground-subtle'>{COPY.devToolbar.empty.logs}</p>;
+  }
+  // Newest first, so fresh lines are in view without scrolling.
+  return (
+    <div className='min-h-0 flex-1 overflow-y-auto'>
+      {[...logs].reverse().map((entry) => (
+        <LogRow key={entry.id} entry={entry} />
+      ))}
+    </div>
+  );
+}
+
+type DrawerProps = {
+  tab: Tab;
+  onTab: (tab: Tab) => void;
+  onClose: () => void;
+  onClear: () => void;
+};
+
+function DevDrawer({ tab, onTab, onClose, onClear }: DrawerProps) {
   return (
     <motion.div
       initial={{ height: 0, opacity: 0 }}
@@ -91,6 +141,7 @@ function DevDrawer({ tab, onTab, onClose }: DrawerProps) {
         <button
           type='button'
           aria-label={COPY.devToolbar.clear}
+          onClick={onClear}
           className='grid size-6.5 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
         >
           <FaTrash size={11} />
@@ -115,6 +166,8 @@ function DevDrawer({ tab, onTab, onClose }: DrawerProps) {
         >
           {tab === 'network' ? (
             <NetworkTable />
+          ) : tab === 'logs' ? (
+            <LogsTable />
           ) : (
             <p className='p-4 text-xs text-foreground-subtle'>{COPY.devToolbar.empty[tab]}</p>
           )}
@@ -149,6 +202,16 @@ function Chip({ children, tone = 'muted', active, onClick }: ChipProps) {
   );
 }
 
+/** The frame rate. It owns its state, so a new number renders only this chip. */
+function FpsChip({ onClick }: { onClick: () => void }) {
+  const fps = useFps();
+  return (
+    <Chip tone={fps >= 55 ? 'good' : 'bad'} onClick={onClick}>
+      {COPY.devToolbar.diffIdle} · {fps} fps
+    </Chip>
+  );
+}
+
 function Divider() {
   return <span className='mx-0.75 h-3 w-px bg-white/9' />;
 }
@@ -161,7 +224,16 @@ function Divider() {
 export function DevToolbar() {
   const [tab, setTab] = useState<Tab | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const fps = useFps();
+  const queryClient = useQueryClient();
+  const { data: logs = [] } = useQuery(devLogsQuery);
+  const failedLogs = logs.filter((entry) => !entry.ok).length;
+  const clear = () => {
+    if (tab === 'logs') {
+      void commands
+        .clearDevLogs()
+        .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.devLogs }));
+    }
+  };
   const toggle = (id: Tab) => setTab((current) => (current === id ? null : id));
 
   useEffect(() => {
@@ -188,7 +260,15 @@ export function DevToolbar() {
       className='shrink-0 overflow-hidden'
     >
       <AnimatePresence initial={false}>
-        {tab && <DevDrawer key='drawer' tab={tab} onTab={setTab} onClose={() => setTab(null)} />}
+        {tab && (
+          <DevDrawer
+            key='drawer'
+            tab={tab}
+            onTab={setTab}
+            onClose={() => setTab(null)}
+            onClear={clear}
+          />
+        )}
       </AnimatePresence>
       <footer
         className='flex items-center gap-0.5 px-2'
@@ -209,11 +289,13 @@ export function DevToolbar() {
           <span className='size-1.5 rounded-full bg-positive' />
           sync {STATS.sync}
         </Chip>
+        <Chip active={tab === 'logs'} onClick={() => toggle('logs')}>
+          logs {logs.length}
+          {failedLogs > 0 && <span className='text-negative'>· {failedLogs} failed</span>}
+        </Chip>
         <Chip onClick={() => toggle('cache')}>cache {STATS.cacheMb} MB</Chip>
         <Divider />
-        <Chip tone={fps >= 55 ? 'good' : 'bad'} onClick={() => toggle('performance')}>
-          {COPY.devToolbar.diffIdle} · {fps} fps
-        </Chip>
+        <FpsChip onClick={() => toggle('performance')} />
         <Chip onClick={() => toggle('flags')}>{STATS.flags} flags</Chip>
         <span className='flex-1' />
         <Chip>
