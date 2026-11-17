@@ -1,4 +1,4 @@
-import { useCallback, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { IconType } from 'react-icons';
 import {
   FaAt,
+  FaCloudDownloadAlt,
   FaChevronRight,
   FaCodeBranch,
   FaCog,
@@ -16,6 +17,7 @@ import {
   FaRegEye
 } from 'react-icons/fa';
 
+import { CloneDialog } from '@/components/global/clone-dialog';
 import {
   Sidebar as SidebarRoot,
   SidebarContent,
@@ -97,6 +99,7 @@ function LocalRepos() {
   const { addLocalRepo } = useShellActions();
   const { data: repos = [] } = useQuery(localReposQuery);
   const [open, setOpen] = useSetting('localReposOpen');
+  const [cloning, setCloning] = useState(false);
   return (
     <SidebarGroup className='mt-3 p-0'>
       <div className='group/section relative flex h-7 items-center'>
@@ -114,6 +117,15 @@ function LocalRepos() {
         </button>
         <button
           type='button'
+          data-tip={COPY.clone.open}
+          aria-label={COPY.clone.open}
+          onClick={() => setCloning(true)}
+          className='grid size-5 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-white/8 hover:text-foreground'
+        >
+          <FaCloudDownloadAlt size={10} />
+        </button>
+        <button
+          type='button'
           data-tip={COPY.localRepo.add}
           aria-label={COPY.localRepo.add}
           onClick={addLocalRepo}
@@ -122,6 +134,7 @@ function LocalRepos() {
           <FaPlus size={9} />
         </button>
       </div>
+      <CloneDialog open={cloning} onOpenChange={setCloning} />
       <AnimatePresence initial={false}>
         {open && (
           <motion.div

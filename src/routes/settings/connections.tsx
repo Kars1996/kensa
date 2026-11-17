@@ -8,6 +8,7 @@ import { instancesQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
 
+import { AddGithubDialog } from './-components/add-github-dialog';
 import { AddGitlabDialog } from './-components/add-gitlab-dialog';
 import { ConnectionCard } from './-components/connection-card';
 import { SettingsPage } from './-components/settings-page';
@@ -17,6 +18,7 @@ export const Route = createFileRoute('/settings/connections')({ component: Conne
 function ConnectionsPage() {
   const copy = COPY.settings.connections;
   const [adding, setAdding] = useState(false);
+  const [addingGithub, setAddingGithub] = useState(false);
   const { data: instances = [] } = useQuery(instancesQuery);
   return (
     <SettingsPage
@@ -24,11 +26,9 @@ function ConnectionsPage() {
       description={copy.description}
       actions={
         <div className='flex gap-2'>
-          <span data-tip={copy.githubSoon}>
-            <Button variant='secondary' size='sm' disabled>
-              {copy.addGithub}
-            </Button>
-          </span>
+          <Button variant='secondary' size='sm' onClick={() => setAddingGithub(true)}>
+            {copy.addGithub}
+          </Button>
           <Button size='sm' onClick={() => setAdding(true)}>
             {copy.addGitlab}
           </Button>
@@ -45,6 +45,7 @@ function ConnectionsPage() {
         </div>
       )}
       <AddGitlabDialog open={adding} onOpenChange={setAdding} />
+      <AddGithubDialog open={addingGithub} onOpenChange={setAddingGithub} />
     </SettingsPage>
   );
 }

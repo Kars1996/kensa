@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { FaPlus } from 'react-icons/fa';
 
 import { FilterChip } from '@/components/global/filter-chip';
-import { mrParams, TableGroup, TableHeader } from '@/components/global/mr-table';
+import { TableGroup, TableHeader } from '@/components/global/mr-table';
+import { useOpenMergeRequest } from '@/hooks/use-open-merge-request';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { inboxQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -27,7 +27,6 @@ const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.local
  */
 export function MrListPage({ title, pick, badgesFor }: Props) {
   const copy = COPY.inbox;
-  const navigate = useNavigate();
   const { data: all = [] } = useQuery(inboxQuery);
   const [repositories, setRepositories] = useState<string[]>([]);
   const [authors, setAuthors] = useState<string[]>([]);
@@ -46,8 +45,7 @@ export function MrListPage({ title, pick, badgesFor }: Props) {
     title: path,
     rows: rows.filter((row) => row.projectPath === path)
   }));
-  const open = (row: MergeRequestRow) =>
-    void navigate({ to: '/mr/$instance/$project/$iid', params: mrParams(row) });
+  const open = useOpenMergeRequest();
 
   return (
     <section className='flex min-h-0 flex-1 flex-col'>

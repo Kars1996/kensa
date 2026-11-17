@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { FaPlus } from 'react-icons/fa';
 
@@ -11,6 +11,7 @@ import { Markdown } from '@/components/global/markdown';
 import { mrParams, rowKey, TableGroup, TableHeader } from '@/components/global/mr-table';
 import { Button } from '@/components/ui/button';
 import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inbox-sync';
+import { useOpenMergeRequest } from '@/hooks/use-open-merge-request';
 import { useSetting } from '@/hooks/use-setting';
 import { formatAge } from '@/lib/format';
 import type { MergeRequestRow } from '@/lib/ipc';
@@ -211,7 +212,7 @@ const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.local
 const STATUSES = [COPY.inbox.views.open, COPY.inbox.views.merged, COPY.inbox.views.closed];
 
 function InboxPage() {
-  const navigate = useNavigate();
+  const openOverview = useOpenMergeRequest();
   const [status, setStatus] = useState<string[]>(STATUSES);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [layout, setLayout] = useSetting('inboxLayout');
@@ -288,8 +289,6 @@ function InboxPage() {
     (shows(copy.views.merged) && merged.isPending) ||
     (shows(copy.views.closed) && closed.isPending);
   const selected = oldestFirst.find((row) => rowKey(row) === selectedKey) ?? oldestFirst[0] ?? null;
-  const openOverview = (row: MergeRequestRow) =>
-    void navigate({ to: '/mr/$instance/$project/$iid', params: mrParams(row) });
 
   const empty = (
     <div className='px-4 py-12 text-center'>

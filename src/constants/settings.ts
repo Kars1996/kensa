@@ -17,6 +17,7 @@ export const SETTING_DEFAULTS = {
   notifyReReviews: true,
   notifyReplies: true,
   notifyApprovals: true,
+  cloneDirectory: '',
   flagRules: DEFAULT_FLAG_RULES as FlagRule[],
   fileCategories: DEFAULT_FILE_CATEGORIES as FileCategory[]
 };

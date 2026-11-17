@@ -7,7 +7,7 @@ import { Avatar } from '@/components/global/avatar';
 import { formatAge } from '@/lib/format';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
-import { mergeRequestQuery } from '@/lib/queries';
+import { instancesQuery, mergeRequestQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -77,9 +77,11 @@ export function TableRow({
   badges?: ReactNode;
 }) {
   const { ref, seen } = useSeen();
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const github = instances.find((item) => item.id === row.instanceId)?.kind === 'github';
   const { data } = useQuery({
     ...mergeRequestQuery(row.instanceId, row.projectId, row.iid),
-    enabled: seen
+    enabled: seen && !github
   });
   const approvals = data?.approvals;
   return (
@@ -93,8 +95,10 @@ export function TableRow({
         )}
       >
         <span className='inline-flex items-center gap-[5px] font-mono text-[11px] text-foreground-muted'>
-          <span className='size-1.5 rounded-full bg-[#FC6D26]' />
-          GL
+          <span
+            className={cn('size-1.5 rounded-full', github ? 'bg-foreground' : 'bg-[#FC6D26]')}
+          />
+          {github ? 'GH' : 'GL'}
         </span>
         <span className='truncate font-mono text-[12.5px] text-foreground-subtle'>
           {row.projectPath.split('/').pop()}{' '}

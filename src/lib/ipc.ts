@@ -37,6 +37,7 @@ export type {
   Person,
   RangeKind,
   RefLabel,
+  RemoteRepo,
   ReviewDecision,
   RepoStatus,
   Unpushed

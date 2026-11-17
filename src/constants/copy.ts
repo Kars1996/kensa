@@ -335,6 +335,22 @@ export const COPY = {
     copyFailed: 'Could not copy the link',
     saved: 'Saved'
   },
+  clone: {
+    title: 'Clone a repository',
+    description:
+      'Pick one from a connected host, or paste an address. Kensa adds it to your local repos.',
+    search: 'Search your repositories',
+    searching: 'Searching…',
+    none: 'No repositories found.',
+    address: 'Address',
+    folder: 'Clone into',
+    folderPlaceholder: 'A folder for your code',
+    browse: 'Browse',
+    pickFolder: 'Choose where to clone',
+    clone: 'Clone',
+    cloning: 'Cloning…',
+    open: 'Clone a repository'
+  },
   mrList: {
     open: 'Open',
     merged: 'Merged',
@@ -591,7 +607,13 @@ export const COPY = {
         'GitLab and GitHub side by side. Kensa never pushes on its own; every write is something you clicked.',
       addGitlab: 'Add GitLab instance',
       addGithub: 'Add GitHub',
-      githubSoon: 'GitHub arrives in milestone 5.',
+      addGithubDialog: {
+        title: 'Connect GitHub',
+        body: 'Kensa keeps the token in your system keychain and talks to github.com only.',
+        token: 'Personal access token',
+        tokenHint:
+          'Create one under Settings, Developer settings. It needs read access to pull requests and repository contents.'
+      },
       empty: 'No hosts yet. Add a self-managed GitLab to start.',
       connected: 'Connected',
       checking: 'Checking…',
