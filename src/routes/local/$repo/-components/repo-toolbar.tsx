@@ -100,7 +100,7 @@ function BranchRow({
         <button
           type='button'
           aria-label={COPY.localRepo.toolbar.deleteBranch}
-          title={COPY.localRepo.toolbar.deleteBranch}
+          data-tip={COPY.localRepo.toolbar.deleteBranch}
           onClick={(event) => {
             event.stopPropagation();
             onDelete();
@@ -297,7 +297,7 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
 
   return (
     <header className='flex h-11 shrink-0 items-center gap-2 px-3 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
-      <h1 className='max-w-[200px] truncate text-[13px] font-semibold' title={repo?.path}>
+      <h1 className='max-w-[200px] truncate text-[13px] font-semibold' data-tip={repo?.path}>
         {repo?.name}
       </h1>
       <span className='text-foreground-subtle'>/</span>

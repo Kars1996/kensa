@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
-import { FaCheck, FaPlus, FaTimes } from 'react-icons/fa';
+import { FaCheckCircle, FaPlus, FaTimes } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
 import {
@@ -47,12 +47,21 @@ type PeopleProps = {
   instanceId: number;
   projectId: number;
   people: Person[];
+  /** Usernames that approved. They get a tick beside the name. */
+  approvedBy?: string[];
   /** Called with the ids the list should hold after the change. */
   onChange: (ids: number[]) => void;
 };
 
 /** Reviewers or assignees. Search the project's members and toggle them. */
-export function PeoplePicker({ title, instanceId, projectId, people, onChange }: PeopleProps) {
+export function PeoplePicker({
+  title,
+  instanceId,
+  projectId,
+  people,
+  approvedBy = [],
+  onChange
+}: PeopleProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const search = useDebounced(query);
@@ -88,11 +97,11 @@ export function PeoplePicker({ title, instanceId, projectId, people, onChange }:
                         value={String(member.id)}
                         onSelect={() => toggle(member.id)}
                         className='gap-2'
+                        data-checked={chosen.has(member.id)}
                       >
                         <Avatar name={member.name} size={20} />
                         <span className='min-w-0 flex-1 truncate'>{member.name}</span>
                         <span className='text-xs text-foreground-subtle'>@{member.username}</span>
-                        {chosen.has(member.id) && <FaCheck size={10} />}
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -111,7 +120,15 @@ export function PeoplePicker({ title, instanceId, projectId, people, onChange }:
           {people.map((person) => (
             <li key={person.username} className='group/person flex items-center gap-2 text-[13px]'>
               <Avatar name={person.name} instanceId={instanceId} src={person.avatarUrl} size={22} />
-              <span className='min-w-0 flex-1 truncate'>{person.name}</span>
+              <span className='min-w-0 truncate'>{person.name}</span>
+              {approvedBy.includes(person.username) && (
+                <FaCheckCircle
+                  size={12}
+                  className='shrink-0 text-positive'
+                  data-tip={copy.approvedBadge}
+                />
+              )}
+              <span className='flex-1' />
               <button
                 type='button'
                 aria-label={`Remove ${person.name}`}
@@ -163,13 +180,13 @@ export function LabelsPicker({ instanceId, projectId, labels, onChange }: Labels
                         value={label.name}
                         onSelect={() => toggle(label.name)}
                         className='gap-2'
+                        data-checked={chosen.has(label.name)}
                       >
                         <span
                           className='size-2.5 shrink-0 rounded-full'
                           style={{ backgroundColor: label.color }}
                         />
                         <span className='min-w-0 flex-1 truncate'>{label.name}</span>
-                        {chosen.has(label.name) && <FaCheck size={10} />}
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -189,7 +206,7 @@ export function LabelsPicker({ instanceId, projectId, labels, onChange }: Labels
             <button
               key={label}
               type='button'
-              title={`Remove ${label}`}
+              data-tip={`Remove ${label}`}
               onClick={() => toggle(label)}
               className='inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-0.5 text-xs text-foreground-muted transition-colors hover:bg-[#2d2d2b]'
             >
@@ -250,9 +267,9 @@ export function MilestonePicker({ instanceId, projectId, milestone, onChange }: 
                           setOpen(false);
                         }}
                         className='gap-2'
+                        data-checked={milestone?.id === item.id}
                       >
                         <span className='min-w-0 flex-1 truncate'>{item.title}</span>
-                        {milestone?.id === item.id && <FaCheck size={10} />}
                       </CommandItem>
                     ))}
                   </CommandGroup>

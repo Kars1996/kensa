@@ -5,9 +5,11 @@ import { AnimatePresence } from 'motion/react';
 import { DevToolbar } from '@/components/dev/dev-toolbar';
 import { CommandMenu } from '@/components/global/command-menu';
 import { ErrorDialog } from '@/components/global/error-dialog';
+import { LightboxProvider } from '@/components/global/lightbox';
 import { Sidebar } from '@/components/global/sidebar';
 import { CollapsedToolbarMac } from '@/components/global/title-bar-mac';
 import { TitleBarWin } from '@/components/global/title-bar-win';
+import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useInboxSync } from '@/hooks/use-inbox-sync';
 import { useShellShortcuts } from '@/hooks/use-shell-shortcuts';
@@ -27,7 +29,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootLayout() {
   return (
     <ShellProvider>
-      <Shell />
+      <LightboxProvider>
+        <Shell />
+      </LightboxProvider>
     </ShellProvider>
   );
 }
@@ -75,6 +79,7 @@ function Shell() {
       </SidebarProvider>
       <CommandMenu />
       <ErrorDialog />
+      <TooltipLayer />
       <AnimatePresence initial={false}>
         {import.meta.env.DEV && devToolbarVisible && <DevToolbar key='dev' />}
       </AnimatePresence>

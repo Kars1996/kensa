@@ -37,7 +37,7 @@ export function ChangesPane({ repoId, file, source }: Props) {
       <button
         type='button'
         aria-label={COPY.localRepo.changes.stage}
-        title={COPY.localRepo.changes.stage}
+        data-tip={COPY.localRepo.changes.stage}
         onClick={() => stageFiles([item.name])}
         className={ACTION_CLASS}
       >
@@ -51,7 +51,7 @@ export function ChangesPane({ repoId, file, source }: Props) {
       <button
         type='button'
         aria-label={COPY.localRepo.changes.unstage}
-        title={COPY.localRepo.changes.unstage}
+        data-tip={COPY.localRepo.changes.unstage}
         onClick={() => unstageFiles([item.name])}
         className={ACTION_CLASS}
       >

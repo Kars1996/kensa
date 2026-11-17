@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -78,7 +78,7 @@ function ToolbarButton({ label, active, onClick, children }: ToolbarButtonProps)
     <button
       type='button'
       aria-label={label}
-      title={label}
+      data-tip={label}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
@@ -187,20 +187,13 @@ export function MarkdownEditor({
             await toBase64(file)
           );
           const editor = editorRef.current;
-          if (!editor) continue;
-          if (file.type.startsWith('image/')) {
-            editor.chain().focus().setImage({ src: uploaded.url, alt: file.name }).run();
-          } else {
-            editor
-              .chain()
-              .focus()
-              .insertContent({
-                type: 'text',
-                text: file.name,
-                marks: [{ type: 'link', attrs: { href: uploaded.url } }]
-              })
-              .run();
-          }
+          if (!editor) throw new Error(COPY.editor.editorGone);
+          // GitLab answers with the markdown for the file: a picture or a link.
+          editor
+            .chain()
+            .focus()
+            .insertContent(uploaded.markdown, { contentType: 'markdown' })
+            .run();
         } catch (error) {
           showError(COPY.editor.uploadFailed, describeError(error));
         } finally {
@@ -221,9 +214,6 @@ export function MarkdownEditor({
     content: value,
     contentType: 'markdown',
     shouldRerenderOnTransaction: true,
-    onCreate: ({ editor: created }) => {
-      editorRef.current = created;
-    },
     onUpdate: ({ editor: updated }) => onChange(updated.getMarkdown()),
     editorProps: {
       handlePaste: (_view, event) => {
@@ -242,6 +232,11 @@ export function MarkdownEditor({
       }
     }
   });
+
+  // Keep the live editor. A copy taken at creation can be one that React has since replaced.
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   return (
     <div

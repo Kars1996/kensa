@@ -24,9 +24,11 @@ function ConnectionsPage() {
       description={copy.description}
       actions={
         <div className='flex gap-2'>
-          <Button variant='secondary' size='sm' disabled title={copy.githubSoon}>
-            {copy.addGithub}
-          </Button>
+          <span data-tip={copy.githubSoon}>
+            <Button variant='secondary' size='sm' disabled>
+              {copy.addGithub}
+            </Button>
+          </span>
           <Button size='sm' onClick={() => setAdding(true)}>
             {copy.addGitlab}
           </Button>

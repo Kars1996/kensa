@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { FaTimes, FaTrash } from 'react-icons/fa';
 
+import { CachePanel } from '@/components/dev/cache-panel';
+import { PerformancePanel } from '@/components/dev/performance-panel';
 import {
   EMPTY_SYNC,
   INBOX_SYNC_KEY,
@@ -17,13 +19,7 @@ import { cacheSizeQuery, devLogsQuery, instancesQuery, networkLogQuery } from '@
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 
-import {
-  CACHE_CAP_BYTES,
-  COPY,
-  DEV_DRAWER_HEIGHT,
-  DEV_TOOLBAR_FOOTER_HEIGHT,
-  SHORTCUTS
-} from '@/constants';
+import { COPY, DEV_DRAWER_HEIGHT, DEV_TOOLBAR_FOOTER_HEIGHT, SHORTCUTS } from '@/constants';
 
 const TABS = ['network', 'sync', 'cache', 'flags', 'logs', 'performance'] as const;
 type Tab = (typeof TABS)[number];
@@ -72,16 +68,64 @@ function curlFor(entry: HttpEntry) {
   return `curl -X ${entry.method} -H "PRIVATE-TOKEN: $GITLAB_TOKEN" '${entry.url}'`;
 }
 
+const SECTION_TITLE =
+  'mb-1 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase';
+
+/** A list of headers: the name, then the value. */
+function Section({ title, headers }: { title: string; headers: Array<[string, string]> }) {
+  return (
+    <div>
+      <p className={SECTION_TITLE}>{title}</p>
+      {headers.length === 0 ? (
+        <p className='text-xs text-foreground-subtle'>{COPY.devToolbar.detail.noHeaders}</p>
+      ) : (
+        <div className='font-mono text-[11.5px] leading-[19px]'>
+          {headers.map(([name, value]) => (
+            <div key={name} className='flex gap-2.5'>
+              <span className='w-[130px] shrink-0 truncate text-foreground-subtle' data-tip={name}>
+                {name}
+              </span>
+              <span className='min-w-0 flex-1 break-all text-foreground'>{value}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A request or answer body, as text you can scroll and copy. */
+function Body({ title, text }: { title: string; text: string | null | undefined }) {
+  if (!text) return null;
+  return (
+    <div>
+      <div className='mb-1 flex items-center'>
+        <p className={cn(SECTION_TITLE, 'mb-0 flex-1')}>{title}</p>
+        <button
+          type='button'
+          onClick={() => void navigator.clipboard.writeText(text)}
+          className='rounded px-1.5 text-[11px] text-foreground-subtle hover:bg-white/6 hover:text-foreground'
+        >
+          {COPY.devToolbar.detail.copy}
+        </button>
+      </div>
+      <pre className='max-h-56 overflow-auto rounded-lg bg-well p-2 font-mono text-[11.5px] leading-[18px] whitespace-pre-wrap text-foreground-muted ring-1 ring-white/6'>
+        {text}
+      </pre>
+    </div>
+  );
+}
+
 function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
   const copy = COPY.devToolbar.detail;
   const limited = entry.headers.some(
     ([name, value]) => name === 'ratelimit-remaining' && value === '0'
   );
   return (
-    <aside className='flex w-[340px] shrink-0 flex-col gap-3 overflow-y-auto p-3 shadow-[inset_1px_0_0_rgba(255,255,255,0.06)]'>
+    <aside className='flex w-[440px] shrink-0 flex-col gap-3 overflow-y-auto p-3 shadow-[inset_1px_0_0_rgba(255,255,255,0.06)]'>
       <div className='flex items-center gap-2'>
         <span className={cn('font-mono text-xs', statusTone(entry))}>{entry.status || 'err'}</span>
-        <span className='min-w-0 flex-1 truncate font-mono text-xs' title={entry.url}>
+        <span className='min-w-0 flex-1 truncate font-mono text-xs' data-tip={entry.url}>
           {entry.method} /{entry.path}
         </span>
         <button
@@ -99,23 +143,10 @@ function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
           {limited && ` ${copy.rateLimited}`}
         </div>
       )}
-      <div>
-        <p className='mb-1 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-          {copy.headers}
-        </p>
-        {entry.headers.length === 0 ? (
-          <p className='text-xs text-foreground-subtle'>{copy.noHeaders}</p>
-        ) : (
-          <div className='font-mono text-[11.5px] leading-[19px]'>
-            {entry.headers.map(([name, value]) => (
-              <div key={name} className='flex gap-2.5'>
-                <span className='w-[140px] shrink-0 truncate text-foreground-subtle'>{name}</span>
-                <span className='min-w-0 flex-1 truncate text-foreground'>{value}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <Section title={copy.requestHeaders} headers={entry.requestHeaders ?? []} />
+      <Body title={copy.requestBody} text={entry.requestBody} />
+      <Section title={copy.responseHeaders} headers={entry.headers} />
+      <Body title={copy.responseBody} text={entry.responseBody} />
       <div>
         <p className='mb-1 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
           {copy.timing}
@@ -184,7 +215,7 @@ function NetworkTable() {
                 key={entry.id}
                 type='button'
                 onClick={() => setSelectedId(entry.id === selectedId ? null : entry.id)}
-                title={entry.error ?? `${entry.host}${entry.path}`}
+                data-tip={entry.error ?? `${entry.host}${entry.path}`}
                 className={cn(
                   NETWORK_GRID,
                   'h-6.5 w-full items-center border-b border-white/4 px-3 text-left font-mono text-[11.5px] transition-colors hover:bg-white/4',
@@ -313,38 +344,6 @@ function SyncPanel() {
   );
 }
 
-function CachePanel() {
-  const queryClient = useQueryClient();
-  const { data } = useQuery(cacheSizeQuery);
-  const size = data ?? 0;
-  const share = Math.min(1, size / CACHE_CAP_BYTES);
-  const clear = () =>
-    void commands.clearCache().then(() => {
-      queryClient.removeQueries({ queryKey: ['repo'] });
-      return queryClient.invalidateQueries({ queryKey: queryKeys.cacheSize });
-    });
-  return (
-    <div className='min-h-0 flex-1 overflow-y-auto p-3'>
-      <Stat label='On disk' value={`${formatBytes(size)} of ${formatBytes(CACHE_CAP_BYTES)}`} />
-      <div className='my-2 h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-secondary'>
-        <div
-          className='h-full origin-left rounded-full bg-info transition-transform duration-200'
-          style={{ transform: `scaleX(${share})` }}
-        />
-      </div>
-      <p className='mb-2 text-xs text-foreground-subtle'>{COPY.devToolbar.cacheHint}</p>
-      <button
-        type='button'
-        disabled={size === 0}
-        onClick={clear}
-        className='h-6.5 rounded-md bg-secondary px-2.5 text-[12px] transition-colors hover:bg-[#2d2d2b] disabled:opacity-50'
-      >
-        {COPY.settings.general.clearCache}
-      </button>
-    </div>
-  );
-}
-
 type DrawerProps = {
   tab: Tab;
   onTab: (tab: Tab) => void;
@@ -410,6 +409,8 @@ function DevDrawer({ tab, onTab, onClose, onClear }: DrawerProps) {
             <SyncPanel />
           ) : tab === 'cache' ? (
             <CachePanel />
+          ) : tab === 'performance' ? (
+            <PerformancePanel />
           ) : (
             <p className='p-4 text-xs text-foreground-subtle'>{COPY.devToolbar.empty[tab]}</p>
           )}

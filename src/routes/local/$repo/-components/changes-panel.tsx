@@ -91,7 +91,7 @@ function FileRow({
         to='/local/$repo/changes'
         params={{ repo: String(repoId) }}
         search={{ file: entry.path, source }}
-        title={COPY.localRepo.changes.status[entry.status]}
+        data-tip={COPY.localRepo.changes.status[entry.status]}
         onClick={onClick}
         className='flex min-w-0 flex-1 items-center gap-2 px-2 text-[13px]'
       >
@@ -113,7 +113,7 @@ function FileRow({
           <button
             type='button'
             aria-label={COPY.localRepo.changes.discard}
-            title={COPY.localRepo.changes.discard}
+            data-tip={COPY.localRepo.changes.discard}
             onClick={() => onDiscard([entry])}
             className={iconButton}
           >
@@ -123,7 +123,7 @@ function FileRow({
         <button
           type='button'
           aria-label={staged ? COPY.localRepo.changes.unstage : COPY.localRepo.changes.stage}
-          title={staged ? COPY.localRepo.changes.unstage : COPY.localRepo.changes.stage}
+          data-tip={staged ? COPY.localRepo.changes.unstage : COPY.localRepo.changes.stage}
           onClick={onToggle}
           className={iconButton}
         >

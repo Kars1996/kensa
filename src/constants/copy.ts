@@ -3,6 +3,10 @@ export const COPY = {
   sidebar: {
     label: 'Kensa',
     reviewRequests: 'Review requests',
+    reviewing: 'Reviewing',
+    mine: 'My merge requests',
+    mentions: 'Mentions',
+    flagged: 'Flagged for me',
     settings: 'Settings',
     notSynced: 'Not connected',
     hide: 'Hide sidebar',
@@ -14,8 +18,12 @@ export const COPY = {
     hide: 'hide',
     detail: {
       close: 'Close details',
-      headers: 'Response headers',
-      noHeaders: 'No headers kept for this request.',
+      requestHeaders: 'Request headers',
+      requestBody: 'Request body',
+      responseHeaders: 'Response headers',
+      responseBody: 'Response body',
+      copy: 'Copy',
+      noHeaders: 'None',
       timing: 'Timing',
       copyCurl: 'Copy as curl',
       copyUrl: 'Copy URL',
@@ -24,6 +32,40 @@ export const COPY = {
     syncNow: 'Sync now',
     syncing: 'Syncing…',
     lastSync: (age: string) => `Last sync ${age} ago`,
+    cache: {
+      disk: 'On disk',
+      memory: 'In memory',
+      largest: 'Largest entries',
+      of: 'of',
+      entries: 'entries',
+      queries: 'queries',
+      oldest: 'Oldest entry',
+      kinds: {
+        mr: 'Merge request diffs',
+        range: 'Commit and version diffs',
+        file: 'File versions',
+        asset: 'Pictures',
+        commit: 'Local commit diffs'
+      }
+    },
+    performance: {
+      frames: 'Frames',
+      now: 'Now',
+      average: 'Average',
+      lowest: 'Lowest',
+      longestFrame: 'Longest frame',
+      heap: 'JS heap',
+      noHeap: 'Not reported',
+      commands: 'Core commands',
+      command: 'Command',
+      count: 'Runs',
+      avg: 'Avg',
+      max: 'Slowest',
+      requests: 'Requests',
+      total: 'Total',
+      median: 'Median',
+      p95: '95th percentile'
+    },
     cacheHint:
       'Commit patches, file versions and merge request diffs. Kensa removes the oldest ones when the cache passes its cap.',
     diffIdle: 'diff – ms',
@@ -77,7 +119,7 @@ export const COPY = {
     emptyTitle: 'Nothing is waiting on you',
     emptyBody: 'New review requests show up here within a minute of GitLab sending them.',
     groups: {
-      review: 'Review requested',
+      review: 'Needs your review',
       assigned: 'Assigned to you',
       mine: 'Your merge requests'
     },
@@ -91,7 +133,24 @@ export const COPY = {
     tabs: { needs: 'Needs me', mine: 'My merge requests', merged: 'Merged', closed: 'Closed' },
     days: ['Today', 'Yesterday', 'This week', 'Earlier'],
     newestFirst: 'newest first',
-    layouts: { list: 'List', split: 'Split' },
+    layouts: { table: 'Table', split: 'Split' },
+    views: { open: 'Open', merged: 'Merged', closed: 'Closed' },
+    providers: { all: 'All providers', gitlab: 'GitLab', github: 'GitHub' },
+    filterBy: 'Filter by',
+    filters: {
+      status: 'Status',
+      repository: 'Repository',
+      author: 'Author',
+      conflictsOnly: 'Conflicts only'
+    },
+    conflictsShort: 'Conflicts',
+    columns: {
+      repository: 'Repository',
+      title: 'Title',
+      ci: 'CI',
+      approvals: 'Appr.',
+      waiting: 'Waiting'
+    },
     nothingSelected: 'Pick a merge request to see it here.',
     startReview: 'Review changes',
     overview: 'Open overview',
@@ -138,6 +197,29 @@ export const COPY = {
     close: 'Close merge request',
     reopen: 'Reopen',
     states: { opened: 'Open', merged: 'Merged', closed: 'Closed', locked: 'Locked' },
+    approvedBadge: 'Approved',
+    scope: {
+      all: 'All changes',
+      commit: 'Commit',
+      of: 'of',
+      commits: 'Commits',
+      search: 'Find a commit',
+      sinceReview: 'Since your review',
+      sinceReviewHint: 'Pushes since you last commented. Click to see only those changes.',
+      changed: 'Changed since your review',
+      newBadge: 'New',
+      newCommits: (count: number) => `${count} new ${count === 1 ? 'commit' : 'commits'}`,
+      compareVersions: 'Compare versions',
+      version: 'Version',
+      from: 'From',
+      to: 'To',
+      compare: 'Compare',
+      oneVersion: 'This merge request has only one version.',
+      previous: 'Previous commit',
+      next: 'Next commit',
+      showAll: 'Show all changes',
+      commentsOff: 'Comments are off while part of the changes shows'
+    },
     approvals: {
       title: 'Approvals',
       approve: 'Approve',
@@ -194,6 +276,7 @@ export const COPY = {
   },
   review: {
     activity: 'Activity',
+    filters: { everything: 'Everything', comments: 'Comments', openThreads: 'Open threads' },
     placeholder: 'Leave a comment…',
     replyPlaceholder: 'Reply…',
     addToReview: 'Add to review',
@@ -228,7 +311,21 @@ export const COPY = {
     attach: 'Attach a file',
     uploading: 'Uploading…',
     uploadFailed: 'Could not upload the file',
-    imageUnavailable: 'Image unavailable'
+    imageUnavailable: 'Image unavailable',
+    editorGone: 'The editor closed before the upload finished'
+  },
+  lightbox: {
+    title: 'Image',
+    previous: 'Previous image',
+    next: 'Next image',
+    full: 'Full size',
+    fit: 'Fit',
+    download: 'Download',
+    copyLink: 'Copy link',
+    close: 'Close',
+    copied: 'Link copied',
+    copyFailed: 'Could not copy the link',
+    saved: 'Saved'
   },
   mrList: {
     open: 'Open',

@@ -93,7 +93,7 @@ function Row({ repoId, row, graphWidth, selected, unpushed }: RowProps) {
       to='/local/$repo/history'
       params={{ repo: String(repoId) }}
       search={{ sha: row.sha }}
-      title={`${row.shortSha} · ${row.author} · ${formatAge(row.committedAt)}\n${row.summary}`}
+      data-tip={`${row.shortSha} · ${row.author} · ${formatAge(row.committedAt)}\n${row.summary}`}
       className={cn(
         'flex h-full items-center rounded-lg pr-3 transition-colors hover:bg-white/4',
         selected &&

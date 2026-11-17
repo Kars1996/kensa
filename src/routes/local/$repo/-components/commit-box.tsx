@@ -40,7 +40,7 @@ function CoAuthorPicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         aria-label={COPY.localRepo.commit.addCoAuthor}
-        title={COPY.localRepo.commit.addCoAuthor}
+        data-tip={COPY.localRepo.commit.addCoAuthor}
         className='grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors outline-none hover:bg-white/8 hover:text-foreground'
       >
         <FaPlus size={10} />

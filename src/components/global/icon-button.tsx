@@ -9,7 +9,7 @@ export function IconButton({ active, label, className, children, ...props }: Pro
     <button
       type='button'
       aria-label={label}
-      title={label}
+      data-tip={label}
       className={cn(
         'grid size-[26px] place-items-center rounded-lg text-foreground-subtle transition-colors',
         'hover:bg-white/6 hover:text-foreground disabled:opacity-50 disabled:hover:bg-transparent',

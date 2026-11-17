@@ -176,3 +176,12 @@
 .kensa-editor .ProseMirror a {
   color: var(--info);
 }
+
+.kensa-tip {
+  animation: kensa-tip-in 110ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes kensa-tip-in {
+  from {
+    opacity: 0;
+  }
+}

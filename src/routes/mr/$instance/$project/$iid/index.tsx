@@ -110,6 +110,7 @@ function OverviewPage() {
           instanceId={instanceId}
           projectId={projectId}
           people={data.reviewers}
+          approvedBy={data.approvals?.approvedBy.map((person) => person.username)}
           onChange={(ids) => update.mutate({ reviewerIds: ids })}
         />
         <PeoplePicker

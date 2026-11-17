@@ -3,6 +3,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+import { useLightbox, type LightboxImage } from '@/components/global/lightbox';
 import { useAsset } from '@/hooks/use-asset';
 import { instancesQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -32,10 +33,20 @@ type ImageProps = {
   instanceId: number;
   projectId: number;
   projectPath: string;
+  /** Every picture in the same text, so the arrows in the viewer can step through them. */
+  gallery?: LightboxImage[];
 };
 
 /** A picture in markdown. Pictures on the host load through the core, with the token. */
-export function MarkdownImage({ src, alt, instanceId, projectId, projectPath }: ImageProps) {
+export function MarkdownImage({
+  src,
+  alt,
+  instanceId,
+  projectId,
+  projectPath,
+  gallery
+}: ImageProps) {
+  const { open, activeId } = useLightbox();
   const { data: instances = [] } = useQuery(instancesQuery);
   const baseUrl = instances.find((instance) => instance.id === instanceId)?.baseUrl ?? '';
   const resolved = src ? resolveGitlabPath(src, projectPath) : '';
@@ -53,7 +64,30 @@ export function MarkdownImage({ src, alt, instanceId, projectId, projectPath }: 
       </span>
     );
   }
-  return <img src={shown} alt={alt ?? ''} className='my-2 max-h-96 max-w-full rounded-lg' />;
+  const images = gallery?.length ? gallery : [{ resolved, alt: alt ?? '' }];
+  const index = Math.max(
+    0,
+    images.findIndex((image) => image.resolved === resolved)
+  );
+  return (
+    <img
+      src={shown}
+      alt={alt ?? ''}
+      onClick={(event) =>
+        open({
+          images,
+          index,
+          instanceId,
+          projectId,
+          origin: event.currentTarget.getBoundingClientRect()
+        })
+      }
+      className={cn(
+        'my-2 max-h-96 max-w-full cursor-zoom-in rounded-lg',
+        activeId === resolved && 'opacity-0'
+      )}
+    />
+  );
 }
 
 type Props = {
@@ -68,6 +102,11 @@ type Props = {
 export function Markdown({ source, instanceId, projectId, projectPath, className }: Props) {
   const { data: instances = [] } = useQuery(instancesQuery);
   const baseUrl = instances.find((instance) => instance.id === instanceId)?.baseUrl ?? '';
+  const text = stripImageAttributes(source);
+  const gallery = [...text.matchAll(/!\[([^\]]*)\]\(([^)\s]+)/g)].map((match) => ({
+    resolved: resolveGitlabPath(match[2], projectPath),
+    alt: match[1]
+  }));
   const components: Components = {
     img: ({ src, alt }) => (
       <MarkdownImage
@@ -76,6 +115,7 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
         instanceId={instanceId}
         projectId={projectId}
         projectPath={projectPath}
+        gallery={gallery}
       />
     ),
     a: ({ href, children }) => (
@@ -130,7 +170,7 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
   return (
     <div className={cn('text-[13.5px] leading-6 text-foreground-muted', className)}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {stripImageAttributes(source)}
+        {text}
       </ReactMarkdown>
     </div>
   );
