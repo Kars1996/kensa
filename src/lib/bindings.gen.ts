@@ -61,6 +61,52 @@ export const commands = {
 	 */
 	watchRepo: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("watch_repo", { repoId }, options),
 	unwatchRepo: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("unwatch_repo", { repoId }, options),
+	/**  The merge requests Kensa saw last time. This answers at once, with no network. */
+	getInbox: (options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestRow[]>("get_inbox", undefined, options),
+	/**  Ask every connected host for its merge requests, save them, and return the full list. */
+	refreshInbox: (options?: InvokeOptions) => __TAURI_INVOKE<InboxRefresh>("refresh_inbox", undefined, options),
+	/**  One merge request with its description, people and pipeline. */
+	getMergeRequest: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("get_merge_request", { instanceId, projectId, iid }, options),
+	/**
+	 *  The changes of a merge request as one git patch. A head commit never changes, so the patch
+	 *  is cached by that commit and later opens need no request.
+	 */
+	getMergeRequestPatch: (instanceId: number, projectId: number, iid: number, headSha: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_merge_request_patch", { instanceId, projectId, iid, headSha }, options),
+	/**  A file of a merge request at one commit. Commits never change, so the text is cached. */
+	getMergeRequestFile: (instanceId: number, projectId: number, gitRef: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_merge_request_file", { instanceId, projectId, gitRef, path }, options),
+	/**  Merged or closed merge requests of every host. These load live and are not kept. */
+	getPastMergeRequests: (mrState: string, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestRow[]>("get_past_merge_requests", { mrState }, options),
+	/**
+	 *  An image behind GitLab's login, as a data URL the page can show. Saved after the first load.
+	 *  This covers avatars and the pictures in descriptions and comments.
+	 */
+	getAsset: (instanceId: number, projectId: number | null, url: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_asset", { instanceId, projectId, url }, options),
+	getDiscussions: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<Discussion[]>("get_discussions", { instanceId, projectId, iid }, options),
+	/**  Post a comment now. Give `reply_to` to answer in a thread. */
+	postComment: (instanceId: number, projectId: number, iid: number, body: string, replyTo: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("post_comment", { instanceId, projectId, iid, body, replyTo }, options),
+	/**  Start a thread on a line of the diff and post it now. */
+	postDiffComment: (instanceId: number, projectId: number, iid: number, body: string, position: CommentPosition, options?: InvokeOptions) => __TAURI_INVOKE<null>("post_diff_comment", { instanceId, projectId, iid, body, position }, options),
+	resolveThread: (instanceId: number, projectId: number, iid: number, discussionId: string, resolved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("resolve_thread", { instanceId, projectId, iid, discussionId, resolved }, options),
+	getDraftNotes: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<DraftNote[]>("get_draft_notes", { instanceId, projectId, iid }, options),
+	/**  Save a comment in the pending review. */
+	addDraftNote: (instanceId: number, projectId: number, iid: number, body: string, position: CommentPosition | null, replyTo: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_draft_note", { instanceId, projectId, iid, body, position, replyTo }, options),
+	deleteDraftNote: (instanceId: number, projectId: number, iid: number, draftId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_draft_note", { instanceId, projectId, iid, draftId }, options),
+	/**
+	 *  Submit the review: an optional summary, every pending comment at once, and an optional approval.
+	 *  This is a user action. Nothing in a draft reaches anyone before it.
+	 */
+	submitReview: (instanceId: number, projectId: number, iid: number, summary: string, approve: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("submit_review", { instanceId, projectId, iid, summary, approve }, options),
+	/**  Upload a file to a project, for the description or a comment. The data comes as base64 text. */
+	uploadFile: (instanceId: number, projectId: number, fileName: string, dataBase64: string, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_file", { instanceId, projectId, fileName, dataBase64 }, options),
+	/**  Change a merge request, then return its new state. */
+	updateMergeRequest: (instanceId: number, projectId: number, iid: number, update: MergeRequestUpdate, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("update_merge_request", { instanceId, projectId, iid, update }, options),
+	approveMergeRequest: (instanceId: number, projectId: number, iid: number, approve: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("approve_merge_request", { instanceId, projectId, iid, approve }, options),
+	/**  Merge. This is a user action. GitLab refuses when the branch moved, so the user's `sha` is sent. */
+	mergeMergeRequest: (instanceId: number, projectId: number, iid: number, options: MergeOptions, _options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("merge_merge_request", { instanceId, projectId, iid, options }, _options),
+	rebaseMergeRequest: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("rebase_merge_request", { instanceId, projectId, iid }, options),
+	searchMembers: (instanceId: number, projectId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<Member[]>("search_members", { instanceId, projectId, query }, options),
+	listLabels: (instanceId: number, projectId: number, options?: InvokeOptions) => __TAURI_INVOKE<LabelInfo[]>("list_labels", { instanceId, projectId }, options),
+	listMilestones: (instanceId: number, projectId: number, options?: InvokeOptions) => __TAURI_INVOKE<Milestone[]>("list_milestones", { instanceId, projectId }, options),
 	listInstances: (options?: InvokeOptions) => __TAURI_INVOKE<Instance[]>("list_instances", undefined, options),
 	/**
 	 *  Connect a self-managed GitLab with a personal access token.
@@ -78,11 +124,23 @@ export const commands = {
 	/**  Dev log lines, oldest first. Release builds return none. */
 	getDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<LogEntry[]>("get_dev_logs", undefined, options),
 	clearDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<void>("clear_dev_logs", undefined, options),
+	/**  HTTP requests the core made, oldest first. Release builds return none. */
+	getNetworkLog: (options?: InvokeOptions) => __TAURI_INVOKE<HttpEntry[]>("get_network_log", undefined, options),
+	clearNetworkLog: (options?: InvokeOptions) => __TAURI_INVOKE<void>("clear_network_log", undefined, options),
 };
 
 /* Types */
 /**  Error sent to the UI as `{ code, message }`. */
 export type AppError = { code: "db"; message: string } | { code: "git"; message: string } | { code: "notARepo"; message: string } | { code: "notFound"; message: string } | { code: "invalidInput"; message: string } | { code: "network"; message: string } | { code: "unauthorized"; message: string } | { code: "keychain"; message: string } | { code: "io"; message: string };
+
+export type ApprovalState = {
+	approved: boolean,
+	approvalsRequired: number,
+	approvalsLeft: number,
+	approvedBy: Person[],
+	userHasApproved: boolean,
+	userCanApprove: boolean,
+};
 
 export type Branch = {
 	name: string,
@@ -98,6 +156,17 @@ export type ChangeEntry = {
 };
 
 export type ChangeStatus = "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted";
+
+/**  A position plus the commits it was made against, to send when creating a comment. */
+export type CommentPosition = {
+	oldPath: string,
+	newPath: string,
+	oldLine: number | null,
+	newLine: number | null,
+	baseSha: string,
+	startSha: string,
+	headSha: string,
+};
 
 export type CommitDetail = {
 	commit: CommitInfo,
@@ -118,6 +187,22 @@ export type CommitInfo = {
 export type Contributor = {
 	name: string,
 	email: string,
+};
+
+export type Discussion = {
+	id: string,
+	notes: Note[],
+	resolvable: boolean,
+	resolved: boolean,
+};
+
+/**  A comment saved on GitLab but not sent to anyone until the review is submitted. */
+export type DraftNote = {
+	id: number,
+	body: string,
+	position: NotePosition | null,
+	/**  Set when the draft replies in an existing thread. */
+	replyTo: string | null,
 };
 
 export type EdgeKind = 
@@ -158,6 +243,32 @@ export type GraphRow = {
 	edges: GraphEdge[],
 };
 
+export type HttpEntry = {
+	id: number,
+	/**  Start time in Unix milliseconds. */
+	at: number | null,
+	method: string,
+	host: string,
+	path: string,
+	/**  The full address with its query, for the detail view. It never holds a token. */
+	url: string,
+	/**  Response headers that help debugging, such as rate limits. Never cookies or tokens. */
+	headers: ([string, string])[],
+	/**  `0` when the request never got an answer. */
+	status: number,
+	durationMs: number | null,
+	size: number | null,
+	/**  `net` for a request, `cache` for an answer from the local cache. */
+	from: string,
+	error: string | null,
+};
+
+export type InboxRefresh = {
+	rows: MergeRequestRow[],
+	/**  One line per host that failed. The other hosts still update. */
+	errors: string[],
+};
+
 /**  A connected GitLab or GitHub host. The token is not here. It lives in the OS keychain. */
 export type Instance = {
 	id: number,
@@ -170,6 +281,11 @@ export type Instance = {
 	caPath: string | null,
 	pollFocusedSecs: number,
 	pollBackgroundSecs: number,
+};
+
+export type LabelInfo = {
+	name: string,
+	color: string,
 };
 
 export type LocalRepo = {
@@ -188,6 +304,109 @@ export type LogEntry = {
 	ok: boolean,
 	/**  Error text from a failed command. */
 	detail: string | null,
+};
+
+export type Member = {
+	id: number,
+	name: string,
+	username: string,
+};
+
+export type MergeOptions = {
+	squash: boolean,
+	removeSourceBranch: boolean,
+	/**  Wait for the pipeline, then merge. GitLab does the merge. */
+	whenPipelineSucceeds: boolean,
+	/**  The head commit the user looked at. GitLab refuses if the branch moved since. */
+	sha: string,
+};
+
+export type MergeRequestDetail = {
+	row: MergeRequestRow,
+	description: string,
+	state: string,
+	labels: string[],
+	reviewers: Person[],
+	assignees: Person[],
+	headSha: string,
+	mergeStatus: string,
+	/**  The merge base. The old side of every file diff. */
+	baseSha: string,
+	startSha: string,
+	createdAt: string,
+	pipelineStatus: string | null,
+	milestone: Milestone | null,
+	squash: boolean,
+	blockingDiscussionsResolved: boolean,
+	removeSourceBranch: boolean,
+	mergeError: string | null,
+	/**  `None` when the host has no approval feature or the call failed. */
+	approvals: ApprovalState | null,
+};
+
+/**  A merge request as the inbox shows it. */
+export type MergeRequestRow = {
+	instanceId: number,
+	projectId: number,
+	iid: number,
+	title: string,
+	projectPath: string,
+	author: Person,
+	sourceBranch: string,
+	targetBranch: string,
+	draft: boolean,
+	hasConflicts: boolean,
+	comments: number,
+	webUrl: string,
+	updatedAt: string,
+	/**  `review`, `assigned` or `mine`. */
+	reason: string,
+};
+
+/**  The fields of a merge request Kensa can change. A field left out stays as it is. */
+export type MergeRequestUpdate = {
+	title: string | null,
+	description: string | null,
+	reviewerIds: number[] | null,
+	assigneeIds: number[] | null,
+	labels: string[] | null,
+	/**  `0` clears the milestone. */
+	milestoneId: number | null,
+	/**  `close` or `reopen`. */
+	stateEvent: string | null,
+};
+
+export type Milestone = {
+	id: number,
+	title: string,
+};
+
+export type Note = {
+	id: number,
+	author: Person,
+	body: string,
+	createdAt: string,
+	/**  GitLab writes system notes itself: "added 2 commits", "approved this merge request". */
+	system: boolean,
+	resolvable: boolean,
+	resolved: boolean,
+	position: NotePosition | null,
+};
+
+/**  Where a comment sits in the diff. A new-side line has `new_line`. An old-side line has `old_line`. */
+export type NotePosition = {
+	oldPath?: string,
+	newPath?: string,
+	oldLine?: number | null,
+	newLine?: number | null,
+};
+
+export type Person = {
+	/**  The GitLab user id. Older saved rows have none, so it defaults to 0. */
+	id?: number,
+	name: string,
+	username: string,
+	avatarUrl: string | null,
 };
 
 export type RangeKind = 
@@ -237,4 +456,11 @@ export type Unpushed = {
 	commits: CommitInfo[],
 	/**  `true` when more commits exist than `MAX_COMMITS`. */
 	truncated: boolean,
+};
+
+/**  A file Kensa uploaded. `markdown` is ready to put in a description or a comment. */
+export type UploadedFile = {
+	alt?: string,
+	url: string,
+	markdown: string,
 };

@@ -1,17 +1,24 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use reqwest::{Certificate, Client, StatusCode};
-use serde::Deserialize;
+use reqwest::header::HeaderMap;
+use reqwest::multipart::{Form, Part};
+use reqwest::{Certificate, Client, Method, StatusCode};
+use serde::{Deserialize, Serialize};
+use specta::Type;
 
+use crate::devtools;
 use crate::error::{AppError, AppResult};
 
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
+/// The most pages one list reads. GitLab gives up to 100 rows a page.
+const MAX_PAGES: usize = 20;
 
 /// What Kensa learns about a host and the user when it connects.
 #[derive(Debug, Clone)]
 pub struct Connection {
     pub base_url: String,
     pub version: String,
+    pub user_id: i32,
     pub username: String,
     pub name: String,
     pub avatar_url: Option<String>,
@@ -24,6 +31,7 @@ struct VersionBody {
 
 #[derive(Deserialize)]
 struct UserBody {
+    id: i32,
     username: String,
     name: String,
     avatar_url: Option<String>,
@@ -55,7 +63,7 @@ pub fn normalise_base_url(input: &str) -> AppResult<String> {
 }
 
 /// Build the HTTP client for one instance. A custom CA bundle adds trust. It never turns checks off.
-fn client(ca_path: Option<&str>) -> AppResult<Client> {
+fn build_client(ca_path: Option<&str>) -> AppResult<Client> {
     let mut builder = Client::builder()
         .timeout(REQUEST_TIMEOUT)
         .user_agent(concat!("Kensa/", env!("CARGO_PKG_VERSION")));
@@ -73,31 +81,30 @@ fn client(ca_path: Option<&str>) -> AppResult<Client> {
         .map_err(|error| AppError::Network(error.to_string()))
 }
 
-async fn get<T: serde::de::DeserializeOwned>(
-    client: &Client,
-    base_url: &str,
-    path: &str,
-    token: &str,
-) -> AppResult<T> {
-    let response = client
-        .get(format!("{base_url}/api/v4/{path}"))
-        .header("PRIVATE-TOKEN", token)
-        .send()
-        .await
-        .map_err(|error| AppError::Network(describe_network_error(&error)))?;
-    match response.status() {
-        StatusCode::OK => response
-            .json::<T>()
-            .await
-            .map_err(|_| AppError::Network("That address did not answer like GitLab.".to_owned())),
-        StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(AppError::Unauthorized(
-            "GitLab rejected the token. Check that it is current and has the api scope.".to_owned(),
-        )),
-        StatusCode::NOT_FOUND => Err(AppError::Network(
-            "That address did not answer like GitLab. Check the host name.".to_owned(),
-        )),
-        status => Err(AppError::Network(format!("GitLab answered with {status}."))),
-    }
+/// The message GitLab puts in an error answer: `{"message": ...}` or `{"error": ...}`.
+fn api_message(bytes: &[u8]) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+    let message = value.get("message").or_else(|| value.get("error"))?;
+    Some(match message {
+        serde_json::Value::String(text) => text.clone(),
+        other => other.to_string(),
+    })
+}
+
+/// Response headers that help when something goes wrong. No cookies, no tokens.
+fn safe_headers(headers: &HeaderMap) -> Vec<(String, String)> {
+    headers
+        .iter()
+        .filter_map(|(name, value)| {
+            let name = name.as_str();
+            let keep = name.starts_with("ratelimit")
+                || matches!(
+                    name,
+                    "retry-after" | "x-request-id" | "content-type" | "x-total" | "x-next-page" | "x-gitlab-meta"
+                );
+            keep.then(|| (name.to_owned(), value.to_str().unwrap_or_default().to_owned()))
+        })
+        .collect()
 }
 
 fn describe_network_error(error: &reqwest::Error) -> String {
@@ -110,19 +117,1178 @@ fn describe_network_error(error: &reqwest::Error) -> String {
     }
 }
 
+/// A client for one GitLab host. Every request goes to the dev network log.
+pub struct Api {
+    client: Client,
+    base_url: String,
+    token: String,
+}
+
+impl Api {
+    pub fn new(base_url: &str, token: &str, ca_path: Option<&str>) -> AppResult<Self> {
+        Ok(Self {
+            client: build_client(ca_path)?,
+            base_url: base_url.trim_end_matches('/').to_owned(),
+            token: token.to_owned(),
+        })
+    }
+
+    fn host(&self) -> &str {
+        self.base_url
+            .split_once("://")
+            .map_or(self.base_url.as_str(), |(_, rest)| rest)
+    }
+
+    /// One request. Returns the status, the body and the next page number, if the answer has one.
+    /// Every request goes to the dev network log with its safe response headers.
+    async fn request(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<&serde_json::Value>,
+    ) -> AppResult<(Vec<u8>, Option<usize>)> {
+        let url = format!("{}/api/v4/{path}", self.base_url);
+        let started_at = devtools::now_ms();
+        let timer = Instant::now();
+        let mut builder = self
+            .client
+            .request(method.clone(), &url)
+            .header("PRIVATE-TOKEN", &self.token);
+        if let Some(body) = body {
+            builder = builder.json(body);
+        }
+        let sent = builder.send().await;
+        let elapsed = |timer: Instant| timer.elapsed().as_secs_f64() * 1000.0;
+        let response = match sent {
+            Ok(response) => response,
+            Err(error) => {
+                let message = describe_network_error(&error);
+                devtools::record_http(
+                    method.as_str(),
+                    self.host(),
+                    &url,
+                    path,
+                    0,
+                    started_at,
+                    elapsed(timer),
+                    0,
+                    Vec::new(),
+                    Some(&message),
+                );
+                return Err(AppError::Network(message));
+            }
+        };
+        let status = response.status();
+        let next_page = response
+            .headers()
+            .get("x-next-page")
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse::<usize>().ok());
+        let headers = safe_headers(response.headers());
+        let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
+        let error = if status.is_success() {
+            None
+        } else {
+            Some(match status {
+                StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
+                    "GitLab rejected the request. Check that the token is current, has the api scope, and that you may do this."
+                        .to_owned()
+                }
+                StatusCode::NOT_FOUND => "GitLab did not find that. Check the address.".to_owned(),
+                other => api_message(&bytes).unwrap_or_else(|| format!("GitLab answered with {other}.")),
+            })
+        };
+        devtools::record_http(
+            method.as_str(),
+            self.host(),
+            &url,
+            path,
+            u32::from(status.as_u16()),
+            started_at,
+            elapsed(timer),
+            bytes.len(),
+            headers,
+            error.as_deref(),
+        );
+        match (status.is_success(), error) {
+            (true, _) => Ok((bytes, next_page)),
+            (false, Some(message)) => {
+                if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
+                    Err(AppError::Unauthorized(message))
+                } else {
+                    Err(AppError::Network(message))
+                }
+            }
+            (false, None) => Err(AppError::Network("GitLab did not answer.".to_owned())),
+        }
+    }
+
+    async fn get_bytes(&self, path: &str) -> AppResult<(Vec<u8>, Option<usize>)> {
+        self.request(Method::GET, path, None).await
+    }
+
+    /// A write whose answer Kensa does not read.
+    pub async fn send_empty(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<serde_json::Value>,
+    ) -> AppResult<()> {
+        self.request(method, path, body.as_ref()).await.map(|_| ())
+    }
+
+    /// An image from GitLab: an avatar, or a picture in a description or a comment.
+    /// The token goes only to the instance host. Gravatar pictures load with no token.
+    /// Any other host gives `None`, so a hostile comment cannot make Kensa call it.
+    pub async fn get_image(&self, url: &str) -> AppResult<Option<(String, Vec<u8>)>> {
+        const MAX_BYTES: usize = 10 * 1024 * 1024;
+        let (full, send_token) = if let Some(path) = url.strip_prefix('/') {
+            (format!("{}/{path}", self.base_url), true)
+        } else if url.starts_with(&self.base_url) {
+            (url.to_owned(), true)
+        } else if url.starts_with("https://secure.gravatar.com/")
+            || url.starts_with("https://www.gravatar.com/")
+        {
+            (url.to_owned(), false)
+        } else {
+            return Ok(None);
+        };
+        let started_at = devtools::now_ms();
+        let timer = Instant::now();
+        let mut builder = self.client.get(&full);
+        if send_token {
+            builder = builder.header("PRIVATE-TOKEN", &self.token);
+        }
+        let host = full
+            .split_once("://")
+            .map_or(full.as_str(), |(_, rest)| rest)
+            .split('/')
+            .next()
+            .unwrap_or_default()
+            .to_owned();
+        let path = full.split_once(&host).map_or("", |(_, rest)| rest).to_owned();
+        let response = match builder.send().await {
+            Ok(response) => response,
+            Err(error) => {
+                let message = describe_network_error(&error);
+                devtools::record_http("GET", &host, &full, &path, 0, started_at, timer.elapsed().as_secs_f64() * 1000.0, 0, Vec::new(), Some(&message));
+                return Ok(None);
+            }
+        };
+        let status = response.status();
+        let content_type = response
+            .headers()
+            .get("content-type")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default()
+            .split(';')
+            .next()
+            .unwrap_or_default()
+            .to_owned();
+        let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
+        devtools::record_http(
+            "GET",
+            &host,
+            &full,
+            &path,
+            u32::from(status.as_u16()),
+            started_at,
+            timer.elapsed().as_secs_f64() * 1000.0,
+            bytes.len(),
+            Vec::new(),
+            None,
+        );
+        if !status.is_success() || !content_type.starts_with("image/") || bytes.len() > MAX_BYTES {
+            return Ok(None);
+        }
+        Ok(Some((content_type, bytes)))
+    }
+
+    /// A file a user uploaded to a project, through the API. The web address of an upload needs a
+    /// browser session, but this route accepts the token.
+    pub async fn get_upload(
+        &self,
+        project_id: i32,
+        secret: &str,
+        file_name: &str,
+    ) -> Option<(String, Vec<u8>)> {
+        const MAX_BYTES: usize = 10 * 1024 * 1024;
+        let path = format!(
+            "projects/{project_id}/uploads/{}/{}",
+            percent_encode(secret),
+            percent_encode(file_name)
+        );
+        let (bytes, _) = self.request(Method::GET, &path, None).await.ok()?;
+        if bytes.is_empty() || bytes.len() > MAX_BYTES {
+            return None;
+        }
+        let extension = file_name.rsplit('.').next().unwrap_or_default().to_lowercase();
+        let content_type = match extension.as_str() {
+            "png" => "image/png",
+            "jpg" | "jpeg" => "image/jpeg",
+            "gif" => "image/gif",
+            "webp" => "image/webp",
+            "svg" => "image/svg+xml",
+            _ => return None,
+        };
+        Some((content_type.to_owned(), bytes))
+    }
+
+    /// Upload a file to a project. GitLab answers with the markdown to put in the text.
+    pub async fn upload(
+        &self,
+        project_id: i32,
+        file_name: &str,
+        bytes: Vec<u8>,
+    ) -> AppResult<UploadedFile> {
+        let path = format!("projects/{project_id}/uploads");
+        let url = format!("{}/api/v4/{path}", self.base_url);
+        let started_at = devtools::now_ms();
+        let timer = Instant::now();
+        let size = bytes.len();
+        let form = Form::new().part("file", Part::bytes(bytes).file_name(file_name.to_owned()));
+        let sent = self
+            .client
+            .post(&url)
+            .header("PRIVATE-TOKEN", &self.token)
+            .multipart(form)
+            .send()
+            .await;
+        let elapsed = timer.elapsed().as_secs_f64() * 1000.0;
+        let response = match sent {
+            Ok(response) => response,
+            Err(error) => {
+                let message = describe_network_error(&error);
+                devtools::record_http("POST", self.host(), &url, &path, 0, started_at, elapsed, size, Vec::new(), Some(&message));
+                return Err(AppError::Network(message));
+            }
+        };
+        let status = response.status();
+        let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
+        let error = (!status.is_success())
+            .then(|| api_message(&bytes).unwrap_or_else(|| format!("GitLab answered with {status}.")));
+        devtools::record_http("POST", self.host(), &url, &path, u32::from(status.as_u16()), started_at, elapsed, size, Vec::new(), error.as_deref());
+        if let Some(message) = error {
+            return Err(AppError::Network(message));
+        }
+        serde_json::from_slice(&bytes)
+            .map_err(|_| AppError::Network("GitLab sent an answer Kensa could not read.".to_owned()))
+    }
+
+    /// A file body as text. Missing and binary files give `None`.
+    pub async fn get_text(&self, path: &str) -> AppResult<Option<String>> {
+        match self.get_bytes(path).await {
+            Ok((bytes, _)) if !bytes.contains(&0) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
+            Ok(_) => Ok(None),
+            Err(AppError::Network(_)) => Ok(None),
+            Err(other) => Err(other),
+        }
+    }
+
+    pub async fn get<T: serde::de::DeserializeOwned>(&self, path: &str) -> AppResult<T> {
+        let (bytes, _) = self.get_bytes(path).await?;
+        serde_json::from_slice(&bytes)
+            .map_err(|_| AppError::Network("That address did not answer like GitLab.".to_owned()))
+    }
+
+    /// Read every page of a list, up to `MAX_PAGES`.
+    pub async fn get_all<T: serde::de::DeserializeOwned>(&self, path: &str) -> AppResult<Vec<T>> {
+        let mut items = Vec::new();
+        let mut page = 1;
+        for _ in 0..MAX_PAGES {
+            let separator = if path.contains('?') { '&' } else { '?' };
+            let (bytes, next) = self
+                .get_bytes(&format!("{path}{separator}per_page=100&page={page}"))
+                .await?;
+            let mut batch: Vec<T> = serde_json::from_slice(&bytes)
+                .map_err(|_| AppError::Network("That address did not answer like GitLab.".to_owned()))?;
+            items.append(&mut batch);
+            match next {
+                Some(next_page) => page = next_page,
+                None => break,
+            }
+        }
+        Ok(items)
+    }
+}
+
 /// Check a token against a host and read the version and the user.
 pub async fn connect(base_url: &str, token: &str, ca_path: Option<&str>) -> AppResult<Connection> {
     let base_url = normalise_base_url(base_url)?;
-    let client = client(ca_path)?;
-    let version: VersionBody = get(&client, &base_url, "version", token).await?;
-    let user: UserBody = get(&client, &base_url, "user", token).await?;
+    let api = Api::new(&base_url, token, ca_path)?;
+    let version: VersionBody = api.get("version").await?;
+    let user: UserBody = api.get("user").await?;
     Ok(Connection {
         base_url,
         version: version.version,
+        user_id: user.id,
         username: user.username,
         name: user.name,
         avatar_url: user.avatar_url,
     })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Person {
+    /// The GitLab user id. Older saved rows have none, so it defaults to 0.
+    #[serde(default)]
+    pub id: i32,
+    pub name: String,
+    pub username: String,
+    pub avatar_url: Option<String>,
+}
+
+/// A merge request as the inbox shows it.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeRequestRow {
+    pub instance_id: i32,
+    pub project_id: i32,
+    pub iid: i32,
+    pub title: String,
+    pub project_path: String,
+    pub author: Person,
+    pub source_branch: String,
+    pub target_branch: String,
+    pub draft: bool,
+    pub has_conflicts: bool,
+    pub comments: i32,
+    pub web_url: String,
+    pub updated_at: String,
+    /// `review`, `assigned` or `mine`.
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeRequestDetail {
+    pub row: MergeRequestRow,
+    pub description: String,
+    pub state: String,
+    pub labels: Vec<String>,
+    pub reviewers: Vec<Person>,
+    pub assignees: Vec<Person>,
+    pub head_sha: String,
+    pub merge_status: String,
+    /// The merge base. The old side of every file diff.
+    pub base_sha: String,
+    pub start_sha: String,
+    pub created_at: String,
+    pub pipeline_status: Option<String>,
+    pub milestone: Option<Milestone>,
+    pub squash: bool,
+    pub blocking_discussions_resolved: bool,
+    pub remove_source_branch: bool,
+    pub merge_error: Option<String>,
+    /// `None` when the host has no approval feature or the call failed.
+    pub approvals: Option<ApprovalState>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Milestone {
+    pub id: i32,
+    pub title: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalState {
+    pub approved: bool,
+    pub approvals_required: i32,
+    pub approvals_left: i32,
+    pub approved_by: Vec<Person>,
+    pub user_has_approved: bool,
+    pub user_can_approve: bool,
+}
+
+/// A file Kensa uploaded. `markdown` is ready to put in a description or a comment.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadedFile {
+    #[serde(default)]
+    pub alt: String,
+    pub url: String,
+    pub markdown: String,
+}
+
+/// Where a comment sits in the diff. A new-side line has `new_line`. An old-side line has `old_line`.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NotePosition {
+    #[serde(default)]
+    pub old_path: String,
+    #[serde(default)]
+    pub new_path: String,
+    #[serde(default)]
+    pub old_line: Option<i32>,
+    #[serde(default)]
+    pub new_line: Option<i32>,
+}
+
+/// A position plus the commits it was made against, to send when creating a comment.
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CommentPosition {
+    pub old_path: String,
+    pub new_path: String,
+    pub old_line: Option<i32>,
+    pub new_line: Option<i32>,
+    pub base_sha: String,
+    pub start_sha: String,
+    pub head_sha: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Note {
+    pub id: i32,
+    pub author: Person,
+    pub body: String,
+    pub created_at: String,
+    /// GitLab writes system notes itself: "added 2 commits", "approved this merge request".
+    pub system: bool,
+    pub resolvable: bool,
+    pub resolved: bool,
+    pub position: Option<NotePosition>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Discussion {
+    pub id: String,
+    pub notes: Vec<Note>,
+    pub resolvable: bool,
+    pub resolved: bool,
+}
+
+/// A comment saved on GitLab but not sent to anyone until the review is submitted.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftNote {
+    pub id: i32,
+    pub body: String,
+    pub position: Option<NotePosition>,
+    /// Set when the draft replies in an existing thread.
+    pub reply_to: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Member {
+    pub id: i32,
+    pub name: String,
+    pub username: String,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LabelInfo {
+    pub name: String,
+    pub color: String,
+}
+
+/// The fields of a merge request Kensa can change. A field left out stays as it is.
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeRequestUpdate {
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub reviewer_ids: Option<Vec<i32>>,
+    pub assignee_ids: Option<Vec<i32>>,
+    pub labels: Option<Vec<String>>,
+    /// `0` clears the milestone.
+    pub milestone_id: Option<i32>,
+    /// `close` or `reopen`.
+    pub state_event: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeOptions {
+    pub squash: bool,
+    pub remove_source_branch: bool,
+    /// Wait for the pipeline, then merge. GitLab does the merge.
+    pub when_pipeline_succeeds: bool,
+    /// The head commit the user looked at. GitLab refuses if the branch moved since.
+    pub sha: String,
+}
+
+#[derive(Deserialize)]
+struct RawPerson {
+    #[serde(default)]
+    id: i32,
+    name: String,
+    username: String,
+    avatar_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct RawPipeline {
+    status: String,
+}
+
+#[derive(Deserialize)]
+struct RawReferences {
+    full: String,
+}
+
+#[derive(Deserialize)]
+struct RawMilestone {
+    id: i32,
+    title: String,
+}
+
+#[derive(Deserialize)]
+struct RawApprovedBy {
+    user: RawPerson,
+}
+
+#[derive(Deserialize)]
+struct RawApprovals {
+    #[serde(default)]
+    approved: bool,
+    #[serde(default)]
+    approvals_required: i32,
+    #[serde(default)]
+    approvals_left: i32,
+    #[serde(default)]
+    approved_by: Vec<RawApprovedBy>,
+    #[serde(default)]
+    user_has_approved: bool,
+    #[serde(default)]
+    user_can_approve: bool,
+}
+
+#[derive(Deserialize)]
+struct RawMember {
+    id: i32,
+    name: String,
+    username: String,
+}
+
+#[derive(Deserialize)]
+struct RawLabel {
+    name: String,
+    #[serde(default)]
+    color: String,
+}
+
+#[derive(Deserialize)]
+struct RawDiffRefs {
+    #[serde(default)]
+    base_sha: String,
+    #[serde(default)]
+    start_sha: String,
+}
+
+#[derive(Deserialize)]
+struct RawMr {
+    iid: i32,
+    project_id: i32,
+    title: String,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    state: String,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    work_in_progress: bool,
+    author: RawPerson,
+    #[serde(default)]
+    reviewers: Vec<RawPerson>,
+    #[serde(default)]
+    assignees: Vec<RawPerson>,
+    #[serde(default)]
+    labels: Vec<String>,
+    source_branch: String,
+    target_branch: String,
+    web_url: String,
+    updated_at: String,
+    #[serde(default)]
+    created_at: String,
+    #[serde(default)]
+    user_notes_count: i32,
+    #[serde(default)]
+    has_conflicts: bool,
+    #[serde(default)]
+    detailed_merge_status: Option<String>,
+    #[serde(default)]
+    sha: Option<String>,
+    #[serde(default)]
+    milestone: Option<RawMilestone>,
+    #[serde(default)]
+    squash: bool,
+    #[serde(default)]
+    blocking_discussions_resolved: bool,
+    #[serde(default)]
+    force_remove_source_branch: Option<bool>,
+    #[serde(default)]
+    merge_error: Option<String>,
+    #[serde(default)]
+    diff_refs: Option<RawDiffRefs>,
+    #[serde(default)]
+    head_pipeline: Option<RawPipeline>,
+    references: RawReferences,
+}
+
+fn person(raw: RawPerson) -> Person {
+    Person {
+        id: raw.id,
+        name: raw.name,
+        username: raw.username,
+        avatar_url: raw.avatar_url,
+    }
+}
+
+/// `group/project!12` gives `group/project`.
+fn project_path(reference: &str) -> String {
+    reference.split('!').next().unwrap_or(reference).to_owned()
+}
+
+fn to_row(raw: &RawMr, instance_id: i32, reason: &str) -> MergeRequestRow {
+    MergeRequestRow {
+        instance_id,
+        project_id: raw.project_id,
+        iid: raw.iid,
+        title: raw.title.clone(),
+        project_path: project_path(&raw.references.full),
+        author: Person {
+            id: raw.author.id,
+            name: raw.author.name.clone(),
+            username: raw.author.username.clone(),
+            avatar_url: raw.author.avatar_url.clone(),
+        },
+        source_branch: raw.source_branch.clone(),
+        target_branch: raw.target_branch.clone(),
+        draft: raw.draft || raw.work_in_progress,
+        has_conflicts: raw.has_conflicts,
+        comments: raw.user_notes_count,
+        web_url: raw.web_url.clone(),
+        updated_at: raw.updated_at.clone(),
+        reason: reason.to_owned(),
+    }
+}
+
+/// The open merge requests that involve the user, newest first. A request that matches several
+/// lists keeps the strongest reason: review, then assigned, then mine.
+pub async fn inbox(api: &Api, instance_id: i32, user_id: i32) -> AppResult<Vec<MergeRequestRow>> {
+    let base = "merge_requests?scope=all&state=opened&order_by=updated_at";
+    let reviewer_path = format!("{base}&reviewer_id={user_id}");
+    let assignee_path = format!("{base}&assignee_id={user_id}");
+    let author_path = format!("{base}&author_id={user_id}");
+    let (reviews, assigned, mine) = tokio::join!(
+        api.get_all::<RawMr>(&reviewer_path),
+        api.get_all::<RawMr>(&assignee_path),
+        api.get_all::<RawMr>(&author_path),
+    );
+    let mut rows: Vec<MergeRequestRow> = Vec::new();
+    for (list, reason) in [(reviews?, "review"), (assigned?, "assigned"), (mine?, "mine")] {
+        for raw in &list {
+            let known = rows
+                .iter()
+                .any(|row| row.project_id == raw.project_id && row.iid == raw.iid);
+            if !known {
+                rows.push(to_row(raw, instance_id, reason));
+            }
+        }
+    }
+    rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    Ok(rows)
+}
+
+pub async fn merge_request(
+    api: &Api,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+) -> AppResult<MergeRequestDetail> {
+    let mr_path = format!("projects/{project_id}/merge_requests/{iid}");
+    let approvals_path = format!("{mr_path}/approvals");
+    let (raw, approvals) = tokio::join!(
+        api.get::<RawMr>(&mr_path),
+        api.get::<RawApprovals>(&approvals_path)
+    );
+    let raw = raw?;
+    let row = to_row(&raw, instance_id, "");
+    Ok(MergeRequestDetail {
+        description: raw.description.unwrap_or_default(),
+        state: raw.state,
+        labels: raw.labels,
+        reviewers: raw.reviewers.into_iter().map(person).collect(),
+        assignees: raw.assignees.into_iter().map(person).collect(),
+        head_sha: raw.sha.unwrap_or_default(),
+        base_sha: raw
+            .diff_refs
+            .as_ref()
+            .map(|refs| refs.base_sha.clone())
+            .unwrap_or_default(),
+        start_sha: raw
+            .diff_refs
+            .map(|refs| refs.start_sha)
+            .unwrap_or_default(),
+        merge_status: raw.detailed_merge_status.unwrap_or_default(),
+        created_at: raw.created_at,
+        pipeline_status: raw.head_pipeline.map(|pipeline| pipeline.status),
+        milestone: raw.milestone.map(|milestone| Milestone {
+            id: milestone.id,
+            title: milestone.title,
+        }),
+        squash: raw.squash,
+        blocking_discussions_resolved: raw.blocking_discussions_resolved,
+        remove_source_branch: raw.force_remove_source_branch.unwrap_or(false),
+        merge_error: raw.merge_error,
+        // A host without approvals (Free tier) answers with an error. That is not a failure here.
+        approvals: approvals.ok().map(|approvals| ApprovalState {
+            approved: approvals.approved,
+            approvals_required: approvals.approvals_required,
+            approvals_left: approvals.approvals_left,
+            approved_by: approvals
+                .approved_by
+                .into_iter()
+                .map(|entry| person(entry.user))
+                .collect(),
+            user_has_approved: approvals.user_has_approved,
+            user_can_approve: approvals.user_can_approve,
+        }),
+        row,
+    })
+}
+
+/// Change fields of a merge request.
+pub async fn update_merge_request(
+    api: &Api,
+    project_id: i32,
+    iid: i32,
+    update: &MergeRequestUpdate,
+) -> AppResult<()> {
+    let mut body = serde_json::Map::new();
+    if let Some(title) = &update.title {
+        body.insert("title".to_owned(), title.clone().into());
+    }
+    if let Some(description) = &update.description {
+        body.insert("description".to_owned(), description.clone().into());
+    }
+    if let Some(ids) = &update.reviewer_ids {
+        body.insert("reviewer_ids".to_owned(), serde_json::json!(ids));
+    }
+    if let Some(ids) = &update.assignee_ids {
+        body.insert("assignee_ids".to_owned(), serde_json::json!(ids));
+    }
+    if let Some(labels) = &update.labels {
+        body.insert("labels".to_owned(), labels.join(",").into());
+    }
+    if let Some(id) = update.milestone_id {
+        body.insert("milestone_id".to_owned(), id.into());
+    }
+    if let Some(event) = &update.state_event {
+        body.insert("state_event".to_owned(), event.clone().into());
+    }
+    api.send_empty(
+        Method::PUT,
+        &format!("projects/{project_id}/merge_requests/{iid}"),
+        Some(serde_json::Value::Object(body)),
+    )
+    .await
+}
+
+pub async fn approve(api: &Api, project_id: i32, iid: i32, approve: bool) -> AppResult<()> {
+    let action = if approve { "approve" } else { "unapprove" };
+    api.send_empty(
+        Method::POST,
+        &format!("projects/{project_id}/merge_requests/{iid}/{action}"),
+        Some(serde_json::json!({})),
+    )
+    .await
+}
+
+pub async fn merge(api: &Api, project_id: i32, iid: i32, options: &MergeOptions) -> AppResult<()> {
+    api.send_empty(
+        Method::PUT,
+        &format!("projects/{project_id}/merge_requests/{iid}/merge"),
+        Some(serde_json::json!({
+            "squash": options.squash,
+            "should_remove_source_branch": options.remove_source_branch,
+            "merge_when_pipeline_succeeds": options.when_pipeline_succeeds,
+            "sha": options.sha,
+        })),
+    )
+    .await
+}
+
+/// Ask GitLab to rebase the source branch on the target. It works when there is no conflict.
+pub async fn rebase(api: &Api, project_id: i32, iid: i32) -> AppResult<()> {
+    api.send_empty(
+        Method::PUT,
+        &format!("projects/{project_id}/merge_requests/{iid}/rebase"),
+        None,
+    )
+    .await
+}
+
+pub async fn search_members(api: &Api, project_id: i32, query: &str) -> AppResult<Vec<Member>> {
+    let raw: Vec<RawMember> = api
+        .get(&format!(
+            "projects/{project_id}/members/all?per_page=30&query={}",
+            percent_encode(query)
+        ))
+        .await?;
+    Ok(raw
+        .into_iter()
+        .map(|member| Member {
+            id: member.id,
+            name: member.name,
+            username: member.username,
+        })
+        .collect())
+}
+
+pub async fn labels(api: &Api, project_id: i32) -> AppResult<Vec<LabelInfo>> {
+    let raw: Vec<RawLabel> = api
+        .get_all(&format!("projects/{project_id}/labels?include_ancestor_groups=true"))
+        .await?;
+    Ok(raw
+        .into_iter()
+        .map(|label| LabelInfo {
+            name: label.name,
+            color: label.color,
+        })
+        .collect())
+}
+
+pub async fn milestones(api: &Api, project_id: i32) -> AppResult<Vec<Milestone>> {
+    let raw: Vec<RawMilestone> = api
+        .get_all(&format!("projects/{project_id}/milestones?state=active"))
+        .await?;
+    Ok(raw
+        .into_iter()
+        .map(|milestone| Milestone {
+            id: milestone.id,
+            title: milestone.title,
+        })
+        .collect())
+}
+
+/// Merged or closed merge requests that involve the user. One page of each list, newest first.
+pub async fn past(
+    api: &Api,
+    instance_id: i32,
+    user_id: i32,
+    state: &str,
+) -> AppResult<Vec<MergeRequestRow>> {
+    let base = format!("merge_requests?scope=all&state={state}&order_by=updated_at&per_page=50");
+    let reviewer_path = format!("{base}&reviewer_id={user_id}");
+    let assignee_path = format!("{base}&assignee_id={user_id}");
+    let author_path = format!("{base}&author_id={user_id}");
+    let (reviews, assigned, mine) = tokio::join!(
+        api.get::<Vec<RawMr>>(&reviewer_path),
+        api.get::<Vec<RawMr>>(&assignee_path),
+        api.get::<Vec<RawMr>>(&author_path),
+    );
+    let mut rows: Vec<MergeRequestRow> = Vec::new();
+    for (list, reason) in [(reviews?, "review"), (assigned?, "assigned"), (mine?, "mine")] {
+        for raw in &list {
+            let known = rows
+                .iter()
+                .any(|row| row.project_id == raw.project_id && row.iid == raw.iid);
+            if !known {
+                rows.push(to_row(raw, instance_id, reason));
+            }
+        }
+    }
+    rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    Ok(rows)
+}
+
+#[derive(Deserialize)]
+struct RawDiff {
+    old_path: String,
+    new_path: String,
+    #[serde(default)]
+    new_file: bool,
+    #[serde(default)]
+    deleted_file: bool,
+    #[serde(default)]
+    renamed_file: bool,
+    #[serde(default)]
+    diff: String,
+}
+
+/// The diff of a merge request as one git patch, the same shape the local views read.
+pub async fn merge_request_patch(
+    api: &Api,
+    project_id: i32,
+    iid: i32,
+) -> AppResult<String> {
+    let files: Vec<RawDiff> = api
+        .get_all(&format!("projects/{project_id}/merge_requests/{iid}/diffs"))
+        .await?;
+    let mut patch = String::new();
+    for file in files {
+        let (old, new) = (&file.old_path, &file.new_path);
+        patch.push_str(&format!("diff --git a/{old} b/{new}\n"));
+        if file.new_file {
+            patch.push_str("new file mode 100644\n");
+        } else if file.deleted_file {
+            patch.push_str("deleted file mode 100644\n");
+        } else if file.renamed_file {
+            patch.push_str(&format!("rename from {old}\nrename to {new}\n"));
+        }
+        if file.diff.trim().is_empty() {
+            // Binary, empty and too-large files come with no text.
+            if !file.renamed_file && !file.new_file && !file.deleted_file {
+                patch.push_str(&format!("Binary files a/{old} and b/{new} differ\n"));
+            }
+            continue;
+        }
+        let from = if file.new_file { "/dev/null".to_owned() } else { format!("a/{old}") };
+        let to = if file.deleted_file { "/dev/null".to_owned() } else { format!("b/{new}") };
+        patch.push_str(&format!("--- {from}\n+++ {to}\n{}", file.diff));
+        if !file.diff.ends_with('\n') {
+            patch.push('\n');
+        }
+    }
+    Ok(patch)
+}
+
+#[derive(Deserialize)]
+struct RawNote {
+    id: i32,
+    author: RawPerson,
+    #[serde(default)]
+    body: String,
+    #[serde(default)]
+    created_at: String,
+    #[serde(default)]
+    system: bool,
+    #[serde(default)]
+    resolvable: bool,
+    #[serde(default)]
+    resolved: bool,
+    #[serde(default)]
+    position: Option<NotePosition>,
+}
+
+#[derive(Deserialize)]
+struct RawDiscussion {
+    id: String,
+    #[serde(default)]
+    notes: Vec<RawNote>,
+}
+
+#[derive(Deserialize)]
+struct RawDraft {
+    id: i32,
+    #[serde(default)]
+    note: String,
+    #[serde(default)]
+    position: Option<NotePosition>,
+    #[serde(default)]
+    in_reply_to_discussion_id: Option<String>,
+}
+
+fn mr_path(project_id: i32, iid: i32) -> String {
+    format!("projects/{project_id}/merge_requests/{iid}")
+}
+
+pub async fn discussions(api: &Api, project_id: i32, iid: i32) -> AppResult<Vec<Discussion>> {
+    let raw: Vec<RawDiscussion> = api
+        .get_all(&format!("{}/discussions", mr_path(project_id, iid)))
+        .await?;
+    Ok(raw
+        .into_iter()
+        .map(|discussion| {
+            let notes: Vec<Note> = discussion
+                .notes
+                .into_iter()
+                .map(|note| Note {
+                    id: note.id,
+                    author: person(note.author),
+                    body: note.body,
+                    created_at: note.created_at,
+                    system: note.system,
+                    resolvable: note.resolvable,
+                    resolved: note.resolved,
+                    position: note.position,
+                })
+                .collect();
+            let resolvable = notes.iter().any(|note| note.resolvable);
+            let resolved = resolvable
+                && notes
+                    .iter()
+                    .filter(|note| note.resolvable)
+                    .all(|note| note.resolved);
+            Discussion {
+                id: discussion.id,
+                notes,
+                resolvable,
+                resolved,
+            }
+        })
+        .collect())
+}
+
+fn position_json(position: &CommentPosition) -> serde_json::Value {
+    let mut map = serde_json::json!({
+        "position_type": "text",
+        "base_sha": position.base_sha,
+        "start_sha": position.start_sha,
+        "head_sha": position.head_sha,
+        "old_path": position.old_path,
+        "new_path": position.new_path,
+    });
+    if let Some(line) = position.new_line {
+        map["new_line"] = line.into();
+    }
+    if let Some(line) = position.old_line {
+        map["old_line"] = line.into();
+    }
+    map
+}
+
+/// Post a comment now. With `reply_to` it joins a thread. Without it, it starts a general comment.
+pub async fn post_note(
+    api: &Api,
+    project_id: i32,
+    iid: i32,
+    body: &str,
+    reply_to: Option<&str>,
+) -> AppResult<()> {
+    let base = mr_path(project_id, iid);
+    let path = match reply_to {
+        Some(discussion) => format!("{base}/discussions/{discussion}/notes"),
+        None => format!("{base}/notes"),
+    };
+    api.send_empty(Method::POST, &path, Some(serde_json::json!({ "body": body })))
+        .await
+}
+
+/// Start a thread on a line of the diff and post it now.
+pub async fn post_diff_note(
+    api: &Api,
+    project_id: i32,
+    iid: i32,
+    body: &str,
+    position: &CommentPosition,
+) -> AppResult<()> {
+    api.send_empty(
+        Method::POST,
+        &format!("{}/discussions", mr_path(project_id, iid)),
+        Some(serde_json::json!({ "body": body, "position": position_json(position) })),
+    )
+    .await
+}
+
+pub async fn resolve_discussion(
+    api: &Api,
+    project_id: i32,
+    iid: i32,
+    discussion_id: &str,
+    resolved: bool,
+) -> AppResult<()> {
+    api.send_empty(
+        Method::PUT,
+        &format!("{}/discussions/{discussion_id}", mr_path(project_id, iid)),
+        Some(serde_json::json!({ "resolved": resolved })),
+    )
+    .await
+}
+
+pub async fn drafts(api: &Api, project_id: i32, iid: i32) -> AppResult<Vec<DraftNote>> {
+    let raw: Vec<RawDraft> = api
+        .get_all(&format!("{}/draft_notes", mr_path(project_id, iid)))
+        .await?;
+    Ok(raw
+        .into_iter()
+        .map(|draft| DraftNote {
+            id: draft.id,
+            body: draft.note,
+            position: draft.position.filter(|position| {
+                position.new_line.is_some() || position.old_line.is_some()
+            }),
+            reply_to: draft.in_reply_to_discussion_id.filter(|id| !id.is_empty()),
+        })
+        .collect())
+}
+
+/// Save a comment as part of the pending review. Nobody sees it until the review is submitted.
+pub async fn create_draft(
+    api: &Api,
+    project_id: i32,
+    iid: i32,
+    body: &str,
+    position: Option<&CommentPosition>,
+    reply_to: Option<&str>,
+) -> AppResult<()> {
+    let mut payload = serde_json::json!({ "note": body });
+    if let Some(position) = position {
+        payload["position"] = position_json(position);
+    }
+    if let Some(discussion) = reply_to {
+        payload["in_reply_to_discussion_id"] = discussion.into();
+    }
+    api.send_empty(
+        Method::POST,
+        &format!("{}/draft_notes", mr_path(project_id, iid)),
+        Some(payload),
+    )
+    .await
+}
+
+pub async fn delete_draft(api: &Api, project_id: i32, iid: i32, draft_id: i32) -> AppResult<()> {
+    api.send_empty(
+        Method::DELETE,
+        &format!("{}/draft_notes/{draft_id}", mr_path(project_id, iid)),
+        None,
+    )
+    .await
+}
+
+/// Send every pending comment at once.
+pub async fn publish_drafts(api: &Api, project_id: i32, iid: i32) -> AppResult<()> {
+    api.send_empty(
+        Method::POST,
+        &format!("{}/draft_notes/bulk_publish", mr_path(project_id, iid)),
+        None,
+    )
+    .await
+}
+
+fn percent_encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (byte as char).to_string()
+            }
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
+}
+
+/// Split `/group/project/uploads/<32 hex>/<name>` into the secret and the file name.
+pub fn upload_parts(url: &str) -> Option<(String, String)> {
+    let start = url.find("/uploads/")? + "/uploads/".len();
+    let (secret, name) = url[start..].split_once('/')?;
+    let valid = secret.len() == 32 && secret.bytes().all(|byte| byte.is_ascii_hexdigit());
+    (valid && !name.is_empty()).then(|| (secret.to_owned(), name.to_owned()))
+}
+
+/// A file at one commit, so a diff can show the lines around a change.
+pub async fn repository_file(
+    api: &Api,
+    project_id: i32,
+    git_ref: &str,
+    path: &str,
+) -> AppResult<Option<String>> {
+    api.get_text(&format!(
+        "projects/{project_id}/repository/files/{}/raw?ref={}",
+        percent_encode(path),
+        percent_encode(git_ref)
+    ))
+    .await
 }
 
 #[cfg(test)]
@@ -136,5 +1302,10 @@ mod tests {
         assert!(normalise_base_url("http://git.corp.io").is_err());
         assert!(normalise_base_url("http://localhost:8080").is_ok());
         assert!(normalise_base_url("  ").is_err());
+    }
+
+    #[test]
+    fn reads_the_project_path() {
+        assert_eq!(project_path("group/sub/project!42"), "group/sub/project");
     }
 }

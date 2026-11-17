@@ -125,3 +125,20 @@ pub async fn remove(db: &SqlitePool, id: i32) -> AppResult<()> {
         .await?;
     Ok(())
 }
+
+pub async fn user_id(db: &SqlitePool, id: i32) -> AppResult<Option<i32>> {
+    let row: Option<(Option<i32>,)> = sqlx::query_as("SELECT user_id FROM instances WHERE id = ?")
+        .bind(id)
+        .fetch_optional(db)
+        .await?;
+    Ok(row.and_then(|(user_id,)| user_id))
+}
+
+pub async fn set_user_id(db: &SqlitePool, id: i32, user_id: i32) -> AppResult<()> {
+    sqlx::query("UPDATE instances SET user_id = ? WHERE id = ?")
+        .bind(user_id)
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}

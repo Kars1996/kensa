@@ -1,0 +1,430 @@
+use base64::Engine;
+use serde::Serialize;
+use specta::Type;
+use tauri::State;
+
+use crate::error::AppError;
+use crate::providers::gitlab::{
+    self, Api, CommentPosition, Discussion, DraftNote, LabelInfo, Member, MergeOptions,
+    MergeRequestDetail, MergeRequestRow, MergeRequestUpdate, Milestone, UploadedFile,
+};
+use crate::secrets;
+use crate::state::AppState;
+use crate::store::{cache, instances, merge_requests};
+
+type CommandResult<T> = Result<T, AppError>;
+
+async fn api_for(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<Api> {
+    let db = state.db().await?;
+    let instance = instances::find(db, instance_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("instance {instance_id}")))?;
+    let token = secrets::read_token(instance_id)?;
+    Api::new(&instance.base_url, &token, instance.ca_path.as_deref())
+}
+
+/// The user's id on a host. A host added before Kensa stored the id has none, so ask once.
+async fn user_id_for(
+    state: &State<'_, AppState>,
+    instance: &instances::Instance,
+) -> CommandResult<i32> {
+    let db = state.db().await?;
+    if let Some(user_id) = instances::user_id(db, instance.id).await? {
+        return Ok(user_id);
+    }
+    let token = secrets::read_token(instance.id)?;
+    let connection =
+        gitlab::connect(&instance.base_url, &token, instance.ca_path.as_deref()).await?;
+    instances::set_user_id(db, instance.id, connection.user_id).await?;
+    Ok(connection.user_id)
+}
+
+/// The merge requests Kensa saw last time. This answers at once, with no network.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_inbox(state: State<'_, AppState>) -> CommandResult<Vec<MergeRequestRow>> {
+    merge_requests::all(state.db().await?).await
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InboxRefresh {
+    pub rows: Vec<MergeRequestRow>,
+    /// One line per host that failed. The other hosts still update.
+    pub errors: Vec<String>,
+}
+
+/// Ask every connected host for its merge requests, save them, and return the full list.
+#[tauri::command]
+#[specta::specta]
+pub async fn refresh_inbox(state: State<'_, AppState>) -> CommandResult<InboxRefresh> {
+    let db = state.db().await?;
+    let mut errors = Vec::new();
+    for instance in instances::list(db).await? {
+        let outcome: CommandResult<Vec<MergeRequestRow>> = async {
+            let api = api_for(&state, instance.id).await?;
+            let user_id = user_id_for(&state, &instance).await?;
+            gitlab::inbox(&api, instance.id, user_id).await
+        }
+        .await;
+        match outcome {
+            Ok(rows) => merge_requests::replace(db, instance.id, &rows).await?,
+            Err(error) => errors.push(format!("{}: {error}", instance.base_url)),
+        }
+    }
+    Ok(InboxRefresh {
+        rows: merge_requests::all(db).await?,
+        errors,
+    })
+}
+
+/// One merge request with its description, people and pipeline.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_merge_request(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+) -> CommandResult<MergeRequestDetail> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::merge_request(&api, instance_id, project_id, iid).await
+}
+
+/// The changes of a merge request as one git patch. A head commit never changes, so the patch
+/// is cached by that commit and later opens need no request.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_merge_request_patch(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    head_sha: String,
+) -> CommandResult<String> {
+    let db = state.db().await?;
+    // Merge request caches live under a negative id, so they never meet a local repo's rows.
+    let namespace = -instance_id;
+    let key = format!("mr:{project_id}:{iid}:{head_sha}");
+    let cacheable = !head_sha.is_empty();
+    if cacheable && let Some(patch) = cache::get(db, namespace, &key).await? {
+        return Ok(patch);
+    }
+    let api = api_for(&state, instance_id).await?;
+    let patch = gitlab::merge_request_patch(&api, project_id, iid).await?;
+    if cacheable {
+        cache::put(db, namespace, &key, &patch).await?;
+    }
+    Ok(patch)
+}
+
+/// A file of a merge request at one commit. Commits never change, so the text is cached.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_merge_request_file(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    git_ref: String,
+    path: String,
+) -> CommandResult<Option<String>> {
+    let db = state.db().await?;
+    let namespace = -instance_id;
+    let key = format!("file:{project_id}:{git_ref}:{path}");
+    if let Some(text) = cache::get(db, namespace, &key).await? {
+        return Ok(Some(text));
+    }
+    let api = api_for(&state, instance_id).await?;
+    let text = gitlab::repository_file(&api, project_id, &git_ref, &path).await?;
+    if let Some(text) = &text {
+        cache::put(db, namespace, &key, text).await?;
+    }
+    Ok(text)
+}
+
+/// Merged or closed merge requests of every host. These load live and are not kept.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_past_merge_requests(
+    state: State<'_, AppState>,
+    mr_state: String,
+) -> CommandResult<Vec<MergeRequestRow>> {
+    if mr_state != "merged" && mr_state != "closed" {
+        return Err(AppError::InvalidInput("Pick merged or closed.".to_owned()));
+    }
+    let db = state.db().await?;
+    let mut rows = Vec::new();
+    for instance in instances::list(db).await? {
+        let api = api_for(&state, instance.id).await?;
+        let user_id = user_id_for(&state, &instance).await?;
+        rows.extend(gitlab::past(&api, instance.id, user_id, &mr_state).await?);
+    }
+    rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    Ok(rows)
+}
+
+/// Change a merge request, then return its new state.
+#[tauri::command]
+#[specta::specta]
+pub async fn update_merge_request(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    update: MergeRequestUpdate,
+) -> CommandResult<MergeRequestDetail> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::update_merge_request(&api, project_id, iid, &update).await?;
+    gitlab::merge_request(&api, instance_id, project_id, iid).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn approve_merge_request(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    approve: bool,
+) -> CommandResult<MergeRequestDetail> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::approve(&api, project_id, iid, approve).await?;
+    gitlab::merge_request(&api, instance_id, project_id, iid).await
+}
+
+/// Merge. This is a user action. GitLab refuses when the branch moved, so the user's `sha` is sent.
+#[tauri::command]
+#[specta::specta]
+pub async fn merge_merge_request(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    options: MergeOptions,
+) -> CommandResult<MergeRequestDetail> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::merge(&api, project_id, iid, &options).await?;
+    gitlab::merge_request(&api, instance_id, project_id, iid).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn rebase_merge_request(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+) -> CommandResult<MergeRequestDetail> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::rebase(&api, project_id, iid).await?;
+    gitlab::merge_request(&api, instance_id, project_id, iid).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn search_members(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    query: String,
+) -> CommandResult<Vec<Member>> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::search_members(&api, project_id, &query).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_labels(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+) -> CommandResult<Vec<LabelInfo>> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::labels(&api, project_id).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_milestones(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+) -> CommandResult<Vec<Milestone>> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::milestones(&api, project_id).await
+}
+
+/// An image behind GitLab's login, as a data URL the page can show. Saved after the first load.
+/// This covers avatars and the pictures in descriptions and comments.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_asset(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: Option<i32>,
+    url: String,
+) -> CommandResult<Option<String>> {
+    let db = state.db().await?;
+    let namespace = -instance_id;
+    let key = format!("asset:{url}");
+    if let Some(data_url) = cache::get(db, namespace, &key).await? {
+        return Ok(Some(data_url));
+    }
+    let api = api_for(&state, instance_id).await?;
+    // A project upload loads through the API, which accepts the token. Other pictures use the web address.
+    let mut found = None;
+    if let (Some(project_id), Some((secret, name))) = (project_id, gitlab::upload_parts(&url)) {
+        found = api.get_upload(project_id, &secret, &name).await;
+    }
+    let found = match found {
+        Some(found) => Some(found),
+        None => api.get_image(&url).await?,
+    };
+    let Some((content_type, bytes)) = found else {
+        return Ok(None);
+    };
+    let data_url = format!(
+        "data:{content_type};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    );
+    cache::put(db, namespace, &key, &data_url).await?;
+    Ok(Some(data_url))
+}
+
+/// Upload a file to a project, for the description or a comment. The data comes as base64 text.
+#[tauri::command]
+#[specta::specta]
+pub async fn upload_file(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    file_name: String,
+    data_base64: String,
+) -> CommandResult<UploadedFile> {
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data_base64.as_bytes())
+        .map_err(|_| AppError::InvalidInput("The file could not be read.".to_owned()))?;
+    let api = api_for(&state, instance_id).await?;
+    api.upload(project_id, &file_name, bytes).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_discussions(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+) -> CommandResult<Vec<Discussion>> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::discussions(&api, project_id, iid).await
+}
+
+/// Post a comment now. Give `reply_to` to answer in a thread.
+#[tauri::command]
+#[specta::specta]
+pub async fn post_comment(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    body: String,
+    reply_to: Option<String>,
+) -> CommandResult<()> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::post_note(&api, project_id, iid, &body, reply_to.as_deref()).await
+}
+
+/// Start a thread on a line of the diff and post it now.
+#[tauri::command]
+#[specta::specta]
+pub async fn post_diff_comment(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    body: String,
+    position: CommentPosition,
+) -> CommandResult<()> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::post_diff_note(&api, project_id, iid, &body, &position).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn resolve_thread(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    discussion_id: String,
+    resolved: bool,
+) -> CommandResult<()> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::resolve_discussion(&api, project_id, iid, &discussion_id, resolved).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_draft_notes(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+) -> CommandResult<Vec<DraftNote>> {
+    let api = api_for(&state, instance_id).await?;
+    // A host older than 15.9 has no drafts. Then the review list is empty, not an error.
+    Ok(gitlab::drafts(&api, project_id, iid).await.unwrap_or_default())
+}
+
+/// Save a comment in the pending review.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_draft_note(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    body: String,
+    position: Option<CommentPosition>,
+    reply_to: Option<String>,
+) -> CommandResult<()> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::create_draft(&api, project_id, iid, &body, position.as_ref(), reply_to.as_deref()).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_draft_note(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    draft_id: i32,
+) -> CommandResult<()> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::delete_draft(&api, project_id, iid, draft_id).await
+}
+
+/// Submit the review: an optional summary, every pending comment at once, and an optional approval.
+/// This is a user action. Nothing in a draft reaches anyone before it.
+#[tauri::command]
+#[specta::specta]
+pub async fn submit_review(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    summary: String,
+    approve: bool,
+) -> CommandResult<MergeRequestDetail> {
+    let api = api_for(&state, instance_id).await?;
+    if !summary.trim().is_empty() {
+        gitlab::create_draft(&api, project_id, iid, summary.trim(), None, None).await?;
+    }
+    gitlab::publish_drafts(&api, project_id, iid).await?;
+    if approve {
+        gitlab::approve(&api, project_id, iid, true).await?;
+    }
+    gitlab::merge_request(&api, instance_id, project_id, iid).await
+}

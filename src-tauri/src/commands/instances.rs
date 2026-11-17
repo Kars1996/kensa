@@ -49,6 +49,7 @@ pub async fn add_gitlab_instance(
         instances::remove(db, id).await?;
         return Err(error);
     }
+    instances::set_user_id(db, id, connection.user_id).await?;
     instances::find(db, id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("instance {id}")))

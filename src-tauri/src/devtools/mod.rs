@@ -26,6 +26,30 @@ pub struct LogEntry {
     pub detail: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpEntry {
+    pub id: u32,
+    /// Start time in Unix milliseconds.
+    pub at: f64,
+    pub method: String,
+    pub host: String,
+    pub path: String,
+    /// The full address with its query, for the detail view. It never holds a token.
+    pub url: String,
+    /// Response headers that help debugging, such as rate limits. Never cookies or tokens.
+    pub headers: Vec<(String, String)>,
+    /// `0` when the request never got an answer.
+    pub status: u32,
+    pub duration_ms: f64,
+    pub size: f64,
+    /// `net` for a request, `cache` for an answer from the local cache.
+    pub from: String,
+    pub error: Option<String>,
+}
+
+static HTTP: OnceLock<Mutex<VecDeque<HttpEntry>>> = OnceLock::new();
+
 static ENTRIES: OnceLock<Mutex<VecDeque<LogEntry>>> = OnceLock::new();
 static NEXT_ID: AtomicU32 = AtomicU32::new(1);
 static HANDLE: OnceLock<AppHandle> = OnceLock::new();
@@ -81,6 +105,65 @@ pub fn all() -> Vec<LogEntry> {
 
 pub fn clear() {
     if let Ok(mut list) = entries().lock() {
+        list.clear();
+    }
+}
+
+/// Add one HTTP request to the network log. It holds the path, never headers or tokens.
+#[allow(clippy::too_many_arguments)]
+pub fn record_http(
+    method: &str,
+    host: &str,
+    url: &str,
+    path: &str,
+    status: u32,
+    started_at: f64,
+    duration_ms: f64,
+    size: usize,
+    headers: Vec<(String, String)>,
+    error: Option<&str>,
+) {
+    if !cfg!(debug_assertions) {
+        return;
+    }
+    // Drop the query string. It can hold search words.
+    let path = path.split('?').next().unwrap_or(path);
+    let entry = HttpEntry {
+        id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+        at: started_at,
+        method: method.to_owned(),
+        host: host.to_owned(),
+        path: path.to_owned(),
+        url: url.to_owned(),
+        headers,
+        status,
+        duration_ms,
+        size: size as f64,
+        from: "net".to_owned(),
+        error: error.map(|text| text.chars().take(MAX_DETAIL).collect()),
+    };
+    let list = HTTP.get_or_init(|| Mutex::new(VecDeque::new()));
+    if let Ok(mut list) = list.lock() {
+        if list.len() == MAX_ENTRIES {
+            list.pop_front();
+        }
+        list.push_back(entry);
+    }
+    if let Some(handle) = HANDLE.get() {
+        let _ = handle.emit("dev:network", ());
+    }
+}
+
+pub fn all_http() -> Vec<HttpEntry> {
+    HTTP.get()
+        .and_then(|list| list.lock().ok().map(|list| list.iter().cloned().collect()))
+        .unwrap_or_default()
+}
+
+pub fn clear_http() {
+    if let Some(list) = HTTP.get()
+        && let Ok(mut list) = list.lock()
+    {
         list.clear();
     }
 }
