@@ -4,13 +4,26 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'motion/react';
 import { FaTimes, FaTrash } from 'react-icons/fa';
 
-import { commands, type LogEntry } from '@/lib/ipc';
+import {
+  EMPTY_SYNC,
+  INBOX_SYNC_KEY,
+  refreshInbox,
+  type InboxSyncState
+} from '@/hooks/use-inbox-sync';
+import { formatAge, formatBytes } from '@/lib/format';
+import { commands, type HttpEntry, type LogEntry } from '@/lib/ipc';
 import { isMac } from '@/lib/platform';
-import { devLogsQuery } from '@/lib/queries';
+import { cacheSizeQuery, devLogsQuery, instancesQuery, networkLogQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 
-import { COPY, DEV_DRAWER_HEIGHT, DEV_TOOLBAR_FOOTER_HEIGHT, SHORTCUTS } from '@/constants';
+import {
+  CACHE_CAP_BYTES,
+  COPY,
+  DEV_DRAWER_HEIGHT,
+  DEV_TOOLBAR_FOOTER_HEIGHT,
+  SHORTCUTS
+} from '@/constants';
 
 const TABS = ['network', 'sync', 'cache', 'flags', 'logs', 'performance'] as const;
 type Tab = (typeof TABS)[number];
@@ -19,7 +32,7 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 const NETWORK_GRID = 'grid grid-cols-[96px_48px_minmax(0,1fr)_44px_64px_60px_52px] gap-2.5';
 
 // Placeholder numbers until the Rust core reports real ones.
-const STATS = { requests: 0, failed: 0, sync: 'idle', cacheMb: 0, flags: 0 };
+const STATS = { flags: 0 };
 
 /** Frames per second over a short window, measured on the real UI thread. */
 function useFps() {
@@ -43,25 +56,160 @@ function useFps() {
   return fps;
 }
 
+function statusTone(entry: HttpEntry) {
+  if (entry.status === 0 || entry.status >= 400) return 'text-negative';
+  return 'text-positive';
+}
+
+function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+}
+
+function curlFor(entry: HttpEntry) {
+  // The token is never in the log. The command reads it from your own environment.
+  return `curl -X ${entry.method} -H "PRIVATE-TOKEN: $GITLAB_TOKEN" '${entry.url}'`;
+}
+
+function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
+  const copy = COPY.devToolbar.detail;
+  const limited = entry.headers.some(
+    ([name, value]) => name === 'ratelimit-remaining' && value === '0'
+  );
+  return (
+    <aside className='flex w-[340px] shrink-0 flex-col gap-3 overflow-y-auto p-3 shadow-[inset_1px_0_0_rgba(255,255,255,0.06)]'>
+      <div className='flex items-center gap-2'>
+        <span className={cn('font-mono text-xs', statusTone(entry))}>{entry.status || 'err'}</span>
+        <span className='min-w-0 flex-1 truncate font-mono text-xs' title={entry.url}>
+          {entry.method} /{entry.path}
+        </span>
+        <button
+          type='button'
+          aria-label={copy.close}
+          onClick={onClose}
+          className='grid size-5 place-items-center rounded text-foreground-subtle hover:bg-white/8 hover:text-foreground'
+        >
+          <FaTimes size={10} />
+        </button>
+      </div>
+      {entry.error && (
+        <div className='rounded-lg bg-negative/10 px-2.5 py-2 text-xs leading-[18px] text-[#F7B5C0]'>
+          {entry.error}
+          {limited && ` ${copy.rateLimited}`}
+        </div>
+      )}
+      <div>
+        <p className='mb-1 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
+          {copy.headers}
+        </p>
+        {entry.headers.length === 0 ? (
+          <p className='text-xs text-foreground-subtle'>{copy.noHeaders}</p>
+        ) : (
+          <div className='font-mono text-[11.5px] leading-[19px]'>
+            {entry.headers.map(([name, value]) => (
+              <div key={name} className='flex gap-2.5'>
+                <span className='w-[140px] shrink-0 truncate text-foreground-subtle'>{name}</span>
+                <span className='min-w-0 flex-1 truncate text-foreground'>{value}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div>
+        <p className='mb-1 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
+          {copy.timing}
+        </p>
+        <div className='h-2 overflow-hidden rounded bg-secondary'>
+          <div
+            className={cn(
+              'h-full origin-left rounded',
+              entry.status >= 400 || entry.status === 0 ? 'bg-negative' : 'bg-info'
+            )}
+            style={{ transform: `scaleX(${Math.min(1, (entry.durationMs ?? 0) / 2000)})` }}
+          />
+        </div>
+        <p className='mt-1 font-mono text-[11px] text-foreground-muted'>
+          {Math.round(entry.durationMs ?? 0)} ms · {formatSize(entry.size ?? 0)}
+        </p>
+      </div>
+      <div className='mt-auto flex gap-1.5'>
+        <button
+          type='button'
+          onClick={() => void navigator.clipboard.writeText(curlFor(entry))}
+          className='h-6.5 rounded-md bg-secondary px-2.5 text-[12px] transition-colors hover:bg-[#2d2d2b]'
+        >
+          {copy.copyCurl}
+        </button>
+        <button
+          type='button'
+          onClick={() => void navigator.clipboard.writeText(entry.url)}
+          className='h-6.5 rounded-md px-2.5 text-[12px] text-foreground-muted transition-colors hover:bg-white/6 hover:text-foreground'
+        >
+          {copy.copyUrl}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
 function NetworkTable() {
   const columns = COPY.devToolbar.columns;
+  const { data: requests = [] } = useQuery(networkLogQuery);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const selected = requests.find((entry) => entry.id === selectedId) ?? null;
   return (
-    <div className='flex min-h-0 flex-1 flex-col'>
-      <div
-        className={cn(
-          NETWORK_GRID,
-          'h-6.5 items-center px-3 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'
+    <div className='flex min-h-0 flex-1'>
+      <div className='flex min-w-0 flex-1 flex-col'>
+        <div
+          className={cn(
+            NETWORK_GRID,
+            'h-6.5 shrink-0 items-center px-3 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'
+          )}
+        >
+          <span>{columns.time}</span>
+          <span>{columns.method}</span>
+          <span>{columns.endpoint}</span>
+          <span>{columns.status}</span>
+          <span className='text-right'>{columns.duration}</span>
+          <span className='text-right'>{columns.size}</span>
+          <span>{columns.from}</span>
+        </div>
+        {requests.length === 0 ? (
+          <p className='p-4 text-xs text-foreground-subtle'>{COPY.devToolbar.empty.network}</p>
+        ) : (
+          <div className='min-h-0 flex-1 overflow-y-auto'>
+            {[...requests].reverse().map((entry) => (
+              <button
+                key={entry.id}
+                type='button'
+                onClick={() => setSelectedId(entry.id === selectedId ? null : entry.id)}
+                title={entry.error ?? `${entry.host}${entry.path}`}
+                className={cn(
+                  NETWORK_GRID,
+                  'h-6.5 w-full items-center border-b border-white/4 px-3 text-left font-mono text-[11.5px] transition-colors hover:bg-white/4',
+                  entry.id === selectedId && 'bg-white/6'
+                )}
+              >
+                <span className='text-foreground-subtle'>{formatClock(entry.at ?? 0)}</span>
+                <span className='text-[#9CC3FA]'>{entry.method}</span>
+                <span className='min-w-0 truncate text-[#d9d7d1]'>
+                  <span className='text-foreground-subtle'>{entry.host}</span>/{entry.path}
+                </span>
+                <span className={statusTone(entry)}>{entry.status || 'err'}</span>
+                <span className='text-right text-foreground-muted tabular-nums'>
+                  {Math.round(entry.durationMs ?? 0)} ms
+                </span>
+                <span className='text-right text-foreground-subtle'>
+                  {formatSize(entry.size ?? 0)}
+                </span>
+                <span className='text-foreground-subtle'>{entry.from}</span>
+              </button>
+            ))}
+          </div>
         )}
-      >
-        <span>{columns.time}</span>
-        <span>{columns.method}</span>
-        <span>{columns.endpoint}</span>
-        <span>{columns.status}</span>
-        <span className='text-right'>{columns.duration}</span>
-        <span className='text-right'>{columns.size}</span>
-        <span>{columns.from}</span>
       </div>
-      <p className='p-4 text-xs text-foreground-subtle'>{COPY.devToolbar.empty.network}</p>
+      {selected && <Detail entry={selected} onClose={() => setSelectedId(null)} />}
     </div>
   );
 }
@@ -103,6 +251,96 @@ function LogsTable() {
       {[...logs].reverse().map((entry) => (
         <LogRow key={entry.id} entry={entry} />
       ))}
+    </div>
+  );
+}
+
+function useSyncState() {
+  const { data } = useQuery<InboxSyncState>({
+    queryKey: INBOX_SYNC_KEY,
+    queryFn: () => EMPTY_SYNC,
+    staleTime: Infinity
+  });
+  return data ?? EMPTY_SYNC;
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className='flex items-center gap-3 py-1 font-mono text-[11.5px]'>
+      <span className='w-32 shrink-0 text-foreground-subtle'>{label}</span>
+      <span className={cn('min-w-0 flex-1 truncate', tone)}>{value}</span>
+    </div>
+  );
+}
+
+function SyncPanel() {
+  const queryClient = useQueryClient();
+  const sync = useSyncState();
+  const { data: instances = [] } = useQuery(instancesQuery);
+  return (
+    <div className='min-h-0 flex-1 overflow-y-auto p-3'>
+      <div className='mb-2 flex items-center gap-3'>
+        <button
+          type='button'
+          disabled={sync.running || instances.length === 0}
+          onClick={() => void refreshInbox(queryClient, true)}
+          className='h-6.5 rounded-md bg-secondary px-2.5 text-[12px] transition-colors hover:bg-[#2d2d2b] disabled:opacity-50'
+        >
+          {sync.running ? COPY.devToolbar.syncing : COPY.devToolbar.syncNow}
+        </button>
+        <span className='text-xs text-foreground-subtle'>
+          {sync.at === null
+            ? COPY.devToolbar.empty.sync
+            : COPY.devToolbar.lastSync(formatAge(sync.at / 1000))}
+        </span>
+      </div>
+      {instances.map((instance) => (
+        <Stat
+          key={instance.id}
+          label={instance.baseUrl.replace(/^https?:\/\//, '')}
+          value={`${instance.username} · every ${instance.pollFocusedSecs} s open, ${instance.pollBackgroundSecs} s hidden`}
+        />
+      ))}
+      {sync.errors.map((message) => (
+        <p
+          key={message}
+          className='mt-2 rounded-md bg-negative/10 px-2.5 py-1.5 text-xs text-negative'
+        >
+          {message}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function CachePanel() {
+  const queryClient = useQueryClient();
+  const { data } = useQuery(cacheSizeQuery);
+  const size = data ?? 0;
+  const share = Math.min(1, size / CACHE_CAP_BYTES);
+  const clear = () =>
+    void commands.clearCache().then(() => {
+      queryClient.removeQueries({ queryKey: ['repo'] });
+      return queryClient.invalidateQueries({ queryKey: queryKeys.cacheSize });
+    });
+  return (
+    <div className='min-h-0 flex-1 overflow-y-auto p-3'>
+      <Stat label='On disk' value={`${formatBytes(size)} of ${formatBytes(CACHE_CAP_BYTES)}`} />
+      <div className='my-2 h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-secondary'>
+        <div
+          className='h-full origin-left rounded-full bg-info transition-transform duration-200'
+          style={{ transform: `scaleX(${share})` }}
+        />
+      </div>
+      <p className='mb-2 text-xs text-foreground-subtle'>{COPY.devToolbar.cacheHint}</p>
+      <button
+        type='button'
+        disabled={size === 0}
+        onClick={clear}
+        className='h-6.5 rounded-md bg-secondary px-2.5 text-[12px] transition-colors hover:bg-[#2d2d2b] disabled:opacity-50'
+      >
+        {COPY.settings.general.clearCache}
+      </button>
     </div>
   );
 }
@@ -168,6 +406,10 @@ function DevDrawer({ tab, onTab, onClose, onClear }: DrawerProps) {
             <NetworkTable />
           ) : tab === 'logs' ? (
             <LogsTable />
+          ) : tab === 'sync' ? (
+            <SyncPanel />
+          ) : tab === 'cache' ? (
+            <CachePanel />
           ) : (
             <p className='p-4 text-xs text-foreground-subtle'>{COPY.devToolbar.empty[tab]}</p>
           )}
@@ -203,6 +445,41 @@ function Chip({ children, tone = 'muted', active, onClick }: ChipProps) {
 }
 
 /** The frame rate. It owns its state, so a new number renders only this chip. */
+function SyncChip({ onClick }: { onClick: () => void }) {
+  const sync = useSyncState();
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const failed = sync.errors.length > 0;
+  const state =
+    instances.length === 0
+      ? 'no host'
+      : sync.running
+        ? 'syncing'
+        : failed
+          ? 'failed'
+          : sync.at === null
+            ? 'waiting'
+            : `idle · ${formatAge(sync.at / 1000)}`;
+  const dot = failed
+    ? 'bg-negative'
+    : sync.running
+      ? 'bg-warning'
+      : instances.length === 0
+        ? 'bg-foreground-subtle'
+        : 'bg-positive';
+  return (
+    <Chip onClick={onClick}>
+      <span className={cn('size-1.5 rounded-full', dot)} />
+      sync {state}
+    </Chip>
+  );
+}
+
+function CacheChip({ onClick }: { onClick: () => void }) {
+  const { data } = useQuery(cacheSizeQuery);
+  const size = data ?? 0;
+  return <Chip onClick={onClick}>cache {formatBytes(size)}</Chip>;
+}
+
 function FpsChip({ onClick }: { onClick: () => void }) {
   const fps = useFps();
   return (
@@ -227,7 +504,16 @@ export function DevToolbar() {
   const queryClient = useQueryClient();
   const { data: logs = [] } = useQuery(devLogsQuery);
   const failedLogs = logs.filter((entry) => !entry.ok).length;
+  const { data: requests = [] } = useQuery(networkLogQuery);
+  const failedRequests = requests.filter(
+    (entry) => entry.status === 0 || entry.status >= 400
+  ).length;
   const clear = () => {
+    if (tab === 'network') {
+      void commands
+        .clearNetworkLog()
+        .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.networkLog }));
+    }
     if (tab === 'logs') {
       void commands
         .clearDevLogs()
@@ -282,18 +568,15 @@ export function DevToolbar() {
         </Chip>
         <Divider />
         <Chip active={tab === 'network'} onClick={() => toggle('network')}>
-          API {STATS.requests}
-          {STATS.failed > 0 && <span className='text-negative'>· {STATS.failed} failed</span>}
+          API {requests.length}
+          {failedRequests > 0 && <span className='text-negative'>· {failedRequests} failed</span>}
         </Chip>
-        <Chip onClick={() => toggle('sync')}>
-          <span className='size-1.5 rounded-full bg-positive' />
-          sync {STATS.sync}
-        </Chip>
+        <SyncChip onClick={() => toggle('sync')} />
         <Chip active={tab === 'logs'} onClick={() => toggle('logs')}>
           logs {logs.length}
           {failedLogs > 0 && <span className='text-negative'>· {failedLogs} failed</span>}
         </Chip>
-        <Chip onClick={() => toggle('cache')}>cache {STATS.cacheMb} MB</Chip>
+        <CacheChip onClick={() => toggle('cache')} />
         <Divider />
         <FpsChip onClick={() => toggle('performance')} />
         <Chip onClick={() => toggle('flags')}>{STATS.flags} flags</Chip>
