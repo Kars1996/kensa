@@ -20,14 +20,19 @@ import { mergeRequestFileLoader } from '@/lib/mr-file-loader';
 import {
   discussionsQuery,
   draftsQuery,
+  instancesQuery,
+  mergeRequestCommitsQuery,
   mergeRequestPatchQuery,
-  mergeRequestQuery
+  mergeRequestQuery,
+  mergeRequestVersionsQuery,
+  rangePatchQuery
 } from '@/lib/queries';
 
 import { COPY } from '@/constants';
 
 import { type Context, DraftView, Thread } from './-components/activity';
 import { CommentComposer } from './-components/comment-composer';
+import { ScopeBar, type Scope } from './-components/scope-bar';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid/changes')({
   component: ChangesPage
@@ -43,11 +48,30 @@ function ChangesPage() {
   const [diffStyle] = useSetting('diffStyle');
   const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
   const headSha = detail?.headSha ?? '';
-  // The patch waits for the head commit, so it can be cached by that commit.
-  const { data: patch, isError } = useQuery({
+  const [scope, setScope] = useState<Scope>({ kind: 'all' });
+  const { data: commits = [] } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
+  const { data: versions = [] } = useQuery(mergeRequestVersionsQuery(instanceId, projectId, iid));
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const whole = scope.kind === 'all';
+  // The whole patch waits for the head commit, so it can be cached by that commit.
+  const wholePatch = useQuery({
     ...mergeRequestPatchQuery(instanceId, projectId, iid, headSha),
-    enabled: Boolean(detail)
+    enabled: Boolean(detail) && whole
   });
+  const commit = scope.kind === 'commit' ? commits.find((item) => item.sha === scope.sha) : null;
+  const sides =
+    scope.kind === 'commit'
+      ? { from: '', to: scope.sha }
+      : scope.kind === 'range'
+        ? { from: scope.from, to: scope.to }
+        : null;
+  const partPatch = useQuery({
+    ...rangePatchQuery(instanceId, projectId, sides?.from ?? '', sides?.to ?? ''),
+    enabled: sides !== null
+  });
+  const shown = whole ? wholePatch : partPatch;
+  const patch = shown.data;
+  const isError = shown.isError;
   const { data: discussions = [] } = useQuery(discussionsQuery(instanceId, projectId, iid));
   const { data: drafts = [] } = useQuery(draftsQuery(instanceId, projectId, iid));
   const actions = useReviewActions(instanceId, projectId, iid);
@@ -58,12 +82,51 @@ function ChangesPage() {
   } | null>(null);
   const files = usePatchFiles(patch);
   const totals = patchTotals(files);
+  // The two sides of what is on show, so unchanged lines can expand.
+  const baseSha = whole
+    ? (detail?.baseSha ?? '')
+    : scope.kind === 'commit'
+      ? (commit?.parentSha ?? '')
+      : scope.kind === 'range'
+        ? scope.from
+        : '';
+  const loadHead = whole
+    ? (detail?.headSha ?? '')
+    : scope.kind === 'commit'
+      ? scope.sha
+      : scope.kind === 'range'
+        ? scope.to
+        : '';
   const loader = useMemo(
+    () => (loadHead ? mergeRequestFileLoader(instanceId, projectId, baseSha, loadHead) : undefined),
+    [instanceId, projectId, baseSha, loadHead]
+  );
+
+  // When the user last commented tells which pushes and commits are new to them.
+  const me = instances.find((instance) => instance.id === instanceId)?.username;
+  const reviewedAt = useMemo(() => {
+    const times = discussions.flatMap((discussion) =>
+      discussion.notes
+        .filter((note) => !note.system && note.author.username === me)
+        .map((note) => Date.parse(note.createdAt))
+    );
+    return times.length > 0 ? Math.max(...times) : null;
+  }, [discussions, me]);
+  const seen =
+    reviewedAt === null
+      ? undefined
+      : versions.find((version) => Date.parse(version.createdAt) <= reviewedAt);
+  const sinceReview = seen && versions[0] && seen.id !== versions[0].id ? seen : null;
+  const newCommits = useMemo(
     () =>
-      detail
-        ? mergeRequestFileLoader(instanceId, projectId, detail.baseSha, detail.headSha)
-        : undefined,
-    [detail, instanceId, projectId]
+      new Set(
+        reviewedAt === null || !sinceReview
+          ? []
+          : commits
+              .filter((item) => Date.parse(item.committedAt) > reviewedAt)
+              .map((item) => item.sha)
+      ),
+    [commits, reviewedAt, sinceReview]
   );
 
   const context: Context = {
@@ -75,7 +138,7 @@ function ChangesPage() {
 
   /** Threads, pending comments and the comment box that belong under lines of one file. */
   const notesFor = (file: FileDiffMetadata): LineNote[] => {
-    if (!detail) return [];
+    if (!detail || !whole) return [];
     const matches = (position: { newPath?: string; oldPath?: string }) =>
       (position.newPath || position.oldPath) === file.name;
     const sideOf = (position: { newLine?: number | null; oldLine?: number | null }) =>
@@ -149,64 +212,90 @@ function ChangesPage() {
     }));
   };
 
-  if (isError) return <p className='p-6 text-[13px] text-negative'>{COPY.mr.loadFailed}</p>;
-  if (patch === undefined) {
-    return <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.loading}</p>;
-  }
-  if (files.length === 0) {
-    return <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.noChanges}</p>;
+  const bar = (
+    <ScopeBar
+      scope={scope}
+      commits={commits}
+      versions={versions}
+      reviewedAt={reviewedAt}
+      newCommits={newCommits}
+      sinceReview={sinceReview}
+      onChange={setScope}
+    />
+  );
+  if (isError || patch === undefined || files.length === 0) {
+    return (
+      <div className='flex min-h-0 flex-1 flex-col'>
+        {bar}
+        <p
+          className={
+            isError ? 'p-6 text-[13px] text-negative' : 'p-6 text-[13px] text-foreground-subtle'
+          }
+        >
+          {isError ? COPY.mr.loadFailed : patch === undefined ? COPY.mr.loading : COPY.mr.noChanges}
+        </p>
+      </div>
+    );
   }
 
   return (
-    <div className='flex min-h-0 flex-1'>
-      <aside className='flex w-[300px] shrink-0 flex-col shadow-[inset_-1px_0_0_rgba(255,255,255,0.06)]'>
-        <p className='flex items-center gap-3 px-4 pt-3 pb-2 text-xs text-foreground-subtle'>
-          <span>{COPY.localRepo.fileCount(files.length)}</span>
-          <span className='font-mono'>
-            <span className='text-positive'>+{totals.added}</span>{' '}
-            <span className='text-negative'>−{totals.removed}</span>
-          </span>
-        </p>
-        <ul className='min-h-0 flex-1 overflow-y-auto px-2 pb-3'>
-          {files.map((file) => {
-            const stats = fileStats(file);
-            const { dir, name } = splitPath(file.name);
-            return (
-              <li key={`${file.prevName ?? ''}>${file.name}`}>
-                <button
-                  type='button'
-                  onClick={() => scrollToFile(fileAnchor(GROUP, file.name))}
-                  className='flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors hover:bg-white/4'
-                >
-                  <span className='min-w-0 flex-1 truncate'>
-                    <span className='font-medium'>{name}</span>
-                    <span className='ml-1.5 text-xs text-foreground-subtle'>{dir}</span>
-                  </span>
-                  {stats.added > 0 && (
-                    <span className='font-mono text-xs text-positive'>+{stats.added}</span>
-                  )}
-                  {stats.removed > 0 && (
-                    <span className='font-mono text-xs text-negative'>−{stats.removed}</span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </aside>
-      <section
-        id='diff-scroll'
-        className='flex min-w-0 flex-1 flex-col overflow-y-auto [overflow-anchor:none]'
-      >
-        <PatchView
-          patch={patch}
-          group={GROUP}
-          diffStyle={diffStyle}
-          loadFiles={loader}
-          notesFor={notesFor}
-          onLineComment={(file, side, line) => setComposing({ path: file.name, side, line })}
-        />
-      </section>
+    <div className='flex min-h-0 flex-1 flex-col'>
+      {bar}
+      <div className='flex min-h-0 flex-1'>
+        <aside className='flex w-[300px] shrink-0 flex-col shadow-[inset_-1px_0_0_rgba(255,255,255,0.06)]'>
+          <p className='flex items-center gap-3 px-4 pt-3 pb-2 text-xs text-foreground-subtle'>
+            <span>{COPY.localRepo.fileCount(files.length)}</span>
+            <span className='font-mono'>
+              <span className='text-positive'>+{totals.added}</span>{' '}
+              <span className='text-negative'>−{totals.removed}</span>
+            </span>
+          </p>
+          <ul className='min-h-0 flex-1 overflow-y-auto px-2 pb-3'>
+            {files.map((file) => {
+              const stats = fileStats(file);
+              const { dir, name } = splitPath(file.name);
+              return (
+                <li key={`${file.prevName ?? ''}>${file.name}`}>
+                  <button
+                    type='button'
+                    onClick={() => scrollToFile(fileAnchor(GROUP, file.name))}
+                    className='flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors hover:bg-white/4'
+                  >
+                    <span className='min-w-0 flex-1 truncate'>
+                      <span className='font-medium'>{name}</span>
+                      <span className='ml-1.5 text-xs text-foreground-subtle'>{dir}</span>
+                    </span>
+                    {stats.added > 0 && (
+                      <span className='font-mono text-xs text-positive'>+{stats.added}</span>
+                    )}
+                    {stats.removed > 0 && (
+                      <span className='font-mono text-xs text-negative'>−{stats.removed}</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </aside>
+        <section
+          id='diff-scroll'
+          className='flex min-w-0 flex-1 flex-col overflow-y-auto [overflow-anchor:none]'
+        >
+          <PatchView
+            key={scope.kind === 'all' ? 'all' : `${sides?.from}:${sides?.to}`}
+            patch={patch}
+            group={GROUP}
+            diffStyle={diffStyle}
+            loadFiles={loader}
+            notesFor={notesFor}
+            onLineComment={
+              whole
+                ? (file, side, line) => setComposing({ path: file.name, side, line })
+                : undefined
+            }
+          />
+        </section>
+      </div>
     </div>
   );
 }

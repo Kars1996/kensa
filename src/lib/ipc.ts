@@ -32,6 +32,8 @@ export type {
   LogEntry,
   MergeRequestDetail,
   MergeRequestRow,
+  MrCommit,
+  MrVersion,
   Person,
   RangeKind,
   RefLabel,

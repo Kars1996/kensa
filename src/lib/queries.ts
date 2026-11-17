@@ -114,6 +114,28 @@ export const mergeRequestPatchQuery = (
     staleTime: Infinity
   });
 
+export const mergeRequestCommitsQuery = (instanceId: number, projectId: number, iid: number) =>
+  queryOptions({
+    queryKey: queryKeys.mergeRequestCommits(instanceId, projectId, iid),
+    queryFn: () => commands.getMergeRequestCommits(instanceId, projectId, iid),
+    staleTime: 60_000
+  });
+
+export const mergeRequestVersionsQuery = (instanceId: number, projectId: number, iid: number) =>
+  queryOptions({
+    queryKey: queryKeys.mergeRequestVersions(instanceId, projectId, iid),
+    queryFn: () => commands.getMergeRequestVersions(instanceId, projectId, iid),
+    staleTime: 60_000
+  });
+
+// The changes between two commits, or of one commit when `from` is empty. They never go stale.
+export const rangePatchQuery = (instanceId: number, projectId: number, from: string, to: string) =>
+  queryOptions({
+    queryKey: queryKeys.rangePatch(instanceId, projectId, from, to),
+    queryFn: () => commands.getRangePatch(instanceId, projectId, from, to),
+    staleTime: Infinity
+  });
+
 // Bytes the local cache holds. Git and network events invalidate it, so it never polls.
 export const cacheSizeQuery = queryOptions({
   queryKey: queryKeys.cacheSize,

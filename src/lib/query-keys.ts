@@ -22,6 +22,12 @@ export const queryKeys = {
     ['merge-request', instanceId, projectId, iid] as const,
   mergeRequestPatch: (instanceId: number, projectId: number, iid: number, sha: string) =>
     ['merge-request', instanceId, projectId, iid, 'patch', sha] as const,
+  mergeRequestCommits: (instanceId: number, projectId: number, iid: number) =>
+    ['merge-request', instanceId, projectId, iid, 'commits'] as const,
+  mergeRequestVersions: (instanceId: number, projectId: number, iid: number) =>
+    ['merge-request', instanceId, projectId, iid, 'versions'] as const,
+  rangePatch: (instanceId: number, projectId: number, from: string, to: string) =>
+    ['range-patch', instanceId, projectId, from, to] as const,
   // Every key below starts with the repo key, so one invalidation refreshes them all.
   repo: (repoId: number) => ['repo', repoId] as const,
   // Status, unpushed commits and branches come from one command, so they share one key.
