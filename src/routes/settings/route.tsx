@@ -17,15 +17,6 @@ function Heading({ children }: { children: string }) {
   return <p className='px-2.5 pt-4 pb-1 text-xs font-medium text-foreground-subtle'>{children}</p>;
 }
 
-function Soon({ label }: { label: string }) {
-  return (
-    <span className='flex h-8 items-center gap-2 px-2.5 text-[13px] text-foreground-subtle'>
-      {label}
-      <span className='rounded bg-white/6 px-1.5 py-px text-[10.5px]'>{COPY.settings.soon}</span>
-    </span>
-  );
-}
-
 function SettingsLayout() {
   const nav = COPY.settings.nav;
   return (
@@ -58,8 +49,12 @@ function SettingsLayout() {
         <Link to='/settings/diff' activeProps={{ className: 'active' }} className={NAV_ITEM}>
           {nav.diff}
         </Link>
-        <Soon label={nav.flagRules} />
-        <Soon label={nav.fileCategories} />
+        <Link to='/settings/flags' activeProps={{ className: 'active' }} className={NAV_ITEM}>
+          {nav.flagRules}
+        </Link>
+        <Link to='/settings/categories' activeProps={{ className: 'active' }} className={NAV_ITEM}>
+          {nav.fileCategories}
+        </Link>
         <Heading>{nav.desktop}</Heading>
         <Link to='/settings/editor' activeProps={{ className: 'active' }} className={NAV_ITEM}>
           {nav.editor}

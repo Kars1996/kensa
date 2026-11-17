@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { FaCheck, FaChevronDown, FaRegComment, FaTimes } from 'react-icons/fa';
@@ -67,7 +67,15 @@ function CiDot({ status }: { status: string | null }) {
 }
 
 /** One row of the table. Pipeline and approvals load once the row is on screen. */
-export function TableRow({ row, onOpen }: { row: MergeRequestRow; onOpen: () => void }) {
+export function TableRow({
+  row,
+  onOpen,
+  badges
+}: {
+  row: MergeRequestRow;
+  onOpen: () => void;
+  badges?: ReactNode;
+}) {
   const { ref, seen } = useSeen();
   const { data } = useQuery({
     ...mergeRequestQuery(row.instanceId, row.projectId, row.iid),
@@ -104,6 +112,7 @@ export function TableRow({ row, onOpen }: { row: MergeRequestRow; onOpen: () => 
               {COPY.inbox.conflictsShort}
             </span>
           )}
+          {badges}
         </span>
         <CiDot status={data?.pipelineStatus ?? null} />
         <span className='text-[12.5px] text-foreground-muted tabular-nums'>
@@ -137,11 +146,13 @@ export function TableRow({ row, onOpen }: { row: MergeRequestRow; onOpen: () => 
 export function TableGroup({
   title,
   rows,
-  onOpen
+  onOpen,
+  badgesFor
 }: {
   title: string;
   rows: MergeRequestRow[];
   onOpen: (row: MergeRequestRow) => void;
+  badgesFor?: (row: MergeRequestRow) => ReactNode;
 }) {
   const [open, setOpen] = useState(true);
   if (rows.length === 0) return null;
@@ -166,7 +177,12 @@ export function TableGroup({
       {open && (
         <div className='pt-px'>
           {rows.map((row) => (
-            <TableRow key={rowKey(row)} row={row} onOpen={() => onOpen(row)} />
+            <TableRow
+              key={rowKey(row)}
+              row={row}
+              onOpen={() => onOpen(row)}
+              badges={badgesFor?.(row)}
+            />
           ))}
         </div>
       )}

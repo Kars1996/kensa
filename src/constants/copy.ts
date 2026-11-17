@@ -296,7 +296,15 @@ export const COPY = {
           ? 'GitLab sends your 1 pending comment to everyone at once.'
           : `GitLab sends your ${count} pending comments to everyone at once.`,
     summaryPlaceholder: 'A summary for the author (optional)',
-    approveToo: 'Approve this merge request',
+    decisions: {
+      comment: 'Comment',
+      commentHint: 'Send without changing your reviewer state.',
+      approve: 'Approve',
+      approveHint: 'Counts towards the approvals this merge request needs.',
+      requestChanges: 'Request changes',
+      requestChangesHint:
+        'Sets your reviewer state in GitLab and takes back an earlier approval. Needs a GitLab that supports it.'
+    },
     submit: 'Submit',
     submitting: 'Submitting…'
   },
@@ -483,6 +491,41 @@ export const COPY = {
       providers: 'Providers',
       connections: 'Connections',
       general: 'General'
+    },
+    flags: {
+      title: 'Flag rules',
+      description:
+        'A flag marks a review request that touches something that needs care. It names the rule that matched and nothing more. Rules are checked against each request you are asked to review.',
+      new: 'New rule',
+      edit: 'Edit',
+      delete: 'Delete rule',
+      empty: 'No rules yet.',
+      dialogTitle: 'Flag rule',
+      dialogBody: 'Name it for what it protects, so a flag explains itself.',
+      name: 'Name',
+      kind: 'Matches',
+      kinds: { paths: 'File paths', large: 'Large change' },
+      severity: 'Severity',
+      severities: { review: 'Review closely', block: 'Blocks merge', 'heads-up': 'Heads-up' },
+      patterns: 'Patterns, one per line',
+      patternsHint:
+        '** crosses folders, * stays in one. A pattern with no slash matches in any folder.',
+      threshold: 'Changed lines',
+      thresholdHint: 'Tests, dependencies and generated files do not count.',
+      largeHint: (lines: number) =>
+        `over ${lines} changed lines outside tests, lockfiles and generated files`,
+      save: 'Save rule'
+    },
+    categories: {
+      title: 'File categories',
+      description:
+        'How files are sorted. Large-change rules skip tests, dependencies and generated files, and the changes list labels them.',
+      names: {
+        tests: { title: 'Tests', hint: 'Not counted as a large change' },
+        dependencies: { title: 'Dependencies', hint: 'Lockfiles, not counted' },
+        generated: { title: 'Generated', hint: 'Not counted' },
+        binaries: { title: 'Binaries', hint: 'Counted by size only' }
+      }
     },
     profile: {
       title: 'Profile',

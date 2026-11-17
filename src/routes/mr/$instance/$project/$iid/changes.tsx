@@ -14,8 +14,10 @@ import {
 } from '@/components/diff/patch-stats';
 import type { LineNote } from '@/components/diff/patch-view';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
+import { FlagBadge } from '@/components/global/flag-badge';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
+import { categoryOf, evaluateFlags, summarizePatch } from '@/lib/flags';
 import { mergeRequestFileLoader } from '@/lib/mr-file-loader';
 import {
   discussionsQuery,
@@ -29,6 +31,7 @@ import {
 } from '@/lib/queries';
 
 import { COPY } from '@/constants';
+import type { FlagSeverity } from '@/constants/flags';
 
 import { type Context, DraftView, Thread } from './-components/activity';
 import { CommentComposer } from './-components/comment-composer';
@@ -81,6 +84,21 @@ function ChangesPage() {
     line: number;
   } | null>(null);
   const files = usePatchFiles(patch);
+  const [flagRules] = useSetting('flagRules');
+  const [categories] = useSetting('fileCategories');
+  // The rules this change trips, by file, so the list can mark the files that tripped them.
+  const flagsByFile = useMemo(() => {
+    const map = new Map<string, Array<{ id: string; name: string; severity: FlagSeverity }>>();
+    if (!patch) return map;
+    for (const flag of evaluateFlags(flagRules, categories, summarizePatch(patch))) {
+      for (const path of flag.files) {
+        const list = map.get(path) ?? [];
+        list.push({ id: flag.rule.id, name: flag.rule.name, severity: flag.rule.severity });
+        map.set(path, list);
+      }
+    }
+    return map;
+  }, [patch, flagRules, categories]);
   const totals = patchTotals(files);
   // The two sides of what is on show, so unchanged lines can expand.
   const baseSha = whole
@@ -265,6 +283,17 @@ function ChangesPage() {
                       <span className='font-medium'>{name}</span>
                       <span className='ml-1.5 text-xs text-foreground-subtle'>{dir}</span>
                     </span>
+                    {flagsByFile.get(file.name)?.map((flag) => (
+                      <FlagBadge key={flag.id} name={flag.name} severity={flag.severity} />
+                    ))}
+                    {categoryOf(categories, file.name) && (
+                      <span className='shrink-0 text-[10.5px] text-foreground-subtle'>
+                        {
+                          COPY.settings.categories.names[categoryOf(categories, file.name)!.id]
+                            .title
+                        }
+                      </span>
+                    )}
                     {stats.added > 0 && (
                       <span className='font-mono text-xs text-positive'>+{stats.added}</span>
                     )}

@@ -270,7 +270,12 @@ export function Sidebar() {
               label={COPY.sidebar.mentions}
               count={counts.mentions}
             />
-            <SidebarItem to='/flagged' icon={FaFlag} label={COPY.sidebar.flagged} />
+            <SidebarItem
+              to='/flagged'
+              icon={FaFlag}
+              label={COPY.sidebar.flagged}
+              count={counts.flagged}
+            />
             <SidebarItem to='/settings' icon={FaCog} label={COPY.sidebar.settings} />
           </SidebarMenu>
         </SidebarGroup>

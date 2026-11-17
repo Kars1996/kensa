@@ -1,4 +1,10 @@
 import { SIDEBAR_WIDTH } from '@/constants';
+import {
+  DEFAULT_FILE_CATEGORIES,
+  DEFAULT_FLAG_RULES,
+  type FileCategory,
+  type FlagRule
+} from '@/constants/flags';
 
 /** Every saved setting with its default. The value is stored as JSON. */
 export const SETTING_DEFAULTS = {
@@ -10,7 +16,9 @@ export const SETTING_DEFAULTS = {
   notifyReviewRequests: true,
   notifyReReviews: true,
   notifyReplies: true,
-  notifyApprovals: true
+  notifyApprovals: true,
+  flagRules: DEFAULT_FLAG_RULES as FlagRule[],
+  fileCategories: DEFAULT_FILE_CATEGORIES as FileCategory[]
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

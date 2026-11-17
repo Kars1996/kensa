@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -12,7 +12,12 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
-type Props = { title: string; pick: (row: MergeRequestRow) => boolean };
+type Props = {
+  title: string;
+  pick: (row: MergeRequestRow) => boolean;
+  /** Chips to show after the title of a row. */
+  badgesFor?: (row: MergeRequestRow) => ReactNode;
+};
 
 const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
 
@@ -20,7 +25,7 @@ const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.local
  * A page of merge requests from the inbox, in the table of Review requests: filters on top,
  * then one collapsible band per repository, the longest-waiting request first in each.
  */
-export function MrListPage({ title, pick }: Props) {
+export function MrListPage({ title, pick, badgesFor }: Props) {
   const copy = COPY.inbox;
   const navigate = useNavigate();
   const { data: all = [] } = useQuery(inboxQuery);
@@ -87,7 +92,13 @@ export function MrListPage({ title, pick }: Props) {
           </p>
         ) : (
           groups.map((group) => (
-            <TableGroup key={group.title} title={group.title} rows={group.rows} onOpen={open} />
+            <TableGroup
+              key={group.title}
+              title={group.title}
+              rows={group.rows}
+              onOpen={open}
+              badgesFor={badgesFor}
+            />
           ))
         )}
       </div>
