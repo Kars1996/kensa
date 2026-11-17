@@ -1,0 +1,189 @@
+use std::path::Path;
+
+use serde::Serialize;
+use specta::Type;
+
+use crate::error::{AppError, AppResult};
+use crate::git::exec::run as git;
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Branch {
+    pub name: String,
+    pub current: bool,
+    /// `true` for a branch that exists only on a remote.
+    pub remote_only: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Type, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Contributor {
+    pub name: String,
+    pub email: String,
+}
+
+/// Local branches, then remote branches that have no local copy. One `git` call reads both.
+pub async fn list(repo: &Path) -> AppResult<Vec<Branch>> {
+    let text = git(
+        repo,
+        &[
+            "for-each-ref",
+            "--format=%(HEAD)%(refname)",
+            "refs/heads",
+            "refs/remotes",
+        ],
+        &[],
+    )
+    .await?;
+    let mut branches: Vec<Branch> = Vec::new();
+    let mut remote_names: Vec<String> = Vec::new();
+    for line in text.lines().filter(|line| !line.is_empty()) {
+        let current = line.starts_with('*');
+        let full = &line[1..];
+        if let Some(name) = full.strip_prefix("refs/heads/") {
+            branches.push(Branch {
+                name: name.to_owned(),
+                current,
+                remote_only: false,
+            });
+        } else if let Some(rest) = full.strip_prefix("refs/remotes/") {
+            // `refs/remotes/origin/HEAD` is a pointer, not a branch.
+            if let Some((_, name)) = rest.split_once('/')
+                && name != "HEAD"
+            {
+                remote_names.push(name.to_owned());
+            }
+        }
+    }
+    for name in remote_names {
+        if !branches.iter().any(|branch| branch.name == name) {
+            branches.push(Branch {
+                name,
+                current: false,
+                remote_only: true,
+            });
+        }
+    }
+    Ok(branches)
+}
+
+/// Switch branch. A remote-only branch gets a local branch that tracks it.
+pub async fn switch(repo: &Path, name: &str) -> AppResult<()> {
+    git(repo, &["switch", name], &[]).await?;
+    Ok(())
+}
+
+/// Set uncommitted work aside, including new files, so a switch cannot lose it.
+pub async fn stash(repo: &Path, message: &str) -> AppResult<()> {
+    git(repo, &["stash", "push", "--include-untracked", "-m", message], &[]).await?;
+    Ok(())
+}
+
+/// Delete a merged branch. Git refuses an unmerged branch, and so does Kensa.
+pub async fn delete(repo: &Path, name: &str) -> AppResult<()> {
+    git(repo, &["branch", "-d", name], &[]).await?;
+    Ok(())
+}
+
+/// Read new commits from the remote and drop branches it deleted.
+pub async fn fetch(repo: &Path) -> AppResult<()> {
+    git(repo, &["fetch", "--prune"], &[]).await?;
+    Ok(())
+}
+
+/// Move the branch forward to its upstream. It never merges or rewrites.
+pub async fn pull(repo: &Path) -> AppResult<()> {
+    git(repo, &["pull", "--ff-only"], &[]).await?;
+    Ok(())
+}
+
+pub async fn create(repo: &Path, name: &str) -> AppResult<()> {
+    if name.trim().is_empty() {
+        return Err(AppError::InvalidInput("a branch needs a name".to_owned()));
+    }
+    git(repo, &["switch", "-c", name.trim()], &[]).await?;
+    Ok(())
+}
+
+/// Push the current branch. A branch with no upstream gets `-u origin`.
+pub async fn push(repo: &Path, has_upstream: bool, branch: &str) -> AppResult<()> {
+    if has_upstream {
+        git(repo, &["push"], &[]).await?;
+    } else {
+        git(repo, &["push", "-u", "origin", branch], &[]).await?;
+    }
+    Ok(())
+}
+
+/// The most active authors, for the co-author picker.
+pub async fn contributors(repo: &Path) -> AppResult<Vec<Contributor>> {
+    let text = git(repo, &["shortlog", "-sne", "HEAD"], &[]).await.unwrap_or_default();
+    let mut people = Vec::new();
+    for line in text.lines().take(40) {
+        // "   12\tName <email>"
+        let Some((_, rest)) = line.split_once('\t') else { continue };
+        let Some((name, email)) = rest.rsplit_once(" <") else { continue };
+        people.push(Contributor {
+            name: name.trim().to_owned(),
+            email: email.trim_end_matches('>').to_owned(),
+        });
+    }
+    Ok(people)
+}
+
+fn encode(value: &str) -> String {
+    value
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (byte as char).to_string()
+            }
+            _ => format!("%{byte:02X}"),
+        })
+        .collect()
+}
+
+/// Split a remote URL into host and project path. Handles `https://`, `ssh://` and `git@host:path`.
+fn split_remote(url: &str) -> Option<(String, String)> {
+    let url = url.trim().trim_end_matches('/').trim_end_matches(".git");
+    let (host, path) = if let Some(rest) = url.split_once("://").map(|(_, rest)| rest) {
+        let rest = rest.split_once('@').map_or(rest, |(_, after)| after);
+        rest.split_once('/')?
+    } else {
+        let rest = url.split_once('@').map_or(url, |(_, after)| after);
+        rest.split_once(':')?
+    };
+    // A port in an `ssh://` URL is not part of the web host.
+    let host = host.split(':').next()?;
+    Some((host.to_owned(), path.trim_start_matches('/').to_owned()))
+}
+
+/// The web page that starts a pull or merge request for `branch`.
+pub async fn pull_request_url(repo: &Path, branch: &str) -> AppResult<Option<String>> {
+    let remote = git(repo, &["remote", "get-url", "origin"], &[]).await.unwrap_or_default();
+    let Some((host, path)) = split_remote(&remote) else {
+        return Ok(None);
+    };
+    let url = if host.contains("github") {
+        format!("https://{host}/{path}/compare/{}?expand=1", encode(branch))
+    } else {
+        format!(
+            "https://{host}/{path}/-/merge_requests/new?merge_request%5Bsource_branch%5D={}",
+            encode(branch)
+        )
+    };
+    Ok(Some(url))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_remote_urls() {
+        let expected = Some(("github.com".to_owned(), "Kars1996/kensa".to_owned()));
+        assert_eq!(split_remote("git@github.com:Kars1996/kensa.git"), expected);
+        assert_eq!(split_remote("https://github.com/Kars1996/kensa.git"), expected);
+        assert_eq!(split_remote("ssh://git@github.com:22/Kars1996/kensa.git"), expected);
+    }
+}

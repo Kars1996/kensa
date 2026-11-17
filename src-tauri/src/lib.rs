@@ -1,17 +1,103 @@
+mod commands;
+mod devtools;
+mod error;
+mod git;
+mod providers;
+mod secrets;
+mod state;
+mod store;
+
+use tauri::Manager;
+use tauri_specta::{Builder, collect_commands};
+
+use crate::state::AppState;
+
+const BINDINGS_PATH: &str = "../src/lib/bindings.gen.ts";
+
+fn specta_builder() -> Builder<tauri::Wry> {
+    // One TypeScript type per Rust type. Without this, an Option field gives a second Deserialize type.
+    Builder::<tauri::Wry>::new().disable_serde_phases().commands(collect_commands![
+        commands::settings::get_settings,
+        commands::settings::set_setting,
+        commands::settings::get_cache_size,
+        commands::settings::clear_cache,
+        commands::local::list_local_repos,
+        commands::local::add_local_repo,
+        commands::local::remove_local_repo,
+        commands::local::get_unpushed,
+        commands::local::get_commit_detail,
+        commands::local::get_status,
+        commands::local::get_changes_patch,
+        commands::local::read_file_version,
+        commands::local::stage_files,
+        commands::local::unstage_files,
+        commands::local::discard_changes,
+        commands::local::commit_changes,
+        commands::local::list_branches,
+        commands::local::switch_branch,
+        commands::local::create_branch,
+        commands::local::push_branch,
+        commands::local::get_pull_request_url,
+        commands::local::stash_changes,
+        commands::local::delete_branch,
+        commands::local::fetch_remote,
+        commands::local::pull_branch,
+        commands::local::get_repo_overview,
+        commands::local::get_graph,
+        commands::local::ignore_paths,
+        commands::watch::watch_repo,
+        commands::watch::unwatch_repo,
+        commands::instances::list_instances,
+        commands::instances::add_gitlab_instance,
+        commands::instances::check_instance,
+        commands::instances::replace_instance_token,
+        commands::instances::set_instance_polling,
+        commands::instances::remove_instance,
+        commands::local::list_contributors,
+        commands::dev::get_dev_logs,
+        commands::dev::clear_dev_logs,
+    ])
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
+    let specta = specta_builder();
+    // Write the TypeScript bindings on every debug start.
+    #[cfg(debug_assertions)]
+    specta
+        .export(specta_typescript::Typescript::default(), BINDINGS_PATH)
+        .expect("failed to export TypeScript bindings");
+    // `KENSA_EXPORT_BINDINGS=1 cargo run` writes the bindings and exits before any window opens.
+    if std::env::var_os("KENSA_EXPORT_BINDINGS").is_some() {
+        return;
+    }
 
-    // The frame plugin adds the native Snap Layouts overlay over the maximise button. The UI draws the controls. It does nothing on macOS.
-    let builder = builder.plugin(
-        tauri_plugin_frame::FramePluginBuilder::new()
-            .auto_titlebar(true)
-            .titlebar_height(40)
-            .button_width(46)
-            .close_hover_bg("rgba(196,43,28,1)")
-            .button_hover_bg("rgba(255,255,255,0.08)")
-            .build(),
-    );
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        // The frame plugin adds the native Snap Layouts overlay over the maximise button. The UI draws the controls. It does nothing on macOS.
+        .plugin(
+            tauri_plugin_frame::FramePluginBuilder::new()
+                .auto_titlebar(true)
+                .titlebar_height(40)
+                .button_width(46)
+                .close_hover_bg("rgba(196,43,28,1)")
+                .button_hover_bg("rgba(255,255,255,0.08)")
+                .build(),
+        )
+        .invoke_handler(specta.invoke_handler())
+        .setup(move |app| {
+            specta.mount_events(app);
+            let data_dir = app.path().app_data_dir()?;
+            app.manage(AppState::new(data_dir));
+            devtools::set_handle(app.handle().clone());
+            // Open the database while the window loads, so the first command does not wait for it.
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = handle.state::<AppState>().db().await;
+            });
+            Ok(())
+        });
 
     builder
         .run(tauri::generate_context!())

@@ -1,0 +1,364 @@
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use tauri::State;
+
+use crate::error::AppError;
+use crate::git::branches::{self, Branch, Contributor};
+use crate::git::changes::{self, RepoStatus};
+use crate::git::diff;
+use crate::git::graph::{self, Graph};
+use crate::git::unpushed::{CommitInfo, Unpushed, commit_info};
+use crate::git::{repo, unpushed};
+use crate::state::AppState;
+use crate::store::cache;
+use crate::store::local_repos::{self, LocalRepo};
+
+type CommandResult<T> = Result<T, AppError>;
+
+async fn repo_path(state: &State<'_, AppState>, repo_id: i32) -> CommandResult<PathBuf> {
+    let repo = local_repos::find(state.db().await?, repo_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("local repo {repo_id}")))?;
+    Ok(PathBuf::from(repo.path))
+}
+
+fn join_error(error: tokio::task::JoinError) -> AppError {
+    AppError::Git(error.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_local_repos(state: State<'_, AppState>) -> CommandResult<Vec<LocalRepo>> {
+    local_repos::list(state.db().await?).await
+}
+
+/// Add the repo that contains `path`. A known repo is returned as it is.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_local_repo(state: State<'_, AppState>, path: String) -> CommandResult<LocalRepo> {
+    let info = tokio::task::spawn_blocking(move || repo::inspect(&PathBuf::from(path)))
+        .await
+        .map_err(join_error)??;
+    local_repos::add(
+        state.db().await?,
+        &info.root.to_string_lossy(),
+        &info.name,
+        &info.remotes_json,
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_local_repo(state: State<'_, AppState>, id: i32) -> CommandResult<()> {
+    crate::store::cache::clear_repo(state.db().await?, id).await?;
+    local_repos::remove(state.db().await?, id).await
+}
+
+/// The commits that are not pushed yet.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_unpushed(state: State<'_, AppState>, repo_id: i32) -> CommandResult<Unpushed> {
+    let path = repo_path(&state, repo_id).await?;
+    tokio::task::spawn_blocking(move || unpushed::unpushed(&path))
+        .await
+        .map_err(join_error)?
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitDetail {
+    pub commit: CommitInfo,
+    /// The commit's changes as a unified git patch.
+    pub patch: String,
+}
+
+/// One commit with its patch. A commit never changes, so the answer is cached on disk.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_commit_detail(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    sha: String,
+) -> CommandResult<CommitDetail> {
+    let cache_key = format!("commit:{sha}");
+    let cacheable = diff::is_immutable_rev(&sha);
+    if cacheable
+        && let Some(json) = cache::get(state.db().await?, repo_id, &cache_key).await?
+        && let Ok(detail) = serde_json::from_str::<CommitDetail>(&json)
+    {
+        return Ok(detail);
+    }
+    let path = repo_path(&state, repo_id).await?;
+    let lookup_path = path.clone();
+    let lookup_sha = sha.clone();
+    let commit = tokio::task::spawn_blocking(move || -> CommandResult<CommitInfo> {
+        let repo = repo::open(&lookup_path)?;
+        let id = repo
+            .rev_parse_single(lookup_sha.as_str())
+            .map_err(|error| AppError::NotFound(error.to_string()))?;
+        let commit = id
+            .object()
+            .map_err(|error| AppError::Git(error.to_string()))?
+            .try_into_commit()
+            .map_err(|error| AppError::Git(error.to_string()))?;
+        commit_info(&commit)
+    })
+    .await
+    .map_err(join_error)??;
+    let patch = diff::commit_patch(&path, &commit.sha).await?;
+    let detail = CommitDetail { commit, patch };
+    if cacheable && let Ok(json) = serde_json::to_string(&detail) {
+        cache::put(state.db().await?, repo_id, &cache_key, &json).await?;
+    }
+    Ok(detail)
+}
+
+/// Staged and unstaged files, plus the branch and its remote position.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_status(state: State<'_, AppState>, repo_id: i32) -> CommandResult<RepoStatus> {
+    changes::status(&repo_path(&state, repo_id).await?).await
+}
+
+/// Every staged change, or every unstaged and untracked change, as one patch.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_changes_patch(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    staged: bool,
+) -> CommandResult<String> {
+    let path = repo_path(&state, repo_id).await?;
+    if staged {
+        diff::staged_patch(&path).await
+    } else {
+        diff::unstaged_patch(&path).await
+    }
+}
+
+/// The text of a file at `WORKTREE`, `INDEX` or a commit-ish. The diff uses it to expand unchanged lines.
+/// Versions at a full commit hash never change, so they are cached on disk.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_file_version(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    rev: String,
+    path: String,
+) -> CommandResult<Option<String>> {
+    let cache_key = format!("file:{rev}:{path}");
+    let cacheable = diff::is_immutable_rev(&rev);
+    if cacheable && let Some(text) = cache::get(state.db().await?, repo_id, &cache_key).await? {
+        return Ok(Some(text));
+    }
+    let text = diff::read_version(&repo_path(&state, repo_id).await?, &rev, &path).await?;
+    if cacheable && let Some(text) = &text {
+        cache::put(state.db().await?, repo_id, &cache_key, text).await?;
+    }
+    Ok(text)
+}
+
+/// Stage paths. An empty list stages everything.
+#[tauri::command]
+#[specta::specta]
+pub async fn stage_files(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    paths: Vec<String>,
+) -> CommandResult<()> {
+    changes::stage(&repo_path(&state, repo_id).await?, &paths).await
+}
+
+/// Unstage paths. An empty list unstages everything.
+#[tauri::command]
+#[specta::specta]
+pub async fn unstage_files(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    paths: Vec<String>,
+) -> CommandResult<()> {
+    changes::unstage(&repo_path(&state, repo_id).await?, &paths).await
+}
+
+/// Throw away changes. The UI must ask the user first.
+#[tauri::command]
+#[specta::specta]
+pub async fn discard_changes(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    tracked: Vec<String>,
+    untracked: Vec<String>,
+) -> CommandResult<()> {
+    changes::discard(&repo_path(&state, repo_id).await?, &tracked, &untracked).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn commit_changes(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    summary: String,
+    description: String,
+    co_authors: Vec<String>,
+) -> CommandResult<String> {
+    changes::commit(
+        &repo_path(&state, repo_id).await?,
+        &summary,
+        &description,
+        &co_authors,
+    )
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_branches(state: State<'_, AppState>, repo_id: i32) -> CommandResult<Vec<Branch>> {
+    branches::list(&repo_path(&state, repo_id).await?).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn switch_branch(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    name: String,
+) -> CommandResult<()> {
+    branches::switch(&repo_path(&state, repo_id).await?, &name).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn create_branch(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    name: String,
+) -> CommandResult<()> {
+    branches::create(&repo_path(&state, repo_id).await?, &name).await
+}
+
+/// Push the current branch. This is a user action, never a background write.
+#[tauri::command]
+#[specta::specta]
+pub async fn push_branch(state: State<'_, AppState>, repo_id: i32) -> CommandResult<()> {
+    let path = repo_path(&state, repo_id).await?;
+    let status = changes::status(&path).await?;
+    let branch = status.branch.ok_or_else(|| {
+        AppError::InvalidInput("HEAD is detached. Switch to a branch first.".to_owned())
+    })?;
+    branches::push(&path, status.upstream.is_some(), &branch).await
+}
+
+/// The page that starts a pull or merge request for the current branch.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_pull_request_url(
+    state: State<'_, AppState>,
+    repo_id: i32,
+) -> CommandResult<Option<String>> {
+    let path = repo_path(&state, repo_id).await?;
+    let status = changes::status(&path).await?;
+    match status.branch {
+        Some(branch) => branches::pull_request_url(&path, &branch).await,
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn list_contributors(
+    state: State<'_, AppState>,
+    repo_id: i32,
+) -> CommandResult<Vec<Contributor>> {
+    branches::contributors(&repo_path(&state, repo_id).await?).await
+}
+
+/// Set uncommitted work aside before a branch switch.
+#[tauri::command]
+#[specta::specta]
+pub async fn stash_changes(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    message: String,
+) -> CommandResult<()> {
+    branches::stash(&repo_path(&state, repo_id).await?, &message).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_branch(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    name: String,
+) -> CommandResult<()> {
+    branches::delete(&repo_path(&state, repo_id).await?, &name).await
+}
+
+/// Read new commits from the remote. This is a user action.
+#[tauri::command]
+#[specta::specta]
+pub async fn fetch_remote(state: State<'_, AppState>, repo_id: i32) -> CommandResult<()> {
+    branches::fetch(&repo_path(&state, repo_id).await?).await
+}
+
+/// Fast-forward the current branch to its upstream.
+#[tauri::command]
+#[specta::specta]
+pub async fn pull_branch(state: State<'_, AppState>, repo_id: i32) -> CommandResult<()> {
+    branches::pull(&repo_path(&state, repo_id).await?).await
+}
+
+/// Everything the repo page needs to paint: status, unpushed commits and branches.
+/// One call replaces three, and the three reads run at the same time.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RepoOverview {
+    pub status: RepoStatus,
+    pub unpushed: Unpushed,
+    pub branches: Vec<Branch>,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_repo_overview(
+    state: State<'_, AppState>,
+    repo_id: i32,
+) -> CommandResult<RepoOverview> {
+    let path = repo_path(&state, repo_id).await?;
+    let unpushed_path = path.clone();
+    let (status, branches, unpushed) = tokio::join!(
+        changes::status(&path),
+        branches::list(&path),
+        async move {
+            tokio::task::spawn_blocking(move || unpushed::unpushed(&unpushed_path))
+                .await
+                .map_err(join_error)?
+        }
+    );
+    Ok(RepoOverview {
+        status: status?,
+        unpushed: unpushed?,
+        branches: branches?,
+    })
+}
+
+/// The commit graph of every branch, with the lanes and lines to draw it.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_graph(state: State<'_, AppState>, repo_id: i32) -> CommandResult<Graph> {
+    graph::graph(&repo_path(&state, repo_id).await?).await
+}
+
+/// Add patterns to `.gitignore`. Tracked paths in `untrack` also leave the index.
+#[tauri::command]
+#[specta::specta]
+pub async fn ignore_paths(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    patterns: Vec<String>,
+    untrack: Vec<String>,
+) -> CommandResult<()> {
+    changes::ignore(&repo_path(&state, repo_id).await?, &patterns, &untrack).await
+}
