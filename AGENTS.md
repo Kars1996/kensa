@@ -23,9 +23,9 @@ Paste this document into the repo as `AGENTS.md` (or `CLAUDE.md`) and treat it a
 
 **Words used in this document**
 
-- *MR* means a GitLab merge request or a GitHub pull request, unless a section names one provider.
-- *Instance* means one GitLab or GitHub host the user connects, for example `gitlab.example.internal`.
-- *Local review* means reviewing commits that are not yet pushed.
+- _MR_ means a GitLab merge request or a GitHub pull request, unless a section names one provider.
+- _Instance_ means one GitLab or GitHub host the user connects, for example `gitlab.example.internal`.
+- _Local review_ means reviewing commits that are not yet pushed.
 
 ## Product
 
@@ -54,42 +54,42 @@ Kensa is a desktop app for reviewing code: merge requests on self-managed GitLab
 
 v1 is everything marked P0 and P1, built in the milestone order further down. P2 ships after v1 if time allows. Canvas board names are in brackets so you can find the design.
 
-| Area | Feature | Priority | Milestone |
-| --- | --- | --- | --- |
-| Shell | macOS window with traffic lights in the sidebar row; collapsed sidebar state \[Window chrome, Changes · sidebar collapsed\] | P0 | 1 |
-| Shell | Windows window with a 40px title bar, drag areas and native-feeling controls with Snap Layouts \[Windows boards\] | P0 | 1 |
-| Shell | Sidebar: review requests, reviewing, my MRs, mentions, flagged, repositories, saved views | P0 | 1 |
-| Shell | Command menu ⌘K / Ctrl K with actions, navigation and local actions \[Command menu\] | P1 | 3 |
-| Local review | Unpushed commits on the current branch, reviewed like an MR | P0 | 1 |
-| Local review | Reword, squash into previous, drop for unpushed commits | P1 | 4 |
-| Local review | Push, and push and open MR | P1 | 4 |
-| Inbox | Split inbox with a reason per row and a preview pane \[Review requests · split\] | P0 | 2 |
-| Inbox | Table layout with groups and filter chips \[Review requests · table\] | P1 | 2 |
-| Inbox | Snooze, done, unread state | P1 | 2 |
-| MR | Overview: description, flags summary, what changed, commits, pipeline, approvals, merge box \[Merge request overview\] | P0 | 2 |
-| MR | Activity timeline with threads, replies, resolve, reactions \[Activity and comment threads\] | P0 | 2 |
-| Diff | Unified and split views, whitespace toggle, word-level highlight, virtualised long files \[Changes, Split diff\] | P0 | 2 |
-| Diff | File panel with category filters and flagged-first order \[Changes, Filter menu\] | P0 | 3 |
-| Diff | Lockfile summary as packages; generated files hidden; binary image diff \[Dependencies, generated, binaries\] | P1 | 3 |
-| Review | Comment on a line or range; suggestions with apply and batch apply | P0 | 3 |
-| Review | Pending comments submitted as one review: comment, approve, request changes \[Submit review\] | P0 | 3 |
-| Review | Viewed ticks per file, kept across pushes when the file did not change | P0 | 3 |
-| Review | Re-review: only changes since your last review, using MR versions \[Re-review\] | P1 | 3 |
-| Review | Guided review: steps built from commits, with a reviewed tick per step \[Guided review\] | P2 | 6 |
-| Flags | Rule engine for paths, added-line patterns, migrations, CI changes, dependencies, size, code owners \[Flag rules\] | P0 | 3 |
-| Flags | File categories from globs, `.gitattributes` and LFS | P0 | 3 |
-| Pipeline | Stages, jobs, manual jobs, retry; findings linked to diff lines \[Pipeline\] | P1 | 3 |
-| Local repos | Map projects to local clones; check out as branch or worktree; open file at line in editor \[Editor and local repos\] | P1 | 4 |
-| Settings | Profile, notifications, keyboard, diff and review, flag rules, editor, connections \[Settings boards\] | P0 | 1 to 4 |
-| Providers | Self-managed GitLab with custom CA and version detection \[Connections, Add a self-managed GitLab\] | P0 | 2 |
-| Providers | GitLab.com | P1 | 2 |
-| Providers | GitHub | P1 | 5 |
-| Desktop | Menu bar or tray icon with the waiting count and list \[Menu bar\] | P1 | 6 |
-| Desktop | Native notifications for review requests, re-reviews, replies, approvals | P1 | 6 |
-| Desktop | Auto-update | P2 | 6 |
-| Desktop | Dev toolbar and network drawer in debug builds only \[Dev toolbar\] | P1 | 1 |
-| States | Empty, loading, offline, rate limited, token expiring, conflicts, huge diffs \[States\] | P0 | every milestone |
-| AI | Ideas on the AI board stay out of v1 except a non-AI guide | out | — |
+| Area         | Feature                                                                                                                     | Priority | Milestone       |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------- | -------- | --------------- |
+| Shell        | macOS window with traffic lights in the sidebar row; collapsed sidebar state \[Window chrome, Changes · sidebar collapsed\] | P0       | 1               |
+| Shell        | Windows window with a 40px title bar, drag areas and native-feeling controls with Snap Layouts \[Windows boards\]           | P0       | 1               |
+| Shell        | Sidebar: review requests, reviewing, my MRs, mentions, flagged, repositories, saved views                                   | P0       | 1               |
+| Shell        | Command menu ⌘K / Ctrl K with actions, navigation and local actions \[Command menu\]                                        | P1       | 3               |
+| Local review | Unpushed commits on the current branch, reviewed like an MR                                                                 | P0       | 1               |
+| Local review | Reword, squash into previous, drop for unpushed commits                                                                     | P1       | 4               |
+| Local review | Push, and push and open MR                                                                                                  | P1       | 4               |
+| Inbox        | Split inbox with a reason per row and a preview pane \[Review requests · split\]                                            | P0       | 2               |
+| Inbox        | Table layout with groups and filter chips \[Review requests · table\]                                                       | P1       | 2               |
+| Inbox        | Snooze, done, unread state                                                                                                  | P1       | 2               |
+| MR           | Overview: description, flags summary, what changed, commits, pipeline, approvals, merge box \[Merge request overview\]      | P0       | 2               |
+| MR           | Activity timeline with threads, replies, resolve, reactions \[Activity and comment threads\]                                | P0       | 2               |
+| Diff         | Unified and split views, whitespace toggle, word-level highlight, virtualised long files \[Changes, Split diff\]            | P0       | 2               |
+| Diff         | File panel with category filters and flagged-first order \[Changes, Filter menu\]                                           | P0       | 3               |
+| Diff         | Lockfile summary as packages; generated files hidden; binary image diff \[Dependencies, generated, binaries\]               | P1       | 3               |
+| Review       | Comment on a line or range; suggestions with apply and batch apply                                                          | P0       | 3               |
+| Review       | Pending comments submitted as one review: comment, approve, request changes \[Submit review\]                               | P0       | 3               |
+| Review       | Viewed ticks per file, kept across pushes when the file did not change                                                      | P0       | 3               |
+| Review       | Re-review: only changes since your last review, using MR versions \[Re-review\]                                             | P1       | 3               |
+| Review       | Guided review: steps built from commits, with a reviewed tick per step \[Guided review\]                                    | P2       | 6               |
+| Flags        | Rule engine for paths, added-line patterns, migrations, CI changes, dependencies, size, code owners \[Flag rules\]          | P0       | 3               |
+| Flags        | File categories from globs, `.gitattributes` and LFS                                                                        | P0       | 3               |
+| Pipeline     | Stages, jobs, manual jobs, retry; findings linked to diff lines \[Pipeline\]                                                | P1       | 3               |
+| Local repos  | Map projects to local clones; check out as branch or worktree; open file at line in editor \[Editor and local repos\]       | P1       | 4               |
+| Settings     | Profile, notifications, keyboard, diff and review, flag rules, editor, connections \[Settings boards\]                      | P0       | 1 to 4          |
+| Providers    | Self-managed GitLab with custom CA and version detection \[Connections, Add a self-managed GitLab\]                         | P0       | 2               |
+| Providers    | GitLab.com                                                                                                                  | P1       | 2               |
+| Providers    | GitHub                                                                                                                      | P1       | 5               |
+| Desktop      | Menu bar or tray icon with the waiting count and list \[Menu bar\]                                                          | P1       | 6               |
+| Desktop      | Native notifications for review requests, re-reviews, replies, approvals                                                    | P1       | 6               |
+| Desktop      | Auto-update                                                                                                                 | P2       | 6               |
+| Desktop      | Dev toolbar and network drawer in debug builds only \[Dev toolbar\]                                                         | P1       | 1               |
+| States       | Empty, loading, offline, rate limited, token expiring, conflicts, huge diffs \[States\]                                     | P0       | every milestone |
+| AI           | Ideas on the AI board stay out of v1 except a non-AI guide                                                                  | out      | —               |
 
 ## Architecture
 
@@ -109,17 +109,17 @@ The UI calls typed commands and listens to events; the core talks to the outside
 
 **Core libraries**
 
-| Need | Crate |
-| --- | --- |
-| App shell | `tauri` v2 and the plugins in Platform specifics |
-| Typed IPC | `tauri-specta`, `specta` |
-| HTTP | `reqwest` with `rustls`, custom root certificates per instance |
-| Database | `sqlx` (SQLite) with migrations |
-| Git read | `gix` |
-| Git write | the user's `git` binary through `tokio::process` |
-| Rules | `globset`, `regex`, `serde_yaml` |
-| Secrets | `keyring` |
-| Errors and logs | `thiserror`, `tracing` |
+| Need            | Crate                                                          |
+| --------------- | -------------------------------------------------------------- |
+| App shell       | `tauri` v2 and the plugins in Platform specifics               |
+| Typed IPC       | `tauri-specta`, `specta`                                       |
+| HTTP            | `reqwest` with `rustls`, custom root certificates per instance |
+| Database        | `sqlx` (SQLite) with migrations                                |
+| Git read        | `gix`                                                          |
+| Git write       | the user's `git` binary through `tokio::process`               |
+| Rules           | `globset`, `regex`, `serde_yaml`                               |
+| Secrets         | `keyring`                                                      |
+| Errors and logs | `thiserror`, `tracing`                                         |
 
 ## Providers
 
@@ -132,18 +132,18 @@ One Rust trait, `Provider`, covers what the UI needs. GitLab implements it first
 - Each instance can carry a custom CA bundle and a per-instance proxy. Never offer a switch that turns TLS checks off.
 - Auth with a personal or group access token with `api` and `read_repository` scopes. Store tokens in the OS keychain only.
 
-| Kensa concept | GitLab resource | Notes |
-| --- | --- | --- |
-| Inbox | MRs where the user is reviewer, assignee or code owner; MR list by `updated_after` | Reason per row comes from reviewer state, approvals, unresolved threads and new commits |
-| Versions and re-review | MR versions (`/merge_requests/:iid/versions`) | Compare your last reviewed version with the latest |
-| Diff | Version diffs, or a local git diff when a clone exists | Local diff wins: faster, no size limits |
-| Threads | Discussions and notes; resolve and unresolve | Code positions use base, start and head SHAs |
-| Pending review | Draft notes, then bulk publish | Submit review sends all drafts plus the summary at once |
-| Suggestions | Suggestion blocks; apply and batch apply | Apply creates the commit on GitLab, never locally |
-| Approvals | Approval state and rules, CODEOWNERS | Show each rule and who can satisfy it |
-| Pipeline | Pipelines, jobs, job trace, retry, play manual job | Security report findings link to lines when present |
-| Merge | Merge, auto-merge when the pipeline passes, squash, delete source branch | Use GitLab's own auto-merge |
-| Open MR on push | Git push options `merge_request.create`, `merge_request.target` | Done by the local git push, not the API |
+| Kensa concept          | GitLab resource                                                                    | Notes                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Inbox                  | MRs where the user is reviewer, assignee or code owner; MR list by `updated_after` | Reason per row comes from reviewer state, approvals, unresolved threads and new commits |
+| Versions and re-review | MR versions (`/merge_requests/:iid/versions`)                                      | Compare your last reviewed version with the latest                                      |
+| Diff                   | Version diffs, or a local git diff when a clone exists                             | Local diff wins: faster, no size limits                                                 |
+| Threads                | Discussions and notes; resolve and unresolve                                       | Code positions use base, start and head SHAs                                            |
+| Pending review         | Draft notes, then bulk publish                                                     | Submit review sends all drafts plus the summary at once                                 |
+| Suggestions            | Suggestion blocks; apply and batch apply                                           | Apply creates the commit on GitLab, never locally                                       |
+| Approvals              | Approval state and rules, CODEOWNERS                                               | Show each rule and who can satisfy it                                                   |
+| Pipeline               | Pipelines, jobs, job trace, retry, play manual job                                 | Security report findings link to lines when present                                     |
+| Merge                  | Merge, auto-merge when the pipeline passes, squash, delete source branch           | Use GitLab's own auto-merge                                                             |
+| Open MR on push        | Git push options `merge_request.create`, `merge_request.target`                    | Done by the local git push, not the API                                                 |
 
 **GitHub (second)**
 
@@ -196,16 +196,16 @@ Flags and categories come from plain rules, evaluated in Rust when a diff loads.
 
 **Rule types**
 
-| Type | Matches when | Example |
-| --- | --- | --- |
-| `path` | A changed file matches a glob | `src/auth/**` |
-| `added_line` | An added line matches a regex | `allow_failure:\s*true` |
-| `migration` | A migration adds NOT NULL without DEFAULT, or drops or renames a column | built-in checks |
-| `ci` | CI config adds `allow_failure`, removes a job or sets `rules: when: never` | `.gitlab-ci.yml` |
-| `dependency` | A lockfile or manifest adds or removes a direct dependency | `pnpm-lock.yaml` |
-| `size` | Changed lines outside tests, lockfiles and generated files exceed a limit | `400` |
-| `code_owner` | The user is a code owner of a changed path | from CODEOWNERS |
-| `secret` | An added line looks like a key or private key header | built-in patterns |
+| Type         | Matches when                                                               | Example                 |
+| ------------ | -------------------------------------------------------------------------- | ----------------------- |
+| `path`       | A changed file matches a glob                                              | `src/auth/**`           |
+| `added_line` | An added line matches a regex                                              | `allow_failure:\s*true` |
+| `migration`  | A migration adds NOT NULL without DEFAULT, or drops or renames a column    | built-in checks         |
+| `ci`         | CI config adds `allow_failure`, removes a job or sets `rules: when: never` | `.gitlab-ci.yml`        |
+| `dependency` | A lockfile or manifest adds or removes a direct dependency                 | `pnpm-lock.yaml`        |
+| `size`       | Changed lines outside tests, lockfiles and generated files exceed a limit  | `400`                   |
+| `code_owner` | The user is a code owner of a changed path                                 | from CODEOWNERS         |
+| `secret`     | An added line looks like a key or private key header                       | built-in patterns       |
 
 Severity is one of `heads_up`, `review_closely` or `blocks_merge`. `blocks_merge` only stops the Kensa merge button; it never changes settings on the provider.
 
@@ -240,23 +240,23 @@ flags:
 
 All state lives in one SQLite database in the app data folder, managed with `sqlx` migrations. Secrets never go in SQLite. Every provider record keeps its provider id plus `instance_id`, so two instances never collide.
 
-| Table | Holds | Key fields |
-| --- | --- | --- |
-| `instances` | Connected GitLab and GitHub hosts | kind, base\_url, version, ca\_path, poll intervals, keychain\_ref |
-| `identities` | The user on each instance | instance\_id, username, avatar\_url |
-| `projects` | Projects and repos seen | instance\_id, remote\_id, path, default\_branch, local\_repo\_id |
-| `merge_requests` | MR header and state | project\_id, iid, title, author, state, draft, source/target, head\_sha, updated\_at, reason |
-| `mr_versions` | Diff versions | mr\_id, version\_id, base/start/head SHAs, created\_at |
-| `diff_files` | Files per version, with category and flags | version\_id, path, old\_path, status, added, removed, category, flags\_json |
-| `discussions` / `notes` | Threads and replies | mr\_id, position\_json, resolved, author, body, created\_at |
-| `draft_notes` | The user's pending review comments | mr\_id, position\_json, body, synced\_at |
-| `approvals` | Rules and who approved | mr\_id, rule\_name, required, approved\_by\_json |
-| `pipelines` / `jobs` | CI state | mr\_id, status, stage, name, duration, web\_url |
-| `review_state` | Per user and MR: last reviewed version, viewed files, snooze, done | mr\_id, last\_version\_id, viewed\_json, snoozed\_until, done\_at |
-| `local_repos` | Clones on this machine | path, remotes\_json, worktree\_root |
-| `local_notes` | Private notes from local review | repo\_id, commit\_sha, path, line, body |
-| `outbox` | Writes queued while offline | instance\_id, kind, payload\_json, attempts, next\_try\_at |
-| `settings` | User settings as typed JSON | key, value\_json |
+| Table                   | Holds                                                              | Key fields                                                                                   |
+| ----------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `instances`             | Connected GitLab and GitHub hosts                                  | kind, base\_url, version, ca\_path, poll intervals, keychain\_ref                            |
+| `identities`            | The user on each instance                                          | instance\_id, username, avatar\_url                                                          |
+| `projects`              | Projects and repos seen                                            | instance\_id, remote\_id, path, default\_branch, local\_repo\_id                             |
+| `merge_requests`        | MR header and state                                                | project\_id, iid, title, author, state, draft, source/target, head\_sha, updated\_at, reason |
+| `mr_versions`           | Diff versions                                                      | mr\_id, version\_id, base/start/head SHAs, created\_at                                       |
+| `diff_files`            | Files per version, with category and flags                         | version\_id, path, old\_path, status, added, removed, category, flags\_json                  |
+| `discussions` / `notes` | Threads and replies                                                | mr\_id, position\_json, resolved, author, body, created\_at                                  |
+| `draft_notes`           | The user's pending review comments                                 | mr\_id, position\_json, body, synced\_at                                                     |
+| `approvals`             | Rules and who approved                                             | mr\_id, rule\_name, required, approved\_by\_json                                             |
+| `pipelines` / `jobs`    | CI state                                                           | mr\_id, status, stage, name, duration, web\_url                                              |
+| `review_state`          | Per user and MR: last reviewed version, viewed files, snooze, done | mr\_id, last\_version\_id, viewed\_json, snoozed\_until, done\_at                            |
+| `local_repos`           | Clones on this machine                                             | path, remotes\_json, worktree\_root                                                          |
+| `local_notes`           | Private notes from local review                                    | repo\_id, commit\_sha, path, line, body                                                      |
+| `outbox`                | Writes queued while offline                                        | instance\_id, kind, payload\_json, attempts, next\_try\_at                                   |
+| `settings`              | User settings as typed JSON                                        | key, value\_json                                                                             |
 
 **Rules**
 
@@ -270,18 +270,18 @@ The UI is a React single-page app in the Tauri webview, built with Vite. Routing
 
 **Stack**
 
-| Need | Choice | Why |
-| --- | --- | --- |
-| Build | Vite + React + TypeScript (strict) | Tauri's default path; fast dev server |
-| Routing | TanStack Router, file-based, typed params and search | Next-style folders without a server; Next static export can't do runtime dynamic routes |
-| Data from Rust | TanStack Query over typed `ipc` commands | Caching, retries, invalidation on events |
-| Styling | Tailwind CSS v4 (`@import 'tailwindcss'`, `@theme` tokens), no `tailwind.config.js` | Same as your house template |
-| Primitives | shadcn/ui in `src/components/ui/` (Radix + `cva`) | Accessible menus, dialogs, popovers |
-| Motion | `motion/react` for panel, popover and peek transitions | 60fps or none |
-| Icons | `react-icons/fa`; brand marks from `react-icons/si` | Your house rule |
-| Lists | `@tanstack/react-virtual` for long diffs and inboxes | Huge MRs stay smooth |
-| Highlighting | Shiki in a Web Worker, themes built from the tokens | Accurate grammars; off the main thread |
-| Shortcuts | `react-hotkeys-hook`, with every binding listed in `src/constants/shortcuts.ts` | One registry feeds the Keyboard settings page and ⌘K |
+| Need           | Choice                                                                              | Why                                                                                     |
+| -------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Build          | Vite + React + TypeScript (strict)                                                  | Tauri's default path; fast dev server                                                   |
+| Routing        | TanStack Router, file-based, typed params and search                                | Next-style folders without a server; Next static export can't do runtime dynamic routes |
+| Data from Rust | TanStack Query over typed `ipc` commands                                            | Caching, retries, invalidation on events                                                |
+| Styling        | Tailwind CSS v4 (`@import 'tailwindcss'`, `@theme` tokens), no `tailwind.config.js` | Same as your house template                                                             |
+| Primitives     | shadcn/ui in `src/components/ui/` (Radix + `cva`)                                   | Accessible menus, dialogs, popovers                                                     |
+| Motion         | `motion/react` for panel, popover and peek transitions                              | 60fps or none                                                                           |
+| Icons          | `react-icons/fa`; brand marks from `react-icons/si`                                 | Your house rule                                                                         |
+| Lists          | `@tanstack/react-virtual` for long diffs and inboxes                                | Huge MRs stay smooth                                                                    |
+| Highlighting   | Shiki in a Web Worker, themes built from the tokens                                 | Accurate grammars; off the main thread                                                  |
+| Shortcuts      | `react-hotkeys-hook`, with every binding listed in `src/constants/shortcuts.ts`     | One registry feeds the Keyboard settings page and ⌘K                                    |
 
 **Route conventions**
 
@@ -298,19 +298,19 @@ The UI is a React single-page app in the Tauri webview, built with Vite. Routing
 
 **Design tokens** (from the canvas; define them once in `src/styles/globals.css` under `@theme`)
 
-| Token | Value | Use |
-| --- | --- | --- |
-| `--color-background` | `#0C0C0B` | Window and sidebar |
-| `--color-inset` | `#161615` | Main panel |
-| `--color-well` | `#111110` | Inputs, drawers |
-| `--color-card` | `#1C1C1A` | Cards, popovers |
-| `--color-secondary` | `#262624` | Raised controls, selected rows |
-| `--color-foreground` / `-muted` / `-subtle` | `#F2F1EE` / `#A8A6A0` / `#85837D` | Text |
-| `--color-positive` / `-info` / `-warning` / `-negative` | `#5CC98A` / `#6EA8F7` / `#F2B46B` / `#F28B9B` | Status, diff add, diff remove |
-| `--color-flag` | `#FF8156` | Review closely |
-| `--gradient-brand` | `#B16CEA → #FF5E69 → #FFA84B` | Active tab underline, progress, one accent per screen |
-| Fonts | Geist for UI, Geist Mono for code, SHAs and paths |  |
-| Radius | 8px controls, 10px rows, 12 to 14px cards, 12px macOS window, 8px Windows window |  |
+| Token                                                   | Value                                                                            | Use                                                   |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `--color-background`                                    | `#0C0C0B`                                                                        | Window and sidebar                                    |
+| `--color-inset`                                         | `#161615`                                                                        | Main panel                                            |
+| `--color-well`                                          | `#111110`                                                                        | Inputs, drawers                                       |
+| `--color-card`                                          | `#1C1C1A`                                                                        | Cards, popovers                                       |
+| `--color-secondary`                                     | `#262624`                                                                        | Raised controls, selected rows                        |
+| `--color-foreground` / `-muted` / `-subtle`             | `#F2F1EE` / `#A8A6A0` / `#85837D`                                                | Text                                                  |
+| `--color-positive` / `-info` / `-warning` / `-negative` | `#5CC98A` / `#6EA8F7` / `#F2B46B` / `#F28B9B`                                    | Status, diff add, diff remove                         |
+| `--color-flag`                                          | `#FF8156`                                                                        | Review closely                                        |
+| `--gradient-brand`                                      | `#B16CEA → #FF5E69 → #FFA84B`                                                    | Active tab underline, progress, one accent per screen |
+| Fonts                                                   | Geist for UI, Geist Mono for code, SHAs and paths                                |                                                       |
+| Radius                                                  | 8px controls, 10px rows, 12 to 14px cards, 12px macOS window, 8px Windows window |                                                       |
 
 Light theme is in scope for v1 because Settings offers it. Build every token with a light value from the start.
 
@@ -485,17 +485,17 @@ function ChangesPage() {
 
 macOS and Windows ship from the same code. Differences live in `src-tauri/src/platform/` and in two title bar components; nothing else branches on the OS.
 
-|  | macOS | Windows |
-| --- | --- | --- |
-| Window | `titleBarStyle: Overlay`, `hiddenTitle: true`, 12px corners | `decorations: false`, 8px corners, square when maximised |
-| Title bar | None. The sidebar's top row is the title bar and drag area | 40px bar across the window: app icon, sidebar toggle, back, forward, centred search, controls |
-| Window controls | Native traffic lights, inset to 16 / 15 by a native helper that re-applies the inset after layout | Custom minimise, maximise, close (46 × 40), close hover `#C42B1C` |
-| Snap and zoom | Native | Snap Layouts on hover over maximise through `tauri-plugin-frame` (a native hit-test overlay) |
-| Drag area | `data-tauri-drag-region` on the empty sidebar row and toolbar gaps | Everything in the bar that is not a control |
-| Sidebar collapsed | Lights, search, toggle, back, forward move into the MR toolbar | Toggle stays in the title bar |
-| Tray | Menu bar icon with the waiting count | Notification-area icon with the same menu |
-| Shortcuts | ⌘, ⇧, ⌥ | Ctrl, Shift, Alt; labels come from `@/lib/platform` |
-| Editor open | `zed`, `code`, `cursor`, `idea` CLIs or a custom command with `{file}` and `{line}` | Same, with `.cmd` shims |
+|                   | macOS                                                                                             | Windows                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Window            | `titleBarStyle: Overlay`, `hiddenTitle: true`, 12px corners                                       | `decorations: false`, 8px corners, square when maximised                                      |
+| Title bar         | None. The sidebar's top row is the title bar and drag area                                        | 40px bar across the window: app icon, sidebar toggle, back, forward, centred search, controls |
+| Window controls   | Native traffic lights, inset to 16 / 15 by a native helper that re-applies the inset after layout | Custom minimise, maximise, close (46 × 40), close hover `#C42B1C`                             |
+| Snap and zoom     | Native                                                                                            | Snap Layouts on hover over maximise through `tauri-plugin-frame` (a native hit-test overlay)  |
+| Drag area         | `data-tauri-drag-region` on the empty sidebar row and toolbar gaps                                | Everything in the bar that is not a control                                                   |
+| Sidebar collapsed | Lights, search, toggle, back, forward move into the MR toolbar                                    | Toggle stays in the title bar                                                                 |
+| Tray              | Menu bar icon with the waiting count                                                              | Notification-area icon with the same menu                                                     |
+| Shortcuts         | ⌘, ⇧, ⌥                                                                                           | Ctrl, Shift, Alt; labels come from `@/lib/platform`                                           |
+| Editor open       | `zed`, `code`, `cursor`, `idea` CLIs or a custom command with `{file}` and `{line}`               | Same, with `.cmd` shims                                                                       |
 
 **Tauri plugins**: `tray-icon` (core), `notification`, `global-shortcut`, `deep-link` (`kensa://mr/...`), `window-state`, `shell` (git and editor only, allow-listed in capabilities), `updater` (milestone 6), and `tauri-plugin-frame` on Windows.
 
@@ -519,14 +519,14 @@ Kensa holds tokens that can write to company code, so these rules are hard requi
 
 A change merges only when every gate below passes locally and in CI.
 
-| Gate | Command | Covers |
-| --- | --- | --- |
-| Format | `pnpm format:check`, `cargo fmt --check` | Prettier and rustfmt rules |
-| Lint | `pnpm lint`, `cargo clippy --all-targets -- -D warnings` | ESLint (react, hooks, import order), Clippy |
-| Types | `pnpm typecheck` | TypeScript strict, generated bindings up to date |
-| Rust tests | `cargo test` | Flags engine, `.kensa.yml` parsing, unpushed range, rewrite todo lists, provider mapping from recorded fixtures |
-| UI tests | `pnpm test` (Vitest + Testing Library) | Components with mocked `ipc`: inbox rows, diff lines, thread cards, submit review |
-| Smoke | `pnpm tauri build` on macOS and Windows | The app starts, opens a test repo and shows its unpushed commits |
+| Gate       | Command                                                  | Covers                                                                                                          |
+| ---------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Format     | `pnpm format:check`, `cargo fmt --check`                 | Prettier and rustfmt rules                                                                                      |
+| Lint       | `pnpm lint`, `cargo clippy --all-targets -- -D warnings` | ESLint (react, hooks, import order), Clippy                                                                     |
+| Types      | `pnpm typecheck`                                         | TypeScript strict, generated bindings up to date                                                                |
+| Rust tests | `cargo test`                                             | Flags engine, `.kensa.yml` parsing, unpushed range, rewrite todo lists, provider mapping from recorded fixtures |
+| UI tests   | `pnpm test` (Vitest + Testing Library)                   | Components with mocked `ipc`: inbox rows, diff lines, thread cards, submit review                               |
+| Smoke      | `pnpm tauri build` on macOS and Windows                  | The app starts, opens a test repo and shows its unpushed commits                                                |
 
 **What to test first**
 

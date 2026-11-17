@@ -18,13 +18,13 @@ npm install
 npm run tauri dev
 ```
 
-| Command | What it does |
-| --- | --- |
-| `npm run tauri dev` | Run the app with hot reload |
-| `npm run tauri build` | Build an installer |
-| `npm run typecheck` / `lint` / `format:check` | Frontend gates |
-| `cargo clippy` / `cargo test` (in `src-tauri/`) | Rust gates |
-| `npm run design:extract` | Re-extract design boards from `design/plan3.html` |
+| Command                                         | What it does                                      |
+| ----------------------------------------------- | ------------------------------------------------- |
+| `npm run tauri dev`                             | Run the app with hot reload                       |
+| `npm run tauri build`                           | Build an installer                                |
+| `npm run typecheck` / `lint` / `format:check`   | Frontend gates                                    |
+| `cargo clippy` / `cargo test` (in `src-tauri/`) | Rust gates                                        |
+| `npm run design:extract`                        | Re-extract design boards from `design/plan3.html` |
 
 ## Layout
 
