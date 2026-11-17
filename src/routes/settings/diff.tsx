@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 
+import { Toggle } from '@/components/global/toggle';
 import { useSetting } from '@/hooks/use-setting';
 import { cn } from '@/lib/utils';
 
@@ -12,6 +13,7 @@ export const Route = createFileRoute('/settings/diff')({ component: DiffSettings
 function DiffSettingsPage() {
   const copy = COPY.settings.diff;
   const [diffStyle, setDiffStyle] = useSetting('diffStyle');
+  const [wrap, setWrap] = useSetting('diffWrap');
   const options = [
     { value: 'unified', label: copy.unified },
     { value: 'split', label: copy.split }
@@ -36,6 +38,9 @@ function DiffSettingsPage() {
               </button>
             ))}
           </div>
+        </SettingsRow>
+        <SettingsRow title={copy.wrap} hint={copy.wrapHint}>
+          <Toggle checked={wrap} onChange={setWrap} label={copy.wrap} />
         </SettingsRow>
       </SettingsGroup>
     </SettingsPage>

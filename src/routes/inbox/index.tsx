@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inbox-sync';
 import { useOpenMergeRequest } from '@/hooks/use-open-merge-request';
 import { useSetting } from '@/hooks/use-setting';
+import { useSnooze } from '@/hooks/use-snooze';
 import { formatAge } from '@/lib/format';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
@@ -213,6 +214,8 @@ const STATUSES = [COPY.inbox.views.open, COPY.inbox.views.merged, COPY.inbox.vie
 
 function InboxPage() {
   const openOverview = useOpenMergeRequest();
+  const [tab, setTab] = useState<'needs' | 'waiting' | 'snoozed'>('needs');
+  const snooze = useSnooze();
   const [status, setStatus] = useState<string[]>(STATUSES);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [layout, setLayout] = useSetting('inboxLayout');
@@ -265,10 +268,26 @@ function InboxPage() {
   const byAge = (rows: MergeRequestRow[]) =>
     rows.filter(keep).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   const openRows = shows(copy.views.open) ? byAge([...open]) : [];
+  // Snoozed ones leave the other tabs until the day is over.
+  const awake = openRows.filter((row) => !snooze.isSnoozed(row));
   const groups = [
-    { title: copy.groups.review, rows: openRows.filter((row) => row.reason === 'review') },
-    { title: copy.groups.assigned, rows: openRows.filter((row) => row.reason === 'assigned') },
-    { title: copy.groups.mine, rows: openRows.filter((row) => row.reason === 'mine') },
+    ...(tab === 'needs'
+      ? [
+          { title: copy.groups.review, rows: awake.filter((row) => row.reason === 'review') },
+          { title: copy.groups.assigned, rows: awake.filter((row) => row.reason === 'assigned') }
+        ]
+      : []),
+    ...(tab === 'waiting'
+      ? [
+          {
+            title: copy.tabs.waiting,
+            rows: awake.filter((row) => row.reason === 'mine' || row.reviewing)
+          }
+        ]
+      : []),
+    ...(tab === 'snoozed'
+      ? [{ title: copy.tabs.snoozed, rows: openRows.filter((row) => snooze.isSnoozed(row)) }]
+      : []),
     {
       title: copy.views.merged,
       rows: shows(copy.views.merged) ? byAge([...(merged.data ?? [])]).reverse() : []
@@ -320,6 +339,18 @@ function InboxPage() {
         />
       </div>
       <div className='mt-4 flex items-center gap-2 pb-2.5'>
+        <Seg
+          value={tab}
+          options={[
+            { value: 'needs', label: copy.tabs.needs },
+            { value: 'waiting', label: copy.tabs.waiting },
+            { value: 'snoozed', label: copy.tabs.snoozed }
+          ]}
+          onChange={(next) => {
+            setTab(next);
+            setSelectedKey(null);
+          }}
+        />
         <FilterChip
           label={copy.filters.status}
           options={STATUSES}
@@ -379,6 +410,10 @@ function InboxPage() {
                 title={group.title}
                 rows={group.rows}
                 onOpen={openOverview}
+                snoozeFor={(row) => ({
+                  active: snooze.isSnoozed(row),
+                  toggle: () => snooze.toggle(row)
+                })}
               />
             ))
           )}

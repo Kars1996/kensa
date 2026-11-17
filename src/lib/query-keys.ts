@@ -26,6 +26,8 @@ export const queryKeys = {
     ['merge-request', instanceId, projectId, iid, 'commits'] as const,
   mergeRequestVersions: (instanceId: number, projectId: number, iid: number) =>
     ['merge-request', instanceId, projectId, iid, 'versions'] as const,
+  mergeRequestPipeline: (instanceId: number, projectId: number, iid: number) =>
+    ['merge-request', instanceId, projectId, iid, 'pipeline'] as const,
   rangePatch: (instanceId: number, projectId: number, from: string, to: string) =>
     ['range-patch', instanceId, projectId, from, to] as const,
   // Every key below starts with the repo key, so one invalidation refreshes them all.

@@ -5,6 +5,7 @@ import type { FileDiffMetadata, FileDiffContentsLoader } from '@pierre/diffs';
 import { FileDiff } from '@pierre/diffs/react';
 import { FaChevronRight } from 'react-icons/fa';
 
+import { useSetting } from '@/hooks/use-setting';
 import { cn } from '@/lib/utils';
 
 import { fileAnchor, fileStats, splitPath, usePatchFiles } from './patch-stats';
@@ -157,12 +158,13 @@ const FileSection = memo(function FileSection({
     (diffStyle === 'split' ? file.splitLineCount : file.unifiedLineCount) * ROW_HEIGHT;
   const { dir, name } = splitPath(file.name);
   const stats = fileStats(file);
+  const [wrap] = useSetting('diffWrap');
   const options = useMemo(
     () => ({
       theme: 'pierre-dark',
       themeType: 'dark',
       diffStyle,
-      overflow: 'scroll',
+      overflow: wrap ? 'wrap' : 'scroll',
       disableFileHeader: true,
       preferredHighlighter: 'highlights',
       enableGutterUtility: Boolean(onLineComment),
@@ -170,7 +172,7 @@ const FileSection = memo(function FileSection({
         onLineComment?.(file, range.side ?? 'additions', range.start),
       unsafeCSS: UNSAFE_CSS
     }),
-    [diffStyle, onLineComment, file]
+    [diffStyle, onLineComment, file, wrap]
   ) as React.ComponentProps<typeof FileDiff>['options'];
 
   return (

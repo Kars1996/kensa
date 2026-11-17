@@ -84,6 +84,22 @@ function MergeRequestLayout() {
         >
           {COPY.mr.tabs.changes}
         </Link>
+        <Link
+          to='/mr/$instance/$project/$iid/commits'
+          params={params}
+          activeProps={{ className: 'active' }}
+          className={TAB_CLASS}
+        >
+          {COPY.mr.tabs.commits}
+        </Link>
+        <Link
+          to='/mr/$instance/$project/$iid/pipeline'
+          params={params}
+          activeProps={{ className: 'active' }}
+          className={TAB_CLASS}
+        >
+          {COPY.mr.tabs.pipeline}
+        </Link>
       </nav>
       <Outlet />
     </div>

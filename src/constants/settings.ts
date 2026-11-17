@@ -18,6 +18,9 @@ export const SETTING_DEFAULTS = {
   notifyReplies: true,
   notifyApprovals: true,
   cloneDirectory: '',
+  diffWrap: false,
+  viewedFiles: {} as Record<string, Record<string, string>>,
+  snoozed: {} as Record<string, number>,
   flagRules: DEFAULT_FLAG_RULES as FlagRule[],
   fileCategories: DEFAULT_FILE_CATEGORIES as FileCategory[]
 };

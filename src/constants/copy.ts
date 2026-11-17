@@ -130,7 +130,16 @@ export const COPY = {
     },
     draft: 'Draft',
     conflicts: 'Has conflicts with its target branch',
-    tabs: { needs: 'Needs me', mine: 'My merge requests', merged: 'Merged', closed: 'Closed' },
+    tabs: {
+      needs: 'Needs me',
+      waiting: 'Waiting on others',
+      snoozed: 'Snoozed',
+      mine: 'My merge requests',
+      merged: 'Merged',
+      closed: 'Closed'
+    },
+    snooze: 'Snooze for a day',
+    unsnooze: 'Bring back',
     days: ['Today', 'Yesterday', 'This week', 'Earlier'],
     newestFirst: 'newest first',
     layouts: { table: 'Table', split: 'Split' },
@@ -167,7 +176,7 @@ export const COPY = {
   mr: {
     back: 'Review requests',
     openInGitlab: 'Open in GitLab',
-    tabs: { overview: 'Overview', changes: 'Changes' },
+    tabs: { overview: 'Overview', changes: 'Changes', commits: 'Commits', pipeline: 'Pipeline' },
     description: 'Description',
     noDescription: 'No description.',
     edit: 'Edit',
@@ -198,6 +207,18 @@ export const COPY = {
     reopen: 'Reopen',
     states: { opened: 'Open', merged: 'Merged', closed: 'Closed', locked: 'Locked' },
     approvedBadge: 'Approved',
+    commitList: { copySha: 'Copy the full hash' },
+    pipelinePage: {
+      title: 'Pipeline',
+      none: 'This merge request has no pipeline yet.',
+      open: 'Open in GitLab'
+    },
+    viewed: {
+      mark: 'Viewed',
+      unmark: 'Mark as not viewed',
+      progress: (done: number, total: number) => `${done} of ${total} viewed`,
+      changed: 'Changed since you viewed it'
+    },
     scope: {
       all: 'All changes',
       commit: 'Commit',
@@ -575,6 +596,8 @@ export const COPY = {
       title: 'Diff and review',
       description: 'How changes look everywhere in Kensa.',
       layout: 'Layout',
+      wrap: 'Wrap long lines',
+      wrapHint: 'Long lines break onto the next row instead of scrolling sideways.',
       layoutHint: 'Unified stacks old and new lines. Split puts them side by side.',
       unified: 'Unified',
       split: 'Split'

@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { FileDiffMetadata } from '@pierre/diffs';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
+import { FaCheck } from 'react-icons/fa';
 
 import { PatchView } from '@/components/diff/lazy-patch-view';
 import {
@@ -29,6 +30,7 @@ import {
   mergeRequestVersionsQuery,
   rangePatchQuery
 } from '@/lib/queries';
+import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 import type { FlagSeverity } from '@/constants/flags';
@@ -84,6 +86,19 @@ function ChangesPage() {
     line: number;
   } | null>(null);
   const files = usePatchFiles(patch);
+  // A file marked as viewed is remembered with the commit it was viewed at. A new push to that
+  // file shows it as unviewed again.
+  const [viewedAll, setViewedAll] = useSetting('viewedFiles');
+  const mrKey = `${instanceId}:${projectId}:${iid}`;
+  const viewed = viewedAll[mrKey] ?? {};
+  const isViewed = (path: string) => viewed[path] === headSha && headSha !== '';
+  const toggleViewed = (path: string) => {
+    const next = { ...viewed };
+    if (isViewed(path)) delete next[path];
+    else next[path] = headSha;
+    setViewedAll({ ...viewedAll, [mrKey]: next });
+  };
+  const viewedCount = files.filter((file) => isViewed(file.name)).length;
   const [flagRules] = useSetting('flagRules');
   const [categories] = useSetting('fileCategories');
   // The rules this change trips, by file, so the list can mark the files that tripped them.
@@ -263,6 +278,7 @@ function ChangesPage() {
         <aside className='flex w-[300px] shrink-0 flex-col shadow-[inset_-1px_0_0_rgba(255,255,255,0.06)]'>
           <p className='flex items-center gap-3 px-4 pt-3 pb-2 text-xs text-foreground-subtle'>
             <span>{COPY.localRepo.fileCount(files.length)}</span>
+            <span>{COPY.mr.viewed.progress(viewedCount, files.length)}</span>
             <span className='font-mono'>
               <span className='text-positive'>+{totals.added}</span>{' '}
               <span className='text-negative'>−{totals.removed}</span>
@@ -283,6 +299,16 @@ function ChangesPage() {
                       <span className='font-medium'>{name}</span>
                       <span className='ml-1.5 text-xs text-foreground-subtle'>{dir}</span>
                     </span>
+                    {isViewed(file.name) && (
+                      <span className='shrink-0 text-positive'>
+                        <FaCheck size={10} />
+                      </span>
+                    )}
+                    {isViewed(file.name) && (
+                      <span className='shrink-0 text-positive'>
+                        <FaCheck size={10} />
+                      </span>
+                    )}
                     {flagsByFile.get(file.name)?.map((flag) => (
                       <FlagBadge key={flag.id} name={flag.name} severity={flag.severity} />
                     ))}
@@ -317,6 +343,24 @@ function ChangesPage() {
             diffStyle={diffStyle}
             loadFiles={loader}
             notesFor={notesFor}
+            renderActions={
+              whole
+                ? (file) => (
+                    <button
+                      type='button'
+                      onClick={() => toggleViewed(file.name)}
+                      data-tip={isViewed(file.name) ? COPY.mr.viewed.unmark : undefined}
+                      className={cn(
+                        'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-white/6',
+                        isViewed(file.name) ? 'text-positive' : 'text-foreground-muted'
+                      )}
+                    >
+                      <FaCheck size={9} />
+                      {COPY.mr.viewed.mark}
+                    </button>
+                  )
+                : undefined
+            }
             onLineComment={
               whole
                 ? (file, side, line) => setComposing({ path: file.name, side, line })

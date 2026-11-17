@@ -35,6 +35,7 @@ export type {
   MrCommit,
   MrVersion,
   Person,
+  PipelineInfo,
   RangeKind,
   RefLabel,
   RemoteRepo,

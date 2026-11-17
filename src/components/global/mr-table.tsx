@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
-import { FaCheck, FaChevronDown, FaRegComment, FaTimes } from 'react-icons/fa';
+import { FaCheck, FaChevronDown, FaRegClock, FaRegComment, FaTimes } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
 import { formatAge } from '@/lib/format';
@@ -70,11 +70,14 @@ function CiDot({ status }: { status: string | null }) {
 export function TableRow({
   row,
   onOpen,
-  badges
+  badges,
+  snooze
 }: {
   row: MergeRequestRow;
   onOpen: () => void;
   badges?: ReactNode;
+  /** Shows the snooze button on hover. */
+  snooze?: { active: boolean; toggle: () => void };
 }) {
   const { ref, seen } = useSeen();
   const { data: instances = [] } = useQuery(instancesQuery);
@@ -85,7 +88,7 @@ export function TableRow({
   });
   const approvals = data?.approvals;
   return (
-    <div ref={ref}>
+    <div ref={ref} className='group/row relative'>
       <button
         type='button'
         onClick={onOpen}
@@ -142,6 +145,18 @@ export function TableRow({
           size={22}
         />
       </button>
+      {snooze && (
+        <button
+          type='button'
+          data-tip={snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
+          aria-label={snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
+          onClick={snooze.toggle}
+          className='absolute top-1/2 right-[46px] hidden h-6 -translate-y-1/2 items-center gap-1.5 rounded-md bg-[#262624] px-2 text-xs text-foreground-muted group-hover/row:inline-flex hover:text-foreground'
+        >
+          <FaRegClock size={11} />
+          {snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
+        </button>
+      )}
     </div>
   );
 }
@@ -151,12 +166,14 @@ export function TableGroup({
   title,
   rows,
   onOpen,
-  badgesFor
+  badgesFor,
+  snoozeFor
 }: {
   title: string;
   rows: MergeRequestRow[];
   onOpen: (row: MergeRequestRow) => void;
   badgesFor?: (row: MergeRequestRow) => ReactNode;
+  snoozeFor?: (row: MergeRequestRow) => { active: boolean; toggle: () => void };
 }) {
   const [open, setOpen] = useState(true);
   if (rows.length === 0) return null;
@@ -186,6 +203,7 @@ export function TableGroup({
               row={row}
               onOpen={() => onOpen(row)}
               badges={badgesFor?.(row)}
+              snooze={snoozeFor?.(row)}
             />
           ))}
         </div>

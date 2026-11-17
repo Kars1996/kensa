@@ -121,6 +121,14 @@ export const mergeRequestCommitsQuery = (instanceId: number, projectId: number, 
     staleTime: 60_000
   });
 
+// Jobs change while a pipeline runs, so this one is short-lived.
+export const mergeRequestPipelineQuery = (instanceId: number, projectId: number, iid: number) =>
+  queryOptions({
+    queryKey: queryKeys.mergeRequestPipeline(instanceId, projectId, iid),
+    queryFn: () => commands.getMergeRequestPipeline(instanceId, projectId, iid),
+    staleTime: 15_000
+  });
+
 export const mergeRequestVersionsQuery = (instanceId: number, projectId: number, iid: number) =>
   queryOptions({
     queryKey: queryKeys.mergeRequestVersions(instanceId, projectId, iid),
