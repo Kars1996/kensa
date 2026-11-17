@@ -4,3 +4,4 @@ pub mod instances;
 pub mod local;
 pub mod settings;
 pub mod watch;
+pub mod remote;

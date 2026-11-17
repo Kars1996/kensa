@@ -4,6 +4,7 @@ use specta::Type;
 use tauri::State;
 
 use crate::error::AppError;
+use crate::providers::github;
 use crate::providers::gitlab::{
     self, Api, CommentPosition, Discussion, DraftNote, LabelInfo, Member, MergeOptions,
     MergeRequestDetail, MergeRequestRow, MergeRequestUpdate, Milestone, UploadedFile,
@@ -71,9 +72,14 @@ pub async fn refresh_inbox(state: State<'_, AppState>) -> CommandResult<InboxRef
     let mut errors = Vec::new();
     for instance in instances::list(db).await? {
         let outcome: CommandResult<Vec<MergeRequestRow>> = async {
-            let api = api_for(&state, instance.id).await?;
-            let user_id = user_id_for(&state, &instance).await?;
-            gitlab::inbox(&api, instance.id, user_id).await
+            if instance.kind == "github" {
+                let token = secrets::read_token(instance.id)?;
+                github::inbox(&token, instance.id, &instance.username).await
+            } else {
+                let api = api_for(&state, instance.id).await?;
+                let user_id = user_id_for(&state, &instance).await?;
+                gitlab::inbox(&api, instance.id, user_id).await
+            }
         }
         .await;
         match outcome {

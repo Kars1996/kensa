@@ -265,6 +265,7 @@ impl Api {
             (url.to_owned(), true)
         } else if url.starts_with("https://secure.gravatar.com/")
             || url.starts_with("https://www.gravatar.com/")
+            || url.starts_with("https://avatars.githubusercontent.com/")
         {
             (url.to_owned(), false)
         } else {
@@ -1133,6 +1134,38 @@ struct RawDiff {
     renamed_file: bool,
     #[serde(default)]
     diff: String,
+}
+
+#[derive(Deserialize)]
+struct RawProject {
+    path_with_namespace: String,
+    #[serde(default)]
+    description: Option<String>,
+    http_url_to_repo: String,
+    #[serde(default)]
+    ssh_url_to_repo: String,
+}
+
+/// The projects the user belongs to that match a search, the most recently active first.
+pub async fn remote_projects(
+    api: &Api,
+    query: &str,
+) -> AppResult<Vec<crate::providers::remote::RemoteRepo>> {
+    let projects: Vec<RawProject> = api
+        .get(&format!(
+            "projects?membership=true&simple=true&order_by=last_activity_at&per_page=40&search={}",
+            percent_encode(query.trim())
+        ))
+        .await?;
+    Ok(projects
+        .into_iter()
+        .map(|project| crate::providers::remote::RemoteRepo {
+            full_name: project.path_with_namespace,
+            description: project.description.unwrap_or_default(),
+            http_url: project.http_url_to_repo,
+            ssh_url: project.ssh_url_to_repo,
+        })
+        .collect())
 }
 
 /// The diff of a merge request as one git patch, the same shape the local views read.

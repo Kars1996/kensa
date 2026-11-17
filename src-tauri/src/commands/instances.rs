@@ -1,12 +1,62 @@
 use tauri::State;
 
 use crate::error::AppError;
-use crate::providers::gitlab;
+use crate::providers::{github, gitlab};
 use crate::secrets;
 use crate::state::AppState;
 use crate::store::instances::{self, Instance, NewInstance};
 
 type CommandResult<T> = Result<T, AppError>;
+
+/// Check a token against the host it belongs to, whatever the kind of host.
+async fn identify(
+    kind: &str,
+    base_url: &str,
+    token: &str,
+    ca_path: Option<&str>,
+) -> CommandResult<gitlab::Connection> {
+    if kind == "github" {
+        github::connect(token).await
+    } else {
+        gitlab::connect(base_url, token, ca_path).await
+    }
+}
+
+/// Connect github.com with a personal access token.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_github_instance(
+    state: State<'_, AppState>,
+    token: String,
+) -> CommandResult<Instance> {
+    let token = token.trim().to_owned();
+    if token.is_empty() {
+        return Err(AppError::InvalidInput("Paste a personal access token.".to_owned()));
+    }
+    let connection = github::connect(&token).await?;
+    let db = state.db().await?;
+    let id = instances::insert(
+        db,
+        &NewInstance {
+            kind: "github",
+            base_url: &connection.base_url,
+            version: &connection.version,
+            username: &connection.username,
+            name: &connection.name,
+            avatar_url: connection.avatar_url.as_deref(),
+            ca_path: None,
+        },
+    )
+    .await?;
+    if let Err(error) = secrets::save_token(id, &token) {
+        instances::remove(db, id).await?;
+        return Err(error);
+    }
+    instances::set_user_id(db, id, connection.user_id).await?;
+    instances::find(db, id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("instance {id}")))
+}
 
 #[tauri::command]
 #[specta::specta]
@@ -64,7 +114,8 @@ pub async fn check_instance(state: State<'_, AppState>, id: i32) -> CommandResul
         .await?
         .ok_or_else(|| AppError::NotFound(format!("instance {id}")))?;
     let token = secrets::read_token(id)?;
-    let connection = gitlab::connect(&instance.base_url, &token, instance.ca_path.as_deref()).await?;
+    let connection =
+        identify(&instance.kind, &instance.base_url, &token, instance.ca_path.as_deref()).await?;
     instances::update_identity(
         db,
         id,
@@ -92,7 +143,8 @@ pub async fn replace_instance_token(
         .await?
         .ok_or_else(|| AppError::NotFound(format!("instance {id}")))?;
     let token = token.trim().to_owned();
-    let connection = gitlab::connect(&instance.base_url, &token, instance.ca_path.as_deref()).await?;
+    let connection =
+        identify(&instance.kind, &instance.base_url, &token, instance.ca_path.as_deref()).await?;
     secrets::save_token(id, &token)?;
     instances::update_identity(
         db,

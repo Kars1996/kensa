@@ -126,6 +126,15 @@ export const commands = {
 	 *  The token goes to the OS keychain. SQLite keeps only the host and the user.
 	 */
 	addGitlabInstance: (baseUrl: string, token: string, caPath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("add_gitlab_instance", { baseUrl, token, caPath }, options),
+	/**  Connect github.com with a personal access token. */
+	addGithubInstance: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("add_github_instance", { token }, options),
+	/**  The repositories of a host that match a search, for the clone dialog. */
+	listRemoteRepos: (instanceId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RemoteRepo[]>("list_remote_repos", { instanceId, query }, options),
+	/**
+	 *  Clone a repository into `parent_dir` and add it to the local repos. With a host given, the
+	 *  host's token signs the clone when the address is on that host.
+	 */
+	cloneRepo: (instanceId: number | null, url: string, parentDir: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo>("clone_repo", { instanceId, url, parentDir }, options),
 	/**  Check the saved token again and refresh the version and the user. */
 	checkInstance: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("check_instance", { id }, options),
 	/**  Replace the token of a connected host. The old token is checked out of use first. */
@@ -503,6 +512,14 @@ export type RefKind =
 export type RefLabel = {
 	name: string,
 	kind: RefKind,
+};
+
+/**  A repository on a host that the user could clone. */
+export type RemoteRepo = {
+	fullName: string,
+	description: string,
+	httpUrl: string,
+	sshUrl: string,
 };
 
 /**

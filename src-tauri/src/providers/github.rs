@@ -1,0 +1,226 @@
+use std::time::Instant;
+
+use reqwest::Client;
+use serde::Deserialize;
+
+use crate::devtools;
+use crate::error::{AppError, AppResult};
+use crate::providers::gitlab::{Connection, MergeRequestRow, Person};
+use crate::providers::remote::RemoteRepo;
+
+const API: &str = "https://api.github.com";
+/// What Kensa stores as the address of github.com.
+pub const BASE_URL: &str = "https://github.com";
+
+fn client() -> AppResult<Client> {
+    Client::builder()
+        .user_agent("Kensa")
+        .build()
+        .map_err(|_| AppError::Network("Could not start the network client.".to_owned()))
+}
+
+/// One GET. It goes to the dev network log like every GitLab request.
+async fn get<T: serde::de::DeserializeOwned>(token: &str, path_and_query: &str) -> AppResult<T> {
+    let url = format!("{API}/{path_and_query}");
+    let started_at = devtools::now_ms();
+    let timer = Instant::now();
+    let sent = client()?
+        .get(&url)
+        .bearer_auth(token)
+        .header("Accept", "application/vnd.github+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .send()
+        .await;
+    let elapsed = timer.elapsed().as_secs_f64() * 1000.0;
+    let path = path_and_query.split('?').next().unwrap_or(path_and_query);
+    let response = match sent {
+        Ok(response) => response,
+        Err(_) => {
+            let message = "Could not reach GitHub. Check your network.";
+            devtools::record_http("GET", "api.github.com", &url, path, 0, started_at, elapsed, 0, Vec::new(), Some(message));
+            return Err(AppError::Network(message.to_owned()));
+        }
+    };
+    let status = response.status();
+    let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
+    let error = (!status.is_success()).then(|| match status.as_u16() {
+        401 | 403 => "GitHub rejected the token. Check that it is current and may read pull requests.".to_owned(),
+        404 => "GitHub did not find that.".to_owned(),
+        other => format!("GitHub answered with {other}."),
+    });
+    devtools::record_http_detail(
+        "GET",
+        "api.github.com",
+        &url,
+        path,
+        u32::from(status.as_u16()),
+        started_at,
+        elapsed,
+        bytes.len(),
+        Vec::new(),
+        error.as_deref(),
+        devtools::Exchange {
+            request_headers: vec![("authorization".to_owned(), "[hidden]".to_owned())],
+            request_body: None,
+            response_body: devtools::preview(&bytes, "application/json"),
+        },
+    );
+    if let Some(message) = error {
+        return Err(if matches!(status.as_u16(), 401 | 403) {
+            AppError::Unauthorized(message)
+        } else {
+            AppError::Network(message)
+        });
+    }
+    serde_json::from_slice(&bytes)
+        .map_err(|_| AppError::Network("GitHub sent an answer Kensa could not read.".to_owned()))
+}
+
+#[derive(Deserialize)]
+struct UserBody {
+    id: i64,
+    login: String,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    avatar_url: Option<String>,
+}
+
+/// Check a token and learn who it belongs to.
+pub async fn connect(token: &str) -> AppResult<Connection> {
+    let user: UserBody = get(token, "user").await?;
+    Ok(Connection {
+        base_url: BASE_URL.to_owned(),
+        version: "REST 2022-11-28".to_owned(),
+        user_id: user.id as i32,
+        name: user.name.filter(|name| !name.is_empty()).unwrap_or_else(|| user.login.clone()),
+        username: user.login,
+        avatar_url: user.avatar_url,
+    })
+}
+
+#[derive(Deserialize)]
+struct SearchBody {
+    #[serde(default)]
+    items: Vec<SearchItem>,
+}
+
+#[derive(Deserialize)]
+struct SearchUser {
+    id: i64,
+    login: String,
+    #[serde(default)]
+    avatar_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct SearchItem {
+    number: i32,
+    title: String,
+    repository_url: String,
+    user: SearchUser,
+    #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    comments: i32,
+    html_url: String,
+    updated_at: String,
+}
+
+/// GitHub has no project number a row can use, so the repository name makes a stable one.
+fn project_key(full_name: &str) -> i32 {
+    let mut hash: u32 = 2_166_136_261;
+    for byte in full_name.bytes() {
+        hash ^= u32::from(byte);
+        hash = hash.wrapping_mul(16_777_619);
+    }
+    // Keep it positive and clear of zero.
+    ((hash & 0x7FFF_FFFF) as i32).max(1)
+}
+
+/// The open pull requests that involve the user. A pull request in several lists keeps the
+/// strongest reason: review, then assigned, then mine.
+pub async fn inbox(token: &str, instance_id: i32, login: &str) -> AppResult<Vec<MergeRequestRow>> {
+    let search = |qualifier: &'static str| {
+        let path = format!(
+            "search/issues?q=is:pr+is:open+{qualifier}:{login}&sort=updated&per_page=100"
+        );
+        async move { get::<SearchBody>(token, &path).await }
+    };
+    let (reviews, assigned, mine) = tokio::join!(
+        search("review-requested"),
+        search("assignee"),
+        search("author")
+    );
+    let mut rows: Vec<MergeRequestRow> = Vec::new();
+    for (list, reason) in [(reviews?, "review"), (assigned?, "assigned"), (mine?, "mine")] {
+        for item in list.items {
+            let full_name = item
+                .repository_url
+                .strip_prefix(&format!("{API}/repos/"))
+                .unwrap_or(&item.repository_url)
+                .to_owned();
+            let project_id = project_key(&full_name);
+            if rows.iter().any(|row| row.project_id == project_id && row.iid == item.number) {
+                continue;
+            }
+            rows.push(MergeRequestRow {
+                instance_id,
+                project_id,
+                iid: item.number,
+                title: item.title,
+                project_path: full_name,
+                author: Person {
+                    id: item.user.id as i32,
+                    name: item.user.login.clone(),
+                    username: item.user.login,
+                    avatar_url: item.user.avatar_url,
+                },
+                // The search does not return branches. They arrive with the pull request page.
+                source_branch: String::new(),
+                target_branch: String::new(),
+                draft: item.draft,
+                has_conflicts: false,
+                comments: item.comments,
+                web_url: item.html_url,
+                updated_at: item.updated_at,
+                reason: reason.to_owned(),
+                reviewing: false,
+                mentioned: false,
+            });
+        }
+    }
+    rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+    Ok(rows)
+}
+
+#[derive(Deserialize)]
+struct RepoBody {
+    full_name: String,
+    #[serde(default)]
+    description: Option<String>,
+    clone_url: String,
+    #[serde(default)]
+    ssh_url: String,
+}
+
+/// The repositories the user can reach, the most recently pushed first.
+pub async fn repos(token: &str, query: &str) -> AppResult<Vec<RemoteRepo>> {
+    let list: Vec<RepoBody> = get(
+        token,
+        "user/repos?sort=pushed&per_page=100&affiliation=owner,collaborator,organization_member",
+    )
+    .await?;
+    let needle = query.trim().to_lowercase();
+    Ok(list
+        .into_iter()
+        .filter(|repo| needle.is_empty() || repo.full_name.to_lowercase().contains(&needle))
+        .take(40)
+        .map(|repo| RemoteRepo {
+            full_name: repo.full_name,
+            description: repo.description.unwrap_or_default(),
+            http_url: repo.clone_url,
+            ssh_url: repo.ssh_url,
+        })
+        .collect())
+}
