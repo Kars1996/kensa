@@ -1,0 +1,137 @@
+import { useQuery } from '@tanstack/react-query';
+import { openUrl } from '@tauri-apps/plugin-opener';
+import ReactMarkdown, { type Components } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+
+import { useAsset } from '@/hooks/use-asset';
+import { instancesQuery } from '@/lib/queries';
+import { cn } from '@/lib/utils';
+
+import { COPY } from '@/constants';
+
+/**
+ * GitLab writes `/uploads/…` for a file in the project. The real address has the project path
+ * in front. Other paths that start with a slash are already complete.
+ */
+export function resolveGitlabPath(src: string, projectPath: string) {
+  if (src.startsWith('/uploads/')) return `/${projectPath}${src}`;
+  return src;
+}
+
+/**
+ * GitLab lets a picture carry a size: `![x](/uploads/a/b.png){width=648 height=210}`.
+ * Markdown does not know that block, so it would show as text. Drop it.
+ */
+export function stripImageAttributes(source: string) {
+  return source.replace(/(!\[[^\]]*\]\([^)]*\))\{[^}]*\}/g, '$1');
+}
+
+type ImageProps = {
+  src?: string;
+  alt?: string;
+  instanceId: number;
+  projectId: number;
+  projectPath: string;
+};
+
+/** A picture in markdown. Pictures on the host load through the core, with the token. */
+export function MarkdownImage({ src, alt, instanceId, projectId, projectPath }: ImageProps) {
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const baseUrl = instances.find((instance) => instance.id === instanceId)?.baseUrl ?? '';
+  const resolved = src ? resolveGitlabPath(src, projectPath) : '';
+  const onHost = resolved.startsWith('/') || (baseUrl !== '' && resolved.startsWith(baseUrl));
+  const loaded = useAsset(onHost ? instanceId : undefined, onHost ? resolved : null, projectId);
+  const shown = onHost ? loaded : resolved;
+  if (shown === undefined) {
+    return <span className='inline-block h-24 w-40 animate-pulse rounded-lg bg-secondary' />;
+  }
+  if (!shown) {
+    // GitLab would not give the picture. Show its name, so the text is not lost.
+    return (
+      <span className='my-1 inline-block rounded-md bg-secondary px-2 py-1 text-xs text-foreground-subtle'>
+        {alt || COPY.editor.imageUnavailable}
+      </span>
+    );
+  }
+  return <img src={shown} alt={alt ?? ''} className='my-2 max-h-96 max-w-full rounded-lg' />;
+}
+
+type Props = {
+  source: string;
+  instanceId: number;
+  projectId: number;
+  projectPath: string;
+  className?: string;
+};
+
+/** Read-only markdown with GitHub-style tables and task lists. No raw HTML is rendered. */
+export function Markdown({ source, instanceId, projectId, projectPath, className }: Props) {
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const baseUrl = instances.find((instance) => instance.id === instanceId)?.baseUrl ?? '';
+  const components: Components = {
+    img: ({ src, alt }) => (
+      <MarkdownImage
+        src={typeof src === 'string' ? src : undefined}
+        alt={alt}
+        instanceId={instanceId}
+        projectId={projectId}
+        projectPath={projectPath}
+      />
+    ),
+    a: ({ href, children }) => (
+      <a
+        href={href}
+        onClick={(event) => {
+          event.preventDefault();
+          if (!href) return;
+          void openUrl(href.startsWith('/') ? `${baseUrl}${href}` : href);
+        }}
+        className='text-info underline-offset-2 hover:underline'
+      >
+        {children}
+      </a>
+    ),
+    p: ({ children }) => <p className='my-2 first:mt-0 last:mb-0'>{children}</p>,
+    h1: ({ children }) => <h1 className='mt-4 mb-2 text-lg font-semibold'>{children}</h1>,
+    h2: ({ children }) => <h2 className='mt-4 mb-2 text-base font-semibold'>{children}</h2>,
+    h3: ({ children }) => <h3 className='mt-3 mb-1.5 text-sm font-semibold'>{children}</h3>,
+    ul: ({ children }) => <ul className='my-2 list-disc pl-5'>{children}</ul>,
+    ol: ({ children }) => <ol className='my-2 list-decimal pl-5'>{children}</ol>,
+    li: ({ children }) => <li className='my-0.5'>{children}</li>,
+    blockquote: ({ children }) => (
+      <blockquote className='my-2 border-l-2 border-white/15 pl-3 text-foreground-subtle'>
+        {children}
+      </blockquote>
+    ),
+    code: ({ children, className: codeClass }) => (
+      <code
+        className={cn(
+          'rounded bg-secondary px-1 py-0.5 font-mono text-[12.5px]',
+          codeClass && 'block bg-transparent p-0'
+        )}
+      >
+        {children}
+      </code>
+    ),
+    pre: ({ children }) => (
+      <pre className='my-2 overflow-x-auto rounded-lg bg-well p-3 ring-1 ring-white/7'>
+        {children}
+      </pre>
+    ),
+    table: ({ children }) => (
+      <table className='my-2 w-full border-collapse text-[13px]'>{children}</table>
+    ),
+    th: ({ children }) => (
+      <th className='border-b border-white/10 px-2 py-1 text-left font-medium'>{children}</th>
+    ),
+    td: ({ children }) => <td className='border-b border-white/6 px-2 py-1'>{children}</td>,
+    hr: () => <hr className='my-4 border-white/10' />
+  };
+  return (
+    <div className={cn('text-[13.5px] leading-6 text-foreground-muted', className)}>
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+        {stripImageAttributes(source)}
+      </ReactMarkdown>
+    </div>
+  );
+}

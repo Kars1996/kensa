@@ -113,3 +113,66 @@
 [data-tauri-frame-tb] {
   display: none !important;
 }
+
+/* The markdown editor. It follows the Kōbō tokens. */
+.kensa-editor .ProseMirror {
+  min-height: 9rem;
+  outline: none;
+  font-size: 13.5px;
+  line-height: 1.5rem;
+  color: var(--foreground);
+}
+.kensa-editor .ProseMirror > * + * {
+  margin-top: 0.5rem;
+}
+.kensa-editor .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--subtle-foreground);
+}
+.kensa-editor .ProseMirror ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.kensa-editor .ProseMirror ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.kensa-editor .ProseMirror blockquote {
+  border-left: 2px solid rgba(255, 255, 255, 0.15);
+  padding-left: 0.75rem;
+  color: var(--subtle-foreground);
+}
+.kensa-editor .ProseMirror code {
+  border-radius: 4px;
+  background: var(--secondary);
+  padding: 1px 4px;
+  font-family: 'Geist Mono Variable', ui-monospace, monospace;
+  font-size: 12.5px;
+}
+.kensa-editor .ProseMirror pre {
+  overflow-x: auto;
+  border-radius: 8px;
+  background: var(--inset);
+  padding: 0.75rem;
+}
+.kensa-editor .ProseMirror pre code {
+  background: none;
+  padding: 0;
+}
+.kensa-editor .ProseMirror h1,
+.kensa-editor .ProseMirror h2,
+.kensa-editor .ProseMirror h3 {
+  font-weight: 600;
+}
+.kensa-editor .ProseMirror h1 {
+  font-size: 1.125rem;
+}
+.kensa-editor .ProseMirror h2 {
+  font-size: 1rem;
+}
+.kensa-editor .ProseMirror a {
+  color: var(--info);
+}

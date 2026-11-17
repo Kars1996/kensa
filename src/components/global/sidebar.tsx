@@ -16,9 +16,11 @@ import {
   SidebarMenuButton,
   SidebarMenuItem
 } from '@/components/ui/sidebar';
+import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inbox-sync';
 import { useSetting } from '@/hooks/use-setting';
+import { formatAge } from '@/lib/format';
 import { isMac } from '@/lib/platform';
-import { localReposQuery } from '@/lib/queries';
+import { instancesQuery, localReposQuery } from '@/lib/queries';
 import { useShellActions } from '@/lib/shell-context';
 import { clampSidebarWidth } from '@/lib/sidebar-width';
 import { cn } from '@/lib/utils';
@@ -181,6 +183,39 @@ function ResizeHandle() {
   );
 }
 
+/** The state of the connection and the last refresh of the inbox. */
+function SyncStatus() {
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const { data: sync = EMPTY_SYNC } = useQuery<InboxSyncState>({
+    queryKey: INBOX_SYNC_KEY,
+    queryFn: () => EMPTY_SYNC,
+    staleTime: Infinity
+  });
+  const failed = sync.errors.length > 0;
+  const label =
+    instances.length === 0
+      ? COPY.sidebar.notSynced
+      : failed
+        ? COPY.inbox.syncFailed
+        : sync.running || sync.at === null
+          ? COPY.inbox.refreshing
+          : COPY.inbox.synced(formatAge(sync.at / 1000));
+  return (
+    <div
+      title={sync.errors.join(' · ')}
+      className='flex h-8 items-center gap-2 rounded-lg bg-[#141413] px-2.5 text-xs text-foreground-muted ring-1 ring-white/5'
+    >
+      <span
+        className={cn(
+          'size-1.5 rounded-full',
+          instances.length === 0 ? 'bg-foreground-subtle' : failed ? 'bg-negative' : 'bg-positive'
+        )}
+      />
+      {label}
+    </div>
+  );
+}
+
 export function Sidebar() {
   return (
     <SidebarRoot aria-label={COPY.sidebar.label}>
@@ -198,10 +233,7 @@ export function Sidebar() {
         <LocalRepos />
       </SidebarContent>
       <SidebarFooter className='p-2'>
-        <div className='flex h-8 items-center gap-2 rounded-lg bg-[#141413] px-2.5 text-xs text-foreground-muted ring-1 ring-white/5'>
-          <span className='size-1.5 rounded-full bg-foreground-subtle' />
-          {COPY.sidebar.notSynced}
-        </div>
+        <SyncStatus />
       </SidebarFooter>
       <ResizeHandle />
     </SidebarRoot>

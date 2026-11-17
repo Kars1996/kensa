@@ -1,0 +1,272 @@
+import { useCallback, useRef, useState } from 'react';
+
+import Image from '@tiptap/extension-image';
+import Placeholder from '@tiptap/extension-placeholder';
+import { Markdown as MarkdownExtension } from '@tiptap/markdown';
+import {
+  EditorContent,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  useEditor,
+  type Editor,
+  type NodeViewProps
+} from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import {
+  FaBold,
+  FaCode,
+  FaItalic,
+  FaListOl,
+  FaListUl,
+  FaPaperclip,
+  FaQuoteRight
+} from 'react-icons/fa';
+
+import { commands, describeError } from '@/lib/ipc';
+import { useShellActions } from '@/lib/shell-context';
+import { cn } from '@/lib/utils';
+
+import { COPY } from '@/constants';
+
+import { MarkdownImage } from './markdown';
+
+type ImageOptions = { instanceId: number; projectId: number; projectPath: string };
+
+/** A picture node that shows files from GitLab. The saved markdown keeps the original address. */
+function ImageView({ node, extension }: NodeViewProps) {
+  const options = extension.options as ImageOptions;
+  return (
+    <NodeViewWrapper as='span' className='inline-block'>
+      <MarkdownImage
+        src={node.attrs.src as string}
+        alt={node.attrs.alt as string | undefined}
+        instanceId={options.instanceId}
+        projectId={options.projectId}
+        projectPath={options.projectPath}
+      />
+    </NodeViewWrapper>
+  );
+}
+
+const AssetImage = Image.extend<ImageOptions & { inline: boolean }>({
+  addOptions() {
+    return { ...this.parent?.(), instanceId: 0, projectId: 0, projectPath: '' } as never;
+  },
+  addNodeView() {
+    return ReactNodeViewRenderer(ImageView);
+  }
+});
+
+function toBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+    reader.readAsDataURL(file);
+  });
+}
+
+type ToolbarButtonProps = {
+  label: string;
+  active?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+};
+
+function ToolbarButton({ label, active, onClick, children }: ToolbarButtonProps) {
+  return (
+    <button
+      type='button'
+      aria-label={label}
+      title={label}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={onClick}
+      className={cn(
+        'grid size-7 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground',
+        active && 'bg-white/10 text-foreground'
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Toolbar({ editor, onAttach }: { editor: Editor; onAttach: () => void }) {
+  const copy = COPY.editor;
+  return (
+    <div className='flex items-center gap-0.5 border-b border-white/6 px-1.5 py-1'>
+      <ToolbarButton
+        label={copy.bold}
+        active={editor.isActive('bold')}
+        onClick={() => editor.chain().focus().toggleBold().run()}
+      >
+        <FaBold size={11} />
+      </ToolbarButton>
+      <ToolbarButton
+        label={copy.italic}
+        active={editor.isActive('italic')}
+        onClick={() => editor.chain().focus().toggleItalic().run()}
+      >
+        <FaItalic size={11} />
+      </ToolbarButton>
+      <ToolbarButton
+        label={copy.code}
+        active={editor.isActive('code')}
+        onClick={() => editor.chain().focus().toggleCode().run()}
+      >
+        <FaCode size={11} />
+      </ToolbarButton>
+      <span className='mx-1 h-4 w-px bg-white/10' />
+      <ToolbarButton
+        label={copy.bulletList}
+        active={editor.isActive('bulletList')}
+        onClick={() => editor.chain().focus().toggleBulletList().run()}
+      >
+        <FaListUl size={11} />
+      </ToolbarButton>
+      <ToolbarButton
+        label={copy.numberedList}
+        active={editor.isActive('orderedList')}
+        onClick={() => editor.chain().focus().toggleOrderedList().run()}
+      >
+        <FaListOl size={11} />
+      </ToolbarButton>
+      <ToolbarButton
+        label={copy.quote}
+        active={editor.isActive('blockquote')}
+        onClick={() => editor.chain().focus().toggleBlockquote().run()}
+      >
+        <FaQuoteRight size={11} />
+      </ToolbarButton>
+      <span className='flex-1' />
+      <ToolbarButton label={copy.attach} onClick={onAttach}>
+        <FaPaperclip size={11} />
+      </ToolbarButton>
+    </div>
+  );
+}
+
+type Props = {
+  /** The starting markdown. The editor keeps its own copy after that. */
+  value: string;
+  onChange: (markdown: string) => void;
+  instanceId: number;
+  projectId: number;
+  projectPath: string;
+  placeholder?: string;
+  className?: string;
+};
+
+/**
+ * A markdown editor. It shows formatting as you type. Paste or drop a file, or press the clip,
+ * and Kensa uploads it to the project with the GitLab API and puts it in the text.
+ */
+export function MarkdownEditor({
+  value,
+  onChange,
+  instanceId,
+  projectId,
+  projectPath,
+  placeholder,
+  className
+}: Props) {
+  const { showError } = useShellActions();
+  const [uploading, setUploading] = useState(0);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const editorRef = useRef<Editor | null>(null);
+
+  const upload = useCallback(
+    async (files: File[]) => {
+      for (const file of files) {
+        setUploading((count) => count + 1);
+        try {
+          const uploaded = await commands.uploadFile(
+            instanceId,
+            projectId,
+            file.name || 'file',
+            await toBase64(file)
+          );
+          const editor = editorRef.current;
+          if (!editor) continue;
+          if (file.type.startsWith('image/')) {
+            editor.chain().focus().setImage({ src: uploaded.url, alt: file.name }).run();
+          } else {
+            editor
+              .chain()
+              .focus()
+              .insertContent({
+                type: 'text',
+                text: file.name,
+                marks: [{ type: 'link', attrs: { href: uploaded.url } }]
+              })
+              .run();
+          }
+        } catch (error) {
+          showError(COPY.editor.uploadFailed, describeError(error));
+        } finally {
+          setUploading((count) => count - 1);
+        }
+      }
+    },
+    [instanceId, projectId, showError]
+  );
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      MarkdownExtension,
+      Placeholder.configure({ placeholder: placeholder ?? COPY.editor.placeholder }),
+      AssetImage.configure({ instanceId, projectId, projectPath } as never)
+    ],
+    content: value,
+    contentType: 'markdown',
+    shouldRerenderOnTransaction: true,
+    onCreate: ({ editor: created }) => {
+      editorRef.current = created;
+    },
+    onUpdate: ({ editor: updated }) => onChange(updated.getMarkdown()),
+    editorProps: {
+      handlePaste: (_view, event) => {
+        const files = Array.from(event.clipboardData?.files ?? []);
+        if (files.length === 0) return false;
+        event.preventDefault();
+        void upload(files);
+        return true;
+      },
+      handleDrop: (_view, event) => {
+        const files = Array.from(event.dataTransfer?.files ?? []);
+        if (files.length === 0) return false;
+        event.preventDefault();
+        void upload(files);
+        return true;
+      }
+    }
+  });
+
+  return (
+    <div
+      className={cn(
+        'overflow-hidden rounded-xl bg-well ring-1 ring-white/8 focus-within:ring-ring/50',
+        className
+      )}
+    >
+      {editor && <Toolbar editor={editor} onAttach={() => fileInput.current?.click()} />}
+      <EditorContent editor={editor} className='kensa-editor px-3 py-2' />
+      {uploading > 0 && (
+        <p className='border-t border-white/6 px-3 py-1.5 text-xs text-foreground-subtle'>
+          {COPY.editor.uploading}
+        </p>
+      )}
+      <input
+        ref={fileInput}
+        type='file'
+        multiple
+        hidden
+        onChange={(event) => {
+          void upload(Array.from(event.target.files ?? []));
+          event.target.value = '';
+        }}
+      />
+    </div>
+  );
+}
