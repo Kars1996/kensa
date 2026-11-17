@@ -347,8 +347,33 @@ pub async fn get_repo_overview(
 /// The commit graph of every branch, with the lanes and lines to draw it.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_graph(state: State<'_, AppState>, repo_id: i32) -> CommandResult<Graph> {
-    graph::graph(&repo_path(&state, repo_id).await?).await
+pub async fn get_graph(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    limit: Option<u32>,
+) -> CommandResult<Graph> {
+    let limit = limit.map_or(graph::PAGE_COMMITS, |value| value as usize);
+    graph::graph(&repo_path(&state, repo_id).await?, limit).await
+}
+
+/// Open a repo, or a file in it, in the user's editor. `editor` is `code`, `cursor`, `zed` or
+/// `custom`. A custom command may hold `{path}` and `{line}`; without `{path}` the path is added.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_in_editor(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    editor: String,
+    custom_command: String,
+    path: Option<String>,
+    line: Option<u32>,
+) -> CommandResult<()> {
+    let root = repo_path(&state, repo_id).await?;
+    let target = match path.as_deref().filter(|path| !path.is_empty()) {
+        Some(relative) => root.join(relative),
+        None => root,
+    };
+    crate::git::editor::open(&editor, &custom_command, &target, line).await
 }
 
 /// Add patterns to `.gitignore`. Tracked paths in `untrack` also leave the index.

@@ -6,8 +6,10 @@ use specta::Type;
 use crate::error::AppResult;
 use crate::git::exec::run as git;
 
-/// The most commits the graph holds. A longer history shows a notice.
-const MAX_COMMITS: usize = 400;
+/// The most commits the graph holds in one load, and the step for loading more.
+pub const PAGE_COMMITS: usize = 400;
+/// The most the graph ever holds. A longer history shows a notice.
+const MAX_COMMITS: usize = 20_000;
 
 #[derive(Debug, Clone, Copy, Serialize, Type, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -207,8 +209,9 @@ fn layout(commits: Vec<Raw>, remotes: &[String]) -> Vec<GraphRow> {
 }
 
 /// The history of every branch, newest first, with the lines between commits.
-pub async fn graph(repo: &Path) -> AppResult<Graph> {
-    let limit = format!("--max-count={}", MAX_COMMITS + 1);
+pub async fn graph(repo: &Path, max: usize) -> AppResult<Graph> {
+    let max = max.clamp(PAGE_COMMITS, MAX_COMMITS);
+    let limit = format!("--max-count={}", max + 1);
     let log_args = [
         "log",
         "--all",
@@ -246,8 +249,8 @@ pub async fn graph(repo: &Path) -> AppResult<Graph> {
             })
         })
         .collect();
-    let truncated = commits.len() > MAX_COMMITS;
-    commits.truncate(MAX_COMMITS);
+    let truncated = commits.len() > max;
+    commits.truncate(max);
     let rows = layout(commits, &remotes);
     let max_lanes = rows.iter().map(|row| row.lane_count).max().unwrap_or(1);
     Ok(Graph {

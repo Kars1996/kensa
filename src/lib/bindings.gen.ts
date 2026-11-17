@@ -54,7 +54,12 @@ export const commands = {
 	pullBranch: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("pull_branch", { repoId }, options),
 	getRepoOverview: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<RepoOverview>("get_repo_overview", { repoId }, options),
 	/**  The commit graph of every branch, with the lanes and lines to draw it. */
-	getGraph: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<Graph>("get_graph", { repoId }, options),
+	getGraph: (repoId: number, limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<Graph>("get_graph", { repoId, limit }, options),
+	/**
+	 *  Open a repo, or a file in it, in the user's editor. `editor` is `code`, `cursor`, `zed` or
+	 *  `custom`. A custom command may hold `{path}` and `{line}`; without `{path}` the path is added.
+	 */
+	openInEditor: (repoId: number, editor: string, customCommand: string, path: string | null, line: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_in_editor", { repoId, editor, customCommand, path, line }, options),
 	/**  Add patterns to `.gitignore`. Tracked paths in `untrack` also leave the index. */
 	ignorePaths: (repoId: number, patterns: string[], untrack: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("ignore_paths", { repoId, patterns, untrack }, options),
 	/**

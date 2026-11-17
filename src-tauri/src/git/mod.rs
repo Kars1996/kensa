@@ -5,3 +5,4 @@ pub mod exec;
 pub mod graph;
 pub mod repo;
 pub mod unpushed;
+pub mod editor;
