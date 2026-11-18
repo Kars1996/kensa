@@ -27,13 +27,19 @@ pub(crate) async fn get<T: serde::de::DeserializeOwned>(
     let url = format!("{API}/{path_and_query}");
     let started_at = devtools::now_ms();
     let timer = Instant::now();
-    let sent = client()?
+    let cached = etags()
+        .lock()
+        .ok()
+        .and_then(|map| map.get(&url).cloned());
+    let mut request = client()?
         .get(&url)
         .bearer_auth(token)
         .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .send()
-        .await;
+        .header("X-GitHub-Api-Version", "2022-11-28");
+    if let Some((tag, _)) = &cached {
+        request = request.header("If-None-Match", tag);
+    }
+    let sent = request.send().await;
     let elapsed = timer.elapsed().as_secs_f64() * 1000.0;
     let path = path_and_query.split('?').next().unwrap_or(path_and_query);
     let response = match sent {
@@ -45,8 +51,18 @@ pub(crate) async fn get<T: serde::de::DeserializeOwned>(
         }
     };
     let status = response.status();
-    let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
-    let error = (!status.is_success()).then(|| match status.as_u16() {
+    let tag = response
+        .headers()
+        .get("etag")
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    let mut bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
+    // Not modified: the answer GitHub gave last time still stands.
+    let reused = status.as_u16() == 304;
+    if let (true, Some((_, body))) = (reused, cached) {
+        bytes = body;
+    }
+    let error = (!status.is_success() && !reused).then(|| match status.as_u16() {
         401 | 403 => "GitHub rejected the token. Check that it is current and may read pull requests.".to_owned(),
         404 => "GitHub did not find that.".to_owned(),
         other => format!("GitHub answered with {other}."),
@@ -75,8 +91,23 @@ pub(crate) async fn get<T: serde::de::DeserializeOwned>(
             AppError::Network(message)
         });
     }
+    if let (Some(tag), false, Ok(mut map)) = (tag, reused, etags().lock()) {
+        // A small cap, so the memory held for this stays small.
+        if map.len() > 200 {
+            map.clear();
+        }
+        map.insert(url.clone(), (tag, bytes.clone()));
+    }
     serde_json::from_slice(&bytes)
         .map_err(|_| AppError::Network("GitHub sent an answer Kensa could not read.".to_owned()))
+}
+
+type EtagMap = std::collections::HashMap<String, (String, Vec<u8>)>;
+
+/// The last answer and its tag for each address, kept in memory for the run.
+fn etags() -> &'static std::sync::Mutex<EtagMap> {
+    static MAP: std::sync::OnceLock<std::sync::Mutex<EtagMap>> = std::sync::OnceLock::new();
+    MAP.get_or_init(Default::default)
 }
 
 #[derive(Deserialize)]
@@ -128,6 +159,22 @@ struct SearchItem {
     comments: i32,
     html_url: String,
     updated_at: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::project_key;
+
+    #[test]
+    fn the_key_is_stable_and_positive() {
+        assert_eq!(project_key("kars/kobo-web"), project_key("kars/kobo-web"));
+        assert!(project_key("kars/kobo-web") > 0);
+    }
+
+    #[test]
+    fn different_repositories_get_different_keys() {
+        assert_ne!(project_key("kars/kobo-web"), project_key("kars/dotfiles"));
+    }
 }
 
 /// GitHub has no project number a row can use, so the repository name makes a stable one.
@@ -190,6 +237,7 @@ pub async fn inbox(token: &str, instance_id: i32, login: &str) -> AppResult<Vec<
                 reason: reason.to_owned(),
                 reviewing: false,
                 mentioned: false,
+                head_sha: String::new(),
             });
         }
     }

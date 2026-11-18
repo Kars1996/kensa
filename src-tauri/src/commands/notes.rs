@@ -169,6 +169,33 @@ pub async fn toggle_reaction(
     }
 }
 
+/// Everyone's role in a project, such as `Owner` or `Maintainer`, in one request. GitHub says it
+/// with each comment, so it answers with nothing.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_project_roles(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+) -> CommandResult<Vec<ProjectRole>> {
+    if github_target(&state, instance_id, project_id).await?.is_some() {
+        return Ok(Vec::new());
+    }
+    let api = api_for(&state, instance_id).await?;
+    Ok(gitlab::project_roles(&api, project_id)
+        .await
+        .into_iter()
+        .map(|(user_id, role)| ProjectRole { user_id, role })
+        .collect())
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectRole {
+    pub user_id: i32,
+    pub role: String,
+}
+
 /// A person's role in a project, such as `Owner` or `Maintainer`. `None` when it is not known.
 #[tauri::command]
 #[specta::specta]

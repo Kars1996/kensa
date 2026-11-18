@@ -512,6 +512,9 @@ pub struct MergeRequestRow {
     /// The user has an unread mention on this request.
     #[serde(default)]
     pub mentioned: bool,
+    /// The head commit, when the list gives it. It lets the flags check skip a request.
+    #[serde(default)]
+    pub head_sha: String,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -832,12 +835,18 @@ fn to_row(raw: &RawMr, instance_id: i32, reason: &str) -> MergeRequestRow {
         reason: reason.to_owned(),
         reviewing: false,
         mentioned: false,
+        head_sha: raw.sha.clone().unwrap_or_default(),
     }
 }
 
 /// The open merge requests that involve the user, newest first. A request that matches several
 /// lists keeps the strongest reason: review, then assigned, then mine.
-pub async fn inbox(api: &Api, instance_id: i32, user_id: i32) -> AppResult<Vec<MergeRequestRow>> {
+pub async fn inbox(
+    api: &Api,
+    instance_id: i32,
+    user_id: i32,
+    previous: &[MergeRequestRow],
+) -> AppResult<Vec<MergeRequestRow>> {
     let base = "merge_requests?scope=all&state=opened&order_by=updated_at";
     let reviewer_path = format!("{base}&reviewer_id={user_id}");
     let assignee_path = format!("{base}&assignee_id={user_id}");
@@ -859,7 +868,12 @@ pub async fn inbox(api: &Api, instance_id: i32, user_id: i32) -> AppResult<Vec<M
         }
     }
     // Two more lookups. A failure in either leaves the rows as they are.
-    let (mentions, states) = tokio::join!(mentions(api), review_states(api, &rows, user_id));
+    // A request that has not changed since the last sync keeps its review state, so only the
+    // ones that moved cost a request.
+    let (mentions, states) = tokio::join!(
+        mentions(api),
+        review_states(api, &rows, user_id, previous)
+    );
     for raw in mentions {
         match rows
             .iter_mut()
@@ -888,26 +902,27 @@ pub async fn inbox(api: &Api, instance_id: i32, user_id: i32) -> AppResult<Vec<M
 #[derive(Deserialize)]
 struct RawTodo {
     #[serde(default)]
+    action_name: String,
+    #[serde(default)]
     target: Option<serde_json::Value>,
 }
 
 /// Open merge requests where the user is mentioned or addressed, from their to-do list.
 async fn mentions(api: &Api) -> Vec<RawMr> {
-    let mut found = Vec::new();
-    for action in ["mentioned", "directly_addressed"] {
-        let todos: AppResult<Vec<RawTodo>> = api
-            .get_all(&format!("todos?type=MergeRequest&state=pending&action={action}"))
-            .await;
-        for todo in todos.unwrap_or_default() {
-            let raw = todo
-                .target
-                .and_then(|target| serde_json::from_value::<RawMr>(target).ok());
-            if let Some(raw) = raw.filter(|raw| raw.state == "opened") {
-                found.push(raw);
-            }
-        }
-    }
-    found
+    // One request for every pending to-do on a merge request, then the two kinds that matter.
+    let todos: AppResult<Vec<RawTodo>> = api
+        .get_all("todos?type=MergeRequest&state=pending")
+        .await;
+    todos
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|todo| matches!(todo.action_name.as_str(), "mentioned" | "directly_addressed"))
+        .filter_map(|todo| {
+            todo.target
+                .and_then(|target| serde_json::from_value::<RawMr>(target).ok())
+        })
+        .filter(|raw| raw.state == "opened")
+        .collect()
 }
 
 #[derive(Deserialize)]
@@ -918,8 +933,19 @@ struct RawReviewer {
 }
 
 /// The requests the user has started reviewing, as `(project id, iid)`.
-async fn review_states(api: &Api, rows: &[MergeRequestRow], user_id: i32) -> Vec<(i32, i32)> {
+async fn review_states(
+    api: &Api,
+    rows: &[MergeRequestRow],
+    user_id: i32,
+    previous: &[MergeRequestRow],
+) -> Vec<(i32, i32)> {
     let lookups = rows.iter().filter(|row| row.reason == "review").map(|row| async move {
+        let before = previous
+            .iter()
+            .find(|old| old.project_id == row.project_id && old.iid == row.iid);
+        if let Some(old) = before.filter(|old| old.updated_at == row.updated_at) {
+            return old.reviewing.then_some((row.project_id, row.iid));
+        }
         let reviewers: AppResult<Vec<RawReviewer>> = api
             .get(&format!(
                 "projects/{}/merge_requests/{}/reviewers",
@@ -1544,6 +1570,35 @@ impl Api {
                 .map(str::to_owned),
         })
     }
+}
+
+/// Everyone with a role in a project, as `(user id, role)`, in one request. It replaces a
+/// request per commenter.
+pub async fn project_roles(api: &Api, project_id: i32) -> Vec<(i32, String)> {
+    #[derive(Deserialize)]
+    struct Member {
+        id: i32,
+        #[serde(default)]
+        access_level: i32,
+    }
+    let members: Vec<Member> = api
+        .get_all(&format!("projects/{project_id}/members/all"))
+        .await
+        .unwrap_or_default();
+    members
+        .into_iter()
+        .filter_map(|member| {
+            let role = match member.access_level {
+                50 => "Owner",
+                40 => "Maintainer",
+                30 => "Developer",
+                20 => "Reporter",
+                10 => "Guest",
+                _ => return None,
+            };
+            Some((member.id, role.to_owned()))
+        })
+        .collect()
 }
 
 /// What one commit changed, as a git patch.

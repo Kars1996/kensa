@@ -85,6 +85,25 @@ pub async fn add(
     )
 }
 
+#[cfg(test)]
+mod tests {
+    use super::key_of;
+
+    #[test]
+    fn spellings_of_one_folder_share_a_key() {
+        let a = key_of(r"C:\code\api");
+        let b = key_of("C:/code/api/");
+        let c = key_of(r"\\?\C:\code\api");
+        assert_eq!(a, b);
+        assert_eq!(a, c);
+    }
+
+    #[test]
+    fn different_folders_differ() {
+        assert_ne!(key_of("/code/api"), key_of("/code/web"));
+    }
+}
+
 pub async fn remove(db: &SqlitePool, id: i32) -> AppResult<()> {
     sqlx::query("DELETE FROM local_repos WHERE id = ?")
         .bind(id)

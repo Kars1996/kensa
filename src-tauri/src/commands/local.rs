@@ -377,6 +377,35 @@ pub async fn undo_last_commit(state: State<'_, AppState>, repo_id: i32) -> Comma
     Ok(())
 }
 
+/// Change the message of the last commit, when it is not pushed. The files in it stay as they are.
+#[tauri::command]
+#[specta::specta]
+pub async fn amend_commit_message(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    message: String,
+) -> CommandResult<()> {
+    let message = message.trim().to_owned();
+    if message.is_empty() {
+        return Err(AppError::InvalidInput("A commit needs a message.".to_owned()));
+    }
+    let path = repo_path(&state, repo_id).await?;
+    let head = crate::git::exec::run(&path, &["rev-parse", "HEAD"], &[]).await?;
+    let head = head.trim().to_owned();
+    let probe = path.clone();
+    let unpushed = tokio::task::spawn_blocking(move || unpushed::unpushed(&probe))
+        .await
+        .map_err(join_error)??;
+    if !unpushed.commits.iter().any(|commit| commit.sha == head) {
+        return Err(AppError::InvalidInput(
+            "That commit is already pushed. Changing it would rewrite history others have.".to_owned(),
+        ));
+    }
+    // `--only` with no paths changes the message and leaves the index alone.
+    crate::git::exec::run(&path, &["commit", "--amend", "--only", "-m", &message], &[]).await?;
+    Ok(())
+}
+
 /// Look for clones in some folders. With none given, the usual places are searched.
 #[tauri::command]
 #[specta::specta]

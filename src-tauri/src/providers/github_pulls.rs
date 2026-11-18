@@ -211,6 +211,7 @@ pub async fn pull_detail(
         reason: String::new(),
         reviewing: false,
         mentioned: false,
+        head_sha: pull.head.sha.clone(),
     };
     Ok(MergeRequestDetail {
         row,
@@ -637,4 +638,63 @@ pub async fn remove_reaction(
     send_json(reqwest::Method::DELETE, token, &path, &serde_json::Value::Null)
         .await
         .map(|_| ())
+}
+
+/// Merge a pull request. `sha` is the head the user looked at, so a push in between is refused.
+pub async fn merge(token: &str, full_name: &str, number: i32, squash: bool, sha: &str) -> AppResult<()> {
+    let payload = serde_json::json!({
+        "merge_method": if squash { "squash" } else { "merge" },
+        "sha": sha,
+    });
+    let path = format!("{}/merge", pull_path(full_name, number));
+    send_json(reqwest::Method::PUT, token, &path, &payload).await.map(|_| ())
+}
+
+/// Bring the branch up to date with its base, the nearest thing GitHub has to a rebase button.
+pub async fn update_branch(token: &str, full_name: &str, number: i32, sha: &str) -> AppResult<()> {
+    let payload = serde_json::json!({ "expected_head_sha": sha });
+    let path = format!("{}/update-branch", pull_path(full_name, number));
+    send_json(reqwest::Method::PUT, token, &path, &payload).await.map(|_| ())
+}
+
+/// Change the title, the description or the state of a pull request. `state` is `open` or `closed`.
+pub async fn update_pull(
+    token: &str,
+    full_name: &str,
+    number: i32,
+    title: Option<&str>,
+    body: Option<&str>,
+    state: Option<&str>,
+) -> AppResult<()> {
+    let mut payload = serde_json::Map::new();
+    if let Some(title) = title {
+        payload.insert("title".to_owned(), title.into());
+    }
+    if let Some(body) = body {
+        payload.insert("body".to_owned(), body.into());
+    }
+    if let Some(state) = state {
+        payload.insert("state".to_owned(), state.into());
+    }
+    send_json(
+        reqwest::Method::PATCH,
+        token,
+        &pull_path(full_name, number),
+        &serde_json::Value::Object(payload),
+    )
+    .await
+    .map(|_| ())
+}
+
+/// Ask a reviewer to look again.
+pub async fn request_review(token: &str, full_name: &str, number: i32, login: &str) -> AppResult<()> {
+    let path = format!("{}/requested_reviewers", pull_path(full_name, number));
+    send_json(
+        reqwest::Method::POST,
+        token,
+        &path,
+        &serde_json::json!({ "reviewers": [login] }),
+    )
+    .await
+    .map(|_| ())
 }

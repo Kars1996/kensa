@@ -291,11 +291,12 @@ mod tests {
         assert_eq!(rows[0].lane, 0);
         assert_eq!(rows[1].lane, 1);
         assert_eq!(rows[2].lane, 0);
-        // `a` closes the second lane with a line from lane 1 into lane 0.
-        assert!(rows[3].edges.contains(&GraphEdge {
-            kind: EdgeKind::Top,
-            from: 1,
-            to: 0
+        // `b` and `f` both lead to `a`, which waits in lane 1. `b` bends its line over into it.
+        assert!(rows[2].edges.contains(&GraphEdge {
+            kind: EdgeKind::Bottom,
+            from: 0,
+            to: 1
         }));
+        assert_eq!(rows[3].lane, 1);
     }
 }

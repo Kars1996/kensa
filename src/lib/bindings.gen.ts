@@ -75,6 +75,11 @@ export const commands = {
 	toggleReaction: (instanceId: number, projectId: number, iid: number, noteId: string, discussionId: string, name: string, mine: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("toggle_reaction", { instanceId, projectId, iid, noteId, discussionId, name, mine }, options),
 	/**  A person's role in a project, such as `Owner` or `Maintainer`. `None` when it is not known. */
 	getMemberRole: (instanceId: number, projectId: number, userId: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_member_role", { instanceId, projectId, userId }, options),
+	/**
+	 *  Everyone's role in a project, such as `Owner` or `Maintainer`, in one request. GitHub says it
+	 *  with each comment, so it answers with nothing.
+	 */
+	getProjectRoles: (instanceId: number, projectId: number, options?: InvokeOptions) => __TAURI_INVOKE<ProjectRole[]>("get_project_roles", { instanceId, projectId }, options),
 	/**  Look for clones in some folders. With none given, the usual places are searched. */
 	scanRepos: (folders: string[], options?: InvokeOptions) => __TAURI_INVOKE<FoundRepo[]>("scan_repos", { folders }, options),
 	/**
@@ -82,6 +87,8 @@ export const commands = {
 	 *  nobody else has it.
 	 */
 	undoLastCommit: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("undo_last_commit", { repoId }, options),
+	/**  Change the message of the last commit, when it is not pushed. The files in it stay as they are. */
+	amendCommitMessage: (repoId: number, message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("amend_commit_message", { repoId, message }, options),
 	/**  The folders that usually hold clones, the ones that exist on this machine. */
 	defaultCodeFolders: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("default_code_folders", undefined, options),
 	/**  Add patterns to `.gitignore`. Tracked paths in `untrack` also leave the index. */
@@ -98,6 +105,8 @@ export const commands = {
 	refreshInbox: (options?: InvokeOptions) => __TAURI_INVOKE<InboxRefresh>("refresh_inbox", undefined, options),
 	/**  One merge request with its description, people and pipeline. */
 	getMergeRequest: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("get_merge_request", { instanceId, projectId, iid }, options),
+	/**  Ask a reviewer to look at a merge request again, for example after pushing changes. */
+	rerequestReview: (instanceId: number, projectId: number, iid: number, username: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rerequest_review", { instanceId, projectId, iid, username }, options),
 	/**
 	 *  The changes of a merge request as one git patch. A head commit never changes, so the patch
 	 *  is cached by that commit and later opens need no request.
@@ -480,6 +489,8 @@ export type MergeRequestRow = {
 	reviewing?: boolean,
 	/**  The user has an unread mention on this request. */
 	mentioned?: boolean,
+	/**  The head commit, when the list gives it. It lets the flags check skip a request. */
+	headSha?: string,
 };
 
 /**  The fields of a merge request Kensa can change. A field left out stays as it is. */
@@ -579,6 +590,11 @@ export type PipelineJob = {
 	status: string,
 	durationSecs: number | null,
 	webUrl: string,
+};
+
+export type ProjectRole = {
+	userId: number,
+	role: string,
 };
 
 export type RangeKind = 

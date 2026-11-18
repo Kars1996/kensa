@@ -102,7 +102,12 @@ pub async fn refresh_inbox(state: State<'_, AppState>) -> CommandResult<InboxRef
             } else {
                 let api = api_for(&state, instance.id).await?;
                 let user_id = user_id_for(&state, &instance).await?;
-                gitlab::inbox(&api, instance.id, user_id).await
+                let before: Vec<MergeRequestRow> = merge_requests::all(db)
+                    .await?
+                    .into_iter()
+                    .filter(|row| row.instance_id == instance.id)
+                    .collect();
+                gitlab::inbox(&api, instance.id, user_id, &before).await
             }
         }
         .await;
@@ -306,9 +311,47 @@ pub async fn update_merge_request(
     iid: i32,
     update: MergeRequestUpdate,
 ) -> CommandResult<MergeRequestDetail> {
+    if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
+        // GitHub names people by login, and Kensa holds their ids, so people stay GitLab-only.
+        if update.reviewer_ids.is_some() || update.assignee_ids.is_some() || update.labels.is_some() {
+            return Err(unsupported());
+        }
+        let state_name = update.state_event.as_deref().map(|event| match event {
+            "close" => "closed",
+            _ => "open",
+        });
+        github_pulls::update_pull(
+            &token,
+            &name,
+            iid,
+            update.title.as_deref(),
+            update.description.as_deref(),
+            state_name,
+        )
+        .await?;
+        return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::update_merge_request(&api, project_id, iid, &update).await?;
     gitlab::merge_request(&api, instance_id, project_id, iid).await
+}
+
+/// Ask a reviewer to look at a merge request again, for example after pushing changes.
+#[tauri::command]
+#[specta::specta]
+pub async fn rerequest_review(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    username: String,
+) -> CommandResult<()> {
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::request_review(&token, &name, iid, &username).await;
+    }
+    // GitLab has this as a quick action, which also writes the system note people expect.
+    let api = api_for(&state, instance_id).await?;
+    gitlab::post_note(&api, project_id, iid, &format!("/request_review @{username}"), None).await
 }
 
 #[tauri::command]
@@ -342,6 +385,10 @@ pub async fn merge_merge_request(
     iid: i32,
     options: MergeOptions,
 ) -> CommandResult<MergeRequestDetail> {
+    if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
+        github_pulls::merge(&token, &name, iid, options.squash, &options.sha).await?;
+        return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::merge(&api, project_id, iid, &options).await?;
     gitlab::merge_request(&api, instance_id, project_id, iid).await
@@ -355,6 +402,12 @@ pub async fn rebase_merge_request(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<MergeRequestDetail> {
+    if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
+        let detail =
+            github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await?;
+        github_pulls::update_branch(&token, &name, iid, &detail.head_sha).await?;
+        return Ok(detail);
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::rebase(&api, project_id, iid).await?;
     gitlab::merge_request(&api, instance_id, project_id, iid).await

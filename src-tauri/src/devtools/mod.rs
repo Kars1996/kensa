@@ -216,6 +216,36 @@ pub fn record_http_detail(
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::preview;
+
+    #[test]
+    fn json_is_pretty_printed() {
+        let text = preview(br#"{"a":1}"#, "application/json").unwrap();
+        assert!(text.contains("\n"));
+    }
+
+    #[test]
+    fn binary_shows_its_size_only() {
+        let text = preview(&[0, 1, 2, 3], "image/png").unwrap();
+        assert_eq!(text, "[4 bytes of image/png]");
+    }
+
+    #[test]
+    fn a_long_body_is_cut() {
+        let big = "x".repeat(20_000);
+        let text = preview(big.as_bytes(), "text/plain").unwrap();
+        assert!(text.len() < 9_000);
+        assert!(text.contains("bytes in all"));
+    }
+
+    #[test]
+    fn empty_is_nothing() {
+        assert!(preview(b"", "text/plain").is_none());
+    }
+}
+
 pub fn all_http() -> Vec<HttpEntry> {
     HTTP.get()
         .and_then(|list| list.lock().ok().map(|list| list.iter().cloned().collect()))
