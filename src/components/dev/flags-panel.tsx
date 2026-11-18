@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useSetting } from '@/hooks/use-setting';
 import { commands } from '@/lib/ipc';
 import { markAllRead, sendTest, setUnreadCount, unreadKeys } from '@/lib/notify';
+import { previewUpdate } from '@/lib/updater';
 import { cn } from '@/lib/utils';
 import { setDryRun } from '@/routes/onboarding/-components/dry-run';
 
@@ -87,6 +88,9 @@ export function FlagsPanel() {
         <Button onClick={() => void commands.setAttention(false, 0).catch(() => undefined)}>
           {copy.dotOff}
         </Button>
+      </Group>
+      <Group title={copy.updates} hint={copy.updatesHint}>
+        <Button onClick={previewUpdate}>{copy.previewUpdate}</Button>
       </Group>
       <Group title={copy.setup} hint={copy.setupHint}>
         <Button

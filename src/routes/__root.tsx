@@ -13,6 +13,7 @@ import { CollapsedToolbarMac } from '@/components/global/title-bar-mac';
 import { OnboardingControls } from '@/components/global/title-bar-onboarding';
 import { TitleBarWin } from '@/components/global/title-bar-win';
 import { TooltipLayer } from '@/components/global/tooltip-layer';
+import { UpdatePrompt, useAutoUpdate } from '@/components/global/update-prompt';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useAttention } from '@/hooks/use-attention';
 import { useInboxSync } from '@/hooks/use-inbox-sync';
@@ -64,6 +65,7 @@ function Shell() {
   useShellShortcuts();
   useApplyTheme();
   useAttention();
+  useAutoUpdate();
   useNativeMenuBlock();
   const onboarding = useLocation({
     select: (location) => location.pathname.startsWith('/onboarding')
@@ -130,6 +132,7 @@ function Shell() {
       )}
       <CommandMenu />
       <ErrorDialog />
+      <UpdatePrompt />
       <TooltipLayer />
       <AnimatePresence initial={false}>
         {import.meta.env.DEV && devToolbarVisible && <DevToolbar key='dev' />}

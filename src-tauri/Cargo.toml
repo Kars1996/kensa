@@ -34,6 +34,8 @@ sqlx = { version = "0.9.0", features = ["runtime-tokio", "sqlite", "migrate", "m
 tokio = { version = "1.54.1", features = ["full"] }
 tauri-plugin-dialog = "2.8.4"
 tauri-plugin-notification = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "multipart"] }
 tauri-plugin-frame = "1.1.8"
 notify-debouncer-mini = "0.7.0"

@@ -160,3 +160,50 @@ white.save(os.path.join(OUT, 'tray-win.ico'), sizes=[(16, 16), (24, 24), (32, 32
 for name in ['tray-template.png', 'tray-template@2x.png', 'tray-win.ico']:
     shutil.copy(os.path.join(OUT, name), os.path.join(TRAY, name))
 print('brand assets written to', OUT)
+
+# 5. The Windows installer: a header strip and a side panel in the same look as the app.
+from PIL import ImageFont
+
+INSTALLER = os.path.join(ROOT, 'src-tauri', 'installer')
+os.makedirs(INSTALLER, exist_ok=True)
+BG = (12, 12, 11)
+
+
+def font(size):
+    for path in ['C:/Windows/Fonts/segoeuib.ttf', 'C:/Windows/Fonts/arialbd.ttf']:
+        if os.path.exists(path):
+            return ImageFont.truetype(path, size)
+    return ImageFont.load_default()
+
+
+def wave_dots(image, width, height, top, strength=0.5):
+    """A soft field of dots and plus signs, like the onboarding background."""
+    draw = ImageDraw.Draw(image)
+    for y in range(top, height, 12):
+        for x in range(4, width, 10):
+            v = 0.5 + 0.5 * np.sin(0.09 * x + 0.5 * np.sin(0.07 * y) - 0.03 * y)
+            if v > 0.78:
+                shade = int(255 * 0.30 * strength)
+                draw.text((x, y), '+', fill=(shade,) * 3, font=font(9))
+            elif v > 0.45:
+                shade = int(255 * 0.14 * strength)
+                draw.text((x, y), '·', fill=(shade,) * 3, font=font(9))
+
+
+icon = Image.open(os.path.join(OUT, 'icon-1024.png')).convert('RGBA')
+
+side = Image.new('RGB', (164, 314), BG)
+wave_dots(side, 164, 314, 90)
+mark = icon.resize((64, 64), Image.LANCZOS)
+side.paste(mark, (22, 28), mark)
+d = ImageDraw.Draw(side)
+d.text((22, 108), 'Kensa', fill=(242, 241, 238), font=font(22))
+d.text((22, 138), 'Review code, not notifications.', fill=(133, 131, 125), font=font(9))
+side.save(os.path.join(INSTALLER, 'sidebar.bmp'))
+
+header = Image.new('RGB', (150, 57), BG)
+wave_dots(header, 150, 57, 0, strength=0.4)
+small = icon.resize((36, 36), Image.LANCZOS)
+header.paste(small, (104, 10), small)
+header.save(os.path.join(INSTALLER, 'header.bmp'))
+print('installer images written to', INSTALLER)

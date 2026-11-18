@@ -20,6 +20,8 @@ export const SETTING_DEFAULTS = {
   notifyReplies: true,
   notifyApprovals: true,
   cloneDirectory: '',
+  autoUpdate: true,
+  skippedVersion: '',
   sidebarVisibility: {} as Record<string, Visibility>,
   sidebarOrder: [] as string[],
   sidebarBadge: 'count' as BadgeStyle,

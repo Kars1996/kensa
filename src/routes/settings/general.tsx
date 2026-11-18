@@ -4,11 +4,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { CustomizeSidebarDialog } from '@/components/global/customize-sidebar';
+import { Toggle } from '@/components/global/toggle';
 import { Button } from '@/components/ui/button';
+import { useSetting } from '@/hooks/use-setting';
 import { formatBytes } from '@/lib/format';
 import { commands } from '@/lib/ipc';
 import { cacheSizeQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
+import { checkForUpdates, useUpdateState } from '@/lib/updater';
 
 import { COPY } from '@/constants';
 
@@ -21,6 +24,8 @@ function GeneralPage() {
   const queryClient = useQueryClient();
   const { data: size } = useQuery(cacheSizeQuery);
   const [customizing, setCustomizing] = useState(false);
+  const update = useUpdateState();
+  const [autoUpdate, setAutoUpdate] = useSetting('autoUpdate');
   const clear = useMutation({
     mutationFn: () => commands.clearCache(),
     onSuccess: async () => {
@@ -40,10 +45,32 @@ function GeneralPage() {
       </SettingsGroup>
       <CustomizeSidebarDialog open={customizing} onOpenChange={setCustomizing} />
       <SettingsGroup>
-        <SettingsRow title={copy.version}>
+        <SettingsRow
+          title={copy.version}
+          hint={
+            update.phase === 'current'
+              ? COPY.update.current
+              : update.phase === 'available'
+                ? COPY.update.available(update.version ?? '')
+                : update.phase === 'error'
+                  ? COPY.update.error
+                  : undefined
+          }
+        >
           <span className='font-mono text-xs text-foreground-muted'>
             {__APP_VERSION__} · {__GIT_HASH__}
           </span>
+          <Button
+            variant='secondary'
+            size='sm'
+            disabled={update.phase === 'checking' || update.phase === 'downloading'}
+            onClick={() => void checkForUpdates()}
+          >
+            {update.phase === 'checking' ? COPY.update.checking : COPY.update.check}
+          </Button>
+        </SettingsRow>
+        <SettingsRow title={COPY.update.auto} hint={COPY.update.autoHint}>
+          <Toggle checked={autoUpdate} onChange={setAutoUpdate} label={COPY.update.auto} />
         </SettingsRow>
         <SettingsRow title={copy.cache} hint={copy.cacheHint}>
           <span className='text-xs text-foreground-muted tabular-nums'>

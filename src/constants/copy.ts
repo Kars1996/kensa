@@ -43,6 +43,9 @@ export const COPY = {
       clear: 'Clear all',
       dotOn: 'Taskbar dot on',
       dotOff: 'Taskbar dot off',
+      updates: 'Updates',
+      updatesHint: 'Shows the update prompt with made-up notes and a pretend download.',
+      previewUpdate: 'Preview update prompt',
       setup: 'First run',
       setupHint: 'Opens onboarding as a preview. Nothing is saved.',
       onboarding: 'Preview onboarding'
@@ -429,6 +432,27 @@ export const COPY = {
     slider: 'Drag to compare before and after',
     fade: 'Fade between before and after',
     modes: { swipe: 'Swipe', side: 'Side by side', fade: 'Fade' }
+  },
+  update: {
+    title: (version: string) => `Kensa ${version} is ready`,
+    body: (current: string) =>
+      `You have ${current}. Updating takes a few seconds and keeps your settings and repos.`,
+    ready: 'Installed. Restart to start using it.',
+    failed: 'The update could not be installed.',
+    install: 'Install and restart',
+    restart: 'Restart now',
+    retry: 'Try again',
+    later: 'Later',
+    skip: 'Skip this version',
+    done: 'Close preview',
+    downloading: (percent: number) => `Downloading ${percent}%`,
+    check: 'Check for updates',
+    checking: 'Checking…',
+    current: 'You are on the latest version.',
+    auto: 'Check for updates automatically',
+    autoHint: 'Looks shortly after start and every six hours. Installing always asks you first.',
+    available: (version: string) => `Version ${version} is available.`,
+    error: 'Could not reach the update server.'
   },
   menus: {
     openLink: 'Open link',

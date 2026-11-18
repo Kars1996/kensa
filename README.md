@@ -39,3 +39,17 @@ Builds are not code-signed.
 
 - **macOS:** open System Settings › Privacy & Security and click Open Anyway, or run `xattr -dr com.apple.quarantine /Applications/Kensa.app`.
 - **Windows:** at the SmartScreen prompt choose More info › Run anyway.
+
+## Releasing
+
+Installed copies update themselves from GitHub Releases. To ship a version:
+
+1. Raise the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
+2. Commit, then tag and push: `git tag v0.2.1 && git push origin v0.2.1`.
+3. The `release` workflow builds the installers, signs them and attaches `latest.json`.
+
+The signing key lives outside the repo (`~/.tauri/kensa.key`). Add its contents as the
+`TAURI_SIGNING_PRIVATE_KEY` repository secret. The matching public key is in
+`src-tauri/tauri.conf.json`. Lose the key and installed copies can no longer be updated.
+
+Releases must be public for the updater to read `latest.json` without a token.
