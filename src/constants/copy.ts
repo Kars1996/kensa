@@ -325,6 +325,8 @@ export const COPY = {
     addToReview: 'Add to review',
     commentNow: 'Comment now',
     reply: 'Reply now',
+    searchEmoji: 'Search emoji',
+    noEmoji: 'No emoji match.',
     reactFailed: 'Could not change the reaction',
     addReaction: 'Add a reaction',
     editFailed: 'Could not edit the comment',

@@ -99,7 +99,6 @@ function SidebarItem({ to, icon: Icon, label, count, attention, pageId, onCustom
         },
         {
           label: COPY.sidebar.customize.open,
-          hidden: !onCustomize,
           onSelect: () => onCustomize?.()
         }
       ]}
@@ -126,7 +125,17 @@ function SidebarItem({ to, icon: Icon, label, count, attention, pageId, onCustom
   );
 }
 
-function RepoItem({ id, name, path }: { id: number; name: string; path: string }) {
+function RepoItem({
+  id,
+  name,
+  path,
+  onCustomize
+}: {
+  id: number;
+  name: string;
+  path: string;
+  onCustomize: () => void;
+}) {
   const { pathname } = useLocation();
   const openInEditor = useOpenInEditor(id);
   const [editor] = useSetting('editor');
@@ -155,6 +164,7 @@ function RepoItem({ id, name, path }: { id: number; name: string; path: string }
           onSelect: () => void navigator.clipboard.writeText(path)
         },
         'separator',
+        { label: COPY.sidebar.customize.open, onSelect: onCustomize },
         { label: COPY.sidebar.removeRepo, destructive: true, onSelect: () => remove.mutate() }
       ]}
     >
@@ -254,7 +264,13 @@ function LocalRepos({ onCustomize }: { onCustomize: () => void }) {
           >
             <SidebarMenu className='gap-0.5 pt-0.5'>
               {repos.map((repo) => (
-                <RepoItem key={repo.id} id={repo.id} name={repo.name} path={repo.path} />
+                <RepoItem
+                  key={repo.id}
+                  id={repo.id}
+                  name={repo.name}
+                  path={repo.path}
+                  onCustomize={onCustomize}
+                />
               ))}
             </SidebarMenu>
           </motion.div>
@@ -378,27 +394,45 @@ export function Sidebar() {
         {isMac && <div className='h-1.5' />}
       </SidebarHeader>
       <SidebarContent className='p-2'>
-        <SidebarGroup className='p-0'>
-          <SidebarMenu className='gap-0.5'>
-            {sortPages(order).map((page) => (
+        <RowMenu
+          className='flex min-h-full flex-1 flex-col'
+          items={() => [
+            { label: COPY.sidebar.customize.open, onSelect: () => setCustomizing(true) }
+          ]}
+        >
+          <SidebarGroup className='p-0'>
+            <SidebarMenu className='gap-0.5'>
+              {sortPages(order).map((page) => (
+                <SidebarItem
+                  key={page.id}
+                  to={page.to}
+                  pageId={page.id}
+                  icon={page.icon}
+                  label={page.label}
+                  count={numbers[page.id]}
+                  attention={attention[page.id]}
+                  onCustomize={() => setCustomizing(true)}
+                />
+              ))}
               <SidebarItem
-                key={page.id}
-                to={page.to}
-                pageId={page.id}
-                icon={page.icon}
-                label={page.label}
-                count={numbers[page.id]}
-                attention={attention[page.id]}
+                to='/settings'
+                icon={FaCog}
+                label={COPY.sidebar.settings}
                 onCustomize={() => setCustomizing(true)}
               />
-            ))}
-            <SidebarItem to='/settings' icon={FaCog} label={COPY.sidebar.settings} />
-          </SidebarMenu>
-        </SidebarGroup>
-        <LocalRepos onCustomize={() => setCustomizing(true)} />
+            </SidebarMenu>
+          </SidebarGroup>
+          <LocalRepos onCustomize={() => setCustomizing(true)} />
+        </RowMenu>
       </SidebarContent>
       <SidebarFooter className='p-2'>
-        <SyncStatus />
+        <RowMenu
+          items={() => [
+            { label: COPY.sidebar.customize.open, onSelect: () => setCustomizing(true) }
+          ]}
+        >
+          <SyncStatus />
+        </RowMenu>
       </SidebarFooter>
       <ResizeHandle />
       <CustomizeSidebarDialog open={customizing} onOpenChange={setCustomizing} />

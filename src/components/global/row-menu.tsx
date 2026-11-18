@@ -34,12 +34,16 @@ export type MenuEntry =
 export function RowMenu({
   items,
   children,
-  className
+  className,
+  disabled
 }: {
   items: () => MenuEntry[];
   children: ReactNode;
   className?: string;
+  /** With nothing to offer, the menu is off and right-click does nothing. */
+  disabled?: boolean;
 }) {
+  if (disabled) return <>{children}</>;
   return (
     <ContextMenu>
       <ContextMenuTrigger className={className}>{children}</ContextMenuTrigger>
@@ -58,7 +62,7 @@ function ActionItem({ entry }: { entry: Action }) {
       className='justify-between gap-6'
     >
       {entry.label}
-      {entry.checked && <FaCheck size={11} />}
+      {entry.checked && <FaCheck size={10} className='size-2.5 shrink-0 text-foreground-muted' />}
     </ContextMenuItem>
   );
 }

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FaRegSmile } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
+import { EmojiPicker } from '@/components/global/emoji-picker';
 import { Markdown } from '@/components/global/markdown';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { RowMenu } from '@/components/global/row-menu';
@@ -17,6 +18,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { glyphOf } from '@/lib/emoji';
 import { formatAge } from '@/lib/format';
 import { commands, describeError, type Note } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
@@ -30,15 +32,6 @@ import { COPY } from '@/constants';
 import type { Context } from './activity';
 
 const copy = COPY.review;
-
-const EMOJI: Array<[string, string]> = [
-  ['thumbsup', '👍'],
-  ['thumbsdown', '👎'],
-  ['smile', '😄'],
-  ['tada', '🎉'],
-  ['heart', '❤️'],
-  ['eyes', '👀']
-];
 
 /** `true` once the element has been on screen, so reactions load only for what is read. */
 function useSeen() {
@@ -106,7 +99,8 @@ function ReactionBar({ note, discussionId, context }: Props) {
     onError: (error) => showError(copy.reactFailed, describeError(error)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: key })
   });
-  const emojiOf = (name: string) => EMOJI.find(([id]) => id === name)?.[1] ?? name;
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const github = instances.find((instance) => instance.id === instanceId)?.kind === 'github';
   return (
     <div ref={ref} className='mt-2 flex flex-wrap items-center gap-1.5'>
       {reactions.map((reaction) => (
@@ -119,7 +113,7 @@ function ReactionBar({ note, discussionId, context }: Props) {
             reaction.mine && 'bg-info/15 text-info ring-1 ring-info/40'
           )}
         >
-          <span>{emojiOf(reaction.name)}</span>
+          <span>{glyphOf(reaction.name)}</span>
           <span className='tabular-nums'>{reaction.count}</span>
         </button>
       ))}
@@ -131,20 +125,17 @@ function ReactionBar({ note, discussionId, context }: Props) {
         >
           <FaRegSmile size={12} />
         </PopoverTrigger>
-        <PopoverContent align='start' className='flex w-auto gap-0.5 p-1.5'>
-          {EMOJI.map(([name, glyph]) => {
-            const mine = reactions.find((reaction) => reaction.name === name)?.mine ?? null;
-            return (
-              <button
-                key={name}
-                type='button'
-                onClick={() => toggle.mutate({ name, mine })}
-                className='grid size-8 place-items-center rounded-md text-[17px] transition-colors hover:bg-white/8'
-              >
-                {glyph}
-              </button>
-            );
-          })}
+        <PopoverContent align='start' className='w-[300px] p-0'>
+          <EmojiPicker
+            github={github}
+            chosen={reactions.filter((reaction) => reaction.mine).map((reaction) => reaction.name)}
+            onPick={(name) =>
+              toggle.mutate({
+                name,
+                mine: reactions.find((reaction) => reaction.name === name)?.mine ?? null
+              })
+            }
+          />
         </PopoverContent>
       </Popover>
     </div>
