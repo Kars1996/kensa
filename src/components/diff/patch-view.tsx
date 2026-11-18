@@ -6,6 +6,7 @@ import { FileDiff } from '@pierre/diffs/react';
 import { FaChevronRight } from 'react-icons/fa';
 
 import { useSetting } from '@/hooks/use-setting';
+import { useResolvedTheme } from '@/hooks/use-theme';
 import { cn } from '@/lib/utils';
 
 import { fileAnchor, fileStats, splitPath, usePatchFiles } from './patch-stats';
@@ -81,6 +82,23 @@ type SectionProps = {
   /** No file header, for a few lines of code inside another card. */
   bare?: boolean;
 };
+
+// The same rules for the light theme: each dark colour swapped for its light counterpart.
+const LIGHT_SWAPS: Array<[string, string]> = [
+  ['#161615', '#ffffff'],
+  ['#1a1a19', '#f4f3ef'],
+  ['#d9d7d1', '#2b2a27'],
+  ['#55534e', '#b0aea8'],
+  ['#5cc98a', '#1a8f50'],
+  ['#f28b9b', '#c93a52'],
+  ['#6ea8f7', '#2867cc'],
+  ['#262624', '#e9e8e3'],
+  ['#f2f1ee', '#141413']
+];
+const UNSAFE_CSS_LIGHT = LIGHT_SWAPS.reduce(
+  (css, [dark, light]) => css.replaceAll(dark, light),
+  UNSAFE_CSS
+);
 
 // Rows are about 22px tall. This stands in for a diff that has not rendered yet.
 const ROW_HEIGHT = 22;
@@ -162,10 +180,11 @@ const FileSection = memo(function FileSection({
   const { dir, name } = splitPath(file.name);
   const stats = fileStats(file);
   const [wrap] = useSetting('diffWrap');
+  const light = useResolvedTheme() === 'light';
   const options = useMemo(
     () => ({
-      theme: 'pierre-dark',
-      themeType: 'dark',
+      theme: light ? 'pierre-light' : 'pierre-dark',
+      themeType: light ? 'light' : 'dark',
       diffStyle,
       overflow: wrap ? 'wrap' : 'scroll',
       disableFileHeader: true,
@@ -173,9 +192,9 @@ const FileSection = memo(function FileSection({
       enableGutterUtility: Boolean(onLineComment),
       onGutterUtilityClick: (range: { start: number; side?: 'additions' | 'deletions' }) =>
         onLineComment?.(file, range.side ?? 'additions', range.start),
-      unsafeCSS: UNSAFE_CSS
+      unsafeCSS: light ? UNSAFE_CSS_LIGHT : UNSAFE_CSS
     }),
-    [diffStyle, onLineComment, file, wrap]
+    [diffStyle, onLineComment, file, wrap, light]
   ) as React.ComponentProps<typeof FileDiff>['options'];
 
   return (

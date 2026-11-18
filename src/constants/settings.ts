@@ -18,6 +18,8 @@ export const SETTING_DEFAULTS = {
   notifyReplies: true,
   notifyApprovals: true,
   cloneDirectory: '',
+  theme: 'system' as 'system' | 'dark' | 'light',
+  onboardingCompletedAt: null as number | null,
   editor: 'code' as 'code' | 'cursor' | 'zed' | 'custom',
   editorCommand: '',
   diffWrap: false,

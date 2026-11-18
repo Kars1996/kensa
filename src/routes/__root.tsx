@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { createRootRouteWithContext, Outlet } from '@tanstack/react-router';
+import { createRootRouteWithContext, Outlet, redirect, useLocation } from '@tanstack/react-router';
 import { AnimatePresence } from 'motion/react';
 
 import { DevToolbar } from '@/components/dev/dev-toolbar';
@@ -13,14 +13,25 @@ import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useInboxSync } from '@/hooks/use-inbox-sync';
 import { useShellShortcuts } from '@/hooks/use-shell-shortcuts';
+import { useApplyTheme } from '@/hooks/use-theme';
 import { isMac } from '@/lib/platform';
-import { settingsQuery } from '@/lib/queries';
+import { instancesQuery, settingsQuery } from '@/lib/queries';
 import { ShellProvider, useShell } from '@/lib/shell-context';
 import { cn } from '@/lib/utils';
 
 import { WIN_TITLE_BAR_HEIGHT } from '@/constants';
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  // First run: with no connection and onboarding never finished, start there.
+  beforeLoad: async ({ context, location }) => {
+    if (location.pathname.startsWith('/onboarding')) return;
+    const [settings, instances] = await Promise.all([
+      context.queryClient.ensureQueryData(settingsQuery),
+      context.queryClient.ensureQueryData(instancesQuery)
+    ]);
+    const finished = settings.onboardingCompletedAt !== undefined;
+    if (!finished && instances.length === 0) throw redirect({ to: '/onboarding' });
+  },
   // Load settings before the first paint so the shell opens at the saved size.
   loader: ({ context }) => context.queryClient.ensureQueryData(settingsQuery),
   component: RootLayout
@@ -45,38 +56,48 @@ function Shell() {
     devToolbarVisible
   } = useShell();
   useShellShortcuts();
+  useApplyTheme();
+  const onboarding = useLocation({
+    select: (location) => location.pathname.startsWith('/onboarding')
+  });
   useInboxSync();
   return (
     <div className='flex h-screen flex-col bg-background'>
       {!isMac && <TitleBarWin />}
-      <SidebarProvider
-        open={!sidebarCollapsed}
-        onOpenChange={(open) => setSidebarCollapsed(!open)}
-        data-dragging={sidebarDragging || undefined}
-        className={cn(
-          'min-h-0 flex-1',
-          // No width animation while the edge follows the pointer.
-          'data-dragging:[&_[data-slot=sidebar-container]]:transition-none data-dragging:[&_[data-slot=sidebar-gap]]:transition-none'
-        )}
-        style={
-          {
-            '--sidebar-width': `${sidebarWidth}px`,
-            '--shell-top': isMac ? '0px' : `${WIN_TITLE_BAR_HEIGHT}px`
-          } as React.CSSProperties
-        }
-      >
-        <Sidebar />
-        <SidebarInset
-          className={cn(
-            'mr-2 mb-2 min-w-0 flex-1 overflow-hidden rounded-[14px] bg-inset ring-1 ring-white/6',
-            isMac && 'mt-2',
-            sidebarCollapsed && 'ml-2'
-          )}
-        >
-          {isMac && sidebarCollapsed && <CollapsedToolbarMac />}
+      {onboarding ? (
+        <main className='mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] ring-1 ring-white/6'>
           <Outlet />
-        </SidebarInset>
-      </SidebarProvider>
+        </main>
+      ) : (
+        <SidebarProvider
+          open={!sidebarCollapsed}
+          onOpenChange={(open) => setSidebarCollapsed(!open)}
+          data-dragging={sidebarDragging || undefined}
+          className={cn(
+            'min-h-0 flex-1',
+            // No width animation while the edge follows the pointer.
+            'data-dragging:[&_[data-slot=sidebar-container]]:transition-none data-dragging:[&_[data-slot=sidebar-gap]]:transition-none'
+          )}
+          style={
+            {
+              '--sidebar-width': `${sidebarWidth}px`,
+              '--shell-top': isMac ? '0px' : `${WIN_TITLE_BAR_HEIGHT}px`
+            } as React.CSSProperties
+          }
+        >
+          <Sidebar />
+          <SidebarInset
+            className={cn(
+              'mr-2 mb-2 min-w-0 flex-1 overflow-hidden rounded-[14px] bg-inset ring-1 ring-white/6',
+              isMac && 'mt-2',
+              sidebarCollapsed && 'ml-2'
+            )}
+          >
+            {isMac && sidebarCollapsed && <CollapsedToolbarMac />}
+            <Outlet />
+          </SidebarInset>
+        </SidebarProvider>
+      )}
       <CommandMenu />
       <ErrorDialog />
       <TooltipLayer />

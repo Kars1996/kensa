@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 
 import { Button } from '@/components/ui/button';
 import { instancesQuery } from '@/lib/queries';
@@ -17,6 +17,7 @@ export const Route = createFileRoute('/settings/connections')({ component: Conne
 
 function ConnectionsPage() {
   const copy = COPY.settings.connections;
+  const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const [addingGithub, setAddingGithub] = useState(false);
   const { data: instances = [] } = useQuery(instancesQuery);
@@ -26,6 +27,13 @@ function ConnectionsPage() {
       description={copy.description}
       actions={
         <div className='flex gap-2'>
+          <Button
+            variant='ghost'
+            size='sm'
+            onClick={() => void navigate({ to: '/onboarding/connect' })}
+          >
+            {COPY.onboarding.runAgain}
+          </Button>
           <Button variant='secondary' size='sm' onClick={() => setAddingGithub(true)}>
             {copy.addGithub}
           </Button>

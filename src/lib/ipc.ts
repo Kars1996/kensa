@@ -24,6 +24,7 @@ export type {
   CommitInfo,
   Contributor,
   Graph,
+  FoundRepo,
   GraphRow,
   HttpEntry,
   InboxRefresh,

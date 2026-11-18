@@ -14,6 +14,7 @@ function DiffSettingsPage() {
   const copy = COPY.settings.diff;
   const [diffStyle, setDiffStyle] = useSetting('diffStyle');
   const [wrap, setWrap] = useSetting('diffWrap');
+  const [theme, setTheme] = useSetting('theme');
   const options = [
     { value: 'unified', label: copy.unified },
     { value: 'split', label: copy.split }
@@ -35,6 +36,24 @@ function DiffSettingsPage() {
                 )}
               >
                 {option.label}
+              </button>
+            ))}
+          </div>
+        </SettingsRow>
+        <SettingsRow title={copy.theme} hint={copy.themeHint}>
+          <div className='inline-flex gap-0.5 rounded-[10px] bg-inset p-[3px] ring-1 ring-white/7'>
+            {(['system', 'dark', 'light'] as const).map((value) => (
+              <button
+                key={value}
+                type='button'
+                onClick={() => setTheme(value)}
+                className={cn(
+                  'h-[26px] rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground',
+                  theme === value &&
+                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
+                )}
+              >
+                {copy.themes[value]}
               </button>
             ))}
           </div>

@@ -366,6 +366,79 @@ export const COPY = {
     copyPath: 'Copy path',
     openFile: (name: string) => `Open file in ${name}`
   },
+  onboarding: {
+    back: 'Back',
+    continue: 'Continue',
+    working: 'Working…',
+    welcome: {
+      title: 'Review what matters.',
+      body: 'A local review desk for GitLab and GitHub. Flagged files first, the rest grouped and out of the way.',
+      start: 'Get started'
+    },
+    connect: {
+      eyebrow: '1 of 5 · Connect',
+      title: 'Connect your GitLab',
+      subtitle: 'Self-managed or GitLab.com. Kensa talks to it straight from this computer.',
+      hosted: { self: 'Self-managed', com: 'GitLab.com' },
+      url: 'Instance URL',
+      token: 'Personal access token',
+      tokenHint: 'Needs the api scope. Stored in your system keychain, never on disk.',
+      ca: 'Custom CA (optional)',
+      caPlaceholder: 'A .pem file, for a private certificate authority',
+      browse: 'Browse',
+      connect: 'Connect',
+      signedInAs: (name: string) => `Signed in as ${name}`
+    },
+    github: {
+      eyebrow: '2 of 5 · GitHub',
+      title: 'Add GitHub too?',
+      subtitle: 'Optional. Both land in one inbox, sorted the same way.',
+      token: 'Personal access token',
+      tokenHint: 'Needs read access to pull requests and repository contents.',
+      connect: 'Connect',
+      skip: 'Skip for now',
+      signedInAs: (name: string) => `Signed in as ${name}`
+    },
+    repos: {
+      eyebrow: '3 of 5 · Repositories',
+      title: 'Find your local clones',
+      subtitle:
+        'Kensa maps folders to merge requests, so it can check out branches and review commits before you push.',
+      addFolder: 'Add folder',
+      pick: 'Choose a folder with your clones',
+      remove: 'Remove folder',
+      searching: 'Looking for clones…',
+      none: 'No clones found in these folders.',
+      local: 'local',
+      skip: 'Skip',
+      add: (count: number) => `Add ${count} ${count === 1 ? 'repository' : 'repositories'}`
+    },
+    preferences: {
+      eyebrow: '4 of 5 · Preferences',
+      title: 'Make it yours',
+      subtitle: 'All of this lives in Settings too.',
+      theme: 'Theme',
+      diffs: 'Diffs',
+      editor: 'Open files in',
+      editorHint: 'Used by Open in editor. It must be on your PATH.'
+    },
+    flags: {
+      eyebrow: '5 of 5 · Flags',
+      title: 'Choose what gets flagged',
+      subtitle:
+        'Plain patterns, no guessing. Matching files go to the top of a review with a one-line reason.',
+      notify: 'Notify me about',
+      finish: 'Finish'
+    },
+    ready: {
+      title: "You're all set.",
+      body: (hosts: number, repos: number) =>
+        `${hosts} ${hosts === 1 ? 'host' : 'hosts'} connected, ${repos} local ${repos === 1 ? 'repository' : 'repositories'}. Your review requests are loading.`,
+      open: 'Open my inbox'
+    },
+    runAgain: 'Run setup again',
+    devFlag: 'onboarding'
+  },
   clone: {
     title: 'Clone a repository',
     description:
@@ -614,6 +687,9 @@ export const COPY = {
       title: 'Diff and review',
       description: 'How changes look everywhere in Kensa.',
       layout: 'Layout',
+      theme: 'Theme',
+      themeHint: 'System follows your operating system.',
+      themes: { system: 'System', dark: 'Dark', light: 'Light' },
       wrap: 'Wrap long lines',
       wrapHint: 'Long lines break onto the next row instead of scrolling sideways.',
       layoutHint: 'Unified stacks old and new lines. Split puts them side by side.',

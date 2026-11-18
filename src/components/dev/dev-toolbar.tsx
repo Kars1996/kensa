@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { FaTimes, FaTrash } from 'react-icons/fa';
 
@@ -490,6 +491,14 @@ function FpsChip({ onClick }: { onClick: () => void }) {
   );
 }
 
+/** Debug builds: jump straight into onboarding to try it. It finishes like the real thing. */
+function OnboardingChip() {
+  const navigate = useNavigate();
+  return (
+    <Chip onClick={() => void navigate({ to: '/onboarding' })}>{COPY.onboarding.devFlag}</Chip>
+  );
+}
+
 function Divider() {
   return <span className='mx-0.75 h-3 w-px bg-white/9' />;
 }
@@ -580,6 +589,8 @@ export function DevToolbar() {
         <CacheChip onClick={() => toggle('cache')} />
         <Divider />
         <FpsChip onClick={() => toggle('performance')} />
+        <Divider />
+        <OnboardingChip />
         <Chip onClick={() => toggle('flags')}>{STATS.flags} flags</Chip>
         <span className='flex-1' />
         <Chip>

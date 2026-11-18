@@ -1,9 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="system">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kensa</title>
+    <script>
+      // Apply the saved theme before the first paint, so a light window never flashes dark.
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('kensa-theme') || 'system';
+      } catch {
+        /* storage can be blocked. The default is the system theme. */
+      }
+    </script>
   </head>
 
   <body>
