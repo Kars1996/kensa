@@ -1,3 +1,4 @@
+pub mod attention;
 pub mod dev;
 pub mod inbox;
 pub mod instances;

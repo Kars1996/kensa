@@ -46,6 +46,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::local::get_repo_overview,
         commands::local::get_graph,
         commands::local::open_in_editor,
+        commands::attention::set_attention,
         commands::local::scan_repos,
         commands::local::default_code_folders,
         commands::local::ignore_paths,
@@ -111,6 +112,7 @@ pub fn run() {
 
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         // The frame plugin adds the native Snap Layouts overlay over the maximise button. The UI draws the controls. It does nothing on macOS.
         .plugin(

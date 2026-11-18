@@ -60,6 +60,11 @@ export const commands = {
 	 *  `custom`. A custom command may hold `{path}` and `{line}`; without `{path}` the path is added.
 	 */
 	openInEditor: (repoId: number, editor: string, customCommand: string, path: string | null, line: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_in_editor", { repoId, editor, customCommand, path, line }, options),
+	/**
+	 *  Show or clear the sign that something waits for the user: an overlay dot on the taskbar icon
+	 *  on Windows, a badge count elsewhere.
+	 */
+	setAttention: (on: boolean, count: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_attention", { on, count }, options),
 	/**  Look for clones in some folders. With none given, the usual places are searched. */
 	scanRepos: (folders: string[], options?: InvokeOptions) => __TAURI_INVOKE<FoundRepo[]>("scan_repos", { folders }, options),
 	/**  The folders that usually hold clones, the ones that exist on this machine. */
