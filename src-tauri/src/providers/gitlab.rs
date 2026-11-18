@@ -352,6 +352,19 @@ impl Api {
         Some((content_type.to_owned(), bytes))
     }
 
+    /// The bytes of a file uploaded to a project, whatever its kind. For video, which is too big to
+    /// hold as text, the caller writes it to disk.
+    pub async fn get_upload_raw(&self, project_id: i32, secret: &str, file_name: &str) -> Option<Vec<u8>> {
+        const MAX_BYTES: usize = 250 * 1024 * 1024;
+        let path = format!(
+            "projects/{project_id}/uploads/{}/{}",
+            percent_encode(secret),
+            percent_encode(file_name)
+        );
+        let (bytes, _) = self.request(Method::GET, &path, None).await.ok()?;
+        (!bytes.is_empty() && bytes.len() <= MAX_BYTES).then_some(bytes)
+    }
+
     /// Upload a file to a project. GitLab answers with the markdown to put in the text.
     pub async fn upload(
         &self,

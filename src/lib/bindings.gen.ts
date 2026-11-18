@@ -123,6 +123,11 @@ export const commands = {
 	 *  descriptions and comments.
 	 */
 	getAsset: (instanceId: number, projectId: number | null, url: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_asset", { instanceId, projectId, url }, options),
+	/**
+	 *  A video or other large file behind GitLab's login, saved to the cache folder. The page plays
+	 *  it from there through the asset protocol, so it can seek without loading all of it into memory.
+	 */
+	getMedia: (instanceId: number, projectId: number | null, url: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_media", { instanceId, projectId, url }, options),
 	/**  Save an image to a file the user chose. */
 	saveAsset: (instanceId: number, projectId: number | null, url: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_asset", { instanceId, projectId, url, path }, options),
 	getDiscussions: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<Discussion[]>("get_discussions", { instanceId, projectId, iid }, options),

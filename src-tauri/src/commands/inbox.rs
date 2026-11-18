@@ -428,6 +428,47 @@ async fn image_data_url(
     Ok(Some(data_url))
 }
 
+/// A video or other large file behind GitLab's login, saved to the cache folder. The page plays
+/// it from there through the asset protocol, so it can seek without loading all of it into memory.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_media(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: Option<i32>,
+    url: String,
+) -> CommandResult<Option<String>> {
+    use std::hash::{Hash, Hasher};
+    use tauri::Manager;
+
+    let extension = url.split('?').next().unwrap_or_default().rsplit('.').next().unwrap_or("bin");
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    (instance_id, &url).hash(&mut hasher);
+    let folder = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| AppError::Io(error.to_string()))?
+        .join("media");
+    let file = folder.join(format!("{:016x}.{extension}", hasher.finish()));
+    if file.exists() {
+        return Ok(Some(file.to_string_lossy().into_owned()));
+    }
+    let api = api_for(&state, instance_id).await?;
+    let (Some(project_id), Some((secret, name))) = (project_id, gitlab::upload_parts(&url)) else {
+        return Ok(None);
+    };
+    let Some(bytes) = api.get_upload_raw(project_id, &secret, &name).await else {
+        return Ok(None);
+    };
+    std::fs::create_dir_all(&folder)?;
+    // Write beside, then rename, so a half-written file is never played.
+    let partial = file.with_extension("part");
+    std::fs::write(&partial, bytes)?;
+    std::fs::rename(&partial, &file)?;
+    Ok(Some(file.to_string_lossy().into_owned()))
+}
+
 /// An image as a data URL the page can show. This covers avatars and the pictures in
 /// descriptions and comments.
 #[tauri::command]
