@@ -45,6 +45,15 @@ pub async fn open(editor: &str, custom: &str, target: &Path, line: Option<u32>) 
         }
     };
 
+    // On Windows the editor is started through cmd.exe, which reads these characters as commands.
+    // A folder called `a&calc` must not run anything.
+    #[cfg(windows)]
+    if args.iter().any(|arg| arg.contains(['&', '|', '<', '>', '^', '%', '"'])) {
+        return Err(AppError::InvalidInput(
+            "That path has a character the editor launcher cannot pass safely. Rename the folder or open it yourself.".to_owned(),
+        ));
+    }
+
     // On Windows an editor is usually a .cmd script, which only a shell can start.
     #[cfg(windows)]
     let mut command = {

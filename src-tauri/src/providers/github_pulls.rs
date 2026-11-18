@@ -435,6 +435,7 @@ fn note_of(comment: GhComment) -> Note {
     });
     Note {
         id: comment.id as i32,
+        remote_id: comment.id.to_string(),
         author: comment.user.map(person).unwrap_or(Person {
             id: 0,
             name: "ghost".to_owned(),
@@ -551,7 +552,7 @@ pub async fn submit_review(
 }
 
 /// Where a comment lives: the conversation, or a line of the diff.
-fn comment_path(full_name: &str, discussion_id: &str, note_id: i32) -> String {
+fn comment_path(full_name: &str, discussion_id: &str, note_id: &str) -> String {
     if discussion_id.starts_with("issue-") {
         format!("repos/{full_name}/issues/comments/{note_id}")
     } else {
@@ -563,7 +564,7 @@ pub async fn edit_comment(
     token: &str,
     full_name: &str,
     discussion_id: &str,
-    note_id: i32,
+    note_id: &str,
     body: &str,
 ) -> AppResult<()> {
     let path = comment_path(full_name, discussion_id, note_id);
@@ -576,7 +577,7 @@ pub async fn delete_comment(
     token: &str,
     full_name: &str,
     discussion_id: &str,
-    note_id: i32,
+    note_id: &str,
 ) -> AppResult<()> {
     let path = comment_path(full_name, discussion_id, note_id);
     send_json(reqwest::Method::DELETE, token, &path, &serde_json::Value::Null)
@@ -596,7 +597,7 @@ pub async fn reactions(
     token: &str,
     full_name: &str,
     discussion_id: &str,
-    note_id: i32,
+    note_id: &str,
 ) -> AppResult<Vec<(String, String, i32)>> {
     let path = format!("{}/reactions?per_page=100", comment_path(full_name, discussion_id, note_id));
     let list: Vec<GhReaction> = get(token, &path).await?;
@@ -616,7 +617,7 @@ pub async fn add_reaction(
     token: &str,
     full_name: &str,
     discussion_id: &str,
-    note_id: i32,
+    note_id: &str,
     content: &str,
 ) -> AppResult<()> {
     let path = format!("{}/reactions", comment_path(full_name, discussion_id, note_id));
@@ -629,7 +630,7 @@ pub async fn remove_reaction(
     token: &str,
     full_name: &str,
     discussion_id: &str,
-    note_id: i32,
+    note_id: &str,
     reaction_id: &str,
 ) -> AppResult<()> {
     let path = format!("{}/reactions/{reaction_id}", comment_path(full_name, discussion_id, note_id));

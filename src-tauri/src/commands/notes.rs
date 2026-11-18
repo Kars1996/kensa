@@ -32,6 +32,10 @@ pub struct Reaction {
     pub mine: Option<String>,
 }
 
+fn gitlab_note(id: &str) -> CommandResult<i32> {
+    id.parse().map_err(|_| AppError::InvalidInput("That comment id is not valid.".to_owned()))
+}
+
 fn github_name(name: &str) -> Option<&'static str> {
     REACTIONS.iter().find(|(gitlab, _)| *gitlab == name).map(|(_, github)| *github)
 }
@@ -48,7 +52,7 @@ pub async fn edit_note(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-    note_id: i32,
+    note_id: String,
     discussion_id: String,
     body: String,
 ) -> CommandResult<()> {
@@ -56,10 +60,10 @@ pub async fn edit_note(
         return Err(AppError::InvalidInput("A comment cannot be empty.".to_owned()));
     }
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
-        return github_pulls::edit_comment(&token, &name, &discussion_id, note_id, &body).await;
+        return github_pulls::edit_comment(&token, &name, &discussion_id, &note_id, &body).await;
     }
     let api = api_for(&state, instance_id).await?;
-    gitlab::update_note(&api, project_id, iid, note_id, &body).await
+    gitlab::update_note(&api, project_id, iid, gitlab_note(&note_id)?, &body).await
 }
 
 /// Delete a comment the user wrote.
@@ -70,14 +74,14 @@ pub async fn delete_note(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-    note_id: i32,
+    note_id: String,
     discussion_id: String,
 ) -> CommandResult<()> {
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
-        return github_pulls::delete_comment(&token, &name, &discussion_id, note_id).await;
+        return github_pulls::delete_comment(&token, &name, &discussion_id, &note_id).await;
     }
     let api = api_for(&state, instance_id).await?;
-    gitlab::delete_note(&api, project_id, iid, note_id).await
+    gitlab::delete_note(&api, project_id, iid, gitlab_note(&note_id)?).await
 }
 
 /// The reactions on a comment.
@@ -88,7 +92,7 @@ pub async fn get_reactions(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-    note_id: i32,
+    note_id: String,
     discussion_id: String,
 ) -> CommandResult<Vec<Reaction>> {
     let db = state.db().await?;
@@ -97,13 +101,13 @@ pub async fn get_reactions(
         .ok_or_else(|| AppError::NotFound(format!("instance {instance_id}")))?;
     let me = user_id_for(&state, &instance).await?;
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
-        let raw = github_pulls::reactions(&token, &name, &discussion_id, note_id).await?;
+        let raw = github_pulls::reactions(&token, &name, &discussion_id, &note_id).await?;
         return Ok(group(raw.into_iter().filter_map(|(id, content, user)| {
             gitlab_name(&content).map(|mapped| (id, mapped.to_owned(), user == me))
         })));
     }
     let api = api_for(&state, instance_id).await?;
-    let raw = gitlab::award_emoji(&api, project_id, iid, note_id).await?;
+    let raw = gitlab::award_emoji(&api, project_id, iid, gitlab_note(&note_id)?).await?;
     Ok(group(
         raw.into_iter()
             .filter(|(_, name, _)| REACTIONS.iter().any(|(known, _)| known == name))
@@ -138,7 +142,7 @@ pub async fn toggle_reaction(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-    note_id: i32,
+    note_id: String,
     discussion_id: String,
     name: String,
     mine: Option<String>,
@@ -149,17 +153,17 @@ pub async fn toggle_reaction(
     if let Some((token, _, full_name)) = github_target(&state, instance_id, project_id).await? {
         return match mine {
             Some(id) => {
-                github_pulls::remove_reaction(&token, &full_name, &discussion_id, note_id, &id).await
+                github_pulls::remove_reaction(&token, &full_name, &discussion_id, &note_id, &id).await
             }
             None => {
-                github_pulls::add_reaction(&token, &full_name, &discussion_id, note_id, github).await
+                github_pulls::add_reaction(&token, &full_name, &discussion_id, &note_id, github).await
             }
         };
     }
     let api = api_for(&state, instance_id).await?;
     match mine {
-        Some(id) => gitlab::remove_award(&api, project_id, iid, note_id, &id).await,
-        None => gitlab::add_award(&api, project_id, iid, note_id, &name).await,
+        Some(id) => gitlab::remove_award(&api, project_id, iid, gitlab_note(&note_id)?, &id).await,
+        None => gitlab::add_award(&api, project_id, iid, gitlab_note(&note_id)?, &name).await,
     }
 }
 

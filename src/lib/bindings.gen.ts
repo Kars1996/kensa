@@ -66,13 +66,13 @@ export const commands = {
 	 */
 	setAttention: (on: boolean, count: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_attention", { on, count }, options),
 	/**  Change the text of a comment the user wrote. */
-	editNote: (instanceId: number, projectId: number, iid: number, noteId: number, discussionId: string, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("edit_note", { instanceId, projectId, iid, noteId, discussionId, body }, options),
+	editNote: (instanceId: number, projectId: number, iid: number, noteId: string, discussionId: string, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("edit_note", { instanceId, projectId, iid, noteId, discussionId, body }, options),
 	/**  Delete a comment the user wrote. */
-	deleteNote: (instanceId: number, projectId: number, iid: number, noteId: number, discussionId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_note", { instanceId, projectId, iid, noteId, discussionId }, options),
+	deleteNote: (instanceId: number, projectId: number, iid: number, noteId: string, discussionId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_note", { instanceId, projectId, iid, noteId, discussionId }, options),
 	/**  The reactions on a comment. */
-	getReactions: (instanceId: number, projectId: number, iid: number, noteId: number, discussionId: string, options?: InvokeOptions) => __TAURI_INVOKE<Reaction[]>("get_reactions", { instanceId, projectId, iid, noteId, discussionId }, options),
+	getReactions: (instanceId: number, projectId: number, iid: number, noteId: string, discussionId: string, options?: InvokeOptions) => __TAURI_INVOKE<Reaction[]>("get_reactions", { instanceId, projectId, iid, noteId, discussionId }, options),
 	/**  React to a comment, or take the reaction back when the user already has it. */
-	toggleReaction: (instanceId: number, projectId: number, iid: number, noteId: number, discussionId: string, name: string, mine: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("toggle_reaction", { instanceId, projectId, iid, noteId, discussionId, name, mine }, options),
+	toggleReaction: (instanceId: number, projectId: number, iid: number, noteId: string, discussionId: string, name: string, mine: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("toggle_reaction", { instanceId, projectId, iid, noteId, discussionId, name, mine }, options),
 	/**  A person's role in a project, such as `Owner` or `Maintainer`. `None` when it is not known. */
 	getMemberRole: (instanceId: number, projectId: number, userId: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_member_role", { instanceId, projectId, userId }, options),
 	/**  Look for clones in some folders. With none given, the usual places are searched. */
@@ -522,6 +522,8 @@ export type MrVersion = {
 
 export type Note = {
 	id: number,
+	/**  The id the host knows the note by, as text. GitHub comment ids are too big for `id`. */
+	remoteId?: string,
 	author: Person,
 	body: string,
 	createdAt: string,

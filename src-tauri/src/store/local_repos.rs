@@ -12,7 +12,34 @@ pub struct LocalRepo {
     pub name: String,
 }
 
+/// A path in one form, so different spellings of one folder are the same repo.
+fn key_of(path: &str) -> String {
+    let text = path.trim().replace('\\', "/");
+    let text = text.strip_prefix("//?/").unwrap_or(&text).trim_end_matches('/');
+    if cfg!(windows) { text.to_lowercase() } else { text.to_owned() }
+}
+
+/// Remove repos that were added twice under different spellings of one path. The oldest stays.
+async fn dedupe(db: &SqlitePool) -> AppResult<()> {
+    let rows: Vec<LocalRepo> =
+        sqlx::query_as("SELECT id, path, name FROM local_repos ORDER BY id")
+            .fetch_all(db)
+            .await?;
+    let mut seen = std::collections::HashSet::new();
+    for row in rows {
+        if !seen.insert(key_of(&row.path)) {
+            crate::store::cache::clear_repo(db, row.id).await?;
+            sqlx::query("DELETE FROM local_repos WHERE id = ?")
+                .bind(row.id)
+                .execute(db)
+                .await?;
+        }
+    }
+    Ok(())
+}
+
 pub async fn list(db: &SqlitePool) -> AppResult<Vec<LocalRepo>> {
+    dedupe(db).await?;
     Ok(
         sqlx::query_as("SELECT id, path, name FROM local_repos ORDER BY name COLLATE NOCASE")
             .fetch_all(db)
@@ -36,6 +63,14 @@ pub async fn add(
     name: &str,
     remotes_json: &str,
 ) -> AppResult<LocalRepo> {
+    // The same folder under another spelling is the same repo.
+    let wanted = key_of(path);
+    let known: Vec<LocalRepo> = sqlx::query_as("SELECT id, path, name FROM local_repos ORDER BY id")
+        .fetch_all(db)
+        .await?;
+    if let Some(existing) = known.into_iter().find(|row| key_of(&row.path) == wanted) {
+        return Ok(existing);
+    }
     sqlx::query("INSERT OR IGNORE INTO local_repos (path, name, remotes_json) VALUES (?, ?, ?)")
         .bind(path)
         .bind(name)

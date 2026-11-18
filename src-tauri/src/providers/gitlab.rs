@@ -599,6 +599,9 @@ pub struct CommentPosition {
 #[serde(rename_all = "camelCase")]
 pub struct Note {
     pub id: i32,
+    /// The id the host knows the note by, as text. GitHub comment ids are too big for `id`.
+    #[serde(default)]
+    pub remote_id: String,
     pub author: Person,
     pub body: String,
     pub created_at: String,
@@ -1619,6 +1622,7 @@ pub async fn discussions(api: &Api, project_id: i32, iid: i32) -> AppResult<Vec<
                 .into_iter()
                 .map(|note| Note {
                     id: note.id,
+                    remote_id: note.id.to_string(),
                     author: person(note.author),
                     body: note.body,
                     created_at: note.created_at,
