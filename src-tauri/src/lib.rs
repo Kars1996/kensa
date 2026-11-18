@@ -70,6 +70,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::inbox::get_merge_request_versions,
         commands::inbox::get_range_patch,
         commands::inbox::get_merge_request_file,
+        commands::inbox::get_merge_request_image,
+        commands::local::read_image_version,
         commands::inbox::get_past_merge_requests,
         commands::inbox::get_asset,
         commands::inbox::get_media,

@@ -125,6 +125,10 @@ export const commands = {
 	getRangePatch: (instanceId: number, projectId: number, fromSha: string, toSha: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_range_patch", { instanceId, projectId, fromSha, toSha }, options),
 	/**  A file of a merge request at one commit. Commits never change, so the text is cached. */
 	getMergeRequestFile: (instanceId: number, projectId: number, gitRef: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_merge_request_file", { instanceId, projectId, gitRef, path }, options),
+	/**  A picture of a merge request at one commit, as a data URL, for the before and after view. */
+	getMergeRequestImage: (instanceId: number, projectId: number, gitRef: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_merge_request_image", { instanceId, projectId, gitRef, path }, options),
+	/**  A picture in a repo at one point, as a data URL, for the before and after view. */
+	readImageVersion: (repoId: number, rev: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("read_image_version", { repoId, rev, path }, options),
 	/**  Merged or closed merge requests of every host. These load live and are not kept. */
 	getPastMergeRequests: (mrState: string, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestRow[]>("get_past_merge_requests", { mrState }, options),
 	/**

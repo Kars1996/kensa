@@ -161,6 +161,30 @@ pub async fn read_file_version(
     Ok(text)
 }
 
+/// A picture in a repo at one point, as a data URL, for the before and after view.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_image_version(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    rev: String,
+    path: String,
+) -> CommandResult<Option<String>> {
+    let cache_key = format!("img:{rev}:{path}");
+    let cacheable = diff::is_immutable_rev(&rev);
+    if cacheable && let Some(url) = cache::get(state.db().await?, repo_id, &cache_key).await? {
+        return Ok(Some(url));
+    }
+    let Some(bytes) = diff::read_bytes(&repo_path(&state, repo_id).await?, &rev, &path).await else {
+        return Ok(None);
+    };
+    let url = diff::image_data_url(&path, &bytes);
+    if cacheable && let Some(url) = &url {
+        cache::put(state.db().await?, repo_id, &cache_key, url).await?;
+    }
+    Ok(url)
+}
+
 /// Stage paths. An empty list stages everything.
 #[tauri::command]
 #[specta::specta]

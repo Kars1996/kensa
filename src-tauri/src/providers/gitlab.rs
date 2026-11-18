@@ -240,7 +240,7 @@ impl Api {
         }
     }
 
-    async fn get_bytes(&self, path: &str) -> AppResult<(Vec<u8>, Option<usize>)> {
+    pub async fn get_bytes(&self, path: &str) -> AppResult<(Vec<u8>, Option<usize>)> {
         self.request(Method::GET, path, None).await
     }
 
@@ -1863,6 +1863,24 @@ pub async fn repository_file(
         percent_encode(git_ref)
     ))
     .await
+}
+
+/// A file at one commit as bytes, for pictures.
+pub async fn repository_file_bytes(
+    api: &Api,
+    project_id: i32,
+    git_ref: &str,
+    path: &str,
+) -> Option<Vec<u8>> {
+    let (bytes, _) = api
+        .get_bytes(&format!(
+            "projects/{project_id}/repository/files/{}/raw?ref={}",
+            percent_encode(path),
+            percent_encode(git_ref)
+        ))
+        .await
+        .ok()?;
+    Some(bytes)
 }
 
 #[cfg(test)]

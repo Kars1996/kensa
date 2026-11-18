@@ -119,6 +119,47 @@ pub async fn read_version(repo: &Path, rev: &str, path: &str) -> AppResult<Optio
     Ok(text.filter(|text| !text.contains('\0')))
 }
 
+/// The bytes of a file at one point. `rev` is as for `read_version`. Used for pictures.
+pub async fn read_bytes(repo: &Path, rev: &str, path: &str) -> Option<Vec<u8>> {
+    use tokio::process::Command;
+    if rev == "WORKTREE" {
+        return std::fs::read(repo.join(path)).ok();
+    }
+    let spec = if rev == "INDEX" { format!(":{path}") } else { format!("{rev}:{path}") };
+    let mut command = Command::new("git");
+    command.arg("-C").arg(repo).args(["show", &spec]).kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000);
+    let output = command.output().await.ok()?;
+    output.status.success().then_some(output.stdout)
+}
+
+/// The picture type for a file name, or `None` when the name is not a picture.
+pub fn image_mime(path: &str) -> Option<&'static str> {
+    let extension = path.rsplit('.').next()?.to_lowercase();
+    Some(match extension.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "avif" => "image/avif",
+        "ico" => "image/x-icon",
+        "bmp" => "image/bmp",
+        _ => return None,
+    })
+}
+
+/// A picture as a data URL, or `None` when it is not a picture or is over 12 MB.
+pub fn image_data_url(path: &str, bytes: &[u8]) -> Option<String> {
+    use base64::Engine;
+    const MAX_BYTES: usize = 12 * 1024 * 1024;
+    let mime = image_mime(path)?;
+    (!bytes.is_empty() && bytes.len() <= MAX_BYTES).then(|| {
+        format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
+    })
+}
+
 /// `true` for a full commit hash, or a hash with `^` for its first parent. These never change.
 pub fn is_immutable_rev(rev: &str) -> bool {
     let hash = rev.strip_suffix('^').unwrap_or(rev);

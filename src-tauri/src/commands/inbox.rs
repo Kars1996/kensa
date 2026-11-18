@@ -280,6 +280,35 @@ pub async fn get_merge_request_file(
     Ok(text)
 }
 
+/// A picture of a merge request at one commit, as a data URL, for the before and after view.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_merge_request_image(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    git_ref: String,
+    path: String,
+) -> CommandResult<Option<String>> {
+    let db = state.db().await?;
+    let namespace = -instance_id;
+    let key = format!("img:{project_id}:{git_ref}:{path}");
+    if let Some(url) = cache::get(db, namespace, &key).await? {
+        return Ok(Some(url));
+    }
+    let bytes = if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        github_pulls::file_bytes(&token, &name, &git_ref, &path).await
+    } else {
+        let api = api_for(&state, instance_id).await?;
+        gitlab::repository_file_bytes(&api, project_id, &git_ref, &path).await
+    };
+    let url = bytes.and_then(|bytes| crate::git::diff::image_data_url(&path, &bytes));
+    if let Some(url) = &url {
+        cache::put(db, namespace, &key, url).await?;
+    }
+    Ok(url)
+}
+
 /// Merged or closed merge requests of every host. These load live and are not kept.
 #[tauri::command]
 #[specta::specta]

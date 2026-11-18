@@ -698,3 +698,21 @@ pub async fn request_review(token: &str, full_name: &str, number: i32, login: &s
     .await
     .map(|_| ())
 }
+
+/// A file at one commit as bytes, for pictures.
+pub async fn file_bytes(token: &str, full_name: &str, git_ref: &str, path: &str) -> Option<Vec<u8>> {
+    let url = format!("{API}/repos/{full_name}/contents/{path}?ref={git_ref}");
+    let response = client()
+        .ok()?
+        .get(&url)
+        .bearer_auth(token)
+        .header("Accept", "application/vnd.github.raw+json")
+        .header("X-GitHub-Api-Version", "2022-11-28")
+        .send()
+        .await
+        .ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    response.bytes().await.ok().map(|bytes| bytes.to_vec())
+}
