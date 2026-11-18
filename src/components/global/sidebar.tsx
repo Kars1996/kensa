@@ -1,7 +1,7 @@
 import { useCallback, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
-import { Link, useLocation } from '@tanstack/react-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { openPath } from '@tauri-apps/plugin-opener';
 import { AnimatePresence, motion } from 'motion/react';
 import type { IconType } from 'react-icons';
@@ -35,8 +35,10 @@ import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inb
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useSetting } from '@/hooks/use-setting';
 import { formatAge } from '@/lib/format';
+import { commands } from '@/lib/ipc';
 import { isMac } from '@/lib/platform';
 import { instancesQuery, localReposQuery } from '@/lib/queries';
+import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 import { clampSidebarWidth } from '@/lib/sidebar-width';
 import { cn } from '@/lib/utils';
@@ -64,27 +66,41 @@ type ItemProps = {
   count?: number;
   /** A red dot: something here has not been looked at. */
   attention?: boolean;
+  /** Set on the pages that may be hidden. Right-click then offers to hide it. */
+  hideId?: string;
 };
 
-function SidebarItem({ to, icon: Icon, label, count, attention }: ItemProps) {
+function SidebarItem({ to, icon: Icon, label, count, attention, hideId }: ItemProps) {
   const { pathname } = useLocation();
+  const [hidden, setHidden] = useSetting('sidebarHidden');
   const active = pathname === to || pathname.startsWith(`${to}/`);
+  if (hideId && hidden.includes(hideId)) return null;
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton isActive={active} render={<Link to={to} />} className={NAV_BUTTON_CLASS}>
-        <Icon size={14} />
-        <span className='flex-1 truncate'>{label}</span>
-        {attention && (
-          <span
-            aria-label={COPY.sidebar.unread}
-            className='size-2 shrink-0 rounded-full bg-[#E5394F] shadow-[0_0_0_2px_var(--sidebar)]'
-          />
-        )}
-        {count !== undefined && count > 0 && (
-          <span className='text-xs text-foreground-subtle tabular-nums'>{count}</span>
-        )}
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+    <RowMenu
+      items={() => [
+        {
+          label: COPY.sidebar.hideItem,
+          hidden: !hideId,
+          onSelect: () => hideId && setHidden([...hidden, hideId])
+        }
+      ]}
+    >
+      <SidebarMenuItem>
+        <SidebarMenuButton isActive={active} render={<Link to={to} />} className={NAV_BUTTON_CLASS}>
+          <Icon size={14} />
+          <span className='flex-1 truncate'>{label}</span>
+          {attention && (
+            <span
+              aria-label={COPY.sidebar.unread}
+              className='size-2 shrink-0 rounded-full bg-[#E5394F] shadow-[0_0_0_2px_var(--sidebar)]'
+            />
+          )}
+          {count !== undefined && count > 0 && (
+            <span className='text-xs text-foreground-subtle tabular-nums'>{count}</span>
+          )}
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </RowMenu>
   );
 }
 
@@ -92,6 +108,16 @@ function RepoItem({ id, name, path }: { id: number; name: string; path: string }
   const { pathname } = useLocation();
   const openInEditor = useOpenInEditor(id);
   const [editor] = useSetting('editor');
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  // Taking a clone out of the list does not touch the folder on disk.
+  const remove = useMutation({
+    mutationFn: () => commands.removeLocalRepo(id),
+    onSuccess: async () => {
+      if (active) await navigate({ to: '/inbox' });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.localRepos });
+    }
+  });
   const to = `/local/${id}`;
   const active = pathname === to || pathname.startsWith(`${to}/`);
   return (
@@ -105,7 +131,9 @@ function RepoItem({ id, name, path }: { id: number; name: string; path: string }
         {
           label: COPY.editorOpen.copyPath,
           onSelect: () => void navigator.clipboard.writeText(path)
-        }
+        },
+        'separator',
+        { label: COPY.sidebar.removeRepo, destructive: true, onSelect: () => remove.mutate() }
       ]}
     >
       <SidebarMenuItem>
@@ -295,24 +323,28 @@ export function Sidebar() {
             />
             <SidebarItem
               to='/reviewing'
+              hideId='reviewing'
               icon={FaRegEye}
               label={COPY.sidebar.reviewing}
               count={counts.reviewing}
             />
             <SidebarItem
               to='/mine'
+              hideId='mine'
               icon={FaCodeBranch}
               label={COPY.sidebar.mine}
               count={counts.mine}
             />
             <SidebarItem
               to='/mentions'
+              hideId='mentions'
               icon={FaAt}
               label={COPY.sidebar.mentions}
               count={counts.mentions}
             />
             <SidebarItem
               to='/flagged'
+              hideId='flagged'
               icon={FaFlag}
               label={COPY.sidebar.flagged}
               count={counts.flagged}

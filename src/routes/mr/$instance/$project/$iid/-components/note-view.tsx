@@ -78,16 +78,31 @@ function ReactionBar({ note, discussionId, context }: Props) {
   const { showError } = useShellActions();
   const { instanceId, projectId, iid } = context;
   const { ref, seen } = useSeen();
-  const key = ['reactions', instanceId, projectId, iid, note.id] as const;
+  const key = ['reactions', instanceId, projectId, iid, note.remoteId ?? String(note.id)] as const;
   const { data: reactions = [] } = useQuery({
     queryKey: key,
-    queryFn: () => commands.getReactions(instanceId, projectId, iid, note.id, discussionId),
+    queryFn: () =>
+      commands.getReactions(
+        instanceId,
+        projectId,
+        iid,
+        note.remoteId ?? String(note.id),
+        discussionId
+      ),
     enabled: seen,
     staleTime: 30_000
   });
   const toggle = useMutation({
     mutationFn: ({ name, mine }: { name: string; mine: string | null }) =>
-      commands.toggleReaction(instanceId, projectId, iid, note.id, discussionId, name, mine),
+      commands.toggleReaction(
+        instanceId,
+        projectId,
+        iid,
+        note.remoteId ?? String(note.id),
+        discussionId,
+        name,
+        mine
+      ),
     onError: (error) => showError(copy.reactFailed, describeError(error)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: key })
   });
@@ -146,7 +161,7 @@ function EditBox({ note, discussionId, context, onClose }: Props & { onClose: ()
         context.instanceId,
         context.projectId,
         context.iid,
-        note.id,
+        note.remoteId ?? String(note.id),
         discussionId,
         text
       ),
@@ -202,7 +217,7 @@ export function NoteView({ note, discussionId, context }: Props) {
         context.instanceId,
         context.projectId,
         context.iid,
-        note.id,
+        note.remoteId ?? String(note.id),
         discussionId
       ),
     onError: (error) => showError(copy.deleteFailed, describeError(error)),
@@ -214,7 +229,7 @@ export function NoteView({ note, discussionId, context }: Props) {
     }
   });
 
-  const link = detail ? `${detail.row.webUrl}#note_${note.id}` : null;
+  const link = detail ? `${detail.row.webUrl}#note_${note.remoteId ?? String(note.id)}` : null;
 
   return (
     <>

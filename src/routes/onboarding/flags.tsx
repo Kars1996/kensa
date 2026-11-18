@@ -6,6 +6,7 @@ import { useSetting } from '@/hooks/use-setting';
 import { COPY } from '@/constants';
 import type { SettingKey } from '@/constants/settings';
 
+import { isDryRun, useOnboardingSetting } from './-components/dry-run';
 import { OnboardingStep } from './-components/onboarding-step';
 
 export const Route = createFileRoute('/onboarding/flags')({ component: FlagsStep });
@@ -18,7 +19,7 @@ type NotifyKey = Extract<
 >;
 
 function NotifyRow({ setting, title }: { setting: NotifyKey; title: string }) {
-  const [value, setValue] = useSetting(setting);
+  const [value, setValue] = useOnboardingSetting(setting);
   return (
     <div className='flex items-center gap-4 border-b border-white/6 px-4 py-3 last:border-b-0'>
       <p className='flex-1 text-[13.5px]'>{title}</p>
@@ -29,7 +30,7 @@ function NotifyRow({ setting, title }: { setting: NotifyKey; title: string }) {
 
 /** The starter flag rules and what to be told about. Both are the same settings as in Settings. */
 function FlagsStep() {
-  const [rules, setRules] = useSetting('flagRules');
+  const [rules, setRules] = useOnboardingSetting('flagRules');
   const [, setDone] = useSetting('onboardingCompletedAt');
   const notifications = COPY.settings.notifications;
   return (
@@ -40,7 +41,9 @@ function FlagsStep() {
       nextTo='/onboarding/ready'
       continueLabel={copy.finish}
       canContinue
-      onContinue={() => setDone(Date.now())}
+      onContinue={() => {
+        if (!isDryRun()) setDone(Date.now());
+      }}
     >
       <div className='rounded-xl bg-card ring-1 ring-white/8'>
         {rules.map((rule) => (

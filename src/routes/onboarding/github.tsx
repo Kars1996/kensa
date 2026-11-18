@@ -11,6 +11,7 @@ import { queryKeys } from '@/lib/query-keys';
 
 import { COPY } from '@/constants';
 
+import { isDryRun } from './-components/dry-run';
 import { OnboardingStep } from './-components/onboarding-step';
 import { ConnectedCard } from './connect';
 
@@ -43,7 +44,7 @@ function GithubStep() {
       busy={connect.isPending}
       continueLabel={filled && !github ? copy.connect : undefined}
       onContinue={async () => {
-        if (github || !filled) return;
+        if (github || !filled || isDryRun()) return;
         try {
           await connect.mutateAsync();
         } catch {

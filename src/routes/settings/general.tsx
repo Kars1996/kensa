@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 
+import { Toggle } from '@/components/global/toggle';
 import { Button } from '@/components/ui/button';
+import { useSetting } from '@/hooks/use-setting';
 import { formatBytes } from '@/lib/format';
 import { commands } from '@/lib/ipc';
 import { cacheSizeQuery } from '@/lib/queries';
@@ -17,6 +19,7 @@ function GeneralPage() {
   const copy = COPY.settings.general;
   const queryClient = useQueryClient();
   const { data: size } = useQuery(cacheSizeQuery);
+  const [hidden, setHidden] = useSetting('sidebarHidden');
   const clear = useMutation({
     mutationFn: () => commands.clearCache(),
     onSuccess: async () => {
@@ -27,6 +30,23 @@ function GeneralPage() {
   });
   return (
     <SettingsPage title={copy.title} description={copy.description}>
+      <SettingsGroup>
+        {(['reviewing', 'mine', 'mentions', 'flagged'] as const).map((id) => (
+          <SettingsRow
+            key={id}
+            title={COPY.sidebar[id]}
+            hint={id === 'reviewing' ? COPY.sidebar.showHint : undefined}
+          >
+            <Toggle
+              checked={!hidden.includes(id)}
+              onChange={(visible) =>
+                setHidden(visible ? hidden.filter((item) => item !== id) : [...hidden, id])
+              }
+              label={COPY.sidebar[id]}
+            />
+          </SettingsRow>
+        ))}
+      </SettingsGroup>
       <SettingsGroup>
         <SettingsRow title={copy.version}>
           <span className='font-mono text-xs text-foreground-muted'>

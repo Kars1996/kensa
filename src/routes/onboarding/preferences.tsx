@@ -4,11 +4,11 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { Toggle } from '@/components/global/toggle';
 import { SelectField } from '@/components/ui/select';
-import { useSetting } from '@/hooks/use-setting';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { useOnboardingSetting } from './-components/dry-run';
 import { OnboardingStep } from './-components/onboarding-step';
 
 export const Route = createFileRoute('/onboarding/preferences')({ component: PreferencesStep });
@@ -120,10 +120,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 /** The same settings as Settings, Diff and review, and Editor. Each change saves at once. */
 function PreferencesStep() {
-  const [theme, setTheme] = useSetting('theme');
-  const [diffStyle, setDiffStyle] = useSetting('diffStyle');
-  const [editor, setEditor] = useSetting('editor');
-  const [wrap, setWrap] = useSetting('diffWrap');
+  const [theme, setTheme] = useOnboardingSetting('theme');
+  const [diffStyle, setDiffStyle] = useOnboardingSetting('diffStyle');
+  const [editor, setEditor] = useOnboardingSetting('editor');
+  const [wrap, setWrap] = useOnboardingSetting('diffWrap');
   const themes = COPY.settings.diff.themes;
   return (
     <OnboardingStep

@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { isDryRun } from './-components/dry-run';
 import { OnboardingStep } from './-components/onboarding-step';
 
 export const Route = createFileRoute('/onboarding/repos')({ component: ReposStep });
@@ -66,6 +67,7 @@ function ReposStep() {
       canContinue
       continueLabel={picked.size > 0 ? copy.add(picked.size) : undefined}
       onContinue={async () => {
+        if (isDryRun()) return;
         await Promise.all([...picked].map((path) => commands.addLocalRepo(path).catch(() => null)));
         await queryClient.invalidateQueries({ queryKey: queryKeys.localRepos });
       }}

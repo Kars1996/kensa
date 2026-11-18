@@ -12,6 +12,7 @@ import { instancesQuery, localReposQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
 
+import { isDryRun } from './-components/dry-run';
 import { OnboardingFrame, Reveal, useLeave } from './-components/onboarding-step';
 
 export const Route = createFileRoute('/onboarding/ready')({ component: Ready });
@@ -27,7 +28,7 @@ function ReadyBody() {
 
   // Start the first sync now, so the inbox has rows by the time the user gets there.
   useEffect(() => {
-    if (instances.length > 0) void refreshInbox(queryClient, true);
+    if (instances.length > 0 && !isDryRun()) void refreshInbox(queryClient, true);
   }, [instances.length, queryClient]);
 
   return (

@@ -1,9 +1,13 @@
+import { useEffect } from 'react';
+
 import { createFileRoute, Outlet, useLocation } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 
 import { AsciiField } from '@/components/brand/ascii-field';
 
 import { COPY } from '@/constants';
+
+import { isDryRun, setDryRun } from './-components/dry-run';
 
 export const Route = createFileRoute('/onboarding')({ component: OnboardingLayout });
 
@@ -54,6 +58,9 @@ function OnboardingLayout() {
   const { pathname } = useLocation();
   const step = STEPS.findIndex((name) => pathname === `/onboarding/${name}`);
   const welcome = pathname === '/onboarding' || pathname === '/onboarding/';
+  const dry = isDryRun();
+  // A dry run ends when onboarding is left.
+  useEffect(() => () => setDryRun(false), []);
   return (
     <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background'>
       {/* One field for every screen, so the motion never restarts. Only its strength changes. */}
@@ -95,6 +102,11 @@ function OnboardingLayout() {
         <div className='absolute inset-x-0 bottom-0 h-[120px] bg-gradient-to-t from-background to-transparent' />
       </motion.div>
       {step >= 0 && <Progress current={step} />}
+      {dry && (
+        <span className='absolute top-3 left-12 z-30 rounded-md bg-warning/15 px-2 py-0.5 text-[11px] text-warning'>
+          {COPY.onboarding.dry}
+        </span>
+      )}
       <div className='no-scrollbar relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none'>
         <Outlet />
       </div>

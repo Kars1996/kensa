@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { isDryRun } from './-components/dry-run';
 import { OnboardingStep } from './-components/onboarding-step';
 
 export const Route = createFileRoute('/onboarding/connect')({ component: ConnectStep });
@@ -186,11 +187,11 @@ function ConnectStep() {
       title={copy.title}
       subtitle={copy.subtitle}
       nextTo='/onboarding/github'
-      canContinue={done || filled}
+      canContinue={done || filled || isDryRun()}
       busy={connect.isPending}
       continueLabel={filled && !gitlab ? copy.connect : undefined}
       onContinue={async () => {
-        if (gitlab || !filled) return;
+        if (gitlab || !filled || isDryRun()) return;
         try {
           await connect.mutateAsync();
         } catch {

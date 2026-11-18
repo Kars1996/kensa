@@ -4,6 +4,10 @@ export const COPY = {
     label: 'Kensa',
     reviewRequests: 'Review requests',
     unread: 'Something here is waiting for you',
+    hideItem: 'Hide from sidebar',
+    removeRepo: 'Remove from sidebar',
+    showTitle: 'Sidebar',
+    showHint: 'Pages you hid by right-clicking them. Turn one on to bring it back.',
     reviewing: 'Reviewing',
     mine: 'My merge requests',
     mentions: 'Mentions',
@@ -397,6 +401,7 @@ export const COPY = {
     scrollTo: 'Go to file'
   },
   onboarding: {
+    dry: 'Preview: nothing is saved',
     cannotMaximise: 'The window stays this size during setup',
     back: 'Back',
     continue: 'Continue',

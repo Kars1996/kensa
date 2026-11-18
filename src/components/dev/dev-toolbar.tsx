@@ -19,6 +19,7 @@ import { isMac } from '@/lib/platform';
 import { cacheSizeQuery, devLogsQuery, instancesQuery, networkLogQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
+import { setDryRun } from '@/routes/onboarding/-components/dry-run';
 
 import { COPY, DEV_DRAWER_HEIGHT, DEV_TOOLBAR_FOOTER_HEIGHT, SHORTCUTS } from '@/constants';
 
@@ -495,7 +496,15 @@ function FpsChip({ onClick }: { onClick: () => void }) {
 function OnboardingChip() {
   const navigate = useNavigate();
   return (
-    <Chip onClick={() => void navigate({ to: '/onboarding' })}>{COPY.onboarding.devFlag}</Chip>
+    <Chip
+      onClick={() => {
+        // Try it without changing anything: no host, no repo, no setting is saved.
+        setDryRun(true);
+        void navigate({ to: '/onboarding' });
+      }}
+    >
+      {COPY.onboarding.devFlag}
+    </Chip>
   );
 }
 

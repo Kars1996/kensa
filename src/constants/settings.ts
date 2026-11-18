@@ -18,6 +18,7 @@ export const SETTING_DEFAULTS = {
   notifyReplies: true,
   notifyApprovals: true,
   cloneDirectory: '',
+  sidebarHidden: [] as string[],
   unread: [] as string[],
   theme: 'system' as 'system' | 'dark' | 'light',
   onboardingCompletedAt: null as number | null,

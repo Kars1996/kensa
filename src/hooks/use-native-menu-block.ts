@@ -14,7 +14,28 @@ export function useNativeMenuBlock() {
       if (import.meta.env.DEV && event.ctrlKey) return;
       event.preventDefault();
     };
+    // Ctrl, Shift or Cmd with a click, or a middle click, would open a link in a new window.
+    const onClick = (event: MouseEvent) => {
+      if (!(event.ctrlKey || event.metaKey || event.shiftKey)) return;
+      if (event.target instanceof Element && event.target.closest('a[href]'))
+        event.preventDefault();
+    };
+    const onAuxClick = (event: MouseEvent) => {
+      if (
+        event.button === 1 &&
+        event.target instanceof Element &&
+        event.target.closest('a[href]')
+      ) {
+        event.preventDefault();
+      }
+    };
     document.addEventListener('contextmenu', onContextMenu);
-    return () => document.removeEventListener('contextmenu', onContextMenu);
+    document.addEventListener('click', onClick, true);
+    document.addEventListener('auxclick', onAuxClick, true);
+    return () => {
+      document.removeEventListener('contextmenu', onContextMenu);
+      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('auxclick', onAuxClick, true);
+    };
   }, []);
 }
