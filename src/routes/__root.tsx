@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from 'react';
+
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Outlet, redirect, useLocation } from '@tanstack/react-router';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 
 import { DevToolbar } from '@/components/dev/dev-toolbar';
 import { CommandMenu } from '@/components/global/command-menu';
@@ -8,12 +10,14 @@ import { ErrorDialog } from '@/components/global/error-dialog';
 import { LightboxProvider } from '@/components/global/lightbox';
 import { Sidebar } from '@/components/global/sidebar';
 import { CollapsedToolbarMac } from '@/components/global/title-bar-mac';
+import { TitleBarOnboarding } from '@/components/global/title-bar-onboarding';
 import { TitleBarWin } from '@/components/global/title-bar-win';
 import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useAttention } from '@/hooks/use-attention';
 import { useInboxSync } from '@/hooks/use-inbox-sync';
 import { useNativeMenuBlock } from '@/hooks/use-native-menu-block';
+import { useOnboardingWindow } from '@/hooks/use-onboarding-window';
 import { useShellShortcuts } from '@/hooks/use-shell-shortcuts';
 import { useApplyTheme } from '@/hooks/use-theme';
 import { isMac } from '@/lib/platform';
@@ -64,14 +68,34 @@ function Shell() {
   const onboarding = useLocation({
     select: (location) => location.pathname.startsWith('/onboarding')
   });
+  useOnboardingWindow(onboarding);
+  // Leaving onboarding, the app grows in around the panel the user was looking at.
+  const [arriving, setArriving] = useState(false);
+  const wasOnboarding = useRef(false);
+  useEffect(() => {
+    if (onboarding) {
+      wasOnboarding.current = true;
+      return;
+    }
+    if (!wasOnboarding.current) return;
+    wasOnboarding.current = false;
+    setArriving(true);
+    const timer = window.setTimeout(() => setArriving(false), 900);
+    return () => window.clearTimeout(timer);
+  }, [onboarding]);
   useInboxSync();
   return (
     <div className='flex h-screen flex-col bg-background'>
-      {!isMac && <TitleBarWin />}
+      {onboarding ? <TitleBarOnboarding /> : !isMac && <TitleBarWin />}
       {onboarding ? (
-        <main className='mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] ring-1 ring-white/6'>
+        <motion.main
+          initial={{ opacity: 0, scale: 0.99 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className='mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] ring-1 ring-white/6'
+        >
           <Outlet />
-        </main>
+        </motion.main>
       ) : (
         <SidebarProvider
           open={!sidebarCollapsed}
@@ -79,6 +103,7 @@ function Shell() {
           data-dragging={sidebarDragging || undefined}
           className={cn(
             'min-h-0 flex-1',
+            arriving && 'kensa-arrive',
             // No width animation while the edge follows the pointer.
             'data-dragging:[&_[data-slot=sidebar-container]]:transition-none data-dragging:[&_[data-slot=sidebar-gap]]:transition-none'
           )}

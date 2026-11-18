@@ -16,6 +16,7 @@ import {
 import type { LineNote } from '@/components/diff/patch-view';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { FlagBadge } from '@/components/global/flag-badge';
+import { RowMenu } from '@/components/global/row-menu';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
 import { categoryOf, evaluateFlags, summarizePatch } from '@/lib/flags';
@@ -289,45 +290,64 @@ function ChangesPage() {
               const stats = fileStats(file);
               const { dir, name } = splitPath(file.name);
               return (
-                <li key={`${file.prevName ?? ''}>${file.name}`}>
-                  <button
-                    type='button'
-                    onClick={() => scrollToFile(fileAnchor(GROUP, file.name))}
-                    className='flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors hover:bg-white/4'
-                  >
-                    <span className='min-w-0 flex-1 truncate'>
-                      <span className='font-medium'>{name}</span>
-                      <span className='ml-1.5 text-xs text-foreground-subtle'>{dir}</span>
-                    </span>
-                    {isViewed(file.name) && (
-                      <span className='shrink-0 text-positive'>
-                        <FaCheck size={10} />
+                <RowMenu
+                  key={`${file.prevName ?? ''}>${file.name}`}
+                  items={() => [
+                    {
+                      label: COPY.menus.copyPath,
+                      onSelect: () => void navigator.clipboard.writeText(file.name)
+                    },
+                    {
+                      label: isViewed(file.name) ? COPY.mr.viewed.unmark : COPY.menus.markViewed,
+                      hidden: !whole,
+                      onSelect: () => toggleViewed(file.name)
+                    },
+                    {
+                      label: COPY.menus.scrollTo,
+                      onSelect: () => scrollToFile(fileAnchor(GROUP, file.name))
+                    }
+                  ]}
+                >
+                  <li>
+                    <button
+                      type='button'
+                      onClick={() => scrollToFile(fileAnchor(GROUP, file.name))}
+                      className='flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors hover:bg-white/4'
+                    >
+                      <span className='min-w-0 flex-1 truncate'>
+                        <span className='font-medium'>{name}</span>
+                        <span className='ml-1.5 text-xs text-foreground-subtle'>{dir}</span>
                       </span>
-                    )}
-                    {isViewed(file.name) && (
-                      <span className='shrink-0 text-positive'>
-                        <FaCheck size={10} />
-                      </span>
-                    )}
-                    {flagsByFile.get(file.name)?.map((flag) => (
-                      <FlagBadge key={flag.id} name={flag.name} severity={flag.severity} />
-                    ))}
-                    {categoryOf(categories, file.name) && (
-                      <span className='shrink-0 text-[10.5px] text-foreground-subtle'>
-                        {
-                          COPY.settings.categories.names[categoryOf(categories, file.name)!.id]
-                            .title
-                        }
-                      </span>
-                    )}
-                    {stats.added > 0 && (
-                      <span className='font-mono text-xs text-positive'>+{stats.added}</span>
-                    )}
-                    {stats.removed > 0 && (
-                      <span className='font-mono text-xs text-negative'>−{stats.removed}</span>
-                    )}
-                  </button>
-                </li>
+                      {isViewed(file.name) && (
+                        <span className='shrink-0 text-positive'>
+                          <FaCheck size={10} />
+                        </span>
+                      )}
+                      {isViewed(file.name) && (
+                        <span className='shrink-0 text-positive'>
+                          <FaCheck size={10} />
+                        </span>
+                      )}
+                      {flagsByFile.get(file.name)?.map((flag) => (
+                        <FlagBadge key={flag.id} name={flag.name} severity={flag.severity} />
+                      ))}
+                      {categoryOf(categories, file.name) && (
+                        <span className='shrink-0 text-[10.5px] text-foreground-subtle'>
+                          {
+                            COPY.settings.categories.names[categoryOf(categories, file.name)!.id]
+                              .title
+                          }
+                        </span>
+                      )}
+                      {stats.added > 0 && (
+                        <span className='font-mono text-xs text-positive'>+{stats.added}</span>
+                      )}
+                      {stats.removed > 0 && (
+                        <span className='font-mono text-xs text-negative'>−{stats.removed}</span>
+                      )}
+                    </button>
+                  </li>
+                </RowMenu>
               );
             })}
           </ul>

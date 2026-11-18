@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 
+import { RowMenu } from '@/components/global/row-menu';
 import { formatAge } from '@/lib/format';
 import { toUnixSeconds } from '@/lib/people';
 import { mergeRequestCommitsQuery } from '@/lib/queries';
@@ -22,27 +23,38 @@ function CommitsPage() {
     <div className='min-h-0 flex-1 overflow-y-auto px-6 py-4'>
       <ol className='mx-auto flex max-w-[860px] flex-col'>
         {commits.map((commit, index) => (
-          <li
+          <RowMenu
             key={commit.sha}
-            className='flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-white/3'
+            items={() => [
+              {
+                label: COPY.menus.copyHash,
+                onSelect: () => void navigator.clipboard.writeText(commit.sha)
+              },
+              {
+                label: COPY.menus.copyMessage,
+                onSelect: () => void navigator.clipboard.writeText(commit.title)
+              }
+            ]}
           >
-            <span className='w-6 text-right text-xs text-foreground-subtle tabular-nums'>
-              {index + 1}
-            </span>
-            <span className='min-w-0 flex-1 truncate text-[13.5px]'>{commit.title}</span>
-            <span className='text-xs text-foreground-subtle'>{commit.authorName}</span>
-            <span className='w-12 text-right text-xs text-foreground-subtle tabular-nums'>
-              {formatAge(toUnixSeconds(commit.committedAt))}
-            </span>
-            <button
-              type='button'
-              data-tip={COPY.mr.commitList.copySha}
-              onClick={() => void navigator.clipboard.writeText(commit.sha)}
-              className='rounded bg-secondary px-1.5 py-px font-mono text-[11px] text-foreground-muted transition-colors hover:text-foreground'
-            >
-              {commit.shortSha}
-            </button>
-          </li>
+            <li className='flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-white/3'>
+              <span className='w-6 text-right text-xs text-foreground-subtle tabular-nums'>
+                {index + 1}
+              </span>
+              <span className='min-w-0 flex-1 truncate text-[13.5px]'>{commit.title}</span>
+              <span className='text-xs text-foreground-subtle'>{commit.authorName}</span>
+              <span className='w-12 text-right text-xs text-foreground-subtle tabular-nums'>
+                {formatAge(toUnixSeconds(commit.committedAt))}
+              </span>
+              <button
+                type='button'
+                data-tip={COPY.mr.commitList.copySha}
+                onClick={() => void navigator.clipboard.writeText(commit.sha)}
+                className='rounded bg-secondary px-1.5 py-px font-mono text-[11px] text-foreground-muted transition-colors hover:text-foreground'
+              >
+                {commit.shortSha}
+              </button>
+            </li>
+          </RowMenu>
         ))}
       </ol>
     </div>

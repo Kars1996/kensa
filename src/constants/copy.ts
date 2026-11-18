@@ -383,6 +383,19 @@ export const COPY = {
     copyPath: 'Copy path',
     openFile: (name: string) => `Open file in ${name}`
   },
+  menus: {
+    openLink: 'Open link',
+    copyLink: 'Copy link',
+    copyHash: 'Copy commit hash',
+    copyMessage: 'Copy message',
+    copyName: 'Copy name',
+    copyPath: 'Copy path',
+    copyTitle: 'Copy title',
+    openJob: 'Open job',
+    openWeb: 'Open on the web',
+    markViewed: 'Mark as viewed',
+    scrollTo: 'Go to file'
+  },
   onboarding: {
     back: 'Back',
     continue: 'Continue',

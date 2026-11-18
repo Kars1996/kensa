@@ -358,16 +358,6 @@
   }
 }
 
-/* The onboarding wave field. Hero fades into the window at the edges. Faint sits behind forms. */
-.kensa-ascii-hero {
-  -webkit-mask-image: radial-gradient(ellipse 44% 48% at 50% 50%, transparent 50%, #000);
-  mask-image: radial-gradient(ellipse 44% 48% at 50% 50%, transparent 50%, #000);
-}
-.kensa-ascii-faint {
-  opacity: 0.55;
-  -webkit-mask-image: radial-gradient(ellipse 30% 62% at 50% 50%, transparent 60%, #000);
-  mask-image: radial-gradient(ellipse 30% 62% at 50% 50%, transparent 60%, #000);
-}
 :root {
   --ascii-ink: 242, 241, 238;
 }
@@ -377,5 +367,43 @@
 @media (prefers-color-scheme: light) {
   [data-theme='system'] {
     --ascii-ink: 20, 20, 19;
+  }
+}
+
+/* No rubber-band scrolling at the edge of the window. The app is a window, not a page. */
+html,
+body {
+  overscroll-behavior: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* After onboarding the sidebar slides in and the panel settles into its place. */
+.kensa-arrive [data-slot='sidebar-container'] {
+  animation: kensa-sidebar-in 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.kensa-arrive [data-slot='sidebar-inset'] {
+  animation: kensa-inset-in 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes kensa-sidebar-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+@keyframes kensa-inset-in {
+  from {
+    opacity: 0.4;
+    transform: scale(0.992);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kensa-arrive [data-slot='sidebar-container'],
+  .kensa-arrive [data-slot='sidebar-inset'] {
+    animation: none;
   }
 }

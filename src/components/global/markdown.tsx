@@ -4,7 +4,10 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { useLightbox, type LightboxImage } from '@/components/global/lightbox';
+import { RowMenu } from '@/components/global/row-menu';
+import { VideoPlayer } from '@/components/global/video-player';
 import { useAsset } from '@/hooks/use-asset';
+import { isVideo, useMediaSrc } from '@/hooks/use-media';
 import { instancesQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -51,7 +54,31 @@ export function MarkdownImage({
   const baseUrl = instances.find((instance) => instance.id === instanceId)?.baseUrl ?? '';
   const resolved = src ? resolveGitlabPath(src, projectPath) : '';
   const onHost = resolved.startsWith('/') || (baseUrl !== '' && resolved.startsWith(baseUrl));
-  const loaded = useAsset(onHost ? instanceId : undefined, onHost ? resolved : null, projectId);
+  const video = isVideo(resolved);
+  const loaded = useAsset(
+    onHost && !video ? instanceId : undefined,
+    onHost && !video ? resolved : null,
+    projectId
+  );
+  const media = useMediaSrc(
+    onHost && video ? instanceId : undefined,
+    onHost && video ? resolved : null,
+    projectId
+  );
+  if (video) {
+    const source = onHost ? media : resolved;
+    if (source === undefined) {
+      return <span className='inline-block h-40 w-72 animate-pulse rounded-xl bg-secondary' />;
+    }
+    if (!source) {
+      return (
+        <span className='my-1 inline-block rounded-md bg-secondary px-2 py-1 text-xs text-foreground-subtle'>
+          {alt || COPY.editor.imageUnavailable}
+        </span>
+      );
+    }
+    return <VideoPlayer src={source} title={alt} />;
+  }
   const shown = onHost ? loaded : resolved;
   if (shown === undefined) {
     return <span className='inline-block h-24 w-40 animate-pulse rounded-lg bg-secondary' />;
@@ -118,19 +145,47 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
         gallery={gallery}
       />
     ),
-    a: ({ href, children }) => (
-      <a
-        href={href}
-        onClick={(event) => {
-          event.preventDefault();
-          if (!href) return;
-          void openUrl(href.startsWith('/') ? `${baseUrl}${href}` : href);
-        }}
-        className='text-info underline-offset-2 hover:underline'
-      >
-        {children}
-      </a>
-    ),
+    a: ({ href, children }) =>
+      // A link to a video file plays it, as GitLab does.
+      href && isVideo(href) ? (
+        <MarkdownImage
+          src={href}
+          alt={typeof children === 'string' ? children : undefined}
+          instanceId={instanceId}
+          projectId={projectId}
+          projectPath={projectPath}
+        />
+      ) : (
+        <RowMenu
+          items={() => [
+            {
+              label: COPY.menus.openLink,
+              onSelect: () =>
+                href && void openUrl(href.startsWith('/') ? `${baseUrl}${href}` : href)
+            },
+            {
+              label: COPY.menus.copyLink,
+              onSelect: () =>
+                href &&
+                void navigator.clipboard.writeText(
+                  href.startsWith('/') ? `${baseUrl}${href}` : href
+                )
+            }
+          ]}
+        >
+          <a
+            href={href}
+            onClick={(event) => {
+              event.preventDefault();
+              if (!href) return;
+              void openUrl(href.startsWith('/') ? `${baseUrl}${href}` : href);
+            }}
+            className='text-info underline-offset-2 hover:underline'
+          >
+            {children}
+          </a>
+        </RowMenu>
+      ),
     p: ({ children }) => <p className='my-2 first:mt-0 last:mb-0'>{children}</p>,
     h1: ({ children }) => <h1 className='mt-4 mb-2 text-lg font-semibold'>{children}</h1>,
     h2: ({ children }) => <h2 className='mt-4 mb-2 text-base font-semibold'>{children}</h2>,

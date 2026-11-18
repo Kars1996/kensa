@@ -99,16 +99,13 @@ function buildAtlas(cellWidth: number, cellHeight: number, ratio: number) {
   return canvas;
 }
 
-type Props = {
-  variant?: 'hero' | 'faint';
-  className?: string;
-};
+type Props = { className?: string };
 
 /**
- * The background of onboarding. `hero` is animated and fades toward the edges. `faint` is a
- * still frame behind the form steps. With reduced motion both are still.
+ * The background of onboarding: one field that keeps moving on every screen. The screens only
+ * change how much of it shows. With reduced motion it is a still frame.
  */
-export function AsciiField({ variant = 'hero', className }: Props) {
+export function AsciiField({ className }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<{
     gl: WebGL2RenderingContext;
@@ -202,54 +199,22 @@ export function AsciiField({ variant = 'hero', className }: Props) {
     };
   }, []);
 
-  useRenderLoop(
-    (seconds) => {
-      const state = stateRef.current;
-      const canvas = canvasRef.current;
-      if (!state || !canvas) return;
-      const { gl, pass } = state;
-      const { width, height } = fitCanvas(canvas);
-      gl.viewport(0, 0, width, height);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.useProgram(pass.program);
-      // A slow wave: one full cycle every 12 seconds, like the 12 frames of the canvas still.
-      const phase = variant === 'hero' ? (seconds * Math.PI * 2) / 12 : 0;
-      gl.uniform2f(pass.at('uRes'), width, height);
-      gl.uniform2f(pass.at('uCell'), state.cell[0], state.cell[1]);
-      gl.uniform2f(pass.at('uGrid'), state.cols, state.rows);
-      gl.uniform1f(pass.at('uPhase'), phase);
-      gl.uniform1f(pass.at('uStrength'), 1);
-      const ink =
-        getComputedStyle(canvas).getPropertyValue('--ascii-ink').trim() || '242, 241, 238';
-      const [r, g, b] = ink.split(',').map((part) => Number(part) / 255);
-      gl.uniform3f(pass.at('uInk'), r, g, b);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, state.mask);
-      gl.uniform1i(pass.at('uMask'), 0);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, state.atlas);
-      gl.uniform1i(pass.at('uAtlas'), 1);
-      pass.draw();
-    },
-    ready && variant === 'hero'
-  );
-
-  // The faint field is one still frame. Draw it once when ready.
-  useEffect(() => {
-    if (!ready || variant !== 'faint') return;
+  useRenderLoop((seconds) => {
     const state = stateRef.current;
     const canvas = canvasRef.current;
     if (!state || !canvas) return;
     const { gl, pass } = state;
     const { width, height } = fitCanvas(canvas);
     gl.viewport(0, 0, width, height);
+    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(pass.program);
+    // A slow wave: one full cycle every 12 seconds, like the 12 frames of the canvas still.
+    const phase = (seconds * Math.PI * 2) / 12;
     gl.uniform2f(pass.at('uRes'), width, height);
     gl.uniform2f(pass.at('uCell'), state.cell[0], state.cell[1]);
     gl.uniform2f(pass.at('uGrid'), state.cols, state.rows);
-    gl.uniform1f(pass.at('uPhase'), 0);
+    gl.uniform1f(pass.at('uPhase'), phase);
     gl.uniform1f(pass.at('uStrength'), 1);
     const ink = getComputedStyle(canvas).getPropertyValue('--ascii-ink').trim() || '242, 241, 238';
     const [r, g, b] = ink.split(',').map((part) => Number(part) / 255);
@@ -261,19 +226,14 @@ export function AsciiField({ variant = 'hero', className }: Props) {
     gl.bindTexture(gl.TEXTURE_2D, state.atlas);
     gl.uniform1i(pass.at('uAtlas'), 1);
     pass.draw();
-  }, [ready, variant]);
+  }, ready);
 
   if (failed) return null;
   return (
     <canvas
       ref={canvasRef}
       aria-hidden
-      className={cn(
-        'pointer-events-none absolute inset-0 size-full',
-        variant === 'hero' && 'kensa-ascii-hero',
-        variant === 'faint' && 'kensa-ascii-faint',
-        className
-      )}
+      className={cn('pointer-events-none absolute inset-0 size-full', className)}
     />
   );
 }

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
+import { RowMenu } from '@/components/global/row-menu';
 import { Button } from '@/components/ui/button';
 import { markRead } from '@/lib/notify';
 import { mergeRequestQuery } from '@/lib/queries';
@@ -52,9 +53,30 @@ function MergeRequestLayout() {
           <span className='font-mono'>{row ? `${row.projectPath} !${row.iid}` : '…'}</span>
         </div>
         <div className='flex items-center gap-3'>
-          <h1 className='min-w-0 flex-1 truncate text-[17px] font-semibold tracking-tight'>
-            {row?.title ?? COPY.mr.loading}
-          </h1>
+          <RowMenu
+            className='min-w-0 flex-1'
+            items={() => [
+              {
+                label: COPY.menus.copyTitle,
+                hidden: !row,
+                onSelect: () => row && void navigator.clipboard.writeText(row.title)
+              },
+              {
+                label: COPY.menus.copyLink,
+                hidden: !row,
+                onSelect: () => row && void navigator.clipboard.writeText(row.webUrl)
+              },
+              {
+                label: COPY.menus.openWeb,
+                hidden: !row,
+                onSelect: () => row && void openUrl(row.webUrl)
+              }
+            ]}
+          >
+            <h1 className='truncate text-[17px] font-semibold tracking-tight'>
+              {row?.title ?? COPY.mr.loading}
+            </h1>
+          </RowMenu>
           {row && (
             <span className='shrink-0 rounded-md bg-[#1c1c1a] px-2 py-1 font-mono text-xs text-foreground-muted ring-1 ring-white/7'>
               {COPY.mr.branches(row.sourceBranch, row.targetBranch)}

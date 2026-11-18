@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
+import { RowMenu } from '@/components/global/row-menu';
 import { mergeRequestPipelineQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -72,20 +73,35 @@ function PipelinePage() {
             <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>{stage.name}</h3>
             <ul className='overflow-hidden rounded-xl bg-well ring-1 ring-white/7'>
               {stage.jobs.map((job) => (
-                <li key={job.id} className='border-b border-white/6 last:border-b-0'>
-                  <button
-                    type='button'
-                    onClick={() => void openUrl(job.webUrl)}
-                    className='flex h-9 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-white/3'
-                  >
-                    <span className={cn('size-2 rounded-full', dot(job.status))} />
-                    <span className='min-w-0 flex-1 truncate text-[13px]'>{job.name}</span>
-                    <span className='text-xs text-foreground-subtle'>{job.status}</span>
-                    <span className='w-16 text-right text-xs text-foreground-subtle tabular-nums'>
-                      {seconds(job.durationSecs)}
-                    </span>
-                  </button>
-                </li>
+                <RowMenu
+                  key={job.id}
+                  items={() => [
+                    { label: COPY.menus.openJob, onSelect: () => void openUrl(job.webUrl) },
+                    {
+                      label: COPY.menus.copyLink,
+                      onSelect: () => void navigator.clipboard.writeText(job.webUrl)
+                    },
+                    {
+                      label: COPY.menus.copyName,
+                      onSelect: () => void navigator.clipboard.writeText(job.name)
+                    }
+                  ]}
+                >
+                  <li className='border-b border-white/6 last:border-b-0'>
+                    <button
+                      type='button'
+                      onClick={() => void openUrl(job.webUrl)}
+                      className='flex h-9 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-white/3'
+                    >
+                      <span className={cn('size-2 rounded-full', dot(job.status))} />
+                      <span className='min-w-0 flex-1 truncate text-[13px]'>{job.name}</span>
+                      <span className='text-xs text-foreground-subtle'>{job.status}</span>
+                      <span className='w-16 text-right text-xs text-foreground-subtle tabular-nums'>
+                        {seconds(job.durationSecs)}
+                      </span>
+                    </button>
+                  </li>
+                </RowMenu>
               ))}
             </ul>
           </section>

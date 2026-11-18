@@ -120,7 +120,6 @@ function ConnectStep() {
 
   return (
     <OnboardingStep
-      eyebrow={copy.eyebrow}
       title={copy.title}
       subtitle={copy.subtitle}
       nextTo='/onboarding/github'

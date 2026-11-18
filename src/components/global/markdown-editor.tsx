@@ -177,28 +177,40 @@ export function MarkdownEditor({
 
   const upload = useCallback(
     async (files: File[]) => {
-      for (const file of files) {
-        setUploading((count) => count + 1);
-        try {
-          const uploaded = await commands.uploadFile(
-            instanceId,
-            projectId,
-            file.name || 'file',
-            await toBase64(file)
-          );
-          const editor = editorRef.current;
-          if (!editor) throw new Error(COPY.editor.editorGone);
-          // GitLab answers with the markdown for the file: a picture or a link.
-          editor
-            .chain()
-            .focus()
-            .insertContent(uploaded.markdown, { contentType: 'markdown' })
-            .run();
-        } catch (error) {
-          showError(COPY.editor.uploadFailed, describeError(error));
-        } finally {
-          setUploading((count) => count - 1);
-        }
+      if (files.length === 0) return;
+      setUploading((count) => count + files.length);
+      // Send them all at once, then add them in the order they were chosen.
+      const results = await Promise.all(
+        files.map(async (file) => {
+          try {
+            return await commands.uploadFile(
+              instanceId,
+              projectId,
+              file.name || 'file',
+              await toBase64(file)
+            );
+          } catch (error) {
+            showError(COPY.editor.uploadFailed, describeError(error));
+            return null;
+          } finally {
+            setUploading((count) => count - 1);
+          }
+        })
+      );
+      const editor = editorRef.current;
+      if (!editor) {
+        showError(COPY.editor.uploadFailed, COPY.editor.editorGone);
+        return;
+      }
+      for (const uploaded of results) {
+        if (!uploaded) continue;
+        // Each goes after the last one. A picture that was just added is selected, and adding
+        // over it would replace it, which is why only one of several used to stay.
+        editor
+          .chain()
+          .focus('end')
+          .insertContent(`${uploaded.markdown}\n\n`, { contentType: 'markdown' })
+          .run();
       }
     },
     [instanceId, projectId, showError]

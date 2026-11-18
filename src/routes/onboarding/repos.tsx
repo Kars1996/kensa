@@ -58,7 +58,6 @@ function ReposStep() {
 
   return (
     <OnboardingStep
-      eyebrow={copy.eyebrow}
       title={copy.title}
       subtitle={copy.subtitle}
       backTo='/onboarding/github'

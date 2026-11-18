@@ -1,5 +1,6 @@
 import { FaSearch } from 'react-icons/fa';
 
+import appIcon from '@/assets/brand/app-icon.png';
 import { modKey } from '@/lib/platform';
 import { useShell } from '@/lib/shell-context';
 
@@ -16,16 +17,7 @@ export function TitleBarWin() {
       className='flex shrink-0 items-center gap-1.5 pl-3'
       style={{ height: WIN_TITLE_BAR_HEIGHT }}
     >
-      <span className='grid size-4 place-items-center rounded bg-secondary ring-1 ring-white/10'>
-        <svg width='9' height='9' viewBox='0 0 16 16' aria-hidden='true'>
-          <path
-            d='M3 5h5M5.5 2.5v5M8 11h5'
-            stroke='#F2F1EE'
-            strokeWidth='1.6'
-            strokeLinecap='round'
-          />
-        </svg>
-      </span>
+      <img src={appIcon} alt='' draggable={false} className='size-[18px] rounded-[5px]' />
       <span className='w-1.5' />
       <NavCluster />
       <div data-tauri-drag-region className='mx-1 h-full flex-1' />

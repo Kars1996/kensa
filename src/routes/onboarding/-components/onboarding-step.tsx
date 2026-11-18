@@ -93,7 +93,6 @@ export function OnboardingFrame({ children, className }: FrameProps) {
 type StepProps = {
   title: string;
   subtitle: string;
-  eyebrow: string;
   children: ReactNode;
   canContinue: boolean;
   /** Runs when the user presses Continue. Return `false` to stay. */
@@ -110,7 +109,7 @@ type StepProps = {
 /** The frame of one numbered step: heading, content, and the Back and Continue buttons. */
 export function OnboardingStep(props: StepProps) {
   return (
-    <OnboardingFrame className='mx-auto flex w-full max-w-[560px] flex-1 flex-col justify-center px-6 py-10'>
+    <OnboardingFrame className='mx-auto flex min-h-0 w-[560px] flex-1 flex-col pt-[88px] pb-10'>
       <StepBody {...props} />
     </OnboardingFrame>
   );
@@ -119,7 +118,6 @@ export function OnboardingStep(props: StepProps) {
 function StepBody({
   title,
   subtitle,
-  eyebrow,
   children,
   canContinue,
   onContinue,
@@ -139,12 +137,13 @@ function StepBody({
   return (
     <>
       <Reveal>
-        <p className='text-xs font-medium text-foreground-subtle'>{eyebrow}</p>
-        <h1 className='mt-1.5 text-[30px] leading-9 font-semibold tracking-[-0.02em]'>{title}</h1>
-        <p className='mt-2 text-[14px] leading-6 text-foreground-muted'>{subtitle}</p>
+        <h1 className='text-[34px] leading-10 font-semibold tracking-[-0.03em]'>{title}</h1>
+        <p className='mt-2.5 text-[15px] leading-[23px] text-foreground-muted'>{subtitle}</p>
       </Reveal>
-      <Reveal className='mt-7 flex flex-col gap-5'>{children}</Reveal>
-      <Reveal className='mt-9 flex items-center gap-2'>
+      <Reveal className='no-scrollbar mt-7 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto'>
+        {children}
+      </Reveal>
+      <Reveal className='mt-6 flex shrink-0 items-center gap-2'>
         {backTo ? (
           <Button variant='ghost' onClick={() => leave(backTo, -1)}>
             {copy.back}
