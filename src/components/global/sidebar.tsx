@@ -59,9 +59,11 @@ type ItemProps = {
   icon: IconType;
   label: string;
   count?: number;
+  /** A red dot: something here has not been looked at. */
+  attention?: boolean;
 };
 
-function SidebarItem({ to, icon: Icon, label, count }: ItemProps) {
+function SidebarItem({ to, icon: Icon, label, count, attention }: ItemProps) {
   const { pathname } = useLocation();
   const active = pathname === to || pathname.startsWith(`${to}/`);
   return (
@@ -69,6 +71,12 @@ function SidebarItem({ to, icon: Icon, label, count }: ItemProps) {
       <SidebarMenuButton isActive={active} render={<Link to={to} />} className={NAV_BUTTON_CLASS}>
         <Icon size={14} />
         <span className='flex-1 truncate'>{label}</span>
+        {attention && (
+          <span
+            aria-label={COPY.sidebar.unread}
+            className='size-2 shrink-0 rounded-full bg-[#E5394F] shadow-[0_0_0_2px_var(--sidebar)]'
+          />
+        )}
         {count !== undefined && count > 0 && (
           <span className='text-xs text-foreground-subtle tabular-nums'>{count}</span>
         )}
@@ -264,6 +272,7 @@ export function Sidebar() {
               icon={FaInbox}
               label={COPY.sidebar.reviewRequests}
               count={counts.review}
+              attention={counts.unreadReview}
             />
             <SidebarItem
               to='/reviewing'

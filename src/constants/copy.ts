@@ -3,6 +3,7 @@ export const COPY = {
   sidebar: {
     label: 'Kensa',
     reviewRequests: 'Review requests',
+    unread: 'Something here is waiting for you',
     reviewing: 'Reviewing',
     mine: 'My merge requests',
     mentions: 'Mentions',

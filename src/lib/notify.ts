@@ -1,0 +1,101 @@
+import type { QueryClient } from '@tanstack/react-query';
+import {
+  isPermissionGranted,
+  requestPermission,
+  sendNotification
+} from '@tauri-apps/plugin-notification';
+
+import { commands } from '@/lib/ipc';
+import type { MergeRequestRow } from '@/lib/ipc';
+import { settingsQuery } from '@/lib/queries';
+
+import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
+
+export const rowKey = (row: Pick<MergeRequestRow, 'instanceId' | 'projectId' | 'iid'>) =>
+  `${row.instanceId}:${row.projectId}:${row.iid}`;
+
+function read<K extends SettingKey>(
+  queryClient: QueryClient,
+  key: K
+): (typeof SETTING_DEFAULTS)[K] {
+  const raw = queryClient.getQueryData(settingsQuery.queryKey)?.[key];
+  return (
+    raw === undefined ? SETTING_DEFAULTS[key] : JSON.parse(raw)
+  ) as (typeof SETTING_DEFAULTS)[K];
+}
+
+function write<K extends SettingKey>(
+  queryClient: QueryClient,
+  key: K,
+  value: (typeof SETTING_DEFAULTS)[K]
+) {
+  queryClient.setQueryData(settingsQuery.queryKey, (old) => ({
+    ...old,
+    [key]: JSON.stringify(value)
+  }));
+  void commands.setSetting(key, JSON.stringify(value));
+}
+
+/** The requests that got a notification and have not been looked at yet. */
+export function unreadKeys(queryClient: QueryClient) {
+  return read(queryClient, 'unread');
+}
+
+export function markRead(queryClient: QueryClient, keys: string[]) {
+  const current = read(queryClient, 'unread');
+  const next = current.filter((key) => !keys.includes(key));
+  if (next.length !== current.length) write(queryClient, 'unread', next);
+}
+
+export function markAllRead(queryClient: QueryClient) {
+  if (read(queryClient, 'unread').length > 0) write(queryClient, 'unread', []);
+}
+
+type Event = { kind: 'review' | 'mention'; row: MergeRequestRow };
+
+/** What is new between two syncs: review requests and mentions that were not there before. */
+export function diffInbox(before: MergeRequestRow[], after: MergeRequestRow[]): Event[] {
+  const known = new Map(before.map((row) => [rowKey(row), row]));
+  const events: Event[] = [];
+  for (const row of after) {
+    const old = known.get(rowKey(row));
+    if (row.reason === 'review' && old?.reason !== 'review') events.push({ kind: 'review', row });
+    else if (row.mentioned && !old?.mentioned) events.push({ kind: 'mention', row });
+  }
+  return events;
+}
+
+/** Tell the user about new events, if their settings allow it, and remember them as unread. */
+export async function announce(queryClient: QueryClient, events: Event[]) {
+  const wantsReviews = read(queryClient, 'notifyReviewRequests');
+  const wantsMentions = read(queryClient, 'notifyReplies');
+  const wanted = events.filter((event) => (event.kind === 'review' ? wantsReviews : wantsMentions));
+  if (wanted.length === 0) return;
+
+  // The red dot shows whether or not the system lets us pop a notification up.
+  const unread = new Set(read(queryClient, 'unread'));
+  for (const event of wanted) unread.add(rowKey(event.row));
+  write(queryClient, 'unread', [...unread]);
+
+  try {
+    let granted = await isPermissionGranted();
+    if (!granted) granted = (await requestPermission()) === 'granted';
+    if (!granted) return;
+    // Many at once become one notification, so a first sync does not flood the screen.
+    if (wanted.length > 3) {
+      sendNotification({
+        title: 'Kensa',
+        body: `${wanted.length} merge requests need your attention`
+      });
+      return;
+    }
+    for (const event of wanted) {
+      sendNotification({
+        title: event.kind === 'review' ? 'Review requested' : 'You were mentioned',
+        body: `${event.row.title}\n${event.row.projectPath} !${event.row.iid}`
+      });
+    }
+  } catch {
+    /* outside the desktop app there is nothing to show */
+  }
+}

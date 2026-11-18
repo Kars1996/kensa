@@ -3,6 +3,8 @@ import { useCallback, useEffect } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { commands } from '@/lib/ipc';
+import type { MergeRequestRow } from '@/lib/ipc';
+import { announce, diffInbox } from '@/lib/notify';
 import { instancesQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -27,8 +29,13 @@ export async function refreshInbox(queryClient: QueryClient, force = false) {
     running: true
   }));
   try {
+    const before = queryClient.getQueryData<MergeRequestRow[]>(queryKeys.inbox);
     const result = await commands.refreshInbox();
     queryClient.setQueryData(queryKeys.inbox, result.rows);
+    // The first sync only fills the list. Later ones tell the user what is new.
+    if (before !== undefined && before.length + result.rows.length > 0 && lastRun > 0) {
+      void announce(queryClient, diffInbox(before, result.rows));
+    }
     queryClient.setQueryData<InboxSyncState>(INBOX_SYNC_KEY, {
       at: Date.now(),
       running: false,

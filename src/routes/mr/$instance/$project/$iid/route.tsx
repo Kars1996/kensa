@@ -1,8 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
 import { Button } from '@/components/ui/button';
+import { markRead } from '@/lib/notify';
 import { mergeRequestQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -29,6 +32,11 @@ const TAB_CLASS = cn(
 
 function MergeRequestLayout() {
   const params = Route.useParams();
+  const queryClient = useQueryClient();
+  // Looking at a request clears its red dot.
+  useEffect(() => {
+    markRead(queryClient, [`${params.instance}:${params.project}:${params.iid}`]);
+  }, [queryClient, params.instance, params.project, params.iid]);
   const { data } = useQuery(
     mergeRequestQuery(Number(params.instance), Number(params.project), Number(params.iid))
   );
