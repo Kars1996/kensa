@@ -164,6 +164,8 @@ export const commands = {
 	addGitlabInstance: (baseUrl: string, token: string, caPath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("add_gitlab_instance", { baseUrl, token, caPath }, options),
 	/**  Connect github.com with a personal access token. */
 	addGithubInstance: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("add_github_instance", { token }, options),
+	/**  Check a connected host and its token, and report what was found. */
+	getConnectionReport: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionReport>("get_connection_report", { id }, options),
 	/**  The repositories of a host that match a search, for the clone dialog. */
 	listRemoteRepos: (instanceId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RemoteRepo[]>("list_remote_repos", { instanceId, query }, options),
 	/**
@@ -265,6 +267,20 @@ export type CommitInfo = {
 	author: string,
 	/**  Commit time in Unix seconds. */
 	committedAt: number | null,
+};
+
+/**  What a check of a connection found, for the onboarding checklist. */
+export type ConnectionReport = {
+	/**  How long the host took to answer, in milliseconds. */
+	reachableMs: number | null,
+	/**  How the certificate was trusted: the CA file's name, or the system's roots. */
+	tls: string,
+	version: string,
+	/**  `Enterprise`, `Community`, or empty when the host does not say. */
+	edition: string,
+	scopes: string[],
+	/**  When the token stops working, if it expires. */
+	expiresAt: string | null,
 };
 
 export type Contributor = {

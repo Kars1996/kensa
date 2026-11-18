@@ -1491,6 +1491,58 @@ pub async fn member_role(api: &Api, project_id: i32, user_id: i32) -> Option<Str
     )
 }
 
+/// What a check of a connection found, for the onboarding checklist.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectionReport {
+    /// How long the host took to answer, in milliseconds.
+    pub reachable_ms: f64,
+    /// How the certificate was trusted: the CA file's name, or the system's roots.
+    pub tls: String,
+    pub version: String,
+    /// `Enterprise`, `Community`, or empty when the host does not say.
+    pub edition: String,
+    pub scopes: Vec<String>,
+    /// When the token stops working, if it expires.
+    pub expires_at: Option<String>,
+}
+
+impl Api {
+    /// Check the host and the token again and say what was found. The pieces are separate
+    /// requests, so one that fails leaves the others in the report.
+    pub async fn connection_report(&self, ca_path: Option<&str>) -> AppResult<ConnectionReport> {
+        let started = Instant::now();
+        let version: serde_json::Value = self.get("version").await?;
+        let reachable_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let token: Option<serde_json::Value> = self.get("personal_access_tokens/self").await.ok();
+        let scopes = token
+            .as_ref()
+            .and_then(|value| value.get("scopes"))
+            .and_then(|value| value.as_array())
+            .map(|list| list.iter().filter_map(|scope| scope.as_str().map(str::to_owned)).collect())
+            .unwrap_or_default();
+        Ok(ConnectionReport {
+            reachable_ms,
+            tls: ca_path
+                .and_then(|path| std::path::Path::new(path).file_name())
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "system certificates".to_owned()),
+            version: version.get("version").and_then(|v| v.as_str()).unwrap_or_default().to_owned(),
+            edition: match version.get("enterprise").and_then(|v| v.as_bool()) {
+                Some(true) => "Enterprise".to_owned(),
+                Some(false) => "Community".to_owned(),
+                None => String::new(),
+            },
+            scopes,
+            expires_at: token
+                .as_ref()
+                .and_then(|value| value.get("expires_at"))
+                .and_then(|value| value.as_str())
+                .map(str::to_owned),
+        })
+    }
+}
+
 /// What one commit changed, as a git patch.
 pub async fn commit_patch(api: &Api, project_id: i32, sha: &str) -> AppResult<String> {
     let files: Vec<RawDiff> = api

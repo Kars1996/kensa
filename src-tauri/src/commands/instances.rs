@@ -58,6 +58,33 @@ pub async fn add_github_instance(
         .ok_or_else(|| AppError::NotFound(format!("instance {id}")))
 }
 
+/// Check a connected host and its token, and report what was found.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_connection_report(
+    state: State<'_, AppState>,
+    id: i32,
+) -> CommandResult<gitlab::ConnectionReport> {
+    let instance = instances::find(state.db().await?, id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("instance {id}")))?;
+    let token = secrets::read_token(id)?;
+    if instance.kind == "github" {
+        let started = std::time::Instant::now();
+        github::connect(&token).await?;
+        return Ok(gitlab::ConnectionReport {
+            reachable_ms: started.elapsed().as_secs_f64() * 1000.0,
+            tls: "system certificates".to_owned(),
+            version: "REST 2022-11-28".to_owned(),
+            edition: "github.com".to_owned(),
+            scopes: Vec::new(),
+            expires_at: None,
+        });
+    }
+    let api = gitlab::Api::new(&instance.base_url, &token, instance.ca_path.as_deref())?;
+    api.connection_report(instance.ca_path.as_deref()).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn list_instances(state: State<'_, AppState>) -> CommandResult<Vec<Instance>> {
