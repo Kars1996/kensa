@@ -47,6 +47,14 @@ export function markRead(queryClient: QueryClient, keys: string[]) {
   if (next.length !== current.length) write(queryClient, 'unread', next);
 }
 
+/** Forget unread marks for requests that left the inbox, so a dot cannot outlive its request. */
+export function pruneUnread(queryClient: QueryClient, rows: MergeRequestRow[]) {
+  const live = new Set(rows.map(rowKey));
+  const current = read(queryClient, 'unread');
+  const next = current.filter((key) => live.has(key));
+  if (next.length !== current.length) write(queryClient, 'unread', next);
+}
+
 export function markAllRead(queryClient: QueryClient) {
   if (read(queryClient, 'unread').length > 0) write(queryClient, 'unread', []);
 }

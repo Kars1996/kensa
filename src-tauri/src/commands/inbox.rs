@@ -428,6 +428,31 @@ async fn image_data_url(
     Ok(Some(data_url))
 }
 
+/// Keep the media folder under a size. The oldest files go first.
+fn prune_media(folder: &std::path::Path) {
+    const MAX_BYTES: u64 = 1024 * 1024 * 1024;
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
+    };
+    let mut files: Vec<_> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let meta = entry.metadata().ok()?;
+            Some((meta.modified().ok()?, meta.len(), entry.path()))
+        })
+        .collect();
+    let mut total: u64 = files.iter().map(|(_, size, _)| size).sum();
+    files.sort_by_key(|(time, _, _)| *time);
+    for (_, size, path) in files {
+        if total <= MAX_BYTES {
+            break;
+        }
+        if std::fs::remove_file(path).is_ok() {
+            total -= size;
+        }
+    }
+}
+
 /// A video or other large file behind GitLab's login, saved to the cache folder. The page plays
 /// it from there through the asset protocol, so it can seek without loading all of it into memory.
 #[tauri::command]
@@ -442,7 +467,9 @@ pub async fn get_media(
     use std::hash::{Hash, Hasher};
     use tauri::Manager;
 
-    let extension = url.split('?').next().unwrap_or_default().rsplit('.').next().unwrap_or("bin");
+    // The extension comes from text that anyone can write, so it is kept plain.
+    let raw = url.split('?').next().unwrap_or_default().rsplit('.').next().unwrap_or("bin");
+    let extension = if raw.len() <= 5 && raw.chars().all(|c| c.is_ascii_alphanumeric()) { raw } else { "bin" };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     (instance_id, &url).hash(&mut hasher);
     let folder = app
@@ -466,6 +493,7 @@ pub async fn get_media(
     let partial = file.with_extension("part");
     std::fs::write(&partial, bytes)?;
     std::fs::rename(&partial, &file)?;
+    prune_media(&folder);
     Ok(Some(file.to_string_lossy().into_owned()))
 }
 
