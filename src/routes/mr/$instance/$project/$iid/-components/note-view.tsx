@@ -1,0 +1,302 @@
+import { useEffect, useRef, useState } from 'react';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { FaRegSmile } from 'react-icons/fa';
+
+import { Avatar } from '@/components/global/avatar';
+import { Markdown } from '@/components/global/markdown';
+import { MarkdownEditor } from '@/components/global/markdown-editor';
+import { RowMenu } from '@/components/global/row-menu';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { formatAge } from '@/lib/format';
+import { commands, describeError, type Note } from '@/lib/ipc';
+import { toUnixSeconds } from '@/lib/people';
+import { instancesQuery, mergeRequestQuery } from '@/lib/queries';
+import { queryKeys } from '@/lib/query-keys';
+import { useShellActions } from '@/lib/shell-context';
+import { cn } from '@/lib/utils';
+
+import { COPY } from '@/constants';
+
+import type { Context } from './activity';
+
+const copy = COPY.review;
+
+const EMOJI: Array<[string, string]> = [
+  ['thumbsup', '👍'],
+  ['thumbsdown', '👎'],
+  ['smile', '😄'],
+  ['tada', '🎉'],
+  ['heart', '❤️'],
+  ['eyes', '👀']
+];
+
+/** `true` once the element has been on screen, so reactions load only for what is read. */
+function useSeen() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || seen) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setSeen(true);
+        observer.disconnect();
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [seen]);
+  return { ref, seen };
+}
+
+type Props = { note: Note; discussionId: string; context: Context };
+
+/** What the author is in the project: Owner, Maintainer and so on. GitHub says it with the comment. */
+function useRole({ note, context }: Props) {
+  const { data } = useQuery({
+    queryKey: ['member-role', context.instanceId, context.projectId, note.author.id],
+    queryFn: () =>
+      commands.getMemberRole(context.instanceId, context.projectId, note.author.id ?? 0),
+    enabled: !note.role && (note.author.id ?? 0) > 0,
+    staleTime: 60 * 60_000
+  });
+  return note.role ?? data ?? null;
+}
+
+function ReactionBar({ note, discussionId, context }: Props) {
+  const queryClient = useQueryClient();
+  const { showError } = useShellActions();
+  const { instanceId, projectId, iid } = context;
+  const { ref, seen } = useSeen();
+  const key = ['reactions', instanceId, projectId, iid, note.id] as const;
+  const { data: reactions = [] } = useQuery({
+    queryKey: key,
+    queryFn: () => commands.getReactions(instanceId, projectId, iid, note.id, discussionId),
+    enabled: seen,
+    staleTime: 30_000
+  });
+  const toggle = useMutation({
+    mutationFn: ({ name, mine }: { name: string; mine: string | null }) =>
+      commands.toggleReaction(instanceId, projectId, iid, note.id, discussionId, name, mine),
+    onError: (error) => showError(copy.reactFailed, describeError(error)),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: key })
+  });
+  const emojiOf = (name: string) => EMOJI.find(([id]) => id === name)?.[1] ?? name;
+  return (
+    <div ref={ref} className='mt-2 flex flex-wrap items-center gap-1.5'>
+      {reactions.map((reaction) => (
+        <button
+          key={reaction.name}
+          type='button'
+          onClick={() => toggle.mutate({ name: reaction.name, mine: reaction.mine })}
+          className={cn(
+            'inline-flex h-6 items-center gap-1.5 rounded-full bg-secondary px-2 text-xs transition-colors hover:bg-[#2d2d2b]',
+            reaction.mine && 'bg-info/15 text-info ring-1 ring-info/40'
+          )}
+        >
+          <span>{emojiOf(reaction.name)}</span>
+          <span className='tabular-nums'>{reaction.count}</span>
+        </button>
+      ))}
+      <Popover>
+        <PopoverTrigger
+          aria-label={copy.addReaction}
+          data-tip={copy.addReaction}
+          className='grid size-6 place-items-center rounded-full text-foreground-subtle transition-colors outline-none hover:bg-white/8 hover:text-foreground'
+        >
+          <FaRegSmile size={12} />
+        </PopoverTrigger>
+        <PopoverContent align='start' className='flex w-auto gap-0.5 p-1.5'>
+          {EMOJI.map(([name, glyph]) => {
+            const mine = reactions.find((reaction) => reaction.name === name)?.mine ?? null;
+            return (
+              <button
+                key={name}
+                type='button'
+                onClick={() => toggle.mutate({ name, mine })}
+                className='grid size-8 place-items-center rounded-md text-[17px] transition-colors hover:bg-white/8'
+              >
+                {glyph}
+              </button>
+            );
+          })}
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+function EditBox({ note, discussionId, context, onClose }: Props & { onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const { showError } = useShellActions();
+  const [text, setText] = useState(note.body);
+  const save = useMutation({
+    mutationFn: () =>
+      commands.editNote(
+        context.instanceId,
+        context.projectId,
+        context.iid,
+        note.id,
+        discussionId,
+        text
+      ),
+    onError: (error) => showError(copy.editFailed, describeError(error)),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.discussions(context.instanceId, context.projectId, context.iid)
+      });
+      onClose();
+    }
+  });
+  return (
+    <div className='mt-2 flex flex-col gap-2'>
+      <MarkdownEditor
+        value={note.body}
+        onChange={setText}
+        instanceId={context.instanceId}
+        projectId={context.projectId}
+        projectPath={context.projectPath}
+      />
+      <div className='flex justify-end gap-2'>
+        <Button variant='ghost' size='sm' onClick={onClose}>
+          {COPY.mr.cancel}
+        </Button>
+        <Button size='sm' disabled={save.isPending || !text.trim()} onClick={() => save.mutate()}>
+          {save.isPending ? COPY.mr.saving : COPY.mr.save}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * One comment: who wrote it and their role, the text, and the reactions. Right-click for copy,
+ * and for edit and delete on your own comments.
+ */
+export function NoteView({ note, discussionId, context }: Props) {
+  const queryClient = useQueryClient();
+  const { showError } = useShellActions();
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const { data: detail } = useQuery(
+    mergeRequestQuery(context.instanceId, context.projectId, context.iid)
+  );
+  const me = instances.find((instance) => instance.id === context.instanceId)?.username;
+  const own = me !== undefined && note.author.username === me;
+  const role = useRole({ note, discussionId, context });
+  const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+
+  const remove = useMutation({
+    mutationFn: () =>
+      commands.deleteNote(
+        context.instanceId,
+        context.projectId,
+        context.iid,
+        note.id,
+        discussionId
+      ),
+    onError: (error) => showError(copy.deleteFailed, describeError(error)),
+    onSuccess: async () => {
+      setConfirming(false);
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.discussions(context.instanceId, context.projectId, context.iid)
+      });
+    }
+  });
+
+  const link = detail ? `${detail.row.webUrl}#note_${note.id}` : null;
+
+  return (
+    <>
+      <RowMenu
+        items={() => [
+          { label: copy.copyText, onSelect: () => void navigator.clipboard.writeText(note.body) },
+          {
+            label: copy.copyLink,
+            hidden: link === null,
+            onSelect: () => link && void navigator.clipboard.writeText(link)
+          },
+          'separator',
+          { label: copy.edit, hidden: !own, onSelect: () => setEditing(true) },
+          {
+            label: copy.delete,
+            hidden: !own,
+            destructive: true,
+            onSelect: () => setConfirming(true)
+          }
+        ]}
+      >
+        <div className='flex gap-3 px-4 py-3.5'>
+          <Avatar
+            name={note.author.name}
+            instanceId={context.instanceId}
+            src={note.author.avatarUrl}
+            size={28}
+          />
+          <div className='min-w-0 flex-1'>
+            <div className='flex items-baseline gap-2'>
+              <span className='font-semibold'>{note.author.name}</span>
+              {role && (
+                <span className='rounded bg-white/8 px-1.5 py-px text-[10.5px] text-foreground-muted'>
+                  {role}
+                </span>
+              )}
+              <span className='text-xs text-foreground-subtle'>
+                {formatAge(toUnixSeconds(note.createdAt))} ago
+              </span>
+            </div>
+            {editing ? (
+              <EditBox
+                note={note}
+                discussionId={discussionId}
+                context={context}
+                onClose={() => setEditing(false)}
+              />
+            ) : (
+              <Markdown
+                source={note.body}
+                instanceId={context.instanceId}
+                projectId={context.projectId}
+                projectPath={context.projectPath}
+                className='mt-1 text-[14px] leading-[22px] text-[#E4E2DC]'
+              />
+            )}
+            {!editing && !note.system && (
+              <ReactionBar note={note} discussionId={discussionId} context={context} />
+            )}
+          </div>
+        </div>
+      </RowMenu>
+      <Dialog open={confirming} onOpenChange={setConfirming}>
+        <DialogContent showCloseButton={false} className='sm:max-w-sm'>
+          <DialogHeader>
+            <DialogTitle>{copy.deleteTitle}</DialogTitle>
+            <DialogDescription>{copy.deleteBody}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant='ghost' onClick={() => setConfirming(false)}>
+              {COPY.mr.cancel}
+            </Button>
+            <Button
+              variant='destructive'
+              disabled={remove.isPending}
+              onClick={() => remove.mutate()}
+            >
+              {copy.delete}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

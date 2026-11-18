@@ -139,6 +139,12 @@ export const COPY = {
       merged: 'Merged',
       closed: 'Closed'
     },
+    menu: {
+      open: 'Open',
+      web: 'Open on the web',
+      copyLink: 'Copy link',
+      copyTitle: 'Copy title'
+    },
     snooze: 'Snooze for a day',
     unsnooze: 'Bring back',
     days: ['Today', 'Yesterday', 'This week', 'Earlier'],
@@ -304,6 +310,16 @@ export const COPY = {
     addToReview: 'Add to review',
     commentNow: 'Comment now',
     reply: 'Reply now',
+    reactFailed: 'Could not change the reaction',
+    addReaction: 'Add a reaction',
+    editFailed: 'Could not edit the comment',
+    deleteFailed: 'Could not delete the comment',
+    copyText: 'Copy text',
+    copyLink: 'Copy link',
+    edit: 'Edit',
+    delete: 'Delete',
+    deleteTitle: 'Delete this comment?',
+    deleteBody: 'It is removed for everyone on the merge request. This cannot be undone.',
     pending: 'Pending',
     moreContext: (lines: number) => `Show ${lines} lines either side`,
     lessContext: 'Show less',
@@ -584,6 +600,11 @@ export const COPY = {
       cancel: 'Cancel'
     },
     history: {
+      menu: {
+        copyHash: 'Copy commit hash',
+        copyMessage: 'Copy message',
+        undo: 'Undo this commit (keep the changes)'
+      },
       search: 'Search by message, author, hash or branch',
       fetch: 'Fetch',
       fetching: 'Fetching…',

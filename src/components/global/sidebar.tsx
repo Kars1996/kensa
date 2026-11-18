@@ -2,6 +2,7 @@ import { useCallback, useState, type PointerEvent as ReactPointerEvent } from 'r
 
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
+import { openPath } from '@tauri-apps/plugin-opener';
 import { AnimatePresence, motion } from 'motion/react';
 import type { IconType } from 'react-icons';
 import {
@@ -18,6 +19,7 @@ import {
 } from 'react-icons/fa';
 
 import { CloneDialog } from '@/components/global/clone-dialog';
+import { RowMenu } from '@/components/global/row-menu';
 import {
   Sidebar as SidebarRoot,
   SidebarContent,
@@ -30,6 +32,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useInboxCounts } from '@/hooks/use-inbox-counts';
 import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inbox-sync';
+import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useSetting } from '@/hooks/use-setting';
 import { formatAge } from '@/lib/format';
 import { isMac } from '@/lib/platform';
@@ -85,21 +88,37 @@ function SidebarItem({ to, icon: Icon, label, count, attention }: ItemProps) {
   );
 }
 
-function RepoItem({ id, name }: { id: number; name: string }) {
+function RepoItem({ id, name, path }: { id: number; name: string; path: string }) {
   const { pathname } = useLocation();
+  const openInEditor = useOpenInEditor(id);
+  const [editor] = useSetting('editor');
   const to = `/local/${id}`;
   const active = pathname === to || pathname.startsWith(`${to}/`);
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        isActive={active}
-        render={<Link to='/local/$repo/changes' params={{ repo: String(id) }} />}
-        className={NAV_BUTTON_CLASS}
-      >
-        <FaFolderOpen size={14} />
-        <span>{name}</span>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+    <RowMenu
+      items={() => [
+        {
+          label: COPY.editorOpen.openIn(COPY.editorOpen.names[editor]),
+          onSelect: () => void openInEditor()
+        },
+        { label: COPY.editorOpen.openFolder, onSelect: () => void openPath(path) },
+        {
+          label: COPY.editorOpen.copyPath,
+          onSelect: () => void navigator.clipboard.writeText(path)
+        }
+      ]}
+    >
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          isActive={active}
+          render={<Link to='/local/$repo/changes' params={{ repo: String(id) }} />}
+          className={NAV_BUTTON_CLASS}
+        >
+          <FaFolderOpen size={14} />
+          <span>{name}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </RowMenu>
   );
 }
 
@@ -154,7 +173,7 @@ function LocalRepos() {
           >
             <SidebarMenu className='gap-0.5 pt-0.5'>
               {repos.map((repo) => (
-                <RepoItem key={repo.id} id={repo.id} name={repo.name} />
+                <RepoItem key={repo.id} id={repo.id} name={repo.name} path={repo.path} />
               ))}
             </SidebarMenu>
           </motion.div>

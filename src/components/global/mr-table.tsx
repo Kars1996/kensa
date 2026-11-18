@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import { FaCheck, FaChevronDown, FaRegClock, FaRegComment, FaTimes } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
+import { RowMenu } from '@/components/global/row-menu';
 import { formatAge } from '@/lib/format';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
@@ -88,76 +90,97 @@ export function TableRow({
   });
   const approvals = data?.approvals;
   return (
-    <div ref={ref} className='group/row relative'>
-      <button
-        type='button'
-        onClick={onOpen}
-        className={cn(
-          TABLE_COLUMNS,
-          'h-[38px] w-full items-center rounded-lg px-2.5 text-left transition-colors hover:bg-[#1F1F1D]'
-        )}
-      >
-        <span className='inline-flex items-center gap-[5px] font-mono text-[11px] text-foreground-muted'>
-          <span
-            className={cn('size-1.5 rounded-full', github ? 'bg-foreground' : 'bg-[#FC6D26]')}
-          />
-          {github ? 'GH' : 'GL'}
-        </span>
-        <span className='truncate font-mono text-[12.5px] text-foreground-subtle'>
-          {row.projectPath.split('/').pop()}{' '}
-          <span className='text-foreground-muted'>!{row.iid}</span>
-        </span>
-        <span className='flex min-w-0 items-center gap-2'>
-          <span className='truncate text-sm'>{row.title}</span>
-          {row.draft && (
-            <span className='shrink-0 rounded-md bg-white/6 px-1.5 py-px text-[11px] text-foreground-muted'>
-              {COPY.inbox.draft}
-            </span>
-          )}
-          {row.hasConflicts && (
-            <span className='shrink-0 rounded-md bg-negative/12 px-1.5 py-px text-[11px] text-negative'>
-              {COPY.inbox.conflictsShort}
-            </span>
-          )}
-          {badges}
-        </span>
-        <CiDot status={data?.pipelineStatus ?? null} />
-        <span className='text-[12.5px] text-foreground-muted tabular-nums'>
-          {approvals
-            ? `${approvals.approvalsRequired - approvals.approvalsLeft}/${approvals.approvalsRequired}`
-            : '—'}
-        </span>
-        <span className='inline-flex items-center gap-[5px] text-[12.5px] text-foreground-muted'>
-          {row.comments > 0 && (
-            <>
-              <FaRegComment size={11} />
-              {row.comments}
-            </>
-          )}
-        </span>
-        <span className='text-right text-xs text-foreground-subtle tabular-nums'>
-          {formatAge(toUnixSeconds(row.updatedAt))}
-        </span>
-        <Avatar
-          name={row.author.name}
-          instanceId={row.instanceId}
-          src={row.author.avatarUrl}
-          size={22}
-        />
-      </button>
-      {snooze && (
+    <RowMenu
+      items={() => [
+        { label: COPY.inbox.menu.open, onSelect: onOpen },
+        { label: COPY.inbox.menu.web, onSelect: () => void openUrl(row.webUrl) },
+        {
+          label: COPY.inbox.menu.copyLink,
+          onSelect: () => void navigator.clipboard.writeText(row.webUrl)
+        },
+        {
+          label: COPY.inbox.menu.copyTitle,
+          onSelect: () => void navigator.clipboard.writeText(row.title)
+        },
+        'separator',
+        {
+          label: snooze?.active ? COPY.inbox.unsnooze : COPY.inbox.snooze,
+          hidden: !snooze,
+          onSelect: () => snooze?.toggle()
+        }
+      ]}
+    >
+      <div ref={ref} className='group/row relative'>
         <button
           type='button'
-          data-tip={snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
-          aria-label={snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
-          onClick={snooze.toggle}
-          className='absolute top-1/2 right-[46px] hidden h-6 -translate-y-1/2 items-center gap-1.5 rounded-md bg-[#262624] px-2 text-xs text-foreground-muted group-hover/row:inline-flex hover:text-foreground'
+          onClick={onOpen}
+          className={cn(
+            TABLE_COLUMNS,
+            'h-[38px] w-full items-center rounded-lg px-2.5 text-left transition-colors hover:bg-[#1F1F1D]'
+          )}
         >
-          <FaRegClock size={11} />
-          {snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
+          <span className='inline-flex items-center gap-[5px] font-mono text-[11px] text-foreground-muted'>
+            <span
+              className={cn('size-1.5 rounded-full', github ? 'bg-foreground' : 'bg-[#FC6D26]')}
+            />
+            {github ? 'GH' : 'GL'}
+          </span>
+          <span className='truncate font-mono text-[12.5px] text-foreground-subtle'>
+            {row.projectPath.split('/').pop()}{' '}
+            <span className='text-foreground-muted'>!{row.iid}</span>
+          </span>
+          <span className='flex min-w-0 items-center gap-2'>
+            <span className='truncate text-sm'>{row.title}</span>
+            {row.draft && (
+              <span className='shrink-0 rounded-md bg-white/6 px-1.5 py-px text-[11px] text-foreground-muted'>
+                {COPY.inbox.draft}
+              </span>
+            )}
+            {row.hasConflicts && (
+              <span className='shrink-0 rounded-md bg-negative/12 px-1.5 py-px text-[11px] text-negative'>
+                {COPY.inbox.conflictsShort}
+              </span>
+            )}
+            {badges}
+          </span>
+          <CiDot status={data?.pipelineStatus ?? null} />
+          <span className='text-[12.5px] text-foreground-muted tabular-nums'>
+            {approvals
+              ? `${approvals.approvalsRequired - approvals.approvalsLeft}/${approvals.approvalsRequired}`
+              : '—'}
+          </span>
+          <span className='inline-flex items-center gap-[5px] text-[12.5px] text-foreground-muted'>
+            {row.comments > 0 && (
+              <>
+                <FaRegComment size={11} />
+                {row.comments}
+              </>
+            )}
+          </span>
+          <span className='text-right text-xs text-foreground-subtle tabular-nums'>
+            {formatAge(toUnixSeconds(row.updatedAt))}
+          </span>
+          <Avatar
+            name={row.author.name}
+            instanceId={row.instanceId}
+            src={row.author.avatarUrl}
+            size={22}
+          />
         </button>
-      )}
-    </div>
+        {snooze && (
+          <button
+            type='button'
+            data-tip={snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
+            aria-label={snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
+            onClick={snooze.toggle}
+            className='absolute top-1/2 right-[46px] hidden h-6 -translate-y-1/2 items-center gap-1.5 rounded-md bg-[#262624] px-2 text-xs text-foreground-muted group-hover/row:inline-flex hover:text-foreground'
+          >
+            <FaRegClock size={11} />
+            {snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
+          </button>
+        )}
+      </div>
+    </RowMenu>
   );
 }
 

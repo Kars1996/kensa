@@ -13,6 +13,7 @@ import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useAttention } from '@/hooks/use-attention';
 import { useInboxSync } from '@/hooks/use-inbox-sync';
+import { useNativeMenuBlock } from '@/hooks/use-native-menu-block';
 import { useShellShortcuts } from '@/hooks/use-shell-shortcuts';
 import { useApplyTheme } from '@/hooks/use-theme';
 import { isMac } from '@/lib/platform';
@@ -59,6 +60,7 @@ function Shell() {
   useShellShortcuts();
   useApplyTheme();
   useAttention();
+  useNativeMenuBlock();
   const onboarding = useLocation({
     select: (location) => location.pathname.startsWith('/onboarding')
   });

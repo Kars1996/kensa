@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
+import { RowMenu } from '@/components/global/row-menu';
 import { Input } from '@/components/ui/input';
 import { useRepoActions } from '@/hooks/use-repo-actions';
 import { formatAge } from '@/lib/format';
@@ -89,45 +90,67 @@ type RowProps = {
   unpushed: boolean;
   /** A search result: no lines, since the commits are not in a row any more. */
   flat: boolean;
+  onUndo: () => void;
 };
 
-function Row({ repoId, row, graphWidth, selected, unpushed, flat }: RowProps) {
+function Row({ repoId, row, graphWidth, selected, unpushed, flat, onUndo }: RowProps) {
+  const isHead = row.refs.some((ref) => ref.kind === 'head');
   return (
-    <Link
-      to='/local/$repo/history'
-      params={{ repo: String(repoId) }}
-      search={{ sha: row.sha }}
-      data-tip={`${row.shortSha} · ${row.author} · ${formatAge(row.committedAt)}\n${row.summary}`}
-      className={cn(
-        'flex h-full items-center rounded-lg pr-3 transition-colors hover:bg-white/4',
-        selected &&
-          'bg-sidebar-active shadow-[inset_0_1px_0_rgba(255,255,255,0.045)] hover:bg-sidebar-active'
-      )}
+    <RowMenu
+      items={() => [
+        {
+          label: COPY.localRepo.history.menu.copyHash,
+          onSelect: () => void navigator.clipboard.writeText(row.sha)
+        },
+        {
+          label: COPY.localRepo.history.menu.copyMessage,
+          onSelect: () => void navigator.clipboard.writeText(row.summary)
+        },
+        'separator',
+        {
+          label: COPY.localRepo.history.menu.undo,
+          hidden: !(isHead && unpushed),
+          destructive: true,
+          onSelect: onUndo
+        }
+      ]}
     >
-      {flat ? <span className='w-3 shrink-0' /> : <GraphCell row={row} width={graphWidth} />}
-      <span className='flex min-w-0 flex-1 flex-col justify-center gap-px'>
-        <span className='flex min-w-0 items-center gap-1.5'>
-          <span className='truncate text-[13px] font-medium'>{row.summary}</span>
-          {row.refs.map((ref) => (
-            <span
-              key={`${ref.kind}:${ref.name}`}
-              className={cn(
-                'max-w-[120px] shrink-0 truncate rounded px-1.5 py-px text-[10.5px] leading-4',
-                REF_STYLE[ref.kind]
-              )}
-            >
-              {ref.name}
-            </span>
-          ))}
+      <Link
+        to='/local/$repo/history'
+        params={{ repo: String(repoId) }}
+        search={{ sha: row.sha }}
+        data-tip={`${row.shortSha} · ${row.author} · ${formatAge(row.committedAt)}\n${row.summary}`}
+        className={cn(
+          'flex h-full items-center rounded-lg pr-3 transition-colors hover:bg-white/4',
+          selected &&
+            'bg-sidebar-active shadow-[inset_0_1px_0_rgba(255,255,255,0.045)] hover:bg-sidebar-active'
+        )}
+      >
+        {flat ? <span className='w-3 shrink-0' /> : <GraphCell row={row} width={graphWidth} />}
+        <span className='flex min-w-0 flex-1 flex-col justify-center gap-px'>
+          <span className='flex min-w-0 items-center gap-1.5'>
+            <span className='truncate text-[13px] font-medium'>{row.summary}</span>
+            {row.refs.map((ref) => (
+              <span
+                key={`${ref.kind}:${ref.name}`}
+                className={cn(
+                  'max-w-[120px] shrink-0 truncate rounded px-1.5 py-px text-[10.5px] leading-4',
+                  REF_STYLE[ref.kind]
+                )}
+              >
+                {ref.name}
+              </span>
+            ))}
+          </span>
+          <span className='flex items-center gap-2 text-xs text-foreground-subtle'>
+            <span className='font-mono'>{row.shortSha}</span>
+            <span className='min-w-0 flex-1 truncate'>{row.author}</span>
+            {unpushed && <span className='text-info'>{COPY.localRepo.history.unpushedTag}</span>}
+            <span className='tabular-nums'>{formatAge(row.committedAt)}</span>
+          </span>
         </span>
-        <span className='flex items-center gap-2 text-xs text-foreground-subtle'>
-          <span className='font-mono'>{row.shortSha}</span>
-          <span className='min-w-0 flex-1 truncate'>{row.author}</span>
-          {unpushed && <span className='text-info'>{COPY.localRepo.history.unpushedTag}</span>}
-          <span className='tabular-nums'>{formatAge(row.committedAt)}</span>
-        </span>
-      </span>
-    </Link>
+      </Link>
+    </RowMenu>
   );
 }
 
@@ -141,7 +164,7 @@ export function HistoryPanel({ repoId, sha }: Props) {
     ...graphQuery(repoId, limit),
     placeholderData: keepPreviousData
   });
-  const { fetch } = useRepoActions(repoId);
+  const { fetch, undoCommit } = useRepoActions(repoId);
   const { data: unpushed } = useQuery(unpushedQuery(repoId));
   const scrollRef = useRef<HTMLDivElement>(null);
   const all = useMemo(() => graph?.rows ?? [], [graph]);
@@ -213,6 +236,7 @@ export function HistoryPanel({ repoId, sha }: Props) {
                   selected={sha === row.sha}
                   unpushed={unpushedShas.has(row.sha)}
                   flat={needle !== ''}
+                  onUndo={() => undoCommit.mutate()}
                 />
               </div>
             );

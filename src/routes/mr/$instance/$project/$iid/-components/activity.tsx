@@ -11,8 +11,6 @@ import {
 } from 'react-icons/fa';
 
 import { PatchView } from '@/components/diff/lazy-patch-view';
-import { Avatar } from '@/components/global/avatar';
-import { Markdown } from '@/components/global/markdown';
 import { Button } from '@/components/ui/button';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { addedLines, codeAround, miniPatch, windowRows } from '@/lib/diff-context';
@@ -30,6 +28,7 @@ import { cn } from '@/lib/utils';
 import { COPY } from '@/constants';
 
 import { CommentComposer } from './comment-composer';
+import { NoteView } from './note-view';
 
 export type Context = { instanceId: number; projectId: number; projectPath: string; iid: number };
 
@@ -113,34 +112,6 @@ function CodeContext({
   );
 }
 
-function NoteView({ note, context }: { note: Note; context: Context }) {
-  return (
-    <div className='flex gap-3 px-4 py-3.5'>
-      <Avatar
-        name={note.author.name}
-        instanceId={context.instanceId}
-        src={note.author.avatarUrl}
-        size={28}
-      />
-      <div className='min-w-0 flex-1'>
-        <div className='flex items-baseline gap-2'>
-          <span className='font-semibold'>{note.author.name}</span>
-          <span className='text-xs text-foreground-subtle'>
-            {formatAge(toUnixSeconds(note.createdAt))} ago
-          </span>
-        </div>
-        <Markdown
-          source={note.body}
-          instanceId={context.instanceId}
-          projectId={context.projectId}
-          projectPath={context.projectPath}
-          className='mt-1 text-[14px] leading-[22px] text-[#E4E2DC]'
-        />
-      </div>
-    </div>
-  );
-}
-
 export function DraftView({
   draft,
   onRemove,
@@ -204,7 +175,7 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
       {showCode && first?.position && <CodeContext position={first.position} context={context} />}
       <div className='divide-y divide-white/6'>
         {discussion.notes.map((note) => (
-          <NoteView key={note.id} note={note} context={context} />
+          <NoteView key={note.id} note={note} discussionId={discussion.id} context={context} />
         ))}
         {drafts.map((draft) => (
           <DraftView

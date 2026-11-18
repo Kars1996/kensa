@@ -85,6 +85,10 @@ export function useRepoActions(repoId: number) {
     mutationFn: () => commands.pullBranch(repoId),
     ...everythingOptions
   });
+  const undoCommit = useMutation({
+    mutationFn: () => commands.undoLastCommit(repoId),
+    ...everythingOptions
+  });
   const push = useMutation({ mutationFn: () => commands.pushBranch(repoId), ...everythingOptions });
   const openPullRequest = useMutation({
     mutationFn: async () => {
@@ -112,6 +116,7 @@ export function useRepoActions(repoId: number) {
     fetch,
     pull,
     push,
+    undoCommit,
     openPullRequest
   };
 }
