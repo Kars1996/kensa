@@ -60,6 +60,10 @@ export const commands = {
 	 *  `custom`. A custom command may hold `{path}` and `{line}`; without `{path}` the path is added.
 	 */
 	openInEditor: (repoId: number, editor: string, customCommand: string, path: string | null, line: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_in_editor", { repoId, editor, customCommand, path, line }, options),
+	/**  Look for clones in some folders. With none given, the usual places are searched. */
+	scanRepos: (folders: string[], options?: InvokeOptions) => __TAURI_INVOKE<FoundRepo[]>("scan_repos", { folders }, options),
+	/**  The folders that usually hold clones, the ones that exist on this machine. */
+	defaultCodeFolders: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("default_code_folders", undefined, options),
 	/**  Add patterns to `.gitignore`. Tracked paths in `untrack` also leave the index. */
 	ignorePaths: (repoId: number, patterns: string[], untrack: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("ignore_paths", { repoId, patterns, untrack }, options),
 	/**
@@ -266,6 +270,16 @@ export type EdgeKind =
 "top" | 
 /**  A line from the commit to the bottom of the row. */
 "bottom";
+
+/**  A clone found on disk. */
+export type FoundRepo = {
+	path: string,
+	name: string,
+	/**  The address of `origin`, or empty for a repo with no remote. */
+	remoteUrl: string,
+	/**  `gitlab`, `github` or empty when the remote is neither or there is none. */
+	provider: string,
+};
 
 export type Graph = {
 	rows: GraphRow[],

@@ -356,6 +356,20 @@ pub async fn get_graph(
     graph::graph(&repo_path(&state, repo_id).await?, limit).await
 }
 
+/// Look for clones in some folders. With none given, the usual places are searched.
+#[tauri::command]
+#[specta::specta]
+pub async fn scan_repos(folders: Vec<String>) -> Vec<crate::git::scan::FoundRepo> {
+    crate::git::scan::scan(folders).await
+}
+
+/// The folders that usually hold clones, the ones that exist on this machine.
+#[tauri::command]
+#[specta::specta]
+pub fn default_code_folders() -> Vec<String> {
+    crate::git::scan::default_folders()
+}
+
 /// Open a repo, or a file in it, in the user's editor. `editor` is `code`, `cursor`, `zed` or
 /// `custom`. A custom command may hold `{path}` and `{line}`; without `{path}` the path is added.
 #[tauri::command]
