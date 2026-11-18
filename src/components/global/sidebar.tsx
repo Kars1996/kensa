@@ -5,20 +5,10 @@ import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { openPath } from '@tauri-apps/plugin-opener';
 import { AnimatePresence, motion } from 'motion/react';
 import type { IconType } from 'react-icons';
-import {
-  FaAt,
-  FaCloudDownloadAlt,
-  FaChevronRight,
-  FaCodeBranch,
-  FaCog,
-  FaFlag,
-  FaFolderOpen,
-  FaInbox,
-  FaPlus,
-  FaRegEye
-} from 'react-icons/fa';
+import { FaCloudDownloadAlt, FaChevronRight, FaCog, FaFolderOpen, FaPlus } from 'react-icons/fa';
 
 import { CloneDialog } from '@/components/global/clone-dialog';
+import { CustomizeSidebarDialog } from '@/components/global/customize-sidebar';
 import { RowMenu } from '@/components/global/row-menu';
 import {
   Sidebar as SidebarRoot,
@@ -40,6 +30,7 @@ import { isMac } from '@/lib/platform';
 import { instancesQuery, localReposQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
+import { SIDEBAR_REPOS, sortPages, type Visibility } from '@/lib/sidebar-items';
 import { clampSidebarWidth } from '@/lib/sidebar-width';
 import { cn } from '@/lib/utils';
 
@@ -66,22 +57,50 @@ type ItemProps = {
   count?: number;
   /** A red dot: something here has not been looked at. */
   attention?: boolean;
-  /** Set on the pages that may be hidden. Right-click then offers to hide it. */
-  hideId?: string;
+  /** Set on the pages that can be customised. Right-click then offers visibility. */
+  pageId?: string;
+  onCustomize?: () => void;
 };
 
-function SidebarItem({ to, icon: Icon, label, count, attention, hideId }: ItemProps) {
+function SidebarItem({ to, icon: Icon, label, count, attention, pageId, onCustomize }: ItemProps) {
   const { pathname } = useLocation();
-  const [hidden, setHidden] = useSetting('sidebarHidden');
+  const [visibility, setVisibility] = useSetting('sidebarVisibility');
+  const [badge] = useSetting('sidebarBadge');
   const active = pathname === to || pathname.startsWith(`${to}/`);
-  if (hideId && hidden.includes(hideId)) return null;
+  const mode: Visibility = (pageId ? visibility[pageId] : undefined) ?? 'always';
+  const is = (value: Visibility) => mode === value;
+  const choose = (value: Visibility) => pageId && setVisibility({ ...visibility, [pageId]: value });
+  const has = (count ?? 0) > 0 || Boolean(attention);
+  // A page set to "when it has items" stays while you are on it, so it does not vanish under you.
+  if (mode === 'never' || (mode === 'active' && !has && !active)) return null;
   return (
     <RowMenu
       items={() => [
         {
-          label: COPY.sidebar.hideItem,
-          hidden: !hideId,
-          onSelect: () => hideId && setHidden([...hidden, hideId])
+          label: COPY.sidebar.customize.visibility,
+          hidden: !pageId,
+          submenu: [
+            {
+              label: COPY.sidebar.customize.always,
+              checked: is('always'),
+              onSelect: () => choose('always')
+            },
+            {
+              label: COPY.sidebar.customize.active,
+              checked: is('active'),
+              onSelect: () => choose('active')
+            },
+            {
+              label: COPY.sidebar.customize.never,
+              checked: is('never'),
+              onSelect: () => choose('never')
+            }
+          ]
+        },
+        {
+          label: COPY.sidebar.customize.open,
+          hidden: !onCustomize,
+          onSelect: () => onCustomize?.()
         }
       ]}
     >
@@ -95,8 +114,11 @@ function SidebarItem({ to, icon: Icon, label, count, attention, hideId }: ItemPr
               className='size-2 shrink-0 rounded-full bg-[#E5394F] shadow-[0_0_0_2px_var(--sidebar)]'
             />
           )}
-          {count !== undefined && count > 0 && (
+          {badge === 'count' && count !== undefined && count > 0 && (
             <span className='text-xs text-foreground-subtle tabular-nums'>{count}</span>
+          )}
+          {badge === 'dot' && !attention && count !== undefined && count > 0 && (
+            <span className='size-1.5 shrink-0 rounded-full bg-foreground-subtle' />
           )}
         </SidebarMenuButton>
       </SidebarMenuItem>
@@ -150,45 +172,76 @@ function RepoItem({ id, name, path }: { id: number; name: string; path: string }
   );
 }
 
-function LocalRepos() {
+function LocalRepos({ onCustomize }: { onCustomize: () => void }) {
   const { addLocalRepo } = useShellActions();
   const { data: repos = [] } = useQuery(localReposQuery);
+  const [visibility, setVisibility] = useSetting('sidebarVisibility');
+  const mode: Visibility = visibility[SIDEBAR_REPOS.id] ?? 'always';
+  const is = (value: Visibility) => mode === value;
   const [open, setOpen] = useSetting('localReposOpen');
   const [cloning, setCloning] = useState(false);
+  if (mode === 'never' || (mode === 'active' && repos.length === 0)) return null;
+  const choose = (value: Visibility) => setVisibility({ ...visibility, [SIDEBAR_REPOS.id]: value });
   return (
     <SidebarGroup className='mt-3 p-0'>
-      <div className='group/section relative flex h-7 items-center'>
-        <button
-          type='button'
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className='flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-foreground-subtle transition-colors outline-none hover:text-foreground'
-        >
-          <FaChevronRight
-            size={9}
-            className={cn('shrink-0 transition-transform duration-200', open && 'rotate-90')}
-          />
-          <span className='truncate'>{COPY.localRepo.section}</span>
-        </button>
-        <button
-          type='button'
-          data-tip={COPY.clone.open}
-          aria-label={COPY.clone.open}
-          onClick={() => setCloning(true)}
-          className='grid size-5 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-white/8 hover:text-foreground'
-        >
-          <FaCloudDownloadAlt size={10} />
-        </button>
-        <button
-          type='button'
-          data-tip={COPY.localRepo.add}
-          aria-label={COPY.localRepo.add}
-          onClick={addLocalRepo}
-          className='mr-1 grid size-5 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-white/8 hover:text-foreground'
-        >
-          <FaPlus size={9} />
-        </button>
-      </div>
+      <RowMenu
+        items={() => [
+          {
+            label: COPY.sidebar.customize.visibility,
+            submenu: [
+              {
+                label: COPY.sidebar.customize.always,
+                checked: is('always'),
+                onSelect: () => choose('always')
+              },
+              {
+                label: COPY.sidebar.customize.active,
+                checked: is('active'),
+                onSelect: () => choose('active')
+              },
+              {
+                label: COPY.sidebar.customize.never,
+                checked: is('never'),
+                onSelect: () => choose('never')
+              }
+            ]
+          },
+          { label: COPY.sidebar.customize.open, onSelect: onCustomize }
+        ]}
+      >
+        <div className='group/section relative flex h-7 items-center'>
+          <button
+            type='button'
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className='flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-foreground-subtle transition-colors outline-none hover:text-foreground'
+          >
+            <FaChevronRight
+              size={9}
+              className={cn('shrink-0 transition-transform duration-200', open && 'rotate-90')}
+            />
+            <span className='truncate'>{COPY.localRepo.section}</span>
+          </button>
+          <button
+            type='button'
+            data-tip={COPY.clone.open}
+            aria-label={COPY.clone.open}
+            onClick={() => setCloning(true)}
+            className='grid size-5 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-white/8 hover:text-foreground'
+          >
+            <FaCloudDownloadAlt size={10} />
+          </button>
+          <button
+            type='button'
+            data-tip={COPY.localRepo.add}
+            aria-label={COPY.localRepo.add}
+            onClick={addLocalRepo}
+            className='mr-1 grid size-5 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-white/8 hover:text-foreground'
+          >
+            <FaPlus size={9} />
+          </button>
+        </div>
+      </RowMenu>
       <CloneDialog open={cloning} onOpenChange={setCloning} />
       <AnimatePresence initial={false}>
         {open && (
@@ -305,6 +358,19 @@ function SyncStatus() {
 
 export function Sidebar() {
   const counts = useInboxCounts();
+  const [order] = useSetting('sidebarOrder');
+  const [customizing, setCustomizing] = useState(false);
+  const numbers: Record<string, number> = {
+    inbox: counts.review,
+    reviewing: counts.reviewing,
+    mine: counts.mine,
+    mentions: counts.mentions,
+    flagged: counts.flagged
+  };
+  const attention: Record<string, boolean> = {
+    inbox: counts.unreadReview,
+    mentions: counts.unreadMentions
+  };
   return (
     <SidebarRoot aria-label={COPY.sidebar.label}>
       <SidebarHeader className='p-2 pb-0'>
@@ -314,50 +380,28 @@ export function Sidebar() {
       <SidebarContent className='p-2'>
         <SidebarGroup className='p-0'>
           <SidebarMenu className='gap-0.5'>
-            <SidebarItem
-              to='/inbox'
-              icon={FaInbox}
-              label={COPY.sidebar.reviewRequests}
-              count={counts.review}
-              attention={counts.unreadReview}
-            />
-            <SidebarItem
-              to='/reviewing'
-              hideId='reviewing'
-              icon={FaRegEye}
-              label={COPY.sidebar.reviewing}
-              count={counts.reviewing}
-            />
-            <SidebarItem
-              to='/mine'
-              hideId='mine'
-              icon={FaCodeBranch}
-              label={COPY.sidebar.mine}
-              count={counts.mine}
-            />
-            <SidebarItem
-              to='/mentions'
-              hideId='mentions'
-              icon={FaAt}
-              label={COPY.sidebar.mentions}
-              count={counts.mentions}
-            />
-            <SidebarItem
-              to='/flagged'
-              hideId='flagged'
-              icon={FaFlag}
-              label={COPY.sidebar.flagged}
-              count={counts.flagged}
-            />
+            {sortPages(order).map((page) => (
+              <SidebarItem
+                key={page.id}
+                to={page.to}
+                pageId={page.id}
+                icon={page.icon}
+                label={page.label}
+                count={numbers[page.id]}
+                attention={attention[page.id]}
+                onCustomize={() => setCustomizing(true)}
+              />
+            ))}
             <SidebarItem to='/settings' icon={FaCog} label={COPY.sidebar.settings} />
           </SidebarMenu>
         </SidebarGroup>
-        <LocalRepos />
+        <LocalRepos onCustomize={() => setCustomizing(true)} />
       </SidebarContent>
       <SidebarFooter className='p-2'>
         <SyncStatus />
       </SidebarFooter>
       <ResizeHandle />
+      <CustomizeSidebarDialog open={customizing} onOpenChange={setCustomizing} />
     </SidebarRoot>
   );
 }

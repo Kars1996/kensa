@@ -4,10 +4,20 @@ export const COPY = {
     label: 'Kensa',
     reviewRequests: 'Review requests',
     unread: 'Something here is waiting for you',
-    hideItem: 'Hide from sidebar',
     removeRepo: 'Remove from sidebar',
-    showTitle: 'Sidebar',
-    showHint: 'Pages you hid by right-clicking them. Turn one on to bring it back.',
+    customize: {
+      hint: 'Choose which pages show, in what order, and how the numbers look. You can also right-click a page.',
+      title: 'Customize sidebar',
+      open: 'Customize sidebar…',
+      badge: 'Number beside each page',
+      badges: { count: 'Count', dot: 'Dot', none: 'None' },
+      pages: 'Pages',
+      repos: 'Repositories',
+      visibility: 'Visibility',
+      always: 'Always show',
+      active: 'Only with items',
+      never: "Don't show"
+    },
     reviewing: 'Reviewing',
     mine: 'My merge requests',
     mentions: 'Mentions',
@@ -32,7 +42,8 @@ export const COPY = {
       timing: 'Timing',
       copyCurl: 'Copy as curl',
       copyUrl: 'Copy URL',
-      rateLimited: 'The host is rate limiting. Wait for Retry-After.'
+      rateLimited:
+        'The host is limiting requests. Wait for the time in Retry-After, then try again.'
     },
     syncNow: 'Sync now',
     syncing: 'Syncing…',
@@ -119,10 +130,10 @@ export const COPY = {
     refreshing: 'Refreshing…',
     notConnectedTitle: 'Connect GitLab to see your reviews',
     notConnectedBody:
-      'Kensa reads the merge requests that wait on you with a personal access token. The token stays in your keychain.',
+      'Connect GitLab or GitHub with a personal access token to see the reviews waiting on you. The token stays in your system keychain.',
     connect: 'Connect GitLab',
     emptyTitle: 'Nothing is waiting on you',
-    emptyBody: 'New review requests show up here within a minute of GitLab sending them.',
+    emptyBody: 'Nothing is waiting on you. New requests appear here within a minute.',
     groups: {
       review: 'Needs your review',
       assigned: 'Assigned to you',
@@ -250,7 +261,7 @@ export const COPY = {
       previous: 'Previous commit',
       next: 'Next commit',
       showAll: 'Show all changes',
-      commentsOff: 'Comments are off while part of the changes shows'
+      commentsOff: 'Switch to All changes to leave a comment'
     },
     approvals: {
       title: 'Approvals',
@@ -407,18 +418,19 @@ export const COPY = {
     continue: 'Continue',
     working: 'Working…',
     welcome: {
-      title: 'Review what matters.',
-      body: 'A local review desk for GitLab and GitHub. Flagged files first, the rest grouped and out of the way.',
+      title: 'Review code, not notifications.',
+      body: 'Every review request from GitLab and GitHub in one list. Risky files come first, so your time goes where a bug would hurt.',
       start: 'Get started'
     },
     connect: {
       eyebrow: '1 of 5 · Connect',
       title: 'Connect your GitLab',
-      subtitle: 'Self-managed or GitLab.com. Kensa talks to it straight from this computer.',
+      subtitle:
+        'Kensa talks to GitLab directly from this computer. There is no Kensa server in between.',
       hosted: { self: 'Self-managed', com: 'GitLab.com' },
       url: 'Instance URL',
       token: 'Personal access token',
-      tokenHint: 'Needs the api scope. Stored in your system keychain, never on disk.',
+      tokenHint: 'Needs the api scope. Saved in your system keychain.',
       ca: 'Custom CA (optional)',
       caPlaceholder: 'A .pem file, for a private certificate authority',
       browse: 'Browse',
@@ -436,7 +448,7 @@ export const COPY = {
     github: {
       eyebrow: '2 of 5 · GitHub',
       title: 'Add GitHub too?',
-      subtitle: 'Optional. Both land in one inbox, sorted the same way.',
+      subtitle: 'Optional. Pull requests show up in the same list as your merge requests.',
       token: 'Personal access token',
       tokenHint: 'Needs read access to pull requests and repository contents.',
       connect: 'Connect',
@@ -447,7 +459,7 @@ export const COPY = {
       eyebrow: '3 of 5 · Repositories',
       title: 'Find your local clones',
       subtitle:
-        'Kensa maps folders to merge requests, so it can check out branches and review commits before you push.',
+        'Point Kensa at the folders where you keep code. It matches each clone to its project, so you can open a review in your clone and see your unpushed commits.',
       addFolder: 'Add folder',
       pick: 'Choose a folder with your clones',
       remove: 'Remove folder',
@@ -460,7 +472,7 @@ export const COPY = {
     preferences: {
       eyebrow: '4 of 5 · Preferences',
       title: 'Make it yours',
-      subtitle: 'All of this lives in Settings too.',
+      subtitle: 'You can change any of this later in Settings.',
       theme: 'Theme',
       diffs: 'Diffs',
       editor: 'Open files in',
@@ -470,14 +482,14 @@ export const COPY = {
       eyebrow: '5 of 5 · Flags',
       title: 'Choose what gets flagged',
       subtitle:
-        'Plain patterns, no guessing. Matching files go to the top of a review with a one-line reason.',
+        'Flags put the files that need a careful read at the top of a review: auth code, migrations, CI changes. Turn off any that do not matter to you.',
       notify: 'Notify me about',
       finish: 'Finish'
     },
     ready: {
       title: "You're all set.",
       body: (hosts: number, repos: number) =>
-        `${hosts} ${hosts === 1 ? 'host' : 'hosts'} connected, ${repos} local ${repos === 1 ? 'repository' : 'repositories'}. Your review requests are loading.`,
+        `Connected to ${hosts} ${hosts === 1 ? 'host' : 'hosts'} with ${repos} local ${repos === 1 ? 'repo' : 'repos'}. Loading your review requests now.`,
       open: 'Open my inbox'
     },
     runAgain: 'Run setup again',
@@ -538,7 +550,7 @@ export const COPY = {
       pulling: 'Pulling…',
       pushing: 'Pushing…',
       createPr: 'Create pull request',
-      noRemote: 'This repository has no remote that Kensa can open.',
+      noRemote: 'This repo has no remote to open a pull request on.',
       behind: (count: number) => `${count} behind`,
       ahead: (count: number) => `${count} ahead`
     },
@@ -673,13 +685,13 @@ export const COPY = {
     flags: {
       title: 'Flag rules',
       description:
-        'A flag marks a review request that touches something that needs care. It names the rule that matched and nothing more. Rules are checked against each request you are asked to review.',
+        'A flag marks a review request that touches code needing extra care, and names the rule that matched. Rules run on the requests you are asked to review.',
       new: 'New rule',
       edit: 'Edit',
       delete: 'Delete rule',
       empty: 'No rules yet.',
       dialogTitle: 'Flag rule',
-      dialogBody: 'Name it for what it protects, so a flag explains itself.',
+      dialogBody: 'Name it for what it protects, so the flag explains itself.',
       name: 'Name',
       kind: 'Matches',
       kinds: { paths: 'File paths', large: 'Large change' },
@@ -697,7 +709,7 @@ export const COPY = {
     categories: {
       title: 'File categories',
       description:
-        'How files are sorted. Large-change rules skip tests, dependencies and generated files, and the changes list labels them.',
+        'Groups files so large-change rules can skip tests, lockfiles and generated code. The changes list labels them.',
       names: {
         tests: { title: 'Tests', hint: 'Not counted as a large change' },
         dependencies: { title: 'Dependencies', hint: 'Lockfiles, not counted' },
@@ -714,7 +726,7 @@ export const COPY = {
     notifications: {
       title: 'Notifications',
       description:
-        'Choose what Kensa tells you about. Native notifications arrive with the desktop release; your choices are saved now.',
+        'Choose what pops up as a system notification and puts a red dot beside the page in the sidebar.',
       reviewRequests: 'Review requests',
       reviewRequestsHint: 'Someone asks you to review a merge request.',
       reReviews: 'Re-reviews',
@@ -748,14 +760,15 @@ export const COPY = {
     },
     editor: {
       title: 'Editor and local repos',
-      description: 'Desktop only. Kensa never pushes or commits on its own.',
+      description:
+        'Open repos in your editor and clone new ones. Kensa never commits or pushes unless you ask.',
       openIn: 'Open files in',
       openInHint: 'Used by Open in editor on a repo or a file. The editor must be on your PATH.',
       custom: 'Custom command',
       command: 'Command',
       commandHint: 'Use {path} and {line}. Without {path}, the path is added at the end.',
       repos: 'Repositories on this computer',
-      reposHint: 'Kensa lists the commits you have not pushed yet for each one.',
+      reposHint: 'Shows the commits you have not pushed for each repo.',
       noRepos: 'No repositories yet.',
       remove: 'Remove'
     },
@@ -776,7 +789,7 @@ export const COPY = {
     connections: {
       title: 'Connections',
       description:
-        'GitLab and GitHub side by side. Kensa never pushes on its own; every write is something you clicked.',
+        'The hosts Kensa reads from. It only writes, such as a comment or an approval, when you click.',
       addGitlab: 'Add GitLab instance',
       addGithub: 'Add GitHub',
       addGithubDialog: {
@@ -786,7 +799,7 @@ export const COPY = {
         tokenHint:
           'Create one under Settings, Developer settings. It needs read access to pull requests and repository contents.'
       },
-      empty: 'No hosts yet. Add a self-managed GitLab to start.',
+      empty: 'No hosts connected. Add GitLab or GitHub to start.',
       connected: 'Connected',
       checking: 'Checking…',
       recheck: 'Check again',

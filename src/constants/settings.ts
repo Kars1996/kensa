@@ -1,3 +1,5 @@
+import type { BadgeStyle, Visibility } from '@/lib/sidebar-items';
+
 import { SIDEBAR_WIDTH } from '@/constants';
 import {
   DEFAULT_FILE_CATEGORIES,
@@ -18,7 +20,9 @@ export const SETTING_DEFAULTS = {
   notifyReplies: true,
   notifyApprovals: true,
   cloneDirectory: '',
-  sidebarHidden: [] as string[],
+  sidebarVisibility: {} as Record<string, Visibility>,
+  sidebarOrder: [] as string[],
+  sidebarBadge: 'count' as BadgeStyle,
   unread: [] as string[],
   theme: 'system' as 'system' | 'dark' | 'light',
   onboardingCompletedAt: null as number | null,
