@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SelectField } from '@/components/ui/select';
 import { useSetting } from '@/hooks/use-setting';
 import { commands } from '@/lib/ipc';
 import { localReposQuery } from '@/lib/queries';
@@ -38,17 +39,15 @@ function EditorPage() {
     >
       <SettingsGroup>
         <SettingsRow title={copy.openIn} hint={copy.openInHint}>
-          <select
+          <SelectField
+            aria-label={copy.openIn}
             value={editor}
-            onChange={(event) => setEditor(event.target.value as typeof editor)}
-            className='h-8 rounded-lg bg-inset px-2.5 text-[13px] ring-1 ring-white/8 outline-none'
-          >
-            {(['code', 'cursor', 'zed', 'custom'] as const).map((id) => (
-              <option key={id} value={id}>
-                {id === 'custom' ? copy.custom : COPY.editorOpen.names[id]}
-              </option>
-            ))}
-          </select>
+            onValueChange={setEditor}
+            options={(['code', 'cursor', 'zed', 'custom'] as const).map((id) => ({
+              value: id,
+              label: id === 'custom' ? copy.custom : COPY.editorOpen.names[id]
+            }))}
+          />
         </SettingsRow>
         {editor === 'custom' && (
           <SettingsRow title={copy.command} hint={copy.commandHint}>

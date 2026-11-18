@@ -10,6 +10,7 @@ import {
   CommandList
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { SelectField } from '@/components/ui/select';
 import { formatAge } from '@/lib/format';
 import type { MrCommit, MrVersion } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
@@ -62,8 +63,6 @@ function CompareVersions({
   const [to, setTo] = useState(ordered.length - 1);
   const label = (version: MrVersion, index: number) =>
     `${copy.version} ${index + 1} · ${when(version.createdAt)}`;
-  const select =
-    'h-7 min-w-0 flex-1 rounded-md bg-inset px-2 text-xs ring-1 ring-white/8 outline-none focus:ring-ring/50';
   if (ordered.length < 2) {
     return <p className='px-3 py-2 text-xs text-foreground-subtle'>{copy.oneVersion}</p>;
   }
@@ -71,23 +70,29 @@ function CompareVersions({
     <div className='flex flex-col gap-2 p-3'>
       <label className='flex items-center gap-2 text-xs text-foreground-subtle'>
         <span className='w-9'>{copy.from}</span>
-        <select className={select} value={from} onChange={(e) => setFrom(Number(e.target.value))}>
-          {ordered.map((version, index) => (
-            <option key={version.id} value={index}>
-              {label(version, index)}
-            </option>
-          ))}
-        </select>
+        <SelectField
+          aria-label={copy.from}
+          className='h-7 flex-1 text-xs'
+          value={from}
+          onValueChange={setFrom}
+          options={ordered.map((version, index) => ({
+            value: index,
+            label: label(version, index)
+          }))}
+        />
       </label>
       <label className='flex items-center gap-2 text-xs text-foreground-subtle'>
         <span className='w-9'>{copy.to}</span>
-        <select className={select} value={to} onChange={(e) => setTo(Number(e.target.value))}>
-          {ordered.map((version, index) => (
-            <option key={version.id} value={index}>
-              {label(version, index)}
-            </option>
-          ))}
-        </select>
+        <SelectField
+          aria-label={copy.to}
+          className='h-7 flex-1 text-xs'
+          value={to}
+          onValueChange={setTo}
+          options={ordered.map((version, index) => ({
+            value: index,
+            label: label(version, index)
+          }))}
+        />
       </label>
       <button
         type='button'

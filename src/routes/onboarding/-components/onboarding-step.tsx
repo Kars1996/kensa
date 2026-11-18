@@ -140,7 +140,7 @@ function StepBody({
         <h1 className='text-[34px] leading-10 font-semibold tracking-[-0.03em]'>{title}</h1>
         <p className='mt-2.5 text-[15px] leading-[23px] text-foreground-muted'>{subtitle}</p>
       </Reveal>
-      <Reveal className='no-scrollbar mt-7 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto'>
+      <Reveal className='no-scrollbar -mx-2 mt-5 -mb-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 py-2'>
         {children}
       </Reveal>
       <Reveal className='mt-6 flex shrink-0 items-center gap-2'>

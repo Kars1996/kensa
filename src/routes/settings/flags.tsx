@@ -15,6 +15,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { SelectField } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useSetting } from '@/hooks/use-setting';
 
@@ -27,8 +28,6 @@ export const Route = createFileRoute('/settings/flags')({ component: FlagRulesPa
 
 const copy = COPY.settings.flags;
 const SEVERITIES: FlagSeverity[] = ['review', 'block', 'heads-up'];
-const SELECT =
-  'h-8 rounded-lg bg-inset px-2.5 text-[13px] ring-1 ring-white/8 outline-none focus:ring-ring/50';
 
 const blank = (): FlagRule => ({
   id: crypto.randomUUID(),
@@ -75,32 +74,29 @@ function RuleDialog({
         <div className='flex gap-3'>
           <label className='flex flex-1 flex-col gap-1.5 text-xs text-foreground-subtle'>
             {copy.kind}
-            <select
-              className={SELECT}
+            <SelectField
+              aria-label={copy.kind}
+              className='h-9'
               value={draft.kind}
-              onChange={(event) =>
-                setDraft({ ...draft, kind: event.target.value as FlagRule['kind'] })
-              }
-            >
-              <option value='paths'>{copy.kinds.paths}</option>
-              <option value='large'>{copy.kinds.large}</option>
-            </select>
+              onValueChange={(kind) => setDraft({ ...draft, kind })}
+              options={[
+                { value: 'paths', label: copy.kinds.paths },
+                { value: 'large', label: copy.kinds.large }
+              ]}
+            />
           </label>
           <label className='flex flex-1 flex-col gap-1.5 text-xs text-foreground-subtle'>
             {copy.severity}
-            <select
-              className={SELECT}
+            <SelectField
+              aria-label={copy.severity}
+              className='h-9'
               value={draft.severity}
-              onChange={(event) =>
-                setDraft({ ...draft, severity: event.target.value as FlagSeverity })
-              }
-            >
-              {SEVERITIES.map((severity) => (
-                <option key={severity} value={severity}>
-                  {copy.severities[severity]}
-                </option>
-              ))}
-            </select>
+              onValueChange={(severity) => setDraft({ ...draft, severity })}
+              options={SEVERITIES.map((severity) => ({
+                value: severity,
+                label: copy.severities[severity]
+              }))}
+            />
           </label>
         </div>
         {draft.kind === 'paths' ? (

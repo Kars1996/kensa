@@ -10,7 +10,7 @@ import { ErrorDialog } from '@/components/global/error-dialog';
 import { LightboxProvider } from '@/components/global/lightbox';
 import { Sidebar } from '@/components/global/sidebar';
 import { CollapsedToolbarMac } from '@/components/global/title-bar-mac';
-import { TitleBarOnboarding } from '@/components/global/title-bar-onboarding';
+import { OnboardingControls } from '@/components/global/title-bar-onboarding';
 import { TitleBarWin } from '@/components/global/title-bar-win';
 import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
@@ -86,14 +86,15 @@ function Shell() {
   useInboxSync();
   return (
     <div className='flex h-screen flex-col bg-background'>
-      {onboarding ? <TitleBarOnboarding /> : !isMac && <TitleBarWin />}
+      {!onboarding && !isMac && <TitleBarWin />}
       {onboarding ? (
         <motion.main
           initial={{ opacity: 0, scale: 0.99 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className='mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] ring-1 ring-white/6'
+          className='relative m-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] ring-1 ring-white/6'
         >
+          <OnboardingControls />
           <Outlet />
         </motion.main>
       ) : (

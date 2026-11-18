@@ -4,27 +4,36 @@ import appIcon from '@/assets/brand/app-icon.png';
 import { isMac } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 
-import { COPY, WIN_TITLE_BAR_HEIGHT } from '@/constants';
+import { COPY } from '@/constants';
 
 function Button({
   label,
   path,
   danger,
+  disabled,
   onClick
 }: {
   label: string;
   path: string;
   danger?: boolean;
-  onClick: () => void;
+  disabled?: boolean;
+  onClick?: () => void;
 }) {
   return (
     <button
       type='button'
       aria-label={label}
+      aria-disabled={disabled}
+      disabled={disabled}
+      data-tip={disabled ? COPY.onboarding.cannotMaximise : undefined}
       onClick={onClick}
       className={cn(
         'grid h-full w-[46px] place-items-center text-foreground-muted transition-colors',
-        danger ? 'hover:bg-[#c42b1c] hover:text-white' : 'hover:bg-white/8 hover:text-foreground'
+        disabled
+          ? 'cursor-not-allowed opacity-30'
+          : danger
+            ? 'hover:bg-[#c42b1c] hover:text-white'
+            : 'hover:bg-white/8 hover:text-foreground'
       )}
     >
       <svg width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='currentColor'>
@@ -35,37 +44,38 @@ function Button({
 }
 
 /**
- * The bar of first run: the logo, a place to drag, and on Windows only minimise and close. There
- * is no navigation and no search, and the window cannot be maximised while it is up.
+ * The window's controls for first run, laid over the top of the panel instead of in a bar above
+ * it. Minimise and close work. Maximise is there but off, because the window is a fixed size
+ * while onboarding is up.
  */
-export function TitleBarOnboarding() {
-  if (isMac) {
-    // The system's own buttons sit at the left. This is only room to drag.
-    return <header data-tauri-drag-region className='h-8 shrink-0' />;
-  }
+export function OnboardingControls() {
   return (
-    <header
-      data-tauri-drag-region
-      className='flex shrink-0 items-center pl-3'
-      style={{ height: WIN_TITLE_BAR_HEIGHT }}
-    >
-      <img src={appIcon} alt='' draggable={false} className='size-[18px] rounded-[5px]' />
-      <div data-tauri-drag-region className='h-full flex-1' />
-      <div className='flex h-full'>
-        <Button
-          label={COPY.titleBar.minimise}
-          path='M5 8h6'
-          onClick={() => void getCurrentWindow().minimize()}
-        />
-        {/* The slot where maximise would be stays empty, so the buttons keep their places. */}
-        <span className='w-[46px]' aria-hidden />
-        <Button
-          label={COPY.titleBar.close}
-          path='m5 5 6 6m0-6-6 6'
-          danger
-          onClick={() => void getCurrentWindow().close()}
-        />
-      </div>
-    </header>
+    <>
+      <div data-tauri-drag-region className='absolute inset-x-0 top-0 z-20 h-10' />
+      {!isMac && (
+        <>
+          <img
+            src={appIcon}
+            alt=''
+            draggable={false}
+            className='pointer-events-none absolute top-[11px] left-3.5 z-30 size-[18px] rounded-[5px]'
+          />
+          <div className='absolute top-0 right-0 z-30 flex h-10 overflow-hidden rounded-tr-[14px]'>
+            <Button
+              label={COPY.titleBar.minimise}
+              path='M5 8h6'
+              onClick={() => void getCurrentWindow().minimize()}
+            />
+            <Button label={COPY.titleBar.maximise} path='M5.5 5.5h5v5h-5z' disabled />
+            <Button
+              label={COPY.titleBar.close}
+              path='m5 5 6 6m0-6-6 6'
+              danger
+              onClick={() => void getCurrentWindow().close()}
+            />
+          </div>
+        </>
+      )}
+    </>
   );
 }

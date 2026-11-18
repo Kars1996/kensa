@@ -56,6 +56,8 @@ function GithubStep() {
           name={copy.signedInAs(github.name || github.username)}
           line={`@${github.username} · github.com`}
           detail='GitHub'
+          instanceId={github.id}
+          host='github.com'
         />
       ) : (
         <label className='flex flex-col gap-1.5'>

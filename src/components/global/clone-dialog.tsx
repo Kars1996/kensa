@@ -14,6 +14,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { SelectField } from '@/components/ui/select';
 import { useSetting } from '@/hooks/use-setting';
 import { commands, describeError, type RemoteRepo } from '@/lib/ipc';
 import { instancesQuery } from '@/lib/queries';
@@ -89,19 +90,19 @@ export function CloneDialog({
         </DialogHeader>
         {instances.length > 0 && (
           <div className='flex gap-2'>
-            <select
-              value={host?.id ?? ''}
-              onChange={(event) => setHostId(Number(event.target.value))}
-              className='h-9 rounded-lg bg-inset px-2.5 text-[13px] ring-1 ring-white/8 outline-none'
-            >
-              {instances.map((instance) => (
-                <option key={instance.id} value={instance.id}>
-                  {instance.kind === 'github'
+            <SelectField
+              aria-label={copy.host}
+              className='h-9'
+              value={host?.id ?? 0}
+              onValueChange={setHostId}
+              options={instances.map((instance) => ({
+                value: instance.id,
+                label:
+                  instance.kind === 'github'
                     ? 'GitHub'
-                    : instance.baseUrl.replace(/^https?:\/\//, '')}
-                </option>
-              ))}
-            </select>
+                    : instance.baseUrl.replace(/^https?:\/\//, '')
+              }))}
+            />
             <Input
               autoFocus
               value={query}

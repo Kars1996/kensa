@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { Toggle } from '@/components/global/toggle';
+import { SelectField } from '@/components/ui/select';
 import { useSetting } from '@/hooks/use-setting';
 import { cn } from '@/lib/utils';
 
@@ -197,17 +198,15 @@ function PreferencesStep() {
           <p className='text-[13.5px] font-medium'>{copy.editor}</p>
           <p className='mt-0.5 text-xs text-foreground-subtle'>{copy.editorHint}</p>
         </div>
-        <select
+        <SelectField
+          aria-label={copy.editor}
           value={editor}
-          onChange={(event) => setEditor(event.target.value as typeof editor)}
-          className='h-8 rounded-lg bg-inset px-2.5 text-[13px] ring-1 ring-white/8 outline-none'
-        >
-          {(['code', 'cursor', 'zed'] as const).map((id) => (
-            <option key={id} value={id}>
-              {COPY.editorOpen.names[id]}
-            </option>
-          ))}
-        </select>
+          onValueChange={setEditor}
+          options={(['code', 'cursor', 'zed'] as const).map((id) => ({
+            value: id,
+            label: COPY.editorOpen.names[id]
+          }))}
+        />
       </div>
       <div className='flex items-center gap-4 rounded-xl bg-card px-4 py-3.5 ring-1 ring-white/8'>
         <p className='flex-1 text-[13.5px] font-medium'>{COPY.settings.diff.wrap}</p>

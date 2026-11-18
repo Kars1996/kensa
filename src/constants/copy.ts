@@ -397,6 +397,7 @@ export const COPY = {
     scrollTo: 'Go to file'
   },
   onboarding: {
+    cannotMaximise: 'The window stays this size during setup',
     back: 'Back',
     continue: 'Continue',
     working: 'Working…',
@@ -417,7 +418,15 @@ export const COPY = {
       caPlaceholder: 'A .pem file, for a private certificate authority',
       browse: 'Browse',
       connect: 'Connect',
-      signedInAs: (name: string) => `Signed in as ${name}`
+      signedInAs: (name: string) => `Signed in as ${name}`,
+      checking: 'Checking the connection…',
+      reached: (host: string, ms: number) => `Reached ${host} in ${ms} ms`,
+      tls: (how: string) => `TLS verified with ${how}`,
+      version: (version: string, edition: string) =>
+        `GitLab ${version}${edition ? `, ${edition}` : ''}`,
+      scopes: (list: string) => `Scopes: ${list}`,
+      expires: (date: string) => `expires ${date}`,
+      neverExpires: 'does not expire'
     },
     github: {
       eyebrow: '2 of 5 · GitHub',
@@ -473,6 +482,7 @@ export const COPY = {
     title: 'Clone a repository',
     description:
       'Pick one from a connected host, or paste an address. Kensa adds it to your local repos.',
+    host: 'Host',
     search: 'Search your repositories',
     searching: 'Searching…',
     none: 'No repositories found.',
