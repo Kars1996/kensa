@@ -578,6 +578,7 @@ export const COPY = {
   },
   localRepo: {
     diffFailed: 'Could not draw this diff.',
+    fileMoved: (from: string, to: string) => `Moved from ${from} to ${to} with no other changes.`,
     section: 'Local repositories',
     add: 'Add local repository',
     addEllipsis: 'Add local repository…',

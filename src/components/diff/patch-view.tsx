@@ -181,7 +181,10 @@ const FileSection = memo(function FileSection({
   };
   // A patch holds only a few lines around each change. With the full file, the diff knows how
   // many lines are hidden and can expand them.
-  const needsFiles = Boolean(loadFiles) && file.type !== 'new' && file.type !== 'deleted';
+  // A file that only moved has no hunks, so there is nothing to expand and nothing to load.
+  const moved = file.hunks.length === 0 && Boolean(file.prevName);
+  const needsFiles =
+    Boolean(loadFiles) && file.type !== 'new' && file.type !== 'deleted' && file.hunks.length > 0;
   const [hydrated, setHydrated] = useState<FileDiffMetadata | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -272,7 +275,12 @@ const FileSection = memo(function FileSection({
           {ready && loadImage && isImagePath(file.name) && (
             <ImageDiff file={file} load={loadImage} />
           )}
-          {ready && !(loadImage && isImagePath(file.name) && file.hunks.length === 0) && (
+          {ready && moved && (
+            <p className='px-4 py-4 text-[13px] text-foreground-muted'>
+              {COPY.localRepo.fileMoved(file.prevName ?? '', file.name)}
+            </p>
+          )}
+          {ready && !moved && !(loadImage && isImagePath(file.name) && file.hunks.length === 0) && (
             <DiffBoundary
               key={hydrated ? 'hydrated' : 'plain'}
               fallback={
