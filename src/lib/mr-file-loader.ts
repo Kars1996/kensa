@@ -1,6 +1,21 @@
 import type { FileDiffContentsLoader } from '@pierre/diffs';
 
+import type { ImageLoader } from '@/components/diff/image-diff';
+
 import { commands } from './ipc';
+
+/** Give a merge request's pictures to the before and after view. */
+export function mergeRequestImageLoader(
+  instanceId: number,
+  projectId: number,
+  baseSha: string,
+  headSha: string
+): ImageLoader {
+  return (file, side) =>
+    side === 'old'
+      ? commands.getMergeRequestImage(instanceId, projectId, baseSha, file.prevName ?? file.name)
+      : commands.getMergeRequestImage(instanceId, projectId, headSha, file.name);
+}
 
 /** Give a merge request diff both versions of a file, so unchanged lines can expand. */
 export function mergeRequestFileLoader(

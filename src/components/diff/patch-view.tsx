@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { hydratePartialDiff } from '@pierre/diffs';
 import type { FileDiffMetadata, FileDiffContentsLoader } from '@pierre/diffs';
@@ -9,6 +9,9 @@ import { useSetting } from '@/hooks/use-setting';
 import { useResolvedTheme } from '@/hooks/use-theme';
 import { cn } from '@/lib/utils';
 
+import { COPY } from '@/constants';
+
+import { ImageDiff, isImagePath, type ImageLoader } from './image-diff';
 import { fileAnchor, fileStats, splitPath, usePatchFiles } from './patch-stats';
 
 // Match the Kōbō tokens. The renderer sets these variables itself, so !important wins.
@@ -81,6 +84,8 @@ type SectionProps = {
   onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
   /** No file header, for a few lines of code inside another card. */
   bare?: boolean;
+  /** Loads a picture before and after, for the slider. */
+  loadImage?: ImageLoader;
 };
 
 // The same rules for the light theme: each dark colour swapped for its light counterpart.
@@ -126,6 +131,20 @@ function useNearViewport(ref: React.RefObject<HTMLElement | null>) {
   return near;
 }
 
+/** Catches a drawing error in one file, so a bad diff does not take the whole page down. */
+class DiffBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
 const FileSection = memo(function FileSection({
   file,
   group,
@@ -136,7 +155,8 @@ const FileSection = memo(function FileSection({
   label,
   notesFor,
   onLineComment,
-  bare
+  bare,
+  loadImage
 }: SectionProps) {
   const [open, setOpen] = useState(true);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -249,17 +269,33 @@ const FileSection = memo(function FileSection({
       )}
       {(open || bare) && (
         <div ref={bodyRef} style={ready ? undefined : { minHeight: estimate }}>
-          {ready && (
-            <FileDiff<LineMeta>
-              fileDiff={hydrated ?? file}
-              options={options as never}
-              lineAnnotations={notesFor?.(file).map((note) => ({
-                side: note.side,
-                lineNumber: note.lineNumber,
-                metadata: { content: note.content }
-              }))}
-              renderAnnotation={(annotation) => annotation.metadata?.content}
-            />
+          {ready && loadImage && isImagePath(file.name) && (
+            <ImageDiff file={file} load={loadImage} />
+          )}
+          {ready && !(loadImage && isImagePath(file.name) && file.hunks.length === 0) && (
+            <DiffBoundary
+              key={hydrated ? 'hydrated' : 'plain'}
+              fallback={
+                // Drawing with the full file failed, which happens when the two versions do not
+                // match the hunks. Draw the patch alone, which always works.
+                hydrated ? (
+                  <FileDiff<LineMeta> fileDiff={file} options={options as never} />
+                ) : (
+                  <p className='px-4 py-6 text-xs text-negative'>{COPY.localRepo.diffFailed}</p>
+                )
+              }
+            >
+              <FileDiff<LineMeta>
+                fileDiff={hydrated ?? file}
+                options={options as never}
+                lineAnnotations={notesFor?.(file).map((note) => ({
+                  side: note.side,
+                  lineNumber: note.lineNumber,
+                  metadata: { content: note.content }
+                }))}
+                renderAnnotation={(annotation) => annotation.metadata?.content}
+              />
+            </DiffBoundary>
           )}
         </div>
       )}
@@ -283,6 +319,7 @@ type Props = {
   /** Called when the user presses the + on a line. Setting it turns the + on. */
   onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
   bare?: boolean;
+  loadImage?: ImageLoader;
 };
 
 /** Render every file of a git patch with @pierre/diffs, each under a slim header. */
@@ -296,7 +333,8 @@ export default function PatchView({
   label,
   notesFor,
   onLineComment,
-  bare
+  bare,
+  loadImage
 }: Props) {
   const files = usePatchFiles(patch);
   return (
@@ -314,6 +352,7 @@ export default function PatchView({
           notesFor={notesFor}
           onLineComment={onLineComment}
           bare={bare}
+          loadImage={loadImage}
         />
       ))}
     </div>

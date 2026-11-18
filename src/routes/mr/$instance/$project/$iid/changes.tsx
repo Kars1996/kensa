@@ -21,7 +21,7 @@ import { RowMenu } from '@/components/global/row-menu';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
 import { categoryOf, evaluateFlags, summarizePatch } from '@/lib/flags';
-import { mergeRequestFileLoader } from '@/lib/mr-file-loader';
+import { mergeRequestFileLoader, mergeRequestImageLoader } from '@/lib/mr-file-loader';
 import {
   discussionsQuery,
   draftsQuery,
@@ -136,6 +136,12 @@ function ChangesPage() {
         : '';
   const loader = useMemo(
     () => (loadHead ? mergeRequestFileLoader(instanceId, projectId, baseSha, loadHead) : undefined),
+    [instanceId, projectId, baseSha, loadHead]
+  );
+
+  const images = useMemo(
+    () =>
+      loadHead ? mergeRequestImageLoader(instanceId, projectId, baseSha, loadHead) : undefined,
     [instanceId, projectId, baseSha, loadHead]
   );
 
@@ -365,6 +371,7 @@ function ChangesPage() {
             group={GROUP}
             diffStyle={diffStyle}
             loadFiles={loader}
+            loadImage={images}
             notesFor={notesFor}
             renderActions={
               whole

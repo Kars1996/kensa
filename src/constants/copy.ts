@@ -421,6 +421,15 @@ export const COPY = {
     copyPath: 'Copy path',
     openFile: (name: string) => `Open file in ${name}`
   },
+  imageDiff: {
+    loading: 'Loading the pictures…',
+    unavailable: 'This picture could not be loaded.',
+    before: 'Before',
+    after: 'After',
+    slider: 'Drag to compare before and after',
+    fade: 'Fade between before and after',
+    modes: { swipe: 'Swipe', side: 'Side by side', fade: 'Fade' }
+  },
   menus: {
     openLink: 'Open link',
     copyLink: 'Copy link',
@@ -544,6 +553,7 @@ export const COPY = {
     loadFailed: 'Could not load merge requests.'
   },
   localRepo: {
+    diffFailed: 'Could not draw this diff.',
     section: 'Local repositories',
     add: 'Add local repository',
     addEllipsis: 'Add local repository…',

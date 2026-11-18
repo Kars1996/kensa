@@ -12,7 +12,7 @@ import {
 } from '@/components/diff/patch-stats';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { useSetting } from '@/hooks/use-setting';
-import { fileLoader } from '@/lib/file-loader';
+import { fileLoader, imageLoader } from '@/lib/file-loader';
 import { formatAge } from '@/lib/format';
 import { commitDetailQuery } from '@/lib/queries';
 
@@ -28,6 +28,10 @@ export function CommitPane({ repoId, sha }: Props) {
     enabled: Boolean(sha)
   });
   const files = usePatchFiles(data?.patch);
+  const images = useMemo(
+    () => (sha ? imageLoader(repoId, { kind: 'commit', sha }) : undefined),
+    [repoId, sha]
+  );
   const loader = useMemo(
     () => (sha ? fileLoader(repoId, { kind: 'commit', sha }) : undefined),
     [repoId, sha]
@@ -92,7 +96,13 @@ export function CommitPane({ repoId, sha }: Props) {
           </ul>
         )}
       </header>
-      <PatchView patch={patch} group={commit.sha} diffStyle={diffStyle} loadFiles={loader} />
+      <PatchView
+        patch={patch}
+        group={commit.sha}
+        diffStyle={diffStyle}
+        loadFiles={loader}
+        loadImage={images}
+      />
     </>
   );
 }
