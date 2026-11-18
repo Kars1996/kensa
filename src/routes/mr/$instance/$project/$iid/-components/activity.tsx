@@ -90,7 +90,7 @@ function CodeContext({
   // A comment on a removed line has no line in the head file to widen around.
   const canWiden = newLine !== null;
   return (
-    <div className='shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
+    <div className='shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
       <PatchView
         patch={mini}
         group={`thread-${path}-${newLine}-${wide}`}
@@ -161,12 +161,12 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
   return (
     <article
       className={cn(
-        'overflow-hidden rounded-[14px] bg-[#1A1A19] shadow-[0_0_0_1px_rgba(255,255,255,0.08)]',
+        'overflow-hidden rounded-[14px] bg-[#1A1A19] shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-white)_8%,transparent)]',
         discussion.resolved && 'opacity-75'
       )}
     >
       {path && (
-        <header className='flex h-[38px] items-center gap-2 bg-inset px-4 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
+        <header className='flex h-[38px] items-center gap-2 bg-inset px-4 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
           <FaRegFileAlt size={11} className='shrink-0 text-foreground-subtle' />
           <span className='min-w-0 flex-1 truncate font-mono text-xs'>{path}</span>
           {line && <span className='text-xs text-foreground-subtle'>Line {line}</span>}
@@ -264,7 +264,7 @@ function TimelineEvent({ discussion }: { discussion: Discussion }) {
     <div className='relative flex items-start gap-3.5 py-[7px]'>
       <span
         className={cn(
-          'relative z-10 grid size-[26px] shrink-0 place-items-center rounded-full bg-inset shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_0_0_4px_var(--inset)]',
+          'relative z-10 grid size-[26px] shrink-0 place-items-center rounded-full bg-inset shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-white)_10%,transparent),0_0_0_4px_var(--inset)]',
           tone
         )}
       >
@@ -305,7 +305,7 @@ function FilterSeg({
           className={cn(
             'inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground',
             value === option.value &&
-              'bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),inset_0_1px_0_rgba(255,255,255,0.06)]'
+              'bg-secondary text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
           )}
         >
           {option.label}

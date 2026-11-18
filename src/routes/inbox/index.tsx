@@ -58,7 +58,7 @@ function Seg<T extends string>({
           className={cn(
             'inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-foreground-muted',
             value === option.value &&
-              'bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),inset_0_1px_0_rgba(255,255,255,0.06)]'
+              'bg-secondary text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
           )}
         >
           {option.label}
@@ -86,7 +86,7 @@ function SplitRow({ row, selected, onSelect, onOpen }: SplitRowProps) {
       className={cn(
         'relative flex w-full gap-2.5 rounded-[10px] py-2.5 pr-3 pl-3.5 text-left transition-colors hover:bg-white/4',
         selected &&
-          'bg-sidebar-active shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07)] hover:bg-sidebar-active'
+          'bg-sidebar-active shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] hover:bg-sidebar-active'
       )}
     >
       {row.reason === 'review' && (
@@ -378,7 +378,7 @@ function InboxPage() {
               type='button'
               onClick={() => setConflictsOnly((value) => !value)}
               className={cn(
-                'inline-flex h-8 items-center gap-2 rounded-[10px] bg-[#1A1A19] pr-3 pl-2.5 text-[13.5px] text-foreground-muted shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07)] transition-colors hover:text-foreground',
+                'inline-flex h-8 items-center gap-2 rounded-[10px] bg-[#1A1A19] pr-3 pl-2.5 text-[13.5px] text-foreground-muted shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] transition-colors hover:text-foreground',
                 conflictsOnly && 'text-foreground'
               )}
             >
@@ -424,7 +424,7 @@ function InboxPage() {
 
   return (
     <section className='flex min-h-0 flex-1'>
-      <div className='flex w-[400px] shrink-0 flex-col shadow-[inset_-1px_0_0_rgba(255,255,255,0.06)]'>
+      <div className='flex w-[400px] shrink-0 flex-col shadow-[inset_-1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
         {header}
         <div className='min-h-0 flex-1 overflow-y-auto px-2 pt-1 pb-4'>
           {loading ? (

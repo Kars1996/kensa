@@ -166,7 +166,7 @@ export function LiquidMetalMark({
         height: size,
         borderRadius: '22.5%',
         background: 'linear-gradient(#1b1b1a, #0e0e0d)',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,.06)'
+        boxShadow: 'inset 0 1px 0 color-mix(in srgb, var(--color-white) 6%, transparent)'
       }}
     >
       {mark}

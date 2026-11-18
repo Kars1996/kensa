@@ -54,16 +54,18 @@ function useSeen() {
 
 type Props = { note: Note; discussionId: string; context: Context };
 
-/** What the author is in the project: Owner, Maintainer and so on. GitHub says it with the comment. */
+/**
+ * What the author is in the project: Owner, Maintainer and so on. GitHub says it with the comment.
+ * For GitLab one request fetches everyone's role, and every comment on the page shares it.
+ */
 function useRole({ note, context }: Props) {
   const { data } = useQuery({
-    queryKey: ['member-role', context.instanceId, context.projectId, note.author.id],
-    queryFn: () =>
-      commands.getMemberRole(context.instanceId, context.projectId, note.author.id ?? 0),
-    enabled: !note.role && (note.author.id ?? 0) > 0,
+    queryKey: ['project-roles', context.instanceId, context.projectId],
+    queryFn: () => commands.getProjectRoles(context.instanceId, context.projectId),
+    enabled: !note.role,
     staleTime: 60 * 60_000
   });
-  return note.role ?? data ?? null;
+  return note.role ?? data?.find((entry) => entry.userId === note.author.id)?.role ?? null;
 }
 
 function ReactionBar({ note, discussionId, context }: Props) {

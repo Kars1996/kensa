@@ -55,11 +55,32 @@ export function pruneUnread(queryClient: QueryClient, rows: MergeRequestRow[]) {
   if (next.length !== current.length) write(queryClient, 'unread', next);
 }
 
+/**
+ * Drop saved state for requests that are gone: viewed marks, and snoozes that have ended. These
+ * live in settings, and every write rewrites the whole value, so they stay small.
+ */
+export function pruneLocalState(queryClient: QueryClient, rows: MergeRequestRow[]) {
+  const live = new Set(rows.map(rowKey));
+  const viewed = read(queryClient, 'viewedFiles');
+  const keptViewed = Object.fromEntries(Object.entries(viewed).filter(([key]) => live.has(key)));
+  if (Object.keys(keptViewed).length !== Object.keys(viewed).length) {
+    write(queryClient, 'viewedFiles', keptViewed);
+  }
+  const now = Date.now();
+  const snoozed = read(queryClient, 'snoozed');
+  const keptSnoozed = Object.fromEntries(
+    Object.entries(snoozed).filter(([key, until]) => live.has(key) && until > now)
+  );
+  if (Object.keys(keptSnoozed).length !== Object.keys(snoozed).length) {
+    write(queryClient, 'snoozed', keptSnoozed);
+  }
+}
+
 export function markAllRead(queryClient: QueryClient) {
   if (read(queryClient, 'unread').length > 0) write(queryClient, 'unread', []);
 }
 
-type Event = { kind: 'review' | 'mention'; row: MergeRequestRow };
+type Event = { kind: 'review' | 'mention' | 'comments'; row: MergeRequestRow };
 
 /** What is new between two syncs: review requests and mentions that were not there before. */
 export function diffInbox(before: MergeRequestRow[], after: MergeRequestRow[]): Event[] {
@@ -69,15 +90,26 @@ export function diffInbox(before: MergeRequestRow[], after: MergeRequestRow[]): 
     const old = known.get(rowKey(row));
     if (row.reason === 'review' && old?.reason !== 'review') events.push({ kind: 'review', row });
     else if (row.mentioned && !old?.mentioned) events.push({ kind: 'mention', row });
+    // Someone commented on a request you wrote or are reviewing. The count comes with the
+    // list, so this costs no request.
+    else if (old && row.comments > old.comments && (row.reason === 'mine' || row.reviewing)) {
+      events.push({ kind: 'comments', row });
+    }
   }
   return events;
 }
 
+const TITLES: Record<Event['kind'], string> = {
+  review: 'Review requested',
+  mention: 'You were mentioned',
+  comments: 'New comments'
+};
+
 /** Tell the user about new events, if their settings allow it, and remember them as unread. */
-export async function announce(queryClient: QueryClient, events: Event[]) {
-  const wantsReviews = read(queryClient, 'notifyReviewRequests');
-  const wantsMentions = read(queryClient, 'notifyReplies');
-  const wanted = events.filter((event) => (event.kind === 'review' ? wantsReviews : wantsMentions));
+export async function announce(queryClient: QueryClient, events: Event[], force = false) {
+  const wantsReviews = force || read(queryClient, 'notifyReviewRequests');
+  const wantsReplies = force || read(queryClient, 'notifyReplies');
+  const wanted = events.filter((event) => (event.kind === 'review' ? wantsReviews : wantsReplies));
   if (wanted.length === 0) return;
 
   // The red dot shows whether or not the system lets us pop a notification up.
@@ -99,11 +131,49 @@ export async function announce(queryClient: QueryClient, events: Event[]) {
     }
     for (const event of wanted) {
       sendNotification({
-        title: event.kind === 'review' ? 'Review requested' : 'You were mentioned',
+        title: TITLES[event.kind],
         body: `${event.row.title}\n${event.row.projectPath} !${event.row.iid}`
       });
     }
   } catch {
     /* outside the desktop app there is nothing to show */
   }
+}
+
+const fake = (n: number, reason: string): MergeRequestRow => ({
+  instanceId: 0,
+  projectId: 900,
+  iid: n,
+  title: `Test request ${n}`,
+  projectPath: 'kensa/dev-test',
+  author: { id: 0, name: 'Test User', username: 'test', avatarUrl: null },
+  sourceBranch: 'feature',
+  targetBranch: 'main',
+  draft: false,
+  hasConflicts: false,
+  comments: 0,
+  webUrl: '',
+  updatedAt: new Date().toISOString(),
+  reason
+});
+
+/** For the dev toolbar: send a test notification of one kind, as if a sync had found it. */
+export async function sendTest(
+  queryClient: QueryClient,
+  kind: 'review' | 'mention' | 'comments' | 'batch'
+) {
+  const events: Event[] =
+    kind === 'batch'
+      ? [1, 2, 3, 4, 5].map((n) => ({ kind: 'review', row: fake(n, 'review') }))
+      : [{ kind, row: fake(1, kind === 'review' ? 'review' : 'mine') }];
+  await announce(queryClient, events, true);
+}
+
+/** For the dev toolbar: put the app in a state with this many unread requests. */
+export function setUnreadCount(queryClient: QueryClient, amount: number) {
+  write(
+    queryClient,
+    'unread',
+    Array.from({ length: amount }, (_, index) => rowKey(fake(index + 1, 'review')))
+  );
 }

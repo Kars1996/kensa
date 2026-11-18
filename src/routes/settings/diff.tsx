@@ -32,7 +32,7 @@ function DiffSettingsPage() {
                 className={cn(
                   'h-[26px] rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground',
                   diffStyle === option.value &&
-                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
+                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
                 )}
               >
                 {option.label}
@@ -50,7 +50,7 @@ function DiffSettingsPage() {
                 className={cn(
                   'h-[26px] rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground',
                   theme === value &&
-                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
+                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
                 )}
               >
                 {copy.themes[value]}

@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { FaTimes, FaTrash } from 'react-icons/fa';
 
 import { CachePanel } from '@/components/dev/cache-panel';
+import { FlagsPanel } from '@/components/dev/flags-panel';
 import { PerformancePanel } from '@/components/dev/performance-panel';
 import {
   EMPTY_SYNC,
@@ -124,7 +125,7 @@ function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
     ([name, value]) => name === 'ratelimit-remaining' && value === '0'
   );
   return (
-    <aside className='flex w-[440px] shrink-0 flex-col gap-3 overflow-y-auto p-3 shadow-[inset_1px_0_0_rgba(255,255,255,0.06)]'>
+    <aside className='flex w-[440px] shrink-0 flex-col gap-3 overflow-y-auto p-3 shadow-[inset_1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
       <div className='flex items-center gap-2'>
         <span className={cn('font-mono text-xs', statusTone(entry))}>{entry.status || 'err'}</span>
         <span className='min-w-0 flex-1 truncate font-mono text-xs' data-tip={entry.url}>
@@ -197,7 +198,7 @@ function NetworkTable() {
         <div
           className={cn(
             NETWORK_GRID,
-            'h-6.5 shrink-0 items-center px-3 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'
+            'h-6.5 shrink-0 items-center px-3 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
           )}
         >
           <span>{columns.time}</span>
@@ -362,7 +363,7 @@ function DevDrawer({ tab, onTab, onClose, onClear }: DrawerProps) {
       transition={{ duration: 0.28, ease: EASE }}
       className='mx-2 mt-1.5 flex shrink-0 flex-col overflow-hidden rounded-t-xl rounded-b-sm bg-well ring-1 ring-white/8'
     >
-      <div className='flex h-9.5 shrink-0 items-center gap-1 px-2 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
+      <div className='flex h-9.5 shrink-0 items-center gap-1 px-2 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
         {TABS.map((id) => (
           <button
             key={id}
@@ -411,6 +412,8 @@ function DevDrawer({ tab, onTab, onClose, onClear }: DrawerProps) {
             <SyncPanel />
           ) : tab === 'cache' ? (
             <CachePanel />
+          ) : tab === 'flags' ? (
+            <FlagsPanel />
           ) : tab === 'performance' ? (
             <PerformancePanel />
           ) : (

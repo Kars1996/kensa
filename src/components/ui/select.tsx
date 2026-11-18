@@ -61,7 +61,7 @@ export function SelectField<T extends string | number>({
           <SelectPrimitive.Popup
             data-slot='select-content'
             className={cn(
-              'min-w-[var(--anchor-width)] origin-[var(--transform-origin)] rounded-xl bg-popover p-1 text-popover-foreground shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_16px_40px_rgba(0,0,0,0.45)] outline-none',
+              'min-w-[var(--anchor-width)] origin-[var(--transform-origin)] rounded-xl bg-popover p-1 text-popover-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-white)_10%,transparent),0_16px_40px_rgba(0,0,0,0.45)] outline-none',
               'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
               popupClassName
             )}

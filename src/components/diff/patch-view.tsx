@@ -204,7 +204,7 @@ const FileSection = memo(function FileSection({
       className='scroll-mt-12 border-b border-white/6 last:border-b-0'
     >
       {!bare && (
-        <div className='sticky top-0 z-10 flex h-9 items-center bg-inset pr-2 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
+        <div className='sticky top-0 z-10 flex h-9 items-center bg-inset pr-2 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
           <button
             type='button'
             disabled={!collapsible}

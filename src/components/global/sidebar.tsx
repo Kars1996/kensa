@@ -47,7 +47,7 @@ const NAV_BUTTON_CLASS = cn(
   'hover:bg-sidebar-accent hover:text-foreground',
   // The top line is the design's sheen: a 1px highlight on the active row.
   'data-active:bg-sidebar-active data-active:font-medium data-active:text-foreground',
-  'data-active:shadow-[inset_0_1px_0_rgba(255,255,255,0.045)]'
+  'data-active:shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_4%,transparent)]'
 );
 
 type ItemProps = {

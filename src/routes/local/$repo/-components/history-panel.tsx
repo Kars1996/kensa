@@ -5,7 +5,17 @@ import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 import { RowMenu } from '@/components/global/row-menu';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useRepoActions } from '@/hooks/use-repo-actions';
 import { formatAge } from '@/lib/format';
 import type { GraphRow, RefLabel } from '@/lib/ipc';
@@ -91,9 +101,10 @@ type RowProps = {
   /** A search result: no lines, since the commits are not in a row any more. */
   flat: boolean;
   onUndo: () => void;
+  onEdit: () => void;
 };
 
-function Row({ repoId, row, graphWidth, selected, unpushed, flat, onUndo }: RowProps) {
+function Row({ repoId, row, graphWidth, selected, unpushed, flat, onUndo, onEdit }: RowProps) {
   const isHead = row.refs.some((ref) => ref.kind === 'head');
   return (
     <RowMenu
@@ -107,6 +118,11 @@ function Row({ repoId, row, graphWidth, selected, unpushed, flat, onUndo }: RowP
           onSelect: () => void navigator.clipboard.writeText(row.summary)
         },
         'separator',
+        {
+          label: COPY.localRepo.history.menu.editMessage,
+          hidden: !(isHead && unpushed),
+          onSelect: onEdit
+        },
         {
           label: COPY.localRepo.history.menu.undo,
           hidden: !(isHead && unpushed),
@@ -123,7 +139,7 @@ function Row({ repoId, row, graphWidth, selected, unpushed, flat, onUndo }: RowP
         className={cn(
           'flex h-full items-center rounded-lg pr-3 transition-colors hover:bg-white/4',
           selected &&
-            'bg-sidebar-active shadow-[inset_0_1px_0_rgba(255,255,255,0.045)] hover:bg-sidebar-active'
+            'bg-sidebar-active shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_4%,transparent)] hover:bg-sidebar-active'
         )}
       >
         {flat ? <span className='w-3 shrink-0' /> : <GraphCell row={row} width={graphWidth} />}
@@ -164,7 +180,9 @@ export function HistoryPanel({ repoId, sha }: Props) {
     ...graphQuery(repoId, limit),
     placeholderData: keepPreviousData
   });
-  const { fetch, undoCommit } = useRepoActions(repoId);
+  const { fetch, undoCommit, amendMessage } = useRepoActions(repoId);
+  const [editing, setEditing] = useState<GraphRow | null>(null);
+  const [message, setMessage] = useState('');
   const { data: unpushed } = useQuery(unpushedQuery(repoId));
   const scrollRef = useRef<HTMLDivElement>(null);
   const all = useMemo(() => graph?.rows ?? [], [graph]);
@@ -237,6 +255,10 @@ export function HistoryPanel({ repoId, sha }: Props) {
                   unpushed={unpushedShas.has(row.sha)}
                   flat={needle !== ''}
                   onUndo={() => undoCommit.mutate()}
+                  onEdit={() => {
+                    setMessage(row.summary);
+                    setEditing(row);
+                  }}
                 />
               </div>
             );
@@ -257,6 +279,32 @@ export function HistoryPanel({ repoId, sha }: Props) {
           </p>
         )}
       </div>
+      <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
+        <DialogContent showCloseButton={false} className='sm:max-w-md'>
+          <DialogHeader>
+            <DialogTitle>{COPY.localRepo.history.editTitle}</DialogTitle>
+            <DialogDescription>{COPY.localRepo.history.editBody}</DialogDescription>
+          </DialogHeader>
+          <Textarea
+            autoFocus
+            rows={3}
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+            className='resize-none bg-well font-mono text-[13px]'
+          />
+          <DialogFooter>
+            <Button variant='ghost' onClick={() => setEditing(null)}>
+              {COPY.mr.cancel}
+            </Button>
+            <Button
+              disabled={!message.trim() || amendMessage.isPending}
+              onClick={() => amendMessage.mutate(message, { onSuccess: () => setEditing(null) })}
+            >
+              {COPY.localRepo.history.editSave}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

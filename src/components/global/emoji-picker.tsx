@@ -33,7 +33,7 @@ export function EmojiPicker({
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={COPY.review.searchEmoji}
-        className='h-10 w-full bg-transparent px-3 text-[13px] shadow-[inset_0_-1px_0_rgba(255,255,255,0.07)] outline-none placeholder:text-foreground-subtle'
+        className='h-10 w-full bg-transparent px-3 text-[13px] shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_7%,transparent)] outline-none placeholder:text-foreground-subtle'
       />
       <div className='grid max-h-[220px] grid-cols-8 gap-0.5 overflow-y-auto p-1.5'>
         {list.map((emoji) => (

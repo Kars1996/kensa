@@ -206,7 +206,7 @@ export function TableGroup({
         type='button'
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className='flex h-[30px] items-center gap-2 rounded-lg bg-[#1A1A19] px-2.5 text-[13px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.05)]'
+        className='flex h-[30px] items-center gap-2 rounded-lg bg-[#1A1A19] px-2.5 text-[13px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_5%,transparent)]'
       >
         <FaChevronDown
           size={10}

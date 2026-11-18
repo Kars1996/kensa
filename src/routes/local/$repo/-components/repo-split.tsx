@@ -12,7 +12,7 @@ import { COPY, REPO_LIST_MAX_WIDTH, REPO_LIST_MIN_WIDTH } from '@/constants';
 const TAB_CLASS = cn(
   'inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium text-foreground-muted transition-colors',
   'hover:text-foreground',
-  '[&.active]:bg-secondary [&.active]:text-foreground [&.active]:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
+  '[&.active]:bg-secondary [&.active]:text-foreground [&.active]:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
 );
 
 function Tabs({ repoId }: { repoId: number }) {

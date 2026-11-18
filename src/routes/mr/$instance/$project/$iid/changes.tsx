@@ -8,6 +8,7 @@ import { FaCheck } from 'react-icons/fa';
 import { PatchView } from '@/components/diff/lazy-patch-view';
 import {
   fileAnchor,
+  fileSignature,
   fileStats,
   patchTotals,
   splitPath,
@@ -87,16 +88,18 @@ function ChangesPage() {
     line: number;
   } | null>(null);
   const files = usePatchFiles(patch);
-  // A file marked as viewed is remembered with the commit it was viewed at. A new push to that
-  // file shows it as unviewed again.
+  // A file marked as viewed is remembered with a signature of its changes.
   const [viewedAll, setViewedAll] = useSetting('viewedFiles');
   const mrKey = `${instanceId}:${projectId}:${iid}`;
   const viewed = viewedAll[mrKey] ?? {};
-  const isViewed = (path: string) => viewed[path] === headSha && headSha !== '';
+  // A file's signature changes only when its own hunks do, so a push that leaves a file alone
+  // keeps it viewed.
+  const signatures = new Map(files.map((file) => [file.name, fileSignature(file)]));
+  const isViewed = (path: string) => signatures.has(path) && viewed[path] === signatures.get(path);
   const toggleViewed = (path: string) => {
     const next = { ...viewed };
     if (isViewed(path)) delete next[path];
-    else next[path] = headSha;
+    else next[path] = signatures.get(path) ?? '';
     setViewedAll({ ...viewedAll, [mrKey]: next });
   };
   const viewedCount = files.filter((file) => isViewed(file.name)).length;
@@ -276,7 +279,7 @@ function ChangesPage() {
     <div className='flex min-h-0 flex-1 flex-col'>
       {bar}
       <div className='flex min-h-0 flex-1'>
-        <aside className='flex w-[300px] shrink-0 flex-col shadow-[inset_-1px_0_0_rgba(255,255,255,0.06)]'>
+        <aside className='flex w-[300px] shrink-0 flex-col shadow-[inset_-1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
           <p className='flex items-center gap-3 px-4 pt-3 pb-2 text-xs text-foreground-subtle'>
             <span>{COPY.localRepo.fileCount(files.length)}</span>
             <span>{COPY.mr.viewed.progress(viewedCount, files.length)}</span>

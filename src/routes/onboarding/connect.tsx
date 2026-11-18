@@ -218,7 +218,7 @@ function ConnectStep() {
                 className={cn(
                   'h-[28px] rounded-[7px] px-3.5 text-[13px] font-medium text-foreground-muted transition-colors hover:text-foreground',
                   hosted === value &&
-                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
+                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
                 )}
               >
                 {copy.hosted[value]}

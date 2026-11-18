@@ -18,6 +18,16 @@ export function fileStats(file: FileDiffMetadata) {
   return { added, removed };
 }
 
+/** A short signature of a file's changes. It differs when the file's own hunks differ. */
+export function fileSignature(file: FileDiffMetadata) {
+  return file.hunks
+    .map(
+      (hunk) =>
+        `${hunk.additionStart}.${hunk.additionLines}.${hunk.deletionStart}.${hunk.deletionLines}`
+    )
+    .join('|');
+}
+
 export function patchTotals(files: FileDiffMetadata[]) {
   return files.reduce(
     (sum, file) => {

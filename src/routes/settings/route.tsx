@@ -10,7 +10,7 @@ const NAV_ITEM = cn(
   'flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] text-foreground-muted transition-colors',
   'hover:bg-white/4 hover:text-foreground',
   '[&.active]:bg-sidebar-active [&.active]:font-medium [&.active]:text-foreground',
-  '[&.active]:shadow-[inset_0_1px_0_rgba(255,255,255,0.045)]'
+  '[&.active]:shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_4%,transparent)]'
 );
 
 function Heading({ children }: { children: string }) {
@@ -23,7 +23,7 @@ function SettingsLayout() {
     <div className='flex min-h-0 flex-1'>
       <nav
         aria-label={COPY.settings.title}
-        className='flex w-[232px] shrink-0 flex-col overflow-y-auto p-3 shadow-[inset_-1px_0_0_rgba(255,255,255,0.06)]'
+        className='flex w-[232px] shrink-0 flex-col overflow-y-auto p-3 shadow-[inset_-1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
       >
         <Link
           to='/inbox'

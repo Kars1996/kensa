@@ -85,6 +85,10 @@ export function useRepoActions(repoId: number) {
     mutationFn: () => commands.pullBranch(repoId),
     ...everythingOptions
   });
+  const amendMessage = useMutation({
+    mutationFn: (message: string) => commands.amendCommitMessage(repoId, message),
+    ...everythingOptions
+  });
   const undoCommit = useMutation({
     mutationFn: () => commands.undoLastCommit(repoId),
     ...everythingOptions
@@ -117,6 +121,7 @@ export function useRepoActions(repoId: number) {
     pull,
     push,
     undoCommit,
+    amendMessage,
     openPullRequest
   };
 }

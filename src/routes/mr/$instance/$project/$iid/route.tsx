@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
@@ -6,6 +6,8 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 
 import { RowMenu } from '@/components/global/row-menu';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { markRead } from '@/lib/notify';
 import { mergeRequestQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -28,7 +30,7 @@ export const Route = createFileRoute('/mr/$instance/$project/$iid')({
 const TAB_CLASS = cn(
   'inline-flex h-[30px] items-center rounded-[9px] px-3 text-[13.5px] font-medium text-foreground-muted transition-colors',
   'hover:bg-white/4 hover:text-foreground',
-  '[&.active]:bg-secondary [&.active]:text-foreground [&.active]:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]'
+  '[&.active]:bg-secondary [&.active]:text-foreground [&.active]:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
 );
 
 function MergeRequestLayout() {
@@ -42,6 +44,13 @@ function MergeRequestLayout() {
     mergeRequestQuery(Number(params.instance), Number(params.project), Number(params.iid))
   );
   const row = data?.row;
+  const { update } = useMergeRequestActions(
+    Number(params.instance),
+    Number(params.project),
+    Number(params.iid)
+  );
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState('');
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
       <header className='flex shrink-0 flex-col gap-1 px-5 pt-3 pb-2'>
@@ -56,6 +65,15 @@ function MergeRequestLayout() {
           <RowMenu
             className='min-w-0 flex-1'
             items={() => [
+              {
+                label: COPY.mr.editTitle,
+                hidden: !row,
+                onSelect: () => {
+                  if (!row) return;
+                  setTitleDraft(row.title);
+                  setEditingTitle(true);
+                }
+              },
               {
                 label: COPY.menus.copyTitle,
                 hidden: !row,
@@ -73,9 +91,40 @@ function MergeRequestLayout() {
               }
             ]}
           >
-            <h1 className='truncate text-[17px] font-semibold tracking-tight'>
-              {row?.title ?? COPY.mr.loading}
-            </h1>
+            {editingTitle && row ? (
+              <Input
+                autoFocus
+                value={titleDraft}
+                onChange={(event) => setTitleDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setEditingTitle(false);
+                  if (
+                    event.key === 'Enter' &&
+                    titleDraft.trim() &&
+                    titleDraft.trim() !== row.title
+                  ) {
+                    update.mutate({ title: titleDraft.trim() });
+                    setEditingTitle(false);
+                  } else if (event.key === 'Enter') {
+                    setEditingTitle(false);
+                  }
+                }}
+                onBlur={() => setEditingTitle(false)}
+                className='h-9 text-[17px] font-semibold'
+              />
+            ) : (
+              <h1
+                onDoubleClick={() => {
+                  if (!row) return;
+                  setTitleDraft(row.title);
+                  setEditingTitle(true);
+                }}
+                data-tip={row ? COPY.mr.editTitleHint : undefined}
+                className='truncate text-[17px] font-semibold tracking-tight'
+              >
+                {row?.title ?? COPY.mr.loading}
+              </h1>
+            )}
           </RowMenu>
           {row && (
             <span className='shrink-0 rounded-md bg-[#1c1c1a] px-2 py-1 font-mono text-xs text-foreground-muted ring-1 ring-white/7'>
@@ -96,7 +145,7 @@ function MergeRequestLayout() {
           )}
         </div>
       </header>
-      <nav className='flex h-12 shrink-0 items-center gap-1 px-4 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
+      <nav className='flex h-12 shrink-0 items-center gap-1 px-4 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
         <Link
           to='/mr/$instance/$project/$iid'
           params={params}

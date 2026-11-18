@@ -29,6 +29,24 @@ export const COPY = {
     resize: 'Resize sidebar'
   },
   devToolbar: {
+    flagsPanel: {
+      notify: 'Notifications',
+      notifyHint: 'Sends a real system notification and adds a dot, as a sync would.',
+      review: 'Review requested',
+      mention: 'Mention',
+      comments: 'New comments',
+      batch: '5 at once',
+      state: 'Unread state',
+      stateHint: (marked: number, stored: number) =>
+        `${marked} marked unread, ${stored} saved. A sync drops marks for requests that are not real.`,
+      setUnread: (amount: number) => `${amount} unread`,
+      clear: 'Clear all',
+      dotOn: 'Taskbar dot on',
+      dotOff: 'Taskbar dot off',
+      setup: 'First run',
+      setupHint: 'Opens onboarding as a preview. Nothing is saved.',
+      onboarding: 'Preview onboarding'
+    },
     badge: 'DEV',
     hide: 'hide',
     detail: {
@@ -229,6 +247,9 @@ export const COPY = {
     reopen: 'Reopen',
     states: { opened: 'Open', merged: 'Merged', closed: 'Closed', locked: 'Locked' },
     approvedBadge: 'Approved',
+    editTitle: 'Edit title',
+    editTitleHint: 'Double-click to edit the title',
+    rerequest: 'Ask to review again',
     commitList: { copySha: 'Copy the full hash' },
     pipelinePage: {
       title: 'Pipeline',
@@ -352,7 +373,7 @@ export const COPY = {
         : count === 1
           ? 'GitLab sends your 1 pending comment to everyone at once.'
           : `GitLab sends your ${count} pending comments to everyone at once.`,
-    summaryPlaceholder: 'A summary for the author (optional)',
+    summaryPlaceholder: 'A summary for the author (optional). Ctrl+Enter sends.',
     decisions: {
       comment: 'Comment',
       commentHint: 'Send without changing your reviewer state.',
@@ -642,9 +663,14 @@ export const COPY = {
       cancel: 'Cancel'
     },
     history: {
+      editTitle: 'Edit commit message',
+      editBody:
+        'Changes the message of your last commit. It has not been pushed, so nobody else has it.',
+      editSave: 'Save message',
       menu: {
         copyHash: 'Copy commit hash',
         copyMessage: 'Copy message',
+        editMessage: 'Edit message…',
         undo: 'Undo this commit (keep the changes)'
       },
       search: 'Search by message, author, hash or branch',

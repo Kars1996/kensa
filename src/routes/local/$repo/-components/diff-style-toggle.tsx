@@ -16,7 +16,7 @@ export function DiffStyleToggle() {
           className={cn(
             'h-[26px] rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted capitalize transition-colors hover:text-foreground',
             diffStyle === style &&
-              'bg-secondary text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06),inset_0_1px_0_rgba(255,255,255,0.06)]'
+              'bg-secondary text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
           )}
         >
           {style}

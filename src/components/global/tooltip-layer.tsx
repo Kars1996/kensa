@@ -82,7 +82,7 @@ export function TooltipLayer() {
         top: tip.y,
         transform: tip.below ? 'translateX(-50%)' : 'translate(-50%, -100%)'
       }}
-      className='kensa-tip pointer-events-none fixed z-[90] max-w-[300px] rounded-md bg-[#2A2A28] px-2 py-1 text-xs leading-4 whitespace-pre-line text-foreground shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_8px_24px_rgba(0,0,0,0.45)]'
+      className='kensa-tip pointer-events-none fixed z-[90] max-w-[300px] rounded-md bg-[#2A2A28] px-2 py-1 text-xs leading-4 whitespace-pre-line text-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-white)_10%,transparent),0_8px_24px_rgba(0,0,0,0.45)]'
     >
       {tip.text}
     </div>

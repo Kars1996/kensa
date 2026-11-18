@@ -35,11 +35,15 @@ export function useFlagged() {
   );
 
   const details = useQueries({
-    queries: waiting.map((row) => mergeRequestQuery(row.instanceId, row.projectId, row.iid))
+    // GitLab's list carries the head commit, so only a row without it needs a detail request.
+    queries: waiting.map((row) => ({
+      ...mergeRequestQuery(row.instanceId, row.projectId, row.iid),
+      enabled: row.headSha === undefined || row.headSha === ''
+    }))
   });
   const patches = useQueries({
     queries: waiting.map((row, index) => {
-      const headSha = details[index]?.data?.headSha ?? '';
+      const headSha = row.headSha || (details[index]?.data?.headSha ?? '');
       return {
         ...mergeRequestPatchQuery(row.instanceId, row.projectId, row.iid, headSha),
         enabled: headSha !== ''

@@ -34,7 +34,11 @@ function OverviewPage() {
   const projectId = Number(params.project);
   const iid = Number(params.iid);
   const { data, isError } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
-  const { update, approve, merge, rebase } = useMergeRequestActions(instanceId, projectId, iid);
+  const { update, rerequest, approve, merge, rebase } = useMergeRequestActions(
+    instanceId,
+    projectId,
+    iid
+  );
 
   if (isError) return <p className='p-6 text-[13px] text-negative'>{COPY.mr.loadFailed}</p>;
   if (!data) return <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.loading}</p>;
@@ -111,6 +115,7 @@ function OverviewPage() {
           projectId={projectId}
           people={data.reviewers}
           approvedBy={data.approvals?.approvedBy.map((person) => person.username)}
+          onRerequest={(person) => rerequest.mutate(person.username)}
           onChange={(ids) => update.mutate({ reviewerIds: ids })}
         />
         <PeoplePicker

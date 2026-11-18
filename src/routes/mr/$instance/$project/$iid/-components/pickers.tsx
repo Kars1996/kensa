@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
-import { FaCheckCircle, FaPlus, FaTimes } from 'react-icons/fa';
+import { FaCheckCircle, FaPlus, FaRedo, FaTimes } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
 import {
@@ -49,6 +49,8 @@ type PeopleProps = {
   people: Person[];
   /** Usernames that approved. They get a tick beside the name. */
   approvedBy?: string[];
+  /** Set on the reviewers list. Each person then gets a button to ask them to look again. */
+  onRerequest?: (person: Person) => void;
   /** Called with the ids the list should hold after the change. */
   onChange: (ids: number[]) => void;
 };
@@ -60,6 +62,7 @@ export function PeoplePicker({
   projectId,
   people,
   approvedBy = [],
+  onRerequest,
   onChange
 }: PeopleProps) {
   const [open, setOpen] = useState(false);
@@ -129,6 +132,17 @@ export function PeoplePicker({
                 />
               )}
               <span className='flex-1' />
+              {onRerequest && (
+                <button
+                  type='button'
+                  aria-label={copy.rerequest}
+                  data-tip={copy.rerequest}
+                  onClick={() => onRerequest(person)}
+                  className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-white/8 hover:text-foreground group-hover/person:grid'
+                >
+                  <FaRedo size={9} />
+                </button>
+              )}
               <button
                 type='button'
                 aria-label={`Remove ${person.name}`}

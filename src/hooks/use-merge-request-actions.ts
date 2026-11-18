@@ -36,6 +36,14 @@ export function useMergeRequestActions(instanceId: number, projectId: number, ii
       }),
     ...options
   });
+  const rerequest = useMutation({
+    mutationFn: (username: string) =>
+      commands.rerequestReview(instanceId, projectId, iid, username),
+    onError: options.onError,
+    // GitLab writes a note when a review is asked for again, so the thread list changes.
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: queryKeys.discussions(instanceId, projectId, iid) })
+  });
   const approve = useMutation({
     mutationFn: (value: boolean) => commands.approveMergeRequest(instanceId, projectId, iid, value),
     ...options
@@ -50,5 +58,5 @@ export function useMergeRequestActions(instanceId: number, projectId: number, ii
     ...options
   });
 
-  return { update, approve, merge, rebase };
+  return { update, rerequest, approve, merge, rebase };
 }

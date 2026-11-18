@@ -87,6 +87,17 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
             autoFocus
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
+            onKeyDown={(event) => {
+              if (
+                event.key === 'Enter' &&
+                (event.ctrlKey || event.metaKey) &&
+                !empty &&
+                !submit.isPending
+              ) {
+                event.preventDefault();
+                send();
+              }
+            }}
             placeholder={copy.summaryPlaceholder}
             rows={4}
             className='resize-none bg-well text-[13px]'

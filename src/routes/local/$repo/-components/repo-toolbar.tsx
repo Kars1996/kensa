@@ -302,7 +302,7 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
   });
 
   return (
-    <header className='flex h-11 shrink-0 items-center gap-2 px-3 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
+    <header className='flex h-11 shrink-0 items-center gap-2 px-3 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
       <h1 className='max-w-[200px] truncate text-[13px] font-semibold' data-tip={repo?.path}>
         {repo?.name}
       </h1>

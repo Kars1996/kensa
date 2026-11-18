@@ -142,9 +142,9 @@ export function ScopeBar({
     'grid size-7 place-items-center rounded-md text-foreground-muted transition-colors hover:bg-white/6 hover:text-foreground disabled:pointer-events-none disabled:opacity-35';
 
   return (
-    <div className='flex h-11 shrink-0 items-center gap-2 px-3 shadow-[inset_0_-1px_0_rgba(255,255,255,0.06)]'>
+    <div className='flex h-11 shrink-0 items-center gap-2 px-3 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger className='inline-flex h-8 max-w-[420px] items-center gap-2 rounded-[10px] bg-[#1A1A19] pr-2.5 pl-3 text-[13px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07)] outline-none hover:text-foreground'>
+        <PopoverTrigger className='inline-flex h-8 max-w-[420px] items-center gap-2 rounded-[10px] bg-[#1A1A19] pr-2.5 pl-3 text-[13px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] outline-none hover:text-foreground'>
           <span className='truncate'>{title}</span>
           <FaChevronDown size={9} className='shrink-0 text-foreground-subtle' />
         </PopoverTrigger>
@@ -200,7 +200,7 @@ export function ScopeBar({
               </CommandGroup>
             </CommandList>
           </Command>
-          <div className='shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]'>
+          <div className='shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_7%,transparent)]'>
             <p className='px-3 pt-2.5 text-xs font-medium text-foreground-subtle'>
               {copy.compareVersions}
             </p>

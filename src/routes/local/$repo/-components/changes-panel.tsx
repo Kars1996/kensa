@@ -84,7 +84,7 @@ function FileRow({
       className={cn(
         'group/row relative flex h-8 items-center rounded-lg transition-colors hover:bg-white/4',
         selected &&
-          'bg-sidebar-active shadow-[inset_0_1px_0_rgba(255,255,255,0.045)] hover:bg-sidebar-active'
+          'bg-sidebar-active shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_4%,transparent)] hover:bg-sidebar-active'
       )}
     >
       <Link

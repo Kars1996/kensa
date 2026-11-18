@@ -72,7 +72,7 @@ export function MrListPage({ title, pick, badgesFor }: Props) {
               type='button'
               onClick={() => setConflictsOnly((value) => !value)}
               className={cn(
-                'inline-flex h-8 items-center gap-2 rounded-[10px] bg-[#1A1A19] pr-3 pl-2.5 text-[13.5px] text-foreground-muted shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07)] transition-colors hover:text-foreground',
+                'inline-flex h-8 items-center gap-2 rounded-[10px] bg-[#1A1A19] pr-3 pl-2.5 text-[13.5px] text-foreground-muted shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] transition-colors hover:text-foreground',
                 conflictsOnly && 'text-foreground'
               )}
             >
