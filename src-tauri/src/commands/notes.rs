@@ -11,14 +11,16 @@ use crate::store::instances;
 
 type CommandResult<T> = Result<T, AppError>;
 
-/// The six reactions Kensa offers: the GitLab name, the GitHub name.
-const REACTIONS: [(&str, &str); 6] = [
+/// The reactions GitHub has, as the GitLab name and the GitHub name. GitLab accepts any emoji.
+const REACTIONS: [(&str, &str); 8] = [
     ("thumbsup", "+1"),
     ("thumbsdown", "-1"),
     ("smile", "laugh"),
     ("tada", "hooray"),
     ("heart", "heart"),
     ("eyes", "eyes"),
+    ("confused", "confused"),
+    ("rocket", "rocket"),
 ];
 
 /// One kind of reaction on a comment.
@@ -108,11 +110,7 @@ pub async fn get_reactions(
     }
     let api = api_for(&state, instance_id).await?;
     let raw = gitlab::award_emoji(&api, project_id, iid, gitlab_note(&note_id)?).await?;
-    Ok(group(
-        raw.into_iter()
-            .filter(|(_, name, _)| REACTIONS.iter().any(|(known, _)| known == name))
-            .map(|(id, name, user)| (id, name, user == me)),
-    ))
+    Ok(group(raw.into_iter().map(|(id, name, user)| (id, name, user == me))))
 }
 
 fn group(items: impl Iterator<Item = (String, String, bool)>) -> Vec<Reaction> {
@@ -147,10 +145,10 @@ pub async fn toggle_reaction(
     name: String,
     mine: Option<String>,
 ) -> CommandResult<()> {
-    let Some(github) = github_name(&name) else {
-        return Err(AppError::InvalidInput("Kensa does not offer that reaction.".to_owned()));
-    };
     if let Some((token, _, full_name)) = github_target(&state, instance_id, project_id).await? {
+        let Some(github) = github_name(&name) else {
+            return Err(AppError::InvalidInput("GitHub only has eight reactions.".to_owned()));
+        };
         return match mine {
             Some(id) => {
                 github_pulls::remove_reaction(&token, &full_name, &discussion_id, &note_id, &id).await
@@ -159,6 +157,10 @@ pub async fn toggle_reaction(
                 github_pulls::add_reaction(&token, &full_name, &discussion_id, &note_id, github).await
             }
         };
+    }
+    // GitLab takes any emoji by its short name. Keep the name plain, since it goes in a URL.
+    if name.is_empty() || name.len() > 50 || !name.chars().all(|c| c.is_ascii_alphanumeric() || "_+-".contains(c)) {
+        return Err(AppError::InvalidInput("That is not an emoji name.".to_owned()));
     }
     let api = api_for(&state, instance_id).await?;
     match mine {
