@@ -1,0 +1,180 @@
+use serde::Serialize;
+use specta::Type;
+use tauri::State;
+
+use crate::commands::inbox::{api_for, github_target, user_id_for};
+use crate::error::AppError;
+use crate::providers::github_pulls;
+use crate::providers::gitlab;
+use crate::state::AppState;
+use crate::store::instances;
+
+type CommandResult<T> = Result<T, AppError>;
+
+/// The six reactions Kensa offers: the GitLab name, the GitHub name.
+const REACTIONS: [(&str, &str); 6] = [
+    ("thumbsup", "+1"),
+    ("thumbsdown", "-1"),
+    ("smile", "laugh"),
+    ("tada", "hooray"),
+    ("heart", "heart"),
+    ("eyes", "eyes"),
+];
+
+/// One kind of reaction on a comment.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Reaction {
+    /// The GitLab name, such as `thumbsup`. GitHub names are mapped to it.
+    pub name: String,
+    pub count: i32,
+    /// The id of the user's own reaction, to take it back. `None` when they have not reacted.
+    pub mine: Option<String>,
+}
+
+fn github_name(name: &str) -> Option<&'static str> {
+    REACTIONS.iter().find(|(gitlab, _)| *gitlab == name).map(|(_, github)| *github)
+}
+
+fn gitlab_name(github: &str) -> Option<&'static str> {
+    REACTIONS.iter().find(|(_, name)| *name == github).map(|(gitlab, _)| *gitlab)
+}
+
+/// Change the text of a comment the user wrote.
+#[tauri::command]
+#[specta::specta]
+pub async fn edit_note(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    note_id: i32,
+    discussion_id: String,
+    body: String,
+) -> CommandResult<()> {
+    if body.trim().is_empty() {
+        return Err(AppError::InvalidInput("A comment cannot be empty.".to_owned()));
+    }
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::edit_comment(&token, &name, &discussion_id, note_id, &body).await;
+    }
+    let api = api_for(&state, instance_id).await?;
+    gitlab::update_note(&api, project_id, iid, note_id, &body).await
+}
+
+/// Delete a comment the user wrote.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_note(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    note_id: i32,
+    discussion_id: String,
+) -> CommandResult<()> {
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::delete_comment(&token, &name, &discussion_id, note_id).await;
+    }
+    let api = api_for(&state, instance_id).await?;
+    gitlab::delete_note(&api, project_id, iid, note_id).await
+}
+
+/// The reactions on a comment.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_reactions(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    note_id: i32,
+    discussion_id: String,
+) -> CommandResult<Vec<Reaction>> {
+    let db = state.db().await?;
+    let instance = instances::find(db, instance_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("instance {instance_id}")))?;
+    let me = user_id_for(&state, &instance).await?;
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        let raw = github_pulls::reactions(&token, &name, &discussion_id, note_id).await?;
+        return Ok(group(raw.into_iter().filter_map(|(id, content, user)| {
+            gitlab_name(&content).map(|mapped| (id, mapped.to_owned(), user == me))
+        })));
+    }
+    let api = api_for(&state, instance_id).await?;
+    let raw = gitlab::award_emoji(&api, project_id, iid, note_id).await?;
+    Ok(group(
+        raw.into_iter()
+            .filter(|(_, name, _)| REACTIONS.iter().any(|(known, _)| known == name))
+            .map(|(id, name, user)| (id, name, user == me)),
+    ))
+}
+
+fn group(items: impl Iterator<Item = (String, String, bool)>) -> Vec<Reaction> {
+    let mut list: Vec<Reaction> = Vec::new();
+    for (id, name, mine) in items {
+        let entry = match list.iter_mut().find(|reaction| reaction.name == name) {
+            Some(entry) => entry,
+            None => {
+                list.push(Reaction { name, count: 0, mine: None });
+                list.last_mut().expect("just pushed")
+            }
+        };
+        entry.count += 1;
+        if mine {
+            entry.mine = Some(id);
+        }
+    }
+    list
+}
+
+/// React to a comment, or take the reaction back when the user already has it.
+#[tauri::command]
+#[specta::specta]
+#[allow(clippy::too_many_arguments)]
+pub async fn toggle_reaction(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+    note_id: i32,
+    discussion_id: String,
+    name: String,
+    mine: Option<String>,
+) -> CommandResult<()> {
+    let Some(github) = github_name(&name) else {
+        return Err(AppError::InvalidInput("Kensa does not offer that reaction.".to_owned()));
+    };
+    if let Some((token, _, full_name)) = github_target(&state, instance_id, project_id).await? {
+        return match mine {
+            Some(id) => {
+                github_pulls::remove_reaction(&token, &full_name, &discussion_id, note_id, &id).await
+            }
+            None => {
+                github_pulls::add_reaction(&token, &full_name, &discussion_id, note_id, github).await
+            }
+        };
+    }
+    let api = api_for(&state, instance_id).await?;
+    match mine {
+        Some(id) => gitlab::remove_award(&api, project_id, iid, note_id, &id).await,
+        None => gitlab::add_award(&api, project_id, iid, note_id, &name).await,
+    }
+}
+
+/// A person's role in a project, such as `Owner` or `Maintainer`. `None` when it is not known.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_member_role(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    user_id: i32,
+) -> CommandResult<Option<String>> {
+    if github_target(&state, instance_id, project_id).await?.is_some() {
+        return Ok(None);
+    }
+    let api = api_for(&state, instance_id).await?;
+    Ok(gitlab::member_role(&api, project_id, user_id).await)
+}

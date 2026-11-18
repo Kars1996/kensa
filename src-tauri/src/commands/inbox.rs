@@ -15,7 +15,7 @@ use crate::store::{cache, instances, merge_requests};
 
 type CommandResult<T> = Result<T, AppError>;
 
-async fn api_for(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<Api> {
+pub(crate) async fn api_for(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<Api> {
     let db = state.db().await?;
     let instance = instances::find(db, instance_id)
         .await?
@@ -26,7 +26,7 @@ async fn api_for(state: &State<'_, AppState>, instance_id: i32) -> CommandResult
 
 /// For a GitHub host, the token, the login and the `owner/name` of the repository.
 /// `None` for any other host, which the GitLab code then handles.
-async fn github_target(
+pub(crate) async fn github_target(
     state: &State<'_, AppState>,
     instance_id: i32,
     project_id: i32,
@@ -49,7 +49,7 @@ fn unsupported() -> AppError {
 }
 
 /// The user's id on a host. A host added before Kensa stored the id has none, so ask once.
-async fn user_id_for(
+pub(crate) async fn user_id_for(
     state: &State<'_, AppState>,
     instance: &instances::Instance,
 ) -> CommandResult<i32> {

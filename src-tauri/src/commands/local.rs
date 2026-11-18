@@ -356,6 +356,27 @@ pub async fn get_graph(
     graph::graph(&repo_path(&state, repo_id).await?, limit).await
 }
 
+/// Take back the last commit and keep its changes staged. Only a commit that is not pushed, so
+/// nobody else has it.
+#[tauri::command]
+#[specta::specta]
+pub async fn undo_last_commit(state: State<'_, AppState>, repo_id: i32) -> CommandResult<()> {
+    let path = repo_path(&state, repo_id).await?;
+    let head = crate::git::exec::run(&path, &["rev-parse", "HEAD"], &[]).await?;
+    let head = head.trim().to_owned();
+    let probe = path.clone();
+    let unpushed = tokio::task::spawn_blocking(move || unpushed::unpushed(&probe))
+        .await
+        .map_err(join_error)??;
+    if !unpushed.commits.iter().any(|commit| commit.sha == head) {
+        return Err(AppError::InvalidInput(
+            "That commit is already pushed. Revert it instead, so nobody's history changes.".to_owned(),
+        ));
+    }
+    crate::git::exec::run(&path, &["reset", "--soft", "HEAD~1"], &[]).await?;
+    Ok(())
+}
+
 /// Look for clones in some folders. With none given, the usual places are searched.
 #[tauri::command]
 #[specta::specta]

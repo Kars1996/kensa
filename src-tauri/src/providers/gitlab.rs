@@ -594,6 +594,9 @@ pub struct Note {
     pub resolvable: bool,
     pub resolved: bool,
     pub position: Option<NotePosition>,
+    /// The author's role, when the host says it with the comment. GitHub does. GitLab is asked apart.
+    #[serde(default)]
+    pub role: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -1383,6 +1386,98 @@ pub async fn merge_request_pipeline(
     }))
 }
 
+/// Change the text of a note.
+pub async fn update_note(api: &Api, project_id: i32, iid: i32, note_id: i32, body: &str) -> AppResult<()> {
+    api.send_empty(
+        Method::PUT,
+        &format!("{}/notes/{note_id}", mr_path(project_id, iid)),
+        Some(serde_json::json!({ "body": body })),
+    )
+    .await
+}
+
+pub async fn delete_note(api: &Api, project_id: i32, iid: i32, note_id: i32) -> AppResult<()> {
+    api.send_empty(
+        Method::DELETE,
+        &format!("{}/notes/{note_id}", mr_path(project_id, iid)),
+        None,
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+struct RawAward {
+    id: i32,
+    name: String,
+    user: RawPerson,
+}
+
+/// Every reaction on a note as `(award id, name, user id)`.
+pub async fn award_emoji(
+    api: &Api,
+    project_id: i32,
+    iid: i32,
+    note_id: i32,
+) -> AppResult<Vec<(String, String, i32)>> {
+    let list: Vec<RawAward> = api
+        .get_all(&format!("{}/notes/{note_id}/award_emoji", mr_path(project_id, iid)))
+        .await?;
+    Ok(list
+        .into_iter()
+        .map(|award| (award.id.to_string(), award.name, award.user.id))
+        .collect())
+}
+
+pub async fn add_award(api: &Api, project_id: i32, iid: i32, note_id: i32, name: &str) -> AppResult<()> {
+    api.send_empty(
+        Method::POST,
+        &format!("{}/notes/{note_id}/award_emoji?name={name}", mr_path(project_id, iid)),
+        None,
+    )
+    .await
+}
+
+pub async fn remove_award(
+    api: &Api,
+    project_id: i32,
+    iid: i32,
+    note_id: i32,
+    award_id: &str,
+) -> AppResult<()> {
+    api.send_empty(
+        Method::DELETE,
+        &format!("{}/notes/{note_id}/award_emoji/{award_id}", mr_path(project_id, iid)),
+        None,
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+struct RawAccess {
+    #[serde(default)]
+    access_level: i32,
+}
+
+/// The role of a user in a project, from the members they hold it through. `None` when the user
+/// is not a member or the host says no.
+pub async fn member_role(api: &Api, project_id: i32, user_id: i32) -> Option<String> {
+    let member: RawAccess = api
+        .get(&format!("projects/{project_id}/members/all/{user_id}"))
+        .await
+        .ok()?;
+    Some(
+        match member.access_level {
+            50 => "Owner",
+            40 => "Maintainer",
+            30 => "Developer",
+            20 => "Reporter",
+            10 => "Guest",
+            _ => return None,
+        }
+        .to_owned(),
+    )
+}
+
 /// What one commit changed, as a git patch.
 pub async fn commit_patch(api: &Api, project_id: i32, sha: &str) -> AppResult<String> {
     let files: Vec<RawDiff> = api
@@ -1466,6 +1561,7 @@ pub async fn discussions(api: &Api, project_id: i32, iid: i32) -> AppResult<Vec<
                     resolvable: note.resolvable,
                     resolved: note.resolved,
                     position: note.position,
+                    role: None,
                 })
                 .collect();
             let resolvable = notes.iter().any(|note| note.resolvable);

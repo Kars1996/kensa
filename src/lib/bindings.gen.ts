@@ -65,8 +65,23 @@ export const commands = {
 	 *  on Windows, a badge count elsewhere.
 	 */
 	setAttention: (on: boolean, count: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_attention", { on, count }, options),
+	/**  Change the text of a comment the user wrote. */
+	editNote: (instanceId: number, projectId: number, iid: number, noteId: number, discussionId: string, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("edit_note", { instanceId, projectId, iid, noteId, discussionId, body }, options),
+	/**  Delete a comment the user wrote. */
+	deleteNote: (instanceId: number, projectId: number, iid: number, noteId: number, discussionId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_note", { instanceId, projectId, iid, noteId, discussionId }, options),
+	/**  The reactions on a comment. */
+	getReactions: (instanceId: number, projectId: number, iid: number, noteId: number, discussionId: string, options?: InvokeOptions) => __TAURI_INVOKE<Reaction[]>("get_reactions", { instanceId, projectId, iid, noteId, discussionId }, options),
+	/**  React to a comment, or take the reaction back when the user already has it. */
+	toggleReaction: (instanceId: number, projectId: number, iid: number, noteId: number, discussionId: string, name: string, mine: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("toggle_reaction", { instanceId, projectId, iid, noteId, discussionId, name, mine }, options),
+	/**  A person's role in a project, such as `Owner` or `Maintainer`. `None` when it is not known. */
+	getMemberRole: (instanceId: number, projectId: number, userId: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_member_role", { instanceId, projectId, userId }, options),
 	/**  Look for clones in some folders. With none given, the usual places are searched. */
 	scanRepos: (folders: string[], options?: InvokeOptions) => __TAURI_INVOKE<FoundRepo[]>("scan_repos", { folders }, options),
+	/**
+	 *  Take back the last commit and keep its changes staged. Only a commit that is not pushed, so
+	 *  nobody else has it.
+	 */
+	undoLastCommit: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("undo_last_commit", { repoId }, options),
 	/**  The folders that usually hold clones, the ones that exist on this machine. */
 	defaultCodeFolders: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("default_code_folders", undefined, options),
 	/**  Add patterns to `.gitignore`. Tracked paths in `untrack` also leave the index. */
@@ -494,6 +509,8 @@ export type Note = {
 	resolvable: boolean,
 	resolved: boolean,
 	position: NotePosition | null,
+	/**  The author's role, when the host says it with the comment. GitHub does. GitLab is asked apart. */
+	role?: string | null,
 };
 
 /**  Where a comment sits in the diff. A new-side line has `new_line`. An old-side line has `old_line`. */
@@ -548,6 +565,15 @@ export type RangeKind =
 "defaultBranch" | 
 /**  No upstream and no default branch to compare with. */
 "noBase";
+
+/**  One kind of reaction on a comment. */
+export type Reaction = {
+	/**  The GitLab name, such as `thumbsup`. GitHub names are mapped to it. */
+	name: string,
+	count: number,
+	/**  The id of the user's own reaction, to take it back. `None` when they have not reacted. */
+	mine: string | null,
+};
 
 export type RefKind = 
 /**  The checked-out branch, or a detached HEAD. */

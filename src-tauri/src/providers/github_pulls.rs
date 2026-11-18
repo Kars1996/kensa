@@ -418,6 +418,8 @@ struct GhComment {
     original_line: Option<i32>,
     #[serde(default)]
     side: Option<String>,
+    #[serde(default)]
+    author_association: Option<String>,
 }
 
 fn note_of(comment: GhComment) -> Note {
@@ -445,6 +447,12 @@ fn note_of(comment: GhComment) -> Note {
         resolvable: false,
         resolved: false,
         position,
+        role: match comment.author_association.as_deref() {
+            Some("OWNER") => Some("Owner".to_owned()),
+            Some("MEMBER") => Some("Member".to_owned()),
+            Some("COLLABORATOR") => Some("Collaborator".to_owned()),
+            _ => None,
+        },
     }
 }
 
@@ -540,4 +548,92 @@ pub async fn submit_review(
     let payload = serde_json::json!({ "body": body, "event": event });
     let path = format!("{}/reviews", pull_path(full_name, number));
     send_json(reqwest::Method::POST, token, &path, &payload).await.map(|_| ())
+}
+
+/// Where a comment lives: the conversation, or a line of the diff.
+fn comment_path(full_name: &str, discussion_id: &str, note_id: i32) -> String {
+    if discussion_id.starts_with("issue-") {
+        format!("repos/{full_name}/issues/comments/{note_id}")
+    } else {
+        format!("repos/{full_name}/pulls/comments/{note_id}")
+    }
+}
+
+pub async fn edit_comment(
+    token: &str,
+    full_name: &str,
+    discussion_id: &str,
+    note_id: i32,
+    body: &str,
+) -> AppResult<()> {
+    let path = comment_path(full_name, discussion_id, note_id);
+    send_json(reqwest::Method::PATCH, token, &path, &serde_json::json!({ "body": body }))
+        .await
+        .map(|_| ())
+}
+
+pub async fn delete_comment(
+    token: &str,
+    full_name: &str,
+    discussion_id: &str,
+    note_id: i32,
+) -> AppResult<()> {
+    let path = comment_path(full_name, discussion_id, note_id);
+    send_json(reqwest::Method::DELETE, token, &path, &serde_json::Value::Null)
+        .await
+        .map(|_| ())
+}
+
+#[derive(Deserialize)]
+struct GhReaction {
+    id: i64,
+    content: String,
+    user: Option<GhUser>,
+}
+
+/// The reactions on a comment as `(reaction id, GitHub name, user id)`.
+pub async fn reactions(
+    token: &str,
+    full_name: &str,
+    discussion_id: &str,
+    note_id: i32,
+) -> AppResult<Vec<(String, String, i32)>> {
+    let path = format!("{}/reactions?per_page=100", comment_path(full_name, discussion_id, note_id));
+    let list: Vec<GhReaction> = get(token, &path).await?;
+    Ok(list
+        .into_iter()
+        .map(|reaction| {
+            (
+                reaction.id.to_string(),
+                reaction.content,
+                reaction.user.map_or(0, |user| user.id as i32),
+            )
+        })
+        .collect())
+}
+
+pub async fn add_reaction(
+    token: &str,
+    full_name: &str,
+    discussion_id: &str,
+    note_id: i32,
+    content: &str,
+) -> AppResult<()> {
+    let path = format!("{}/reactions", comment_path(full_name, discussion_id, note_id));
+    send_json(reqwest::Method::POST, token, &path, &serde_json::json!({ "content": content }))
+        .await
+        .map(|_| ())
+}
+
+pub async fn remove_reaction(
+    token: &str,
+    full_name: &str,
+    discussion_id: &str,
+    note_id: i32,
+    reaction_id: &str,
+) -> AppResult<()> {
+    let path = format!("{}/reactions/{reaction_id}", comment_path(full_name, discussion_id, note_id));
+    send_json(reqwest::Method::DELETE, token, &path, &serde_json::Value::Null)
+        .await
+        .map(|_| ())
 }
