@@ -55,6 +55,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::notes::toggle_reaction,
         commands::notes::get_member_role,
         commands::notes::get_project_roles,
+        commands::notes::get_latest_commenter,
         commands::local::scan_repos,
         commands::local::undo_last_commit,
         commands::local::amend_commit_message,

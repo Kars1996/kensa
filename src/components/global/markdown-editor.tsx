@@ -155,6 +155,8 @@ type Props = {
   projectPath: string;
   placeholder?: string;
   className?: string;
+  /** Enter calls this, as in a chat box. Shift+Enter still starts a new line. */
+  onSubmit?: () => void;
 };
 
 /**
@@ -168,12 +170,18 @@ export function MarkdownEditor({
   projectId,
   projectPath,
   placeholder,
-  className
+  className,
+  onSubmit
 }: Props) {
   const { showError } = useShellActions();
   const [uploading, setUploading] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const editorRef = useRef<Editor | null>(null);
+  // The editor is made once, so it reads the latest handler through a ref.
+  const submitRef = useRef(onSubmit);
+  useEffect(() => {
+    submitRef.current = onSubmit;
+  });
 
   const upload = useCallback(
     async (files: File[]) => {
@@ -228,6 +236,22 @@ export function MarkdownEditor({
     shouldRerenderOnTransaction: true,
     onUpdate: ({ editor: updated }) => onChange(updated.getMarkdown()),
     editorProps: {
+      handleKeyDown: (_view, event) => {
+        const submit = submitRef.current;
+        if (event.key !== 'Enter' || event.shiftKey || event.isComposing || !submit) return false;
+        // Inside a list or a code block Enter keeps its normal job.
+        const inside = editorRef.current;
+        if (
+          inside?.isActive('bulletList') ||
+          inside?.isActive('orderedList') ||
+          inside?.isActive('codeBlock')
+        ) {
+          return false;
+        }
+        event.preventDefault();
+        submit();
+        return true;
+      },
       handlePaste: (_view, event) => {
         const files = Array.from(event.clipboardData?.files ?? []);
         if (files.length === 0) return false;

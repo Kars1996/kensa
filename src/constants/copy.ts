@@ -345,7 +345,7 @@ export const COPY = {
     activity: 'Activity',
     filters: { everything: 'Everything', comments: 'Comments', openThreads: 'Open threads' },
     placeholder: 'Leave a comment…',
-    replyPlaceholder: 'Reply…',
+    replyPlaceholder: 'Reply… (Enter to send)',
     addToReview: 'Add to review',
     commentNow: 'Comment now',
     reply: 'Reply now',

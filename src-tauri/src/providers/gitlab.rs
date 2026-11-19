@@ -1572,6 +1572,25 @@ impl Api {
     }
 }
 
+/// The username of whoever wrote the newest comment, leaving out the notes GitLab writes itself.
+/// It tells a notification apart from the user's own comment.
+pub async fn latest_commenter(api: &Api, project_id: i32, iid: i32) -> Option<String> {
+    #[derive(Deserialize)]
+    struct Note {
+        #[serde(default)]
+        system: bool,
+        author: RawPerson,
+    }
+    let notes: Vec<Note> = api
+        .get(&format!(
+            "{}/notes?sort=desc&order_by=created_at&per_page=5",
+            mr_path(project_id, iid)
+        ))
+        .await
+        .ok()?;
+    notes.into_iter().find(|note| !note.system).map(|note| note.author.username)
+}
+
 /// Everyone with a role in a project, as `(user id, role)`, in one request. It replaces a
 /// request per commenter.
 pub async fn project_roles(api: &Api, project_id: i32) -> Vec<(i32, String)> {

@@ -87,6 +87,11 @@ export const commands = {
 	 *  with each comment, so it answers with nothing.
 	 */
 	getProjectRoles: (instanceId: number, projectId: number, options?: InvokeOptions) => __TAURI_INVOKE<ProjectRole[]>("get_project_roles", { instanceId, projectId }, options),
+	/**
+	 *  Who wrote the newest comment on a request, or `None` when the host cannot say cheaply. A
+	 *  notification is skipped when it was the user.
+	 */
+	getLatestCommenter: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_latest_commenter", { instanceId, projectId, iid }, options),
 	/**  Look for clones in some folders. With none given, the usual places are searched. */
 	scanRepos: (folders: string[], options?: InvokeOptions) => __TAURI_INVOKE<FoundRepo[]>("scan_repos", { folders }, options),
 	/**

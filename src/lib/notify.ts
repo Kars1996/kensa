@@ -106,7 +106,29 @@ const TITLES: Record<Event['kind'], string> = {
 };
 
 /** Tell the user about new events, if their settings allow it, and remember them as unread. */
-export async function announce(queryClient: QueryClient, events: Event[], force = false) {
+/** A comment event is dropped when the newest comment is the user's own. One request per event. */
+async function withoutOwnComments(queryClient: QueryClient, events: Event[], force: boolean) {
+  if (force) return events;
+  const instances = queryClient.getQueryData<Array<{ id: number; username: string }>>([
+    'instances'
+  ]);
+  const kept: Event[] = [];
+  for (const event of events) {
+    if (event.kind !== 'comments') {
+      kept.push(event);
+      continue;
+    }
+    const me = instances?.find((instance) => instance.id === event.row.instanceId)?.username;
+    const author = await commands
+      .getLatestCommenter(event.row.instanceId, event.row.projectId, event.row.iid)
+      .catch(() => null);
+    if (!me || author !== me) kept.push(event);
+  }
+  return kept;
+}
+
+export async function announce(queryClient: QueryClient, rawEvents: Event[], force = false) {
+  const events = await withoutOwnComments(queryClient, rawEvents, force);
   const wantsReviews = force || read(queryClient, 'notifyReviewRequests');
   const wantsReplies = force || read(queryClient, 'notifyReplies');
   const wanted = events.filter((event) => (event.kind === 'review' ? wantsReviews : wantsReplies));

@@ -169,6 +169,23 @@ pub async fn toggle_reaction(
     }
 }
 
+/// Who wrote the newest comment on a request, or `None` when the host cannot say cheaply. A
+/// notification is skipped when it was the user.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_latest_commenter(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+) -> CommandResult<Option<String>> {
+    if github_target(&state, instance_id, project_id).await?.is_some() {
+        return Ok(None);
+    }
+    let api = api_for(&state, instance_id).await?;
+    Ok(gitlab::latest_commenter(&api, project_id, iid).await)
+}
+
 /// Everyone's role in a project, such as `Owner` or `Maintainer`, in one request. GitHub says it
 /// with each comment, so it answers with nothing.
 #[tauri::command]

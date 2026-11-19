@@ -50,6 +50,8 @@ export function CommentComposer({
         projectId={projectId}
         projectPath={projectPath}
         placeholder={placeholder ?? copy.placeholder}
+        // A reply sends on Enter. The big comment box is for longer writing, so it does not.
+        onSubmit={onCancel ? () => send('now') : undefined}
       />
       <div className='flex justify-end gap-2'>
         {onCancel && (
