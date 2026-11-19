@@ -161,52 +161,66 @@ for name in ['tray-template.png', 'tray-template@2x.png', 'tray-win.ico']:
     shutil.copy(os.path.join(OUT, name), os.path.join(TRAY, name))
 print('brand assets written to', OUT)
 
-# 5. The Windows installer: a header strip and a side panel in the same look as the app.
+# 5. The Windows installer's side panel, drawn four times larger and shrunk so edges are smooth.
 from PIL import ImageFont
 
 INSTALLER = os.path.join(ROOT, 'src-tauri', 'installer')
 os.makedirs(INSTALLER, exist_ok=True)
-BG = (12, 12, 11)
+SCALE = 4
+W, H = 164, 314
 
 
-def font(size):
-    for path in ['C:/Windows/Fonts/segoeuib.ttf', 'C:/Windows/Fonts/arialbd.ttf']:
+def font(size, bold=False):
+    names = ['segoeuisb.ttf', 'segoeuib.ttf', 'arialbd.ttf'] if bold else ['segoeui.ttf', 'arial.ttf']
+    for name in names:
+        path = 'C:/Windows/Fonts/' + name
         if os.path.exists(path):
-            return ImageFont.truetype(path, size)
+            return ImageFont.truetype(path, size * SCALE)
     return ImageFont.load_default()
 
 
-def wave_dots(image, width, height, top, strength=0.5):
-    """A soft field of dots and plus signs, like the onboarding background."""
-    draw = ImageDraw.Draw(image)
-    for y in range(top, height, 12):
-        for x in range(4, width, 10):
-            v = 0.5 + 0.5 * np.sin(0.09 * x + 0.5 * np.sin(0.07 * y) - 0.03 * y)
-            if v > 0.78:
-                shade = int(255 * 0.30 * strength)
-                draw.text((x, y), '+', fill=(shade,) * 3, font=font(9))
-            elif v > 0.45:
-                shade = int(255 * 0.14 * strength)
-                draw.text((x, y), '·', fill=(shade,) * 3, font=font(9))
+big = Image.new('RGB', (W * SCALE, H * SCALE), (12, 12, 11))
+# A soft glow behind the mark, so the panel is not a flat slab.
+glow = np.zeros((H * SCALE, W * SCALE), dtype=np.float32)
+yy, xx = np.mgrid[0:H * SCALE, 0:W * SCALE]
+glow = np.exp(-(((xx - W * SCALE / 2) / (W * SCALE * 0.55)) ** 2 + ((yy - 95 * SCALE) / (110 * SCALE)) ** 2))
+base = np.array(big).astype(np.float32)
+base += glow[..., None] * np.array([22, 20, 30], dtype=np.float32)
+big = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8))
 
+# Waves along the bottom: thin curves that fade out as they rise, like the onboarding field.
+overlay = Image.new('RGBA', big.size, (0, 0, 0, 0))
+draw = ImageDraw.Draw(overlay)
+for line in range(14):
+    y0 = (206 + line * 8.5) * SCALE
+    alpha = int(120 * (1 - line / 14) ** 1.4)
+    points = []
+    for x in range(0, W * SCALE + 1, 6):
+        t = x / (W * SCALE)
+        y = y0 + np.sin(t * 6.5 + line * 0.45) * (5 + line * 0.8) * SCALE
+        points.append((x, y))
+    draw.line(points, fill=(242, 241, 238, alpha // 2), width=max(1, SCALE // 2))
+big = Image.alpha_composite(big.convert('RGBA'), overlay)
 
-icon = Image.open(os.path.join(OUT, 'icon-1024.png')).convert('RGBA')
-# On the dark panel the tile's edge disappears, so it looks uneven. A faint ring gives it a clear square.
-ring = ImageDraw.Draw(icon)
-ring.rounded_rectangle([5, 5, 1018, 1018], radius=int(1024 * 0.225), outline=(255, 255, 255, 70), width=10)
+# The liquid metal mark, not a tile: it reads clearly at this size.
+mark_px = 92 * SCALE
+glyph_img = Image.fromarray(render(mark_px, t=1.7), 'RGBA')
+big.alpha_composite(glyph_img, ((W * SCALE - mark_px) // 2, 40 * SCALE))
 
-side = Image.new('RGB', (164, 314), BG)
-wave_dots(side, 164, 314, 90)
-mark = icon.resize((64, 64), Image.LANCZOS)
-side.paste(mark, (22, 28), mark)
-d = ImageDraw.Draw(side)
-d.text((22, 108), 'Kensa', fill=(242, 241, 238), font=font(22))
-d.text((22, 138), 'Review code, not notifications.', fill=(133, 131, 125), font=font(9))
-side.save(os.path.join(INSTALLER, 'sidebar.bmp'))
-
-header = Image.new('RGB', (150, 57), BG)
-wave_dots(header, 150, 57, 0, strength=0.4)
-small = icon.resize((36, 36), Image.LANCZOS)
-header.paste(small, (104, 10), small)
-header.save(os.path.join(INSTALLER, 'header.bmp'))
-print('installer images written to', INSTALLER)
+draw = ImageDraw.Draw(big)
+title = 'Kensa'
+tw = draw.textlength(title, font=font(24, bold=True))
+draw.text(((W * SCALE - tw) / 2, 140 * SCALE), title, fill=(242, 241, 238), font=font(24, bold=True))
+tag = 'Review code,'
+tag2 = 'not notifications.'
+for i, line in enumerate([tag, tag2]):
+    width = draw.textlength(line, font=font(10))
+    draw.text(((W * SCALE - width) / 2, (176 + i * 14) * SCALE), line, fill=(133, 131, 125), font=font(10))
+# a short brand-coloured rule under the name
+rule_w = 28 * SCALE
+for i in range(rule_w):
+    t = i / rule_w
+    color = (int(177 + (255 - 177) * t), int(108 + (94 - 108) * t), int(234 + (105 - 234) * t))
+    draw.line([((W * SCALE - rule_w) // 2 + i, 168 * SCALE), ((W * SCALE - rule_w) // 2 + i, 168 * SCALE + 2 * SCALE)], fill=color)
+big.convert('RGB').resize((W, H), Image.LANCZOS).save(os.path.join(INSTALLER, 'sidebar.bmp'))
+print('installer image written to', INSTALLER)
