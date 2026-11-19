@@ -65,6 +65,13 @@ export const commands = {
 	 *  on Windows, a badge count elsewhere.
 	 */
 	setAttention: (on: boolean, count: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_attention", { on, count }, options),
+	/**  Whether Kensa starts when the user signs in to Windows. */
+	getAutostart: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("get_autostart", undefined, options),
+	/**
+	 *  Start Kensa when the user signs in, or stop doing so. This is the same entry the installer
+	 *  offers to add, so the two always agree.
+	 */
+	setAutostart: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_autostart", { enabled }, options),
 	/**  Change the text of a comment the user wrote. */
 	editNote: (instanceId: number, projectId: number, iid: number, noteId: string, discussionId: string, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("edit_note", { instanceId, projectId, iid, noteId, discussionId, body }, options),
 	/**  Delete a comment the user wrote. */

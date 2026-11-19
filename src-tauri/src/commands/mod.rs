@@ -1,4 +1,5 @@
 pub mod attention;
+pub mod autostart;
 pub mod dev;
 pub mod inbox;
 pub mod instances;

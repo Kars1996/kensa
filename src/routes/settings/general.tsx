@@ -25,6 +25,16 @@ function GeneralPage() {
   const { data: size } = useQuery(cacheSizeQuery);
   const [customizing, setCustomizing] = useState(false);
   const update = useUpdateState();
+  const { data: startAtLogin = false } = useQuery({
+    queryKey: ['autostart'],
+    queryFn: () => commands.getAutostart(),
+    staleTime: 0
+  });
+  const changeAutostart = (enabled: boolean) =>
+    void commands
+      .setAutostart(enabled)
+      .then(() => queryClient.invalidateQueries({ queryKey: ['autostart'] }))
+      .catch(() => queryClient.invalidateQueries({ queryKey: ['autostart'] }));
   const [autoUpdate, setAutoUpdate] = useSetting('autoUpdate');
   const clear = useMutation({
     mutationFn: () => commands.clearCache(),
@@ -68,6 +78,9 @@ function GeneralPage() {
           >
             {update.phase === 'checking' ? COPY.update.checking : COPY.update.check}
           </Button>
+        </SettingsRow>
+        <SettingsRow title={COPY.autostart.title} hint={COPY.autostart.hint}>
+          <Toggle checked={startAtLogin} onChange={changeAutostart} label={COPY.autostart.title} />
         </SettingsRow>
         <SettingsRow title={COPY.update.auto} hint={COPY.update.autoHint}>
           <Toggle checked={autoUpdate} onChange={setAutoUpdate} label={COPY.update.auto} />

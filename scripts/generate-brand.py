@@ -191,6 +191,9 @@ def wave_dots(image, width, height, top, strength=0.5):
 
 
 icon = Image.open(os.path.join(OUT, 'icon-1024.png')).convert('RGBA')
+# On the dark panel the tile's edge disappears, so it looks uneven. A faint ring gives it a clear square.
+ring = ImageDraw.Draw(icon)
+ring.rounded_rectangle([5, 5, 1018, 1018], radius=int(1024 * 0.225), outline=(255, 255, 255, 70), width=10)
 
 side = Image.new('RGB', (164, 314), BG)
 wave_dots(side, 164, 314, 90)

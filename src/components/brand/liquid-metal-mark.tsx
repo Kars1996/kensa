@@ -156,11 +156,11 @@ export function LiquidMetalMark({
   );
 
   if (variant === 'glyph') {
-    return <span className={cn('inline-block', className)}>{mark}</span>;
+    return <span className={cn('inline-block shrink-0', className)}>{mark}</span>;
   }
   return (
     <span
-      className={cn('inline-grid place-items-center', className)}
+      className={cn('inline-grid shrink-0 place-items-center', className)}
       style={{
         width: size,
         height: size,

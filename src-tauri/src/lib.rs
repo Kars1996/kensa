@@ -47,6 +47,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::local::get_graph,
         commands::local::open_in_editor,
         commands::attention::set_attention,
+        commands::autostart::get_autostart,
+        commands::autostart::set_autostart,
         commands::notes::edit_note,
         commands::notes::delete_note,
         commands::notes::get_reactions,

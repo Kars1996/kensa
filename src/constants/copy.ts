@@ -433,6 +433,10 @@ export const COPY = {
     fade: 'Fade between before and after',
     modes: { swipe: 'Swipe', side: 'Side by side', fade: 'Fade' }
   },
+  autostart: {
+    title: 'Start when I sign in',
+    hint: 'Kensa opens with Windows, so your review requests are ready before you ask.'
+  },
   update: {
     title: (version: string) => `Kensa ${version} is ready`,
     body: (current: string) =>
