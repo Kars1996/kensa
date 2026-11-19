@@ -32,3 +32,8 @@ CLAUDE.md
 design/
 scripts/extract-design.mjs
 .tanstack/
+
+# Local secrets and signing settings
+.env
+.env.*
+!.env.example
