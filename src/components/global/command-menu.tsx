@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useFocus, useInboxRows } from '@/hooks/use-focus';
+import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { commands, describeError } from '@/lib/ipc';
 import {
@@ -112,6 +113,7 @@ export function CommandMenu() {
   const { data: instances = [] } = useQuery(instancesQuery);
   const { data: repos = [] } = useQuery(localReposQuery);
   const { data: inbox = [] } = useInboxRows();
+  const refMark = useRefMark();
   const { focus, setFocus, instances: focusable } = useFocus();
   // On a merge request page the menu offers what can be done to that request.
   const params = useParams({ strict: false }) as {
@@ -267,7 +269,7 @@ export function CommandMenu() {
               {inbox.slice(0, 40).map((row) => (
                 <CommandItem
                   key={`${row.instanceId}:${row.projectId}:${row.iid}`}
-                  value={`!${row.iid} ${row.title} ${row.projectPath}`}
+                  value={`${refMark(row.instanceId, row.iid)} ${row.title} ${row.projectPath}`}
                   onSelect={run(
                     () =>
                       void navigate({
@@ -281,7 +283,9 @@ export function CommandMenu() {
                   )}
                 >
                   <FaCodeBranch />
-                  <span className='font-mono text-xs text-foreground-subtle'>!{row.iid}</span>
+                  <span className='font-mono text-xs text-foreground-subtle'>
+                    {refMark(row.instanceId, row.iid)}
+                  </span>
                   <span className='min-w-0 flex-1 truncate'>{row.title}</span>
                   <span className='shrink-0 text-xs text-foreground-subtle'>
                     {row.projectPath.split('/').pop()}

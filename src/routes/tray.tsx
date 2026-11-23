@@ -6,6 +6,7 @@ import { emit } from '@tauri-apps/api/event';
 
 import markUrl from '@/assets/brand/mark-still.png';
 import { Avatar } from '@/components/global/avatar';
+import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { useApplyTheme } from '@/hooks/use-theme';
 import { formatAge } from '@/lib/format';
@@ -38,6 +39,7 @@ function TrayPopover() {
     refetchInterval: 30_000
   });
   const { data: instances = [] } = useQuery(instancesQuery);
+  const refMark = useRefMark();
   const [snoozed] = useSetting('snoozed');
   // The clock moves while the popover stays open, so a snooze that ends brings its request back.
   const [now, setNow] = useState(() => Date.now());
@@ -98,7 +100,7 @@ function TrayPopover() {
                 <span className='min-w-0 flex-1'>
                   <span className='flex items-center gap-2'>
                     <span className='min-w-0 flex-1 truncate font-mono text-xs text-foreground-muted'>
-                      {row.projectPath.split('/').pop()} !{row.iid}
+                      {row.projectPath.split('/').pop()} {refMark(row.instanceId, row.iid)}
                     </span>
                     <span className='text-xs text-foreground-subtle tabular-nums'>
                       {formatAge(toUnixSeconds(row.updatedAt))}

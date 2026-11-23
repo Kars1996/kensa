@@ -202,7 +202,10 @@ export function TableRow({
           </span>
           <span className='truncate font-mono text-[12.5px] text-foreground-subtle'>
             {row.projectPath.split('/').pop()}{' '}
-            <span className='text-foreground-muted'>!{row.iid}</span>
+            <span className='text-foreground-muted'>
+              {github ? '#' : '!'}
+              {row.iid}
+            </span>
           </span>
           <span className='flex min-w-0 items-center gap-2'>
             <span className='truncate text-sm'>{row.title}</span>
