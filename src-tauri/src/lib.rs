@@ -103,6 +103,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::remote::list_remote_repos,
         commands::remote::list_remote_owners,
         commands::remote::warm_remote_repos,
+        commands::remote::refresh_remote_repos,
         commands::remote::search_people,
         commands::remote::clone_repo,
         commands::instances::check_instance,
