@@ -5,6 +5,7 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { FaPlus } from 'react-icons/fa';
 
 import { FilterChip } from '@/components/global/filter-chip';
+import { FocusSwitch } from '@/components/global/focus-switch';
 import { TableGroup, TableHeader } from '@/components/global/mr-table';
 import { Segmented } from '@/components/global/segmented';
 import { Button } from '@/components/ui/button';
@@ -153,6 +154,7 @@ function InboxPage() {
         <h1 className='text-[22px] leading-7 font-semibold tracking-[-0.015em]'>{copy.title}</h1>
         <span className='text-sm text-foreground-subtle tabular-nums'>{needsCount}</span>
         <span className='flex-1' />
+        <FocusSwitch />
         {sync.errors.length > 0 && (
           <span className='text-xs text-negative' data-tip={sync.errors.join(' · ')}>
             {copy.syncFailed}
