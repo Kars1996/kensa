@@ -219,6 +219,27 @@ export const COPY = {
     staleHint: 'Showing the last saved list.'
   },
   mr: {
+    overview: {
+      flagged: 'Flagged for review',
+      flaggedCount: (count: number) => `${count} ${count === 1 ? 'rule' : 'rules'} matched`,
+      whatChanged: 'What changed',
+      filesAndLines: (files: number, lines: number) =>
+        `${files} ${files === 1 ? 'file' : 'files'}, ${lines} lines`,
+      lineKinds: {
+        changes: 'Changes',
+        tests: 'Tests',
+        dependencies: 'Dependencies',
+        generated: 'Generated',
+        binaries: 'Binaries'
+      },
+      hiddenByDefault:
+        'Lines in tests, dependencies and generated files are counted apart from the real changes.',
+      commits: 'Commits',
+      allCommits: (count: number) => `See all ${count} commits`,
+      pipeline: 'Pipeline',
+      jobs: (count: number) => `${count} ${count === 1 ? 'job' : 'jobs'}`,
+      openPipeline: 'Open the pipeline'
+    },
     back: 'Review requests',
     openInGitlab: 'Open on the web',
     tabs: { overview: 'Overview', changes: 'Changes', commits: 'Commits', pipeline: 'Pipeline' },
@@ -854,6 +875,9 @@ export const COPY = {
       layout: 'Layout',
       theme: 'Theme',
       themeHint: 'System follows your operating system.',
+      codeThemeDark: 'Code colours in dark mode',
+      codeThemeHint: 'The colours used for code in diffs. Changes show on the next diff you open.',
+      codeThemeLight: 'Code colours in light mode',
       themes: { system: 'System', dark: 'Dark', light: 'Light' },
       wrap: 'Wrap long lines',
       wrapHint: 'Long lines break onto the next row instead of scrolling sideways.',

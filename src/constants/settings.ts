@@ -30,6 +30,8 @@ export const SETTING_DEFAULTS = {
   editor: 'code' as 'code' | 'cursor' | 'zed' | 'custom',
   editorCommand: '',
   diffWrap: false,
+  diffThemeDark: 'pierre-dark',
+  diffThemeLight: 'pierre-light',
   closeToTray: false,
   startMinimized: false,
   pausedUntil: 0,

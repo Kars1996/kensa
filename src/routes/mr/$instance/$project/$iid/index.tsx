@@ -11,6 +11,12 @@ import { Activity } from './-components/activity';
 import { ApprovalBox } from './-components/approval-box';
 import { DescriptionEditor } from './-components/description-editor';
 import { MergeBox } from './-components/merge-box';
+import {
+  CommitsPanel,
+  FlaggedPanel,
+  PipelinePanel,
+  WhatChangedPanel
+} from './-components/overview-panels';
 import { LabelsPicker, MilestonePicker, PeoplePicker } from './-components/pickers';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid/')({
@@ -43,6 +49,7 @@ function OverviewPage() {
   if (isError) return <p className='p-6 text-[13px] text-negative'>{COPY.mr.loadFailed}</p>;
   if (!data) return <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.loading}</p>;
 
+  const ids = { instanceId, projectId, iid, headSha: data.headSha };
   const open = data.state === 'opened';
   const draft = DRAFT_PREFIX.test(data.row.title) || data.row.draft;
   const toggleDraft = () =>
@@ -62,6 +69,9 @@ function OverviewPage() {
           projectPath={data.row.projectPath}
           onSave={(description) => update.mutate({ description })}
         />
+        <FlaggedPanel {...ids} />
+        <WhatChangedPanel {...ids} />
+        <CommitsPanel {...ids} />
         <Activity context={{ instanceId, projectId, projectPath: data.row.projectPath, iid }} />
         <div className='flex gap-2'>
           {open && (
@@ -87,6 +97,7 @@ function OverviewPage() {
           />
           <Fact label={COPY.mr.pipeline} value={data.pipelineStatus ?? ''} />
         </div>
+        <PipelinePanel {...ids} />
         <MergeBox
           key={data.headSha}
           detail={data}

@@ -105,6 +105,20 @@ const UNSAFE_CSS_LIGHT = LIGHT_SWAPS.reduce(
   UNSAFE_CSS
 );
 
+// Any other theme brings its own colours, so only the layout rules stay and the colours come from it.
+const THEMED_FONT = `* {
+  --diffs-font-family: 'Geist Mono Variable', ui-monospace, monospace !important;
+}
+`;
+const UNSAFE_CSS_THEMED = (
+  THEMED_FONT + UNSAFE_CSS.slice(UNSAFE_CSS.indexOf('/* The rows that fold'))
+)
+  .replaceAll('#1a1a19', 'var(--diffs-bg-separator)')
+  .replaceAll('#262624', 'var(--diffs-bg-separator)')
+  .replaceAll('#85837d', 'var(--diffs-fg-number)')
+  .replaceAll('#d9d7d1', 'var(--diffs-fg)')
+  .replaceAll('#f2f1ee', 'var(--diffs-fg)');
+
 // Rows are about 22px tall. This stands in for a diff that has not rendered yet.
 const ROW_HEIGHT = 22;
 // How far past the visible area a diff starts to render.
@@ -204,9 +218,12 @@ const FileSection = memo(function FileSection({
   const stats = fileStats(file);
   const [wrap] = useSetting('diffWrap');
   const light = useResolvedTheme() === 'light';
+  const [darkTheme] = useSetting('diffThemeDark');
+  const [lightTheme] = useSetting('diffThemeLight');
+  const chosen = light ? lightTheme : darkTheme;
   const options = useMemo(
     () => ({
-      theme: light ? 'pierre-light' : 'pierre-dark',
+      theme: chosen,
       themeType: light ? 'light' : 'dark',
       diffStyle,
       overflow: wrap ? 'wrap' : 'scroll',
@@ -215,9 +232,13 @@ const FileSection = memo(function FileSection({
       enableGutterUtility: Boolean(onLineComment),
       onGutterUtilityClick: (range: { start: number; side?: 'additions' | 'deletions' }) =>
         onLineComment?.(file, range.side ?? 'additions', range.start),
-      unsafeCSS: light ? UNSAFE_CSS_LIGHT : UNSAFE_CSS
+      unsafeCSS: chosen.startsWith('pierre-')
+        ? light
+          ? UNSAFE_CSS_LIGHT
+          : UNSAFE_CSS
+        : UNSAFE_CSS_THEMED
     }),
-    [diffStyle, onLineComment, file, wrap, light]
+    [diffStyle, onLineComment, file, wrap, light, chosen]
   ) as React.ComponentProps<typeof FileDiff>['options'];
 
   return (

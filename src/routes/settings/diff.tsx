@@ -1,10 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 
 import { Toggle } from '@/components/global/toggle';
+import { SelectField } from '@/components/ui/select';
 import { useSetting } from '@/hooks/use-setting';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
+import { DARK_DIFF_THEMES, LIGHT_DIFF_THEMES } from '@/constants/diff-themes';
 
 import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings-page';
 
@@ -15,6 +17,8 @@ function DiffSettingsPage() {
   const [diffStyle, setDiffStyle] = useSetting('diffStyle');
   const [wrap, setWrap] = useSetting('diffWrap');
   const [theme, setTheme] = useSetting('theme');
+  const [darkTheme, setDarkTheme] = useSetting('diffThemeDark');
+  const [lightTheme, setLightTheme] = useSetting('diffThemeLight');
   const options = [
     { value: 'unified', label: copy.unified },
     { value: 'split', label: copy.split }
@@ -57,6 +61,22 @@ function DiffSettingsPage() {
               </button>
             ))}
           </div>
+        </SettingsRow>
+        <SettingsRow title={copy.codeThemeDark} hint={copy.codeThemeHint}>
+          <SelectField
+            aria-label={copy.codeThemeDark}
+            value={darkTheme}
+            onValueChange={setDarkTheme}
+            options={DARK_DIFF_THEMES.map((item) => ({ value: item.id, label: item.label }))}
+          />
+        </SettingsRow>
+        <SettingsRow title={copy.codeThemeLight}>
+          <SelectField
+            aria-label={copy.codeThemeLight}
+            value={lightTheme}
+            onValueChange={setLightTheme}
+            options={LIGHT_DIFF_THEMES.map((item) => ({ value: item.id, label: item.label }))}
+          />
         </SettingsRow>
         <SettingsRow title={copy.wrap} hint={copy.wrapHint}>
           <Toggle checked={wrap} onChange={setWrap} label={copy.wrap} />
