@@ -191,7 +191,7 @@ function AiPage() {
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup>
-        {(['guide', 'summary', 'jobs'] as const).map((feature) => (
+        {(['guide', 'summary', 'jobs', 'review'] as const).map((feature) => (
           <SettingsRow
             key={feature}
             title={copy.features[feature].title}

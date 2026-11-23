@@ -19,6 +19,7 @@ import {
   WhatChangedPanel
 } from './-components/overview-panels';
 import { LabelsPicker, MilestonePicker, PeoplePicker } from './-components/pickers';
+import { ReviewPanel } from './-components/review-panel';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid/')({
   component: OverviewPage
@@ -70,6 +71,7 @@ function OverviewPage() {
           onSave={(description) => update.mutate({ description })}
         />
         <SummaryPanel {...ids} />
+        <ReviewPanel {...ids} />
         <FlaggedPanel {...ids} />
         <WhatChangedPanel {...ids} />
         <CommitsPanel {...ids} branch={data.row.sourceBranch} />

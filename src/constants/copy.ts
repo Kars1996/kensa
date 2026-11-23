@@ -236,6 +236,34 @@ export const COPY = {
       `This change has ${count} files to read, too many for a model to cover well.`
   },
   mr: {
+    review: {
+      title: 'AI review',
+      intro:
+        'Reads the diff, looks at a few related parts of the code when it needs to, and lists what looks wrong. It can be mistaken, so every finding is checked against the file and marked by how far it can be trusted.',
+      run: 'Review with AI',
+      again: 'Review again',
+      reading: 'Reading the change…',
+      lookingUp: 'Looking at related code…',
+      checking: 'Checking the findings…',
+      unreadable: 'The model did not answer in a form Kensa could read. Try again.',
+      count: (count: number) => `${count} ${count === 1 ? 'finding' : 'findings'}`,
+      nothing: 'Nothing stood out. That does not mean there is nothing to find.',
+      writtenBy: (model: string) => `Written by ${model || 'your model'}`,
+      severity: { bug: 'Bug', risk: 'Risk', nit: 'Nit' },
+      confidence: {
+        checked: 'Code found, model is confident',
+        likely: 'Code found',
+        unverified: 'Could not find this code'
+      },
+      addDraft: 'Add as draft comment',
+      comment: 'Post as comment',
+      posted: 'Added',
+      dismiss: 'Dismiss',
+      looked: (count: number) =>
+        `Also read ${count} other ${count === 1 ? 'part' : 'parts'} of the code`,
+      diffOnly: 'Read only the diff',
+      caution: 'Check before you rely on it'
+    },
     guide: {
       allSteps: 'All steps',
       none: 'This merge request has no commits to step through.',
@@ -1008,6 +1036,10 @@ export const COPY = {
         summary: {
           title: 'Merge request summary',
           hint: 'Two sentences on the overview: what changed and why.'
+        },
+        review: {
+          title: 'Code review',
+          hint: 'Reads the diff and a few related parts of the code, and lists what looks wrong. Each finding is checked against the file, and nothing is posted unless you choose to.'
         },
         jobs: {
           title: 'Explain a failed job',
