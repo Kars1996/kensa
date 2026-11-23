@@ -94,7 +94,7 @@ function ToolbarButton({ label, active, onClick, children }: ToolbarButtonProps)
 function Toolbar({ editor, onAttach }: { editor: Editor; onAttach: () => void }) {
   const copy = COPY.editor;
   return (
-    <div className='flex items-center gap-0.5 border-b border-white/6 px-1.5 py-1'>
+    <div className='flex items-center gap-0.5'>
       <ToolbarButton
         label={copy.bold}
         active={editor.isActive('bold')}
@@ -157,6 +157,8 @@ type Props = {
   className?: string;
   /** Enter calls this, as in a chat box. Shift+Enter still starts a new line. */
   onSubmit?: () => void;
+  /** Buttons shown at the right of the bar under the text. */
+  actions?: React.ReactNode;
 };
 
 /**
@@ -171,7 +173,8 @@ export function MarkdownEditor({
   projectPath,
   placeholder,
   className,
-  onSubmit
+  onSubmit,
+  actions
 }: Props) {
   const { showError } = useShellActions();
   const [uploading, setUploading] = useState(0);
@@ -277,17 +280,19 @@ export function MarkdownEditor({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-xl bg-well ring-1 ring-white/8 focus-within:ring-ring/50',
+        'overflow-hidden rounded-2xl bg-well ring-1 ring-white/8 transition-shadow focus-within:ring-ring/50',
         className
       )}
     >
-      {editor && <Toolbar editor={editor} onAttach={() => fileInput.current?.click()} />}
-      <EditorContent editor={editor} className='kensa-editor px-3 py-2' />
+      <EditorContent editor={editor} className='kensa-editor px-4 pt-3 pb-1' />
       {uploading > 0 && (
-        <p className='border-t border-white/6 px-3 py-1.5 text-xs text-foreground-subtle'>
-          {COPY.editor.uploading}
-        </p>
+        <p className='px-4 pb-1 text-xs text-foreground-subtle'>{COPY.editor.uploading}</p>
       )}
+      <div className='flex items-center gap-2 px-2 pt-1 pb-2'>
+        {editor && <Toolbar editor={editor} onAttach={() => fileInput.current?.click()} />}
+        <span className='flex-1' />
+        {actions}
+      </div>
       <input
         ref={fileInput}
         type='file'

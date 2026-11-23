@@ -50,27 +50,29 @@ export function CommentComposer({
         projectId={projectId}
         projectPath={projectPath}
         placeholder={placeholder ?? copy.placeholder}
-        // A reply sends on Enter. The big comment box is for longer writing, so it does not.
-        onSubmit={onCancel ? () => send('now') : undefined}
+        // Enter posts, Shift+Enter starts a new line.
+        onSubmit={() => !pending && send('now')}
+        actions={
+          <>
+            {onCancel && (
+              <Button variant='ghost' size='sm' onClick={onCancel}>
+                {COPY.mr.cancel}
+              </Button>
+            )}
+            <Button
+              variant='secondary'
+              size='sm'
+              disabled={pending || !body.trim()}
+              onClick={() => send('draft')}
+            >
+              {labels?.draft ?? copy.addToReview}
+            </Button>
+            <Button size='sm' disabled={pending || !body.trim()} onClick={() => send('now')}>
+              {labels?.now ?? copy.commentNow}
+            </Button>
+          </>
+        }
       />
-      <div className='flex justify-end gap-2'>
-        {onCancel && (
-          <Button variant='ghost' size='sm' onClick={onCancel}>
-            {COPY.mr.cancel}
-          </Button>
-        )}
-        <Button
-          variant='secondary'
-          size='sm'
-          disabled={pending || !body.trim()}
-          onClick={() => send('draft')}
-        >
-          {labels?.draft ?? copy.addToReview}
-        </Button>
-        <Button size='sm' disabled={pending || !body.trim()} onClick={() => send('now')}>
-          {labels?.now ?? copy.commentNow}
-        </Button>
-      </div>
     </div>
   );
 }

@@ -259,6 +259,7 @@ export const COPY = {
       none: 'This merge request has no pipeline yet.',
       open: 'Open in GitLab'
     },
+    fileView: { flat: 'Flat list', tree: 'Folder tree' },
     viewed: {
       mark: 'Viewed',
       unmark: 'Mark as not viewed',
@@ -344,7 +345,7 @@ export const COPY = {
   review: {
     activity: 'Activity',
     filters: { everything: 'Everything', comments: 'Comments', openThreads: 'Open threads' },
-    placeholder: 'Leave a comment…',
+    placeholder: 'Leave a comment… (Enter to send)',
     replyPlaceholder: 'Reply… (Enter to send)',
     addToReview: 'Add to review',
     commentNow: 'Comment now',
@@ -662,6 +663,8 @@ export const COPY = {
       }
     },
     commit: {
+      stagesAll: (count: number) =>
+        `Nothing is staged, so this commits all ${count} ${count === 1 ? 'change' : 'changes'}.`,
       summary: 'Summary (required)',
       description: 'Description',
       coAuthors: 'Co-authors',

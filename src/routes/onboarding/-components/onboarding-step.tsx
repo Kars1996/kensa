@@ -141,7 +141,18 @@ function StepBody({
         <p className='mt-2.5 text-[15px] leading-[23px] text-foreground-muted'>{subtitle}</p>
       </Reveal>
       <Reveal className='no-scrollbar -mx-2 mt-5 -mb-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2 py-2'>
-        {children}
+        <div
+          className='contents'
+          onKeyDown={(event) => {
+            const target = event.target as HTMLElement;
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+            if (target.tagName !== 'INPUT' || !canContinue || busy) return;
+            event.preventDefault();
+            void proceed();
+          }}
+        >
+          {children}
+        </div>
       </Reveal>
       <Reveal className='mt-6 flex shrink-0 items-center gap-2'>
         {backTo ? (

@@ -75,6 +75,12 @@ export function CloneDialog({
     if (typeof picked === 'string') setFolder(picked);
   };
 
+  const submitOnEnter = (event: React.KeyboardEvent) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+    if (clone.isPending || !url.trim() || !folder.trim()) return;
+    event.preventDefault();
+    clone.mutate();
+  };
   return (
     <Dialog
       open={open}
@@ -146,6 +152,7 @@ export function CloneDialog({
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             placeholder='https://…'
+            onKeyDown={submitOnEnter}
             className='font-mono'
           />
         </label>
@@ -156,6 +163,7 @@ export function CloneDialog({
               value={folder}
               onChange={(event) => setFolder(event.target.value)}
               placeholder={copy.folderPlaceholder}
+              onKeyDown={submitOnEnter}
               className='flex-1 font-mono'
             />
             <Button type='button' variant='secondary' onClick={() => void browse()}>

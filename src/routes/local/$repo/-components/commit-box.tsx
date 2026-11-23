@@ -75,27 +75,37 @@ function CoAuthorPicker({
 /** Summary, description and co-authors for the staged changes, plus the commit button. */
 export function CommitBox({ repoId }: { repoId: number }) {
   const { data: status } = useQuery(statusQuery(repoId));
-  const { commit } = useRepoActions(repoId);
+  const { commit, stage } = useRepoActions(repoId);
   const [summary, setSummary] = useState('');
   const [description, setDescription] = useState('');
   const [coAuthors, setCoAuthors] = useState<string[]>([]);
 
   const stagedCount = status?.staged.length ?? 0;
-  const canCommit = stagedCount > 0 && summary.trim().length > 0 && !commit.isPending;
+  const unstagedCount = status?.unstaged.length ?? 0;
+  // With nothing staged, a commit takes every change, so a message is all that is needed.
+  const stagesAll = stagedCount === 0 && unstagedCount > 0;
+  const canCommit =
+    (stagedCount > 0 || unstagedCount > 0) &&
+    summary.trim().length > 0 &&
+    !commit.isPending &&
+    !stage.isPending;
   const branch = status?.branch;
 
   const submit = () => {
     if (!canCommit) return;
-    commit.mutate(
-      { summary, description, coAuthors },
-      {
-        onSuccess: () => {
-          setSummary('');
-          setDescription('');
-          setCoAuthors([]);
+    const send = () =>
+      commit.mutate(
+        { summary, description, coAuthors },
+        {
+          onSuccess: () => {
+            setSummary('');
+            setDescription('');
+            setCoAuthors([]);
+          }
         }
-      }
-    );
+      );
+    if (stagesAll) stage.mutate([], { onSuccess: send });
+    else send();
   };
 
   return (
@@ -104,7 +114,7 @@ export function CommitBox({ repoId }: { repoId: number }) {
         value={summary}
         onChange={(event) => setSummary(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) submit();
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) submit();
         }}
         placeholder={COPY.localRepo.commit.summary}
         className='h-8 bg-well text-[13px]'
@@ -141,6 +151,11 @@ export function CommitBox({ repoId }: { repoId: number }) {
           onAdd={(person) => setCoAuthors((list) => [...list, person])}
         />
       </div>
+      {stagesAll && (
+        <p className='text-xs text-foreground-subtle'>
+          {COPY.localRepo.commit.stagesAll(unstagedCount)}
+        </p>
+      )}
       <Button disabled={!canCommit} onClick={submit} className='h-8 w-full'>
         {branch ? COPY.localRepo.commit.button(branch) : COPY.localRepo.commit.buttonDetached}
       </Button>
