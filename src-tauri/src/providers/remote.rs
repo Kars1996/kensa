@@ -19,6 +19,16 @@ pub struct RemoteRepo {
     pub ssh_url: String,
 }
 
+/// A person found on a host, with an address to credit them by.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PersonHit {
+    pub name: String,
+    pub email: String,
+    /// The host the person was found on, such as `gitlab.com`.
+    pub host: String,
+}
+
 const CLONE_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 
 /// The folder name git would pick for a clone address.

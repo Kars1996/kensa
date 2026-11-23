@@ -560,6 +560,13 @@ export const COPY = {
     modes: { swipe: 'Swipe', side: 'Side by side', fade: 'Fade' }
   },
   tray: {
+    popover: {
+      title: 'Waiting on you',
+      empty: 'Nothing is waiting on you.',
+      open: 'Open Kensa',
+      snooze: 'Snooze all until morning',
+      pause: 'Pause notifications for 1 hour'
+    },
     closeTitle: 'Keep running in the tray when I close the window',
     closeHint:
       'Closing hides Kensa instead of quitting, so notifications keep coming. Quit from the tray icon.',
@@ -801,7 +808,11 @@ export const COPY = {
       description: 'Description',
       coAuthors: 'Co-authors',
       addCoAuthor: 'Add co-author',
-      findPerson: 'Find a person…',
+      findPerson: 'Name, username or email…',
+      searching: 'Searching your hosts…',
+      inRepo: 'In this repo',
+      onHosts: 'On your hosts',
+      addTyped: (person: string) => `Add ${person}`,
       noPeople: 'No one matches.',
       removeCoAuthor: 'Remove co-author',
       button: (branch: string) => `Commit to ${branch}`,

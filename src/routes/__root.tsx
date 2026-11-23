@@ -31,7 +31,7 @@ import { WIN_TITLE_BAR_HEIGHT } from '@/constants';
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // First run: with no connection and onboarding never finished, start there.
   beforeLoad: async ({ context, location }) => {
-    if (location.pathname.startsWith('/onboarding')) return;
+    if (location.pathname.startsWith('/onboarding') || location.pathname === '/tray') return;
     const [settings, instances] = await Promise.all([
       context.queryClient.ensureQueryData(settingsQuery),
       context.queryClient.ensureQueryData(instancesQuery)
@@ -45,6 +45,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootLayout() {
+  // The tray popover is a window of its own and draws only its page.
+  const popover = useLocation({ select: (location) => location.pathname === '/tray' });
+  if (popover) return <Outlet />;
   return (
     <ShellProvider>
       <LightboxProvider>

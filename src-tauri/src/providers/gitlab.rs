@@ -273,8 +273,12 @@ impl Api {
         };
         let started_at = devtools::now_ms();
         let timer = Instant::now();
+        // The token is for the API. GitLab answers 401 when a token comes with a request for a
+        // user's picture, because that address is a web page and not an API route. Pictures are
+        // fetched without it first. Anything else under the host still goes with the token.
+        let is_avatar = full.contains("/uploads/-/system/");
         let mut builder = self.client.get(&full);
-        if send_token {
+        if send_token && !is_avatar {
             builder = builder.header("PRIVATE-TOKEN", &self.token);
         }
         let host = full
@@ -1296,6 +1300,38 @@ struct RawProject {
 }
 
 /// The projects the user belongs to that match a search, the most recently active first.
+#[derive(Deserialize)]
+struct RawUserHit {
+    id: i32,
+    name: String,
+    username: String,
+    #[serde(default)]
+    public_email: Option<String>,
+}
+
+/// People on a GitLab host whose name or username matches. A person who shows no email gets the
+/// host's noreply address, which GitLab links to the account.
+pub async fn search_people(
+    api: &Api,
+    query: &str,
+) -> AppResult<Vec<crate::providers::remote::PersonHit>> {
+    let users: Vec<RawUserHit> = api
+        .get(&format!("users?active=true&per_page=8&search={}", percent_encode(query.trim())))
+        .await?;
+    let host = api.host().to_owned();
+    Ok(users
+        .into_iter()
+        .map(|user| crate::providers::remote::PersonHit {
+            email: user
+                .public_email
+                .filter(|email| !email.is_empty())
+                .unwrap_or_else(|| format!("{}-{}@users.noreply.{host}", user.id, user.username)),
+            name: user.name,
+            host: host.clone(),
+        })
+        .collect())
+}
+
 pub async fn remote_projects(
     api: &Api,
     query: &str,

@@ -37,6 +37,37 @@ pub async fn list_remote_repos(
     }
 }
 
+/// People on every connected host who match a search, for the co-author picker.
+#[tauri::command]
+#[specta::specta]
+pub async fn search_people(
+    state: State<'_, AppState>,
+    query: String,
+) -> CommandResult<Vec<remote::PersonHit>> {
+    if query.trim().len() < 2 {
+        return Ok(Vec::new());
+    }
+    let mut found = Vec::new();
+    for instance in instances::list(state.db().await?).await? {
+        let Ok(token) = secrets::read_token(instance.id) else {
+            continue;
+        };
+        // A host that is down or refuses the search only leaves its people out.
+        let hits = if instance.kind == "github" {
+            github::search_people(&token, &query).await
+        } else {
+            match gitlab::Api::new(&instance.base_url, &token, instance.ca_path.as_deref()) {
+                Ok(api) => gitlab::search_people(&api, &query).await,
+                Err(error) => Err(error),
+            }
+        };
+        if let Ok(hits) = hits {
+            found.extend(hits);
+        }
+    }
+    Ok(found)
+}
+
 /// Clone a repository into `parent_dir` and add it to the local repos. With a host given, the
 /// host's token signs the clone when the address is on that host.
 #[tauri::command]

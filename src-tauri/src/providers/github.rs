@@ -256,6 +256,37 @@ struct RepoBody {
 }
 
 /// The repositories the user can reach, the most recently pushed first.
+#[derive(serde::Deserialize)]
+struct UserSearch {
+    #[serde(default)]
+    items: Vec<UserHit>,
+}
+
+#[derive(serde::Deserialize)]
+struct UserHit {
+    login: String,
+    id: i64,
+}
+
+/// People on GitHub whose name or login matches. Their email is the private noreply address,
+/// which GitHub accepts for a co-author line and links to the account.
+pub async fn search_people(
+    token: &str,
+    query: &str,
+) -> AppResult<Vec<crate::providers::remote::PersonHit>> {
+    let found: UserSearch =
+        get(token, &format!("search/users?per_page=8&q={}", query.trim().replace(' ', "+"))).await?;
+    Ok(found
+        .items
+        .into_iter()
+        .map(|user| crate::providers::remote::PersonHit {
+            email: format!("{}+{}@users.noreply.github.com", user.id, user.login),
+            name: user.login,
+            host: "github.com".to_owned(),
+        })
+        .collect())
+}
+
 pub async fn repos(token: &str, query: &str) -> AppResult<Vec<RemoteRepo>> {
     let list: Vec<RepoBody> = get(
         token,

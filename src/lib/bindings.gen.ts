@@ -193,6 +193,8 @@ export const commands = {
 	getConnectionReport: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionReport>("get_connection_report", { id }, options),
 	/**  The repositories of a host that match a search, for the clone dialog. */
 	listRemoteRepos: (instanceId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RemoteRepo[]>("list_remote_repos", { instanceId, query }, options),
+	/**  People on every connected host who match a search, for the co-author picker. */
+	searchPeople: (query: string, options?: InvokeOptions) => __TAURI_INVOKE<PersonHit[]>("search_people", { query }, options),
 	/**
 	 *  Clone a repository into `parent_dir` and add it to the local repos. With a host given, the
 	 *  host's token signs the clone when the address is on that host.
@@ -213,6 +215,10 @@ export const commands = {
 	listContributors: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<Contributor[]>("list_contributors", { repoId }, options),
 	/**  Turn close-to-tray on or off. The UI calls this at start and whenever the setting changes. */
 	setCloseToTray: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_close_to_tray", { enabled }, options),
+	/**  Bring the main window forward. The popover calls this and then closes itself. */
+	showMainWindow: (options?: InvokeOptions) => __TAURI_INVOKE<void>("show_main_window", undefined, options),
+	/**  Close the popover without bringing the main window forward. */
+	hideTray: (options?: InvokeOptions) => __TAURI_INVOKE<void>("hide_tray", undefined, options),
 	/**  The local repo whose `origin` is this project on this host, if there is one. */
 	matchLocalRepo: (host: string, projectPath: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo | null>("match_local_repo", { host, projectPath }, options),
 	/**  Apply one commit to the branch that is checked out. */
@@ -646,6 +652,14 @@ export type Person = {
 	name: string,
 	username: string,
 	avatarUrl: string | null,
+};
+
+/**  A person found on a host, with an address to credit them by. */
+export type PersonHit = {
+	name: string,
+	email: string,
+	/**  The host the person was found on, such as `gitlab.com`. */
+	host: string,
 };
 
 /**  The latest pipeline of a merge request with its jobs. */
