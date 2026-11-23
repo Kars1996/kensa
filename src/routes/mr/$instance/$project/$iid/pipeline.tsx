@@ -5,7 +5,9 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
 import { RowMenu } from '@/components/global/row-menu';
+import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
+import { useAi } from '@/lib/ai';
 import { commands, describeError } from '@/lib/ipc';
 import { instancesQuery, mergeRequestPipelineQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
@@ -41,24 +43,78 @@ function seconds(value: number | null) {
 }
 
 /** The log of one job, read when the job is opened. */
+const JOB_SYSTEM = `You read the end of a failed CI job log for a code reviewer.
+Say in at most five sentences of plain text what most likely broke, naming the failing test, command or file when the log shows one. If the log does not say, say so. Do not suggest approving or merging.`;
+
 function JobLog({
   instanceId,
   projectId,
-  jobId
+  jobId,
+  jobName,
+  failed
 }: {
   instanceId: number;
   projectId: number;
   jobId: number;
+  jobName: string;
+  failed: boolean;
 }) {
+  const ai = useAi();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const explainKey = `job:${instanceId}:${projectId}:${jobId}`;
   const { data, isPending, isError } = useQuery({
     queryKey: ['job-log', instanceId, projectId, jobId],
     queryFn: () => commands.getJobLog(instanceId, projectId, jobId),
     staleTime: 10_000
   });
+  const explained = ai.cached(explainKey);
+  const explain = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      // The end of a log is where a failure is, so only the last part is sent.
+      const tail = (data ?? '').slice(-8000);
+      ai.remember(
+        explainKey,
+        await ai.complete(JOB_SYSTEM, `Job: ${jobName}\n\nLog end:\n${tail}`)
+      );
+    } catch (failure) {
+      setProblem(describeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <pre className='max-h-[420px] overflow-auto bg-inset px-4 py-3 font-mono text-[11.5px] leading-[18px] whitespace-pre-wrap text-foreground-muted'>
-      {isPending ? copy.loadingLog : isError ? copy.logFailed : data || copy.emptyLog}
-    </pre>
+    <div>
+      {failed && ai.on('jobs') && (
+        <div className='flex flex-col gap-2 bg-inset px-4 py-3 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)]'>
+          {explained ? (
+            <>
+              <SparkLabel onDismiss={() => ai.forget(explainKey)}>
+                {copy.explainedBy(ai.model)}
+              </SparkLabel>
+              <p className='text-[13.5px] leading-5 text-[#D9D7D1]'>{explained}</p>
+            </>
+          ) : (
+            <div className='flex items-center gap-3'>
+              <Button
+                variant='secondary'
+                size='sm'
+                disabled={busy || data === undefined}
+                onClick={() => void explain()}
+              >
+                {busy ? copy.explaining : copy.explain}
+              </Button>
+              {problem && <span className='text-xs text-negative'>{problem}</span>}
+            </div>
+          )}
+        </div>
+      )}
+      <pre className='max-h-[420px] overflow-auto bg-inset px-4 py-3 font-mono text-[11.5px] leading-[18px] whitespace-pre-wrap text-foreground-muted'>
+        {isPending ? copy.loadingLog : isError ? copy.logFailed : data || copy.emptyLog}
+      </pre>
+    </div>
   );
 }
 
@@ -243,7 +299,13 @@ function PipelinePage() {
                         )}
                     </div>
                     {openJob === job.id && (
-                      <JobLog instanceId={instanceId} projectId={projectId} jobId={job.id} />
+                      <JobLog
+                        instanceId={instanceId}
+                        projectId={projectId}
+                        jobId={job.id}
+                        jobName={job.name}
+                        failed={job.status === 'failed'}
+                      />
                     )}
                   </li>
                 </RowMenu>

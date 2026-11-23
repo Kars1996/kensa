@@ -15,6 +15,7 @@ import {
   CommitsPanel,
   FlaggedPanel,
   PipelinePanel,
+  SummaryPanel,
   WhatChangedPanel
 } from './-components/overview-panels';
 import { LabelsPicker, MilestonePicker, PeoplePicker } from './-components/pickers';
@@ -65,6 +66,7 @@ function OverviewPage() {
           labels={data.labels}
           onSave={(description) => update.mutate({ description })}
         />
+        <SummaryPanel {...ids} />
         <FlaggedPanel {...ids} />
         <WhatChangedPanel {...ids} />
         <CommitsPanel {...ids} branch={data.row.sourceBranch} />

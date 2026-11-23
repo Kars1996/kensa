@@ -197,6 +197,15 @@ function MergeRequestLayout() {
           {COPY.mr.tabs.overview}
         </Link>
         <Link
+          to='/mr/$instance/$project/$iid/guide'
+          params={params}
+          activeProps={{ className: 'active' }}
+          className={TAB_CLASS}
+        >
+          {COPY.mr.tabs.guide}
+          <Count value={commits?.length} />
+        </Link>
+        <Link
           to='/mr/$instance/$project/$iid/changes'
           params={params}
           activeProps={{ className: 'active' }}

@@ -222,7 +222,28 @@ export const COPY = {
     staleHint: 'Showing the last saved list.'
   },
   mr: {
+    guide: {
+      allSteps: 'All steps',
+      none: 'This merge request has no commits to step through.',
+      fromCommits: 'These steps are the commits, in the order they were made.',
+      draftedBy: (model: string) => `Drafted by ${model || 'your model'}`,
+      draft: 'Draft steps with AI',
+      redraft: 'Draft again',
+      drafting: 'Drafting…',
+      aiHint:
+        'Turn on AI in Settings to group the changes into steps with a short explanation of each.',
+      unreadable: 'The model did not send steps Kensa could read. Try again.',
+      restTitle: 'Everything else',
+      restSummary: 'Files the draft did not place in a step.',
+      reviewed: 'Reviewed',
+      next: (title: string) => `Next: ${title}`,
+      finish: 'Mark the last step reviewed'
+    },
     overview: {
+      summary: 'Summary',
+      summarise: 'Summarise with AI',
+      summarising: 'Reading the change…',
+      writtenBy: (model: string) => `Written by ${model || 'your model'}`,
       flagged: 'Flagged for review',
       severity: { review: 'review closely', block: 'blocking', 'heads-up': 'heads-up' },
       matches: (patterns: string) => `matches ${patterns}`,
@@ -255,7 +276,13 @@ export const COPY = {
     dismiss: 'Dismiss',
     openOnGithub: 'Open on GitHub',
     openInGitlab: 'Open on the web',
-    tabs: { overview: 'Overview', changes: 'Changes', commits: 'Commits', pipeline: 'Pipeline' },
+    tabs: {
+      overview: 'Overview',
+      guide: 'Guide',
+      changes: 'Changes',
+      commits: 'Commits',
+      pipeline: 'Pipeline'
+    },
     description: 'Description',
     noDescription: 'No description.',
     openedAgo: (age: string, commits: number | undefined) =>
@@ -298,6 +325,9 @@ export const COPY = {
       open: 'Open in GitLab',
       retryFailed: 'Retry failed jobs',
       retryJob: 'Retry',
+      explain: 'Explain with AI',
+      explaining: 'Reading the log…',
+      explainedBy: (model: string) => `Explained by ${model || 'your model'}`,
       findings: (count: number) =>
         `${count} ${count === 1 ? 'finding' : 'findings'} from security jobs`,
       showInDiff: 'Show in diff',
@@ -889,11 +919,84 @@ export const COPY = {
       diff: 'Diff and review',
       flagRules: 'Flag rules',
       fileCategories: 'File categories',
+      ai: 'AI',
       desktop: 'Desktop',
       editor: 'Editor and local repos',
       providers: 'Providers',
       connections: 'Connections',
       general: 'General'
+    },
+    ai: {
+      title: 'AI',
+      description: 'Bring your own model. Kensa asks it only when you press a button for it.',
+      enable: 'Use AI in reviews',
+      enableHint: 'Off until you turn it on. Each feature below has its own switch.',
+      provider: 'Where the model runs',
+      providerHint: 'An API with your own key, or a coding agent you already use.',
+      providers: {
+        anthropic: 'Anthropic API',
+        openai: 'OpenAI-compatible API',
+        'claude-code': 'Claude Code',
+        codex: 'Codex'
+      },
+      agent: 'Agent on this computer',
+      agentFound: (version: string) =>
+        `Found${version ? ` · ${version}` : ''}. It runs read-only in an empty folder.`,
+      agentMissing: 'Not found on your PATH. Install it and sign in there, then come back.',
+      key: 'API key',
+      keySaved:
+        'Saved in your system keychain. It never leaves this computer except to the model service.',
+      keyNeeded: 'Paste a key. It goes in your system keychain.',
+      keyOptional: 'Optional for a local model. Paste one if your endpoint asks for it.',
+      saveKey: 'Save key',
+      removeKey: 'Remove',
+      baseUrl: 'Endpoint',
+      baseUrlHint:
+        'Any service that speaks the OpenAI chat API: OpenAI, OpenRouter, a local Ollama, your own gateway.',
+      model: 'Model',
+      modelHint: 'The name your service gives the model.',
+      modelAgentHint: "Leave empty to use the agent's own default.",
+      modelPlaceholder: 'Model name',
+      modelDefault: 'Default',
+      test: 'Test it',
+      testHint: 'Sends one short question and shows the answer.',
+      testing: 'Asking…',
+      testOk: (reply: string) => `It answered: ${reply}`,
+      testButton: 'Send a test',
+      testSystem: 'You answer in as few words as you can.',
+      testPrompt: 'Reply with the single word OK.',
+      features: {
+        guide: {
+          title: 'Guided review',
+          hint: 'Drafts review steps from the commits and the diff. Without AI, the steps are the commits.'
+        },
+        summary: {
+          title: 'Merge request summary',
+          hint: 'Two sentences on the overview: what changed and why.'
+        },
+        jobs: {
+          title: 'Explain a failed job',
+          hint: 'Reads the end of a failed job log and says what most likely broke.'
+        }
+      },
+      rules: [
+        {
+          title: 'Flags stay rules',
+          body: 'A model never decides what gets flagged. Flags come from your path and pattern rules.'
+        },
+        {
+          title: 'It never posts',
+          body: 'Everything it writes is a draft or a note on screen. Posting is always your click, as you.'
+        },
+        {
+          title: 'It is labelled',
+          body: 'Anything a model wrote carries a spark and the model name, and you can dismiss it.'
+        },
+        {
+          title: 'What is sent',
+          body: 'The merge request title, description, commit messages and diff, cut to a size limit. Never your host tokens.'
+        }
+      ]
     },
     flags: {
       import: 'Import .kensa.yml',

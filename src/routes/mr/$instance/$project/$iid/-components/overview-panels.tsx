@@ -1,19 +1,23 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { FaCheck, FaExclamation, FaRegFlag } from 'react-icons/fa';
 
 import { Card } from '@/components/global/card';
+import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useRecordFlagHits } from '@/hooks/use-flag-hits';
 import { useSetting } from '@/hooks/use-setting';
+import { useAi } from '@/lib/ai';
 import { categoryOf, evaluateFlags, summarizePatch } from '@/lib/flags';
 import { formatAge } from '@/lib/format';
+import { describeError } from '@/lib/ipc';
 import {
   mergeRequestCommitsQuery,
   mergeRequestPatchQuery,
-  mergeRequestPipelineQuery
+  mergeRequestPipelineQuery,
+  mergeRequestQuery
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -93,6 +97,72 @@ function SeverityPill({ severity, count }: { severity: FlagSeverity; count: numb
       <FaRegFlag size={10} />
       {count} {label}
     </span>
+  );
+}
+
+const SUMMARY_SYSTEM = `You summarise a merge request for the person asked to review it.
+Write exactly two sentences of plain text: what changed, then why, using the title, description, commits and diff. No lists, no praise, no advice to approve or reject.`;
+
+/** Two sentences on what the merge request does, written by the user's model when they ask for it. */
+export function SummaryPanel({ instanceId, projectId, iid, headSha }: Ids) {
+  const ai = useAi();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
+  const { data: commits = [] } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
+  const { data: patch } = useQuery({
+    ...mergeRequestPatchQuery(instanceId, projectId, iid, headSha),
+    enabled: headSha !== '' && ai.on('summary')
+  });
+  if (!ai.on('summary')) return null;
+  const key = `summary:${instanceId}:${projectId}:${iid}:${headSha}`;
+  const text = ai.cached(key);
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const answer = await ai.complete(
+        SUMMARY_SYSTEM,
+        [
+          `Title: ${detail?.row.title ?? ''}`,
+          `Description:\n${detail?.description || '(none)'}`,
+          `Commits:\n${commits.map((commit) => commit.title).join('\n')}`,
+          `Diff:\n${patch ?? ''}`
+        ].join('\n\n')
+      );
+      ai.remember(key, answer);
+    } catch (failure) {
+      setError(describeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card
+      variant='plain'
+      title={copy.summary}
+      action={
+        text ? (
+          <SparkLabel onDismiss={() => ai.forget(key)}>{copy.writtenBy(ai.model)}</SparkLabel>
+        ) : undefined
+      }
+    >
+      {text ? (
+        <p className='text-[14.5px] leading-6 text-[#D9D7D1]'>{text}</p>
+      ) : (
+        <div className='flex items-center gap-3'>
+          <Button
+            variant='secondary'
+            size='sm'
+            disabled={busy || !patch}
+            onClick={() => void run()}
+          >
+            {busy ? copy.summarising : copy.summarise}
+          </Button>
+          {error && <span className='text-xs text-negative'>{error}</span>}
+        </div>
+      )}
+    </Card>
   );
 }
 

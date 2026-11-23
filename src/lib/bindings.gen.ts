@@ -219,6 +219,15 @@ export const commands = {
 	showMainWindow: (options?: InvokeOptions) => __TAURI_INVOKE<void>("show_main_window", undefined, options),
 	/**  Close the popover without bringing the main window forward. */
 	hideTray: (options?: InvokeOptions) => __TAURI_INVOKE<void>("hide_tray", undefined, options),
+	/**  Whether a key is saved in the keychain. */
+	aiKeySaved: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("ai_key_saved", undefined, options),
+	/**  Save the key in the OS keychain. It never goes in the database, the logs or the webview again. */
+	aiSetKey: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_set_key", { key }, options),
+	aiClearKey: (options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_clear_key", undefined, options),
+	/**  Which coding agents are installed, so Settings can offer them. */
+	aiAgents: (options?: InvokeOptions) => __TAURI_INVOKE<AgentInfo[]>("ai_agents", undefined, options),
+	/**  Ask the chosen model one question and return its answer as text. Nothing is posted anywhere. */
+	aiComplete: (config: AiConfig, system: string, prompt: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("ai_complete", { config, system, prompt }, options),
 	/**  The local repo whose `origin` is this project on this host, if there is one. */
 	matchLocalRepo: (host: string, projectPath: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo | null>("match_local_repo", { host, projectPath }, options),
 	/**  Point the repo's `origin` at another address. A repo with no `origin` gets one. */
@@ -260,6 +269,22 @@ export const commands = {
 };
 
 /* Types */
+/**  A coding agent found on this computer. */
+export type AgentInfo = {
+	id: string,
+	installed: boolean,
+	version: string | null,
+};
+
+/**  Which model to ask and how. Chosen in Settings and sent with every call. */
+export type AiConfig = {
+	/**  `anthropic`, `openai`, `claude-code` or `codex`. */
+	provider: string,
+	model: string,
+	/**  For `openai`: the address of the endpoint. Empty means OpenAI itself. */
+	baseUrl: string,
+};
+
 /**  Error sent to the UI as `{ code, message }`. */
 export type AppError = { code: "db"; message: string } | { code: "git"; message: string } | { code: "notARepo"; message: string } | { code: "notFound"; message: string } | { code: "invalidInput"; message: string } | { code: "network"; message: string } | { code: "unauthorized"; message: string } | { code: "keychain"; message: string } | { code: "io"; message: string };
 
