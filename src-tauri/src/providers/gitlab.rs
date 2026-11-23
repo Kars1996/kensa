@@ -521,6 +521,10 @@ pub struct MergeRequestRow {
 #[serde(rename_all = "camelCase")]
 pub struct MergeRequestDetail {
     pub row: MergeRequestRow,
+    /// How many files changed, and the lines added and removed when the host says so.
+    pub files_changed: Option<u32>,
+    pub lines_added: Option<u32>,
+    pub lines_removed: Option<u32>,
     pub description: String,
     pub state: String,
     pub labels: Vec<String>,
@@ -777,6 +781,9 @@ struct RawMr {
     user_notes_count: i32,
     #[serde(default)]
     has_conflicts: bool,
+    /// A number as text, with a plus sign when GitLab stopped counting ("1000+").
+    #[serde(default)]
+    changes_count: Option<String>,
     #[serde(default)]
     detailed_merge_status: Option<String>,
     #[serde(default)]
@@ -1001,6 +1008,12 @@ pub async fn merge_request(
             id: milestone.id,
             title: milestone.title,
         }),
+        files_changed: raw
+            .changes_count
+            .as_deref()
+            .and_then(|count| count.trim_end_matches('+').parse().ok()),
+        lines_added: None,
+        lines_removed: None,
         squash: raw.squash,
         blocking_discussions_resolved: raw.blocking_discussions_resolved,
         remove_source_branch: raw.force_remove_source_branch.unwrap_or(false),

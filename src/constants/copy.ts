@@ -181,11 +181,13 @@ export const COPY = {
       copyLink: 'Copy link',
       copyTitle: 'Copy title'
     },
-    snooze: 'Snooze for a day',
+    snooze: 'Snooze until 09:00',
+    filesChanged: (count: number) => `${count} ${count === 1 ? 'file' : 'files'} changed`,
+    snoozedFooter: (count: number) => `${count} snoozed until 09:00`,
+    showSnoozed: 'Show',
     unsnooze: 'Bring back',
     days: ['Today', 'Yesterday', 'This week', 'Earlier'],
     newestFirst: 'newest first',
-    layouts: { table: 'Table', split: 'Split' },
     views: { open: 'Open', merged: 'Merged', closed: 'Closed' },
     providers: { all: 'All providers', gitlab: 'GitLab', github: 'GitHub' },
     filterBy: 'Filter by',
@@ -200,10 +202,10 @@ export const COPY = {
       repository: 'Repository',
       title: 'Title',
       ci: 'CI',
+      size: 'Size',
       approvals: 'Appr.',
       waiting: 'Waiting'
     },
-    nothingSelected: 'Pick a merge request to see it here.',
     startReview: 'Review changes',
     overview: 'Open overview',
     previewStatus: (status: string, approvalsLeft: number) =>
@@ -433,6 +435,13 @@ export const COPY = {
     slider: 'Drag to compare before and after',
     fade: 'Fade between before and after',
     modes: { swipe: 'Swipe', side: 'Side by side', fade: 'Fade' }
+  },
+  tray: {
+    closeTitle: 'Keep running in the tray when I close the window',
+    closeHint:
+      'Closing hides Kensa instead of quitting, so notifications keep coming. Quit from the tray icon.',
+    minimizedTitle: 'Start hidden in the tray',
+    minimizedHint: 'When Kensa starts at sign-in, it waits in the tray until you open it.'
   },
   autostart: {
     title: 'Start when I sign in',
@@ -914,6 +923,13 @@ export const COPY = {
     placeholder: 'Search or jump to…',
     empty: 'Nothing matches.',
     goTo: 'Go to',
+    mergeRequests: 'Merge requests',
+    onThis: (iid: number) => `On !${iid}`,
+    openPipeline: 'Open the pipeline',
+    openWeb: (iid: number) => `Open !${iid} on the web`,
+    move: 'Move',
+    run: 'Run',
+    close: 'Close',
     repositories: 'Local repositories',
     actions: 'Actions',
     toggleSidebar: 'Toggle sidebar',

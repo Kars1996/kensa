@@ -1,3 +1,4 @@
+mod tray;
 mod commands;
 mod devtools;
 mod error;
@@ -106,6 +107,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::instances::set_instance_polling,
         commands::instances::remove_instance,
         commands::local::list_contributors,
+        crate::tray::set_close_to_tray,
         commands::dev::get_dev_logs,
         commands::dev::clear_dev_logs,
         commands::dev::get_network_log,
@@ -127,6 +129,8 @@ pub fn run() {
     }
 
     let builder = tauri::Builder::default()
+        // Remembers the window's size, position, monitor and maximised state between launches.
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
@@ -142,11 +146,20 @@ pub fn run() {
                 .button_hover_bg("rgba(255,255,255,0.08)")
                 .build(),
         )
+        .on_window_event(tray::on_window_event)
         .invoke_handler(specta.invoke_handler())
         .setup(move |app| {
             specta.mount_events(app);
             let data_dir = app.path().app_data_dir()?;
             app.manage(AppState::new(data_dir));
+            app.manage(tray::CloseToTray::default());
+            tray::build(app.handle())?;
+            // Started by the sign-in entry: stay in the tray until the user opens the window.
+            if std::env::args().any(|arg| arg == "--minimized") {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+            }
             devtools::set_handle(app.handle().clone());
             // Open the database while the window loads, so the first command does not wait for it.
             let handle = app.handle().clone();

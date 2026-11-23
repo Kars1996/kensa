@@ -27,7 +27,7 @@ pub fn get_autostart() -> bool {
 /// offers to add, so the two always agree.
 #[tauri::command]
 #[specta::specta]
-pub fn set_autostart(enabled: bool) -> Result<(), AppError> {
+pub fn set_autostart(enabled: bool, minimized: bool) -> Result<(), AppError> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -42,7 +42,7 @@ pub fn set_autostart(enabled: bool) -> Result<(), AppError> {
                 "/t",
                 "REG_SZ",
                 "/d",
-                &format!("\"{}\"", exe.display()),
+                &format!("\"{}\"{}", exe.display(), if minimized { " --minimized" } else { "" }),
                 "/f",
             ]);
         } else {
@@ -60,7 +60,7 @@ pub fn set_autostart(enabled: bool) -> Result<(), AppError> {
     }
     #[cfg(not(windows))]
     {
-        let _ = enabled;
+        let _ = (enabled, minimized);
         Err(AppError::InvalidInput("Starting at sign-in is set up on Windows only for now.".to_owned()))
     }
 }

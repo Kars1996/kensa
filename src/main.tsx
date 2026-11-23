@@ -7,6 +7,7 @@ import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { trackHistory } from '@/lib/history-nav';
 import { listenIpcEvents } from '@/lib/ipc-events';
+import { listenTray } from '@/lib/tray';
 
 import { routeTree } from './routeTree.gen';
 
@@ -34,6 +35,7 @@ const router = createRouter({
 
 trackHistory(router.history);
 listenIpcEvents(queryClient);
+listenTray(queryClient);
 
 declare module '@tanstack/react-router' {
   interface Register {

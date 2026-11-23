@@ -24,7 +24,8 @@ export function mrParams(row: MergeRequestRow) {
   };
 }
 
-const TABLE_COLUMNS = 'grid grid-cols-[36px_170px_minmax(0,1fr)_36px_56px_56px_70px_24px] gap-3';
+const TABLE_COLUMNS =
+  'grid grid-cols-[36px_170px_minmax(0,1fr)_88px_36px_56px_56px_70px_24px] gap-3';
 
 /** `true` once the element has been on screen. Detail requests wait for it, so a long table stays cheap. */
 function useSeen() {
@@ -64,6 +65,38 @@ function CiDot({ status }: { status: string | null }) {
     >
       {status === 'success' && <FaCheck size={8} />}
       {status === 'failed' && <FaTimes size={8} />}
+    </span>
+  );
+}
+
+/** S, M or L from the number of files, then the lines when the host gave them. */
+function SizeCell({
+  files,
+  added,
+  removed
+}: {
+  files: number | null;
+  added: number | null;
+  removed: number | null;
+}) {
+  if (files === null) return <span className='text-xs text-foreground-subtle'>—</span>;
+  const size = files <= 3 ? 'S' : files <= 10 ? 'M' : 'L';
+  return (
+    <span
+      className='inline-flex items-center gap-1.5 text-xs tabular-nums'
+      data-tip={COPY.inbox.filesChanged(files)}
+    >
+      <span className='grid size-4 place-items-center rounded bg-white/7 text-[10px] font-medium text-foreground-muted'>
+        {size}
+      </span>
+      {added !== null && removed !== null ? (
+        <span className='font-mono text-[11px]'>
+          <span className='text-positive'>+{added}</span>{' '}
+          <span className='text-negative'>−{removed}</span>
+        </span>
+      ) : (
+        <span className='text-foreground-subtle'>{files}</span>
+      )}
     </span>
   );
 }
@@ -143,6 +176,11 @@ export function TableRow({
             )}
             {badges}
           </span>
+          <SizeCell
+            files={data?.filesChanged ?? null}
+            added={data?.linesAdded ?? null}
+            removed={data?.linesRemoved ?? null}
+          />
           <CiDot status={data?.pipelineStatus ?? null} />
           <span className='text-[12.5px] text-foreground-muted tabular-nums'>
             {approvals
@@ -157,7 +195,12 @@ export function TableRow({
               </>
             )}
           </span>
-          <span className='text-right text-xs text-foreground-subtle tabular-nums'>
+          <span
+            className={cn(
+              'text-right text-xs text-foreground-subtle tabular-nums',
+              snooze && 'group-hover/row:invisible'
+            )}
+          >
             {formatAge(toUnixSeconds(row.updatedAt))}
           </span>
           <Avatar
@@ -247,6 +290,7 @@ export function TableHeader() {
       <span />
       <span>{columns.repository}</span>
       <span>{columns.title}</span>
+      <span>{columns.size}</span>
       <span className='text-center'>{columns.ci}</span>
       <span>{columns.approvals}</span>
       <span />

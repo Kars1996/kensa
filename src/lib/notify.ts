@@ -14,7 +14,7 @@ import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 export const rowKey = (row: Pick<MergeRequestRow, 'instanceId' | 'projectId' | 'iid'>) =>
   `${row.instanceId}:${row.projectId}:${row.iid}`;
 
-function read<K extends SettingKey>(
+export function read<K extends SettingKey>(
   queryClient: QueryClient,
   key: K
 ): (typeof SETTING_DEFAULTS)[K] {
@@ -24,7 +24,7 @@ function read<K extends SettingKey>(
   ) as (typeof SETTING_DEFAULTS)[K];
 }
 
-function write<K extends SettingKey>(
+export function write<K extends SettingKey>(
   queryClient: QueryClient,
   key: K,
   value: (typeof SETTING_DEFAULTS)[K]
@@ -138,6 +138,9 @@ export async function announce(queryClient: QueryClient, rawEvents: Event[], for
   const unread = new Set(read(queryClient, 'unread'));
   for (const event of wanted) unread.add(rowKey(event.row));
   write(queryClient, 'unread', [...unread]);
+
+  // Paused from the tray: the dot still shows, the pop-up waits.
+  if (!force && read(queryClient, 'pausedUntil') > Date.now()) return;
 
   try {
     let granted = await isPermissionGranted();

@@ -71,7 +71,7 @@ export const commands = {
 	 *  Start Kensa when the user signs in, or stop doing so. This is the same entry the installer
 	 *  offers to add, so the two always agree.
 	 */
-	setAutostart: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_autostart", { enabled }, options),
+	setAutostart: (enabled: boolean, minimized: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_autostart", { enabled, minimized }, options),
 	/**  Change the text of a comment the user wrote. */
 	editNote: (instanceId: number, projectId: number, iid: number, noteId: string, discussionId: string, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("edit_note", { instanceId, projectId, iid, noteId, discussionId, body }, options),
 	/**  Delete a comment the user wrote. */
@@ -206,6 +206,8 @@ export const commands = {
 	/**  Remove a host. Its token leaves the keychain and its rows leave SQLite. */
 	removeInstance: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_instance", { id }, options),
 	listContributors: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<Contributor[]>("list_contributors", { repoId }, options),
+	/**  Turn close-to-tray on or off. The UI calls this at start and whenever the setting changes. */
+	setCloseToTray: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_close_to_tray", { enabled }, options),
 	/**  Dev log lines, oldest first. Release builds return none. */
 	getDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<LogEntry[]>("get_dev_logs", undefined, options),
 	clearDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<void>("clear_dev_logs", undefined, options),
@@ -463,6 +465,10 @@ export type MergeOptions = {
 
 export type MergeRequestDetail = {
 	row: MergeRequestRow,
+	/**  How many files changed, and the lines added and removed when the host says so. */
+	filesChanged: number | null,
+	linesAdded: number | null,
+	linesRemoved: number | null,
 	description: string,
 	state: string,
 	labels: string[],

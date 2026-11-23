@@ -133,6 +133,12 @@ struct GhPull {
     #[serde(default)]
     review_comments: i32,
     #[serde(default)]
+    changed_files: u32,
+    #[serde(default)]
+    additions: u32,
+    #[serde(default)]
+    deletions: u32,
+    #[serde(default)]
     milestone: Option<GhMilestone>,
 }
 
@@ -215,6 +221,9 @@ pub async fn pull_detail(
     };
     Ok(MergeRequestDetail {
         row,
+        files_changed: Some(pull.changed_files),
+        lines_added: Some(pull.additions),
+        lines_removed: Some(pull.deletions),
         description: pull.body.unwrap_or_default(),
         state: state.to_owned(),
         labels: pull.labels.into_iter().map(|label| label.name).collect(),
