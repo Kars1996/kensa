@@ -81,6 +81,8 @@ type SectionProps = {
   renderActions?: (file: FileDiffMetadata) => ReactNode;
   /** A strip under the file header, such as the flags this file tripped. */
   banner?: (file: FileDiffMetadata) => ReactNode;
+  /** Files for which this is true start folded. */
+  collapsedFor?: (file: FileDiffMetadata) => boolean;
   label?: string;
   notesFor?: (file: FileDiffMetadata) => LineNote[];
   onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
@@ -169,13 +171,14 @@ const FileSection = memo(function FileSection({
   loadFiles,
   renderActions,
   banner,
+  collapsedFor,
   label,
   notesFor,
   onLineComment,
   bare,
   loadImage
 }: SectionProps) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => !collapsedFor?.(file));
   const bodyRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const near = useNearViewport(bodyRef);
@@ -372,6 +375,7 @@ type Props = {
   loadFiles?: FileDiffContentsLoader;
   renderActions?: (file: FileDiffMetadata) => ReactNode;
   banner?: (file: FileDiffMetadata) => ReactNode;
+  collapsedFor?: (file: FileDiffMetadata) => boolean;
   /** A small tag in every file header, for example `Staged`. */
   label?: string;
   /** Threads and comment boxes to draw under lines of each file. */
@@ -391,6 +395,7 @@ export default function PatchView({
   loadFiles,
   renderActions,
   banner,
+  collapsedFor,
   label,
   notesFor,
   onLineComment,
@@ -410,6 +415,7 @@ export default function PatchView({
           loadFiles={loadFiles}
           renderActions={renderActions}
           banner={banner}
+          collapsedFor={collapsedFor}
           label={label}
           notesFor={notesFor}
           onLineComment={onLineComment}

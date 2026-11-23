@@ -17,7 +17,7 @@ export function syncCloseToTray(enabled: boolean) {
 export function listenTray(queryClient: QueryClient) {
   void listen('tray-snooze-all', () => {
     const rows = queryClient.getQueryData(inboxQuery.queryKey) ?? [];
-    const until = nextMorning();
+    const until = nextMorning(read(queryClient, 'snoozeHour'));
     const snoozed = { ...read(queryClient, 'snoozed') };
     for (const row of rows) {
       if (row.reason === 'review' || row.reason === 'assigned') snoozed[rowKey(row)] = until;

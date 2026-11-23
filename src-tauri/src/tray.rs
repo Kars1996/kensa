@@ -21,7 +21,7 @@ pub fn show_main(app: &AppHandle) {
 /// snooze and pause settings.
 pub fn build(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Kensa", true, None::<&str>)?;
-    let snooze = MenuItem::with_id(app, "snooze-all", "Snooze all until 09:00", true, None::<&str>)?;
+    let snooze = MenuItem::with_id(app, "snooze-all", "Snooze all until morning", true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", "Pause notifications for 1 hour", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Kensa", true, None::<&str>)?;
     let menu = Menu::with_items(

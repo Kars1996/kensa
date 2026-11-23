@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -136,6 +136,13 @@ export function ConnectionCard({ instance }: { instance: Instance }) {
   const [removing, setRemoving] = useState(false);
   const checkError = actions.check.error ? describeError(actions.check.error) : null;
   const host = instance.baseUrl.replace(/^https?:\/\//, '');
+  const { data: daysLeft = null } = useQuery({
+    queryKey: ['token-expiry', instance.id],
+    queryFn: () => commands.getTokenExpiry(instance.id),
+    // Turned into days left here, so the render itself does not read the clock.
+    select: (expiry) => (expiry ? Math.ceil((Date.parse(expiry) - Date.now()) / 86_400_000) : null),
+    staleTime: 60 * 60 * 1000
+  });
   return (
     <article className='flex flex-col gap-4 rounded-xl bg-well p-4 ring-1 ring-white/7'>
       <header className='flex items-start gap-3'>
@@ -145,6 +152,15 @@ export function ConnectionCard({ instance }: { instance: Instance }) {
           <p className='mt-0.5 text-xs text-foreground-subtle'>
             {copy.connected} · {copy.selfManaged(instance.version)} · @{instance.username}
           </p>
+          {daysLeft !== null && (
+            <p
+              className={
+                daysLeft <= 14 ? 'mt-1 text-xs text-warning' : 'mt-1 text-xs text-foreground-subtle'
+              }
+            >
+              {copy.expires(daysLeft)}
+            </p>
+          )}
           {checkError && <p className='mt-2 text-xs text-negative'>{checkError}</p>}
           {actions.check.isSuccess && !checkError && (
             <p className='mt-2 text-xs text-positive'>{copy.checkedOk(instance.version)}</p>

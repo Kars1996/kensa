@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useSetting } from '@/hooks/use-setting';
 import { keysFromEvent, keysLabel, useShortcuts, type ShortcutId } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
@@ -23,6 +24,7 @@ function KeyboardPage() {
   const [, setOverrides] = useSetting('shortcutOverrides');
   const [recording, setRecording] = useState<ShortcutId | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
 
   // While a row is recording, the next combination becomes its shortcut. Escape cancels.
   useEffect(() => {
@@ -63,8 +65,16 @@ function KeyboardPage() {
         ) : undefined
       }
     >
+      <Input
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={copy.search}
+        className='max-w-xs'
+      />
       <SettingsGroup>
-        {IDS.map((id) => {
+        {IDS.filter((id) =>
+          COPY.commandMenu.shortcutNames[id].toLowerCase().includes(query.trim().toLowerCase())
+        ).map((id) => {
           const active = recording === id;
           return (
             <SettingsRow

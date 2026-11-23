@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { FileDiffMetadata } from '@pierre/diffs';
 import { useQuery } from '@tanstack/react-query';
@@ -24,6 +24,7 @@ import { FlagBanner } from '@/components/global/flag-banner';
 import { RowMenu } from '@/components/global/row-menu';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
+import { useWideScreen } from '@/hooks/use-wide-screen';
 import { categoryOf, evaluateFlags, summarizePatch } from '@/lib/flags';
 import { mergeRequestFileLoader, mergeRequestImageLoader } from '@/lib/mr-file-loader';
 import {
@@ -63,7 +64,10 @@ function ChangesPage() {
   const instanceId = Number(params.instance);
   const projectId = Number(params.project);
   const iid = Number(params.iid);
-  const [diffStyle] = useSetting('diffStyle');
+  const [storedStyle] = useSetting('diffStyle');
+  const [autoSplit] = useSetting('autoSplit');
+  const wide = useWideScreen();
+  const diffStyle = autoSplit && wide ? 'split' : storedStyle;
   const [fileView, setFileView] = useSetting('fileListView');
   const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
   const headSha = detail?.headSha ?? '';
@@ -114,7 +118,10 @@ function ChangesPage() {
   // A file's signature changes only when its own hunks do, so a push that leaves a file alone
   // keeps it viewed.
   const signatures = new Map(files.map((file) => [file.name, fileSignature(file)]));
-  const isViewed = (path: string) => signatures.has(path) && viewed[path] === signatures.get(path);
+  const [viewedPolicy] = useSetting('viewedPolicy');
+  const isViewed = (path: string) =>
+    signatures.has(path) &&
+    (viewedPolicy === 'keep' ? path in viewed : viewed[path] === signatures.get(path));
   const toggleViewed = (path: string) => {
     const next = { ...viewed };
     if (isViewed(path)) delete next[path];
@@ -124,6 +131,11 @@ function ChangesPage() {
   const viewedCount = files.filter((file) => isViewed(file.name)).length;
   const [flagRules] = useSetting('flagRules');
   const [categories] = useSetting('fileCategories');
+  const [behavior] = useSetting('categoryBehavior');
+  const [flaggedFirst] = useSetting('flaggedFirst');
+  const [collapseLong] = useSetting('collapseLong');
+  const [openSince] = useSetting('openSinceReview');
+  const behaviorOf = (path: string) => behavior[categoryOf(categories, path)?.id ?? ''] ?? 'show';
   // The rules this change trips, by file, so the list can mark the files that tripped them.
   const flagsByFile = useMemo(() => {
     const map = new Map<
@@ -160,7 +172,7 @@ function ChangesPage() {
   const [filter, setFilter] = useState<FileFilter>('all');
   const inFilter = (path: string) =>
     filter === 'all'
-      ? true
+      ? behaviorOf(path) !== 'hide'
       : filter === 'flagged'
         ? flagsByFile.has(path)
         : categoryOf(categories, path)?.id === filter;
@@ -177,10 +189,15 @@ function ChangesPage() {
   // Flagged files come first, then the rest in the order of the patch.
   const listFiles = files
     .filter((file) => !hidden.has(file.name) && inFilter(file.name))
-    .sort((a, b) => Number(flagsByFile.has(b.name)) - Number(flagsByFile.has(a.name)));
+    .sort((a, b) =>
+      flaggedFirst ? Number(flagsByFile.has(b.name)) - Number(flagsByFile.has(a.name)) : 0
+    );
+  const autoHidden = files.filter(
+    (file) => behaviorOf(file.name) === 'hide' && !hidden.has(file.name)
+  ).length;
   const shownPatch = useMemo(
     () =>
-      patch === undefined || (hidden.size === 0 && filter === 'all')
+      patch === undefined || (hidden.size === 0 && filter === 'all' && autoHidden === 0)
         ? patch
         : filterPatch(patch, (path) => !hidden.has(path) && inFilter(path)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -247,6 +264,18 @@ function ChangesPage() {
       ? undefined
       : versions.find((version) => Date.parse(version.createdAt) <= reviewedAt);
   const sinceReview = seen && versions[0] && seen.id !== versions[0].id ? seen : null;
+  // Open on what changed since the last review, once, when the user asked for that.
+  const appliedSince = useRef(false);
+  useEffect(() => {
+    if (!openSince || appliedSince.current || !sinceReview || !versions[0]) return;
+    appliedSince.current = true;
+    setScope({
+      kind: 'range',
+      from: sinceReview.headSha,
+      to: versions[0].headSha,
+      label: COPY.mr.scope.sinceReview
+    });
+  }, [openSince, sinceReview, versions]);
   const newCommits = useMemo(
     () =>
       new Set(
@@ -527,6 +556,11 @@ function ChangesPage() {
               })}
             </ul>
           )}
+          {filter === 'all' && autoHidden > 0 && (
+            <p className='px-4 pb-1 text-xs text-foreground-subtle'>
+              {COPY.mr.hiddenByRules(autoHidden)}
+            </p>
+          )}
           {hidden.size > 0 && (
             <p className='px-4 pb-3 text-xs text-foreground-subtle'>
               {COPY.mr.hiddenCount(hidden.size)} ·{' '}
@@ -548,6 +582,13 @@ function ChangesPage() {
             key={scope.kind === 'all' ? 'all' : `${sides?.from}:${sides?.to}`}
             patch={shownPatch ?? patch}
             group={GROUP}
+            collapsedFor={(file) => {
+              const stats = fileStats(file);
+              return (
+                behaviorOf(file.name) === 'collapse' ||
+                (collapseLong > 0 && stats.added + stats.removed > collapseLong)
+              );
+            }}
             banner={(file) => <FlagBanner key={file.name} flags={flagsByFile.get(file.name)} />}
             diffStyle={diffStyle}
             loadFiles={loader}

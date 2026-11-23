@@ -20,6 +20,11 @@ function DiffSettingsPage() {
   const [indicators, setIndicators] = useSetting('diffIndicators');
   const [highlight, setHighlight] = useSetting('diffHighlight');
   const [fontSize, setFontSize] = useSetting('diffFontSize');
+  const [flaggedFirst, setFlaggedFirst] = useSetting('flaggedFirst');
+  const [collapseLong, setCollapseLong] = useSetting('collapseLong');
+  const [autoSplit, setAutoSplit] = useSetting('autoSplit');
+  const [openSince, setOpenSince] = useSetting('openSinceReview');
+  const [viewedPolicy, setViewedPolicy] = useSetting('viewedPolicy');
   const [tabSize, setTabSize] = useSetting('diffTabSize');
   const [theme, setTheme] = useSetting('theme');
   const [darkTheme, setDarkTheme] = useSetting('diffThemeDark');
@@ -141,6 +146,41 @@ function DiffSettingsPage() {
         </SettingsRow>
         <SettingsRow title={copy.wrap} hint={copy.wrapHint}>
           <Toggle checked={wrap} onChange={setWrap} label={copy.wrap} />
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup>
+        <SettingsRow title={copy.autoSplit} hint={copy.autoSplitHint}>
+          <Toggle checked={autoSplit} onChange={setAutoSplit} label={copy.autoSplit} />
+        </SettingsRow>
+        <SettingsRow title={copy.flaggedFirst} hint={copy.flaggedFirstHint}>
+          <Toggle checked={flaggedFirst} onChange={setFlaggedFirst} label={copy.flaggedFirst} />
+        </SettingsRow>
+        <SettingsRow title={copy.collapseLong} hint={copy.collapseLongHint}>
+          <SelectField
+            aria-label={copy.collapseLong}
+            value={String(collapseLong)}
+            onValueChange={(value) => setCollapseLong(Number(value))}
+            options={[
+              { value: '0', label: copy.never },
+              { value: '200', label: copy.overLines(200) },
+              { value: '400', label: copy.overLines(400) },
+              { value: '800', label: copy.overLines(800) }
+            ]}
+          />
+        </SettingsRow>
+        <SettingsRow title={copy.viewedPolicy} hint={copy.viewedPolicyHint}>
+          <SelectField
+            aria-label={copy.viewedPolicy}
+            value={viewedPolicy}
+            onValueChange={setViewedPolicy}
+            options={[
+              { value: 'unmark', label: copy.viewedUnmark },
+              { value: 'keep', label: copy.viewedKeep }
+            ]}
+          />
+        </SettingsRow>
+        <SettingsRow title={copy.openSince} hint={copy.openSinceHint}>
+          <Toggle checked={openSince} onChange={setOpenSince} label={copy.openSince} />
         </SettingsRow>
       </SettingsGroup>
     </SettingsPage>

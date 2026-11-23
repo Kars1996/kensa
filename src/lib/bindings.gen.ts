@@ -200,6 +200,11 @@ export const commands = {
 	cloneRepo: (instanceId: number | null, url: string, parentDir: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo>("clone_repo", { instanceId, url, parentDir }, options),
 	/**  Check the saved token again and refresh the version and the user. */
 	checkInstance: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("check_instance", { id }, options),
+	/**
+	 *  When the saved token stops working, as the date GitLab gives, or `None` when it never expires
+	 *  or the host is not GitLab.
+	 */
+	getTokenExpiry: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_token_expiry", { id }, options),
 	/**  Replace the token of a connected host. The old token is checked out of use first. */
 	replaceInstanceToken: (id: number, token: string, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("replace_instance_token", { id, token }, options),
 	setInstancePolling: (id: number, focusedSecs: number, backgroundSecs: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_instance_polling", { id, focusedSecs, backgroundSecs }, options),

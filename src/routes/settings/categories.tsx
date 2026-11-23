@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { createFileRoute } from '@tanstack/react-router';
 
+import { SelectField } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useSetting } from '@/hooks/use-setting';
 
@@ -25,11 +26,21 @@ function CategoryRow({
   // Typing edits this copy. The setting saves when the box loses focus.
   const [text, setText] = useState(category.patterns.join('\n'));
   const info = copy.names[category.id];
+  const [behavior, setBehavior] = useSetting('categoryBehavior');
   return (
     <div className='flex flex-col gap-2 px-4 py-3'>
       <div className='flex items-baseline gap-3'>
-        <p className='flex-1 text-[13px] font-medium'>{info.title}</p>
-        <p className='text-xs text-foreground-subtle'>{info.hint}</p>
+        <p className='text-[13px] font-medium'>{info.title}</p>
+        <p className='flex-1 text-xs text-foreground-subtle'>{info.hint}</p>
+        <SelectField
+          aria-label={copy.behavior}
+          value={behavior[category.id] ?? 'show'}
+          onValueChange={(value) => setBehavior({ ...behavior, [category.id]: value })}
+          options={(['show', 'collapse', 'hide'] as const).map((id) => ({
+            value: id,
+            label: copy.behaviors[id]
+          }))}
+        />
       </div>
       <Textarea
         rows={Math.max(2, Math.min(6, text.split('\n').length))}

@@ -11,12 +11,13 @@ import { useSetting } from './use-setting';
 export function useOpenInEditor(repoId: number) {
   const [editor] = useSetting('editor');
   const [custom] = useSetting('editorCommand');
+  const [atLine] = useSetting('editorOpenAtLine');
   const { showError } = useShellActions();
   return useCallback(
     (path?: string, line?: number) =>
       commands
-        .openInEditor(repoId, editor, custom, path ?? null, line ?? null)
+        .openInEditor(repoId, editor, custom, path ?? null, atLine ? (line ?? null) : null)
         .catch((error: unknown) => showError(COPY.editorOpen.failed, describeError(error))),
-    [repoId, editor, custom, showError]
+    [repoId, editor, custom, atLine, showError]
   );
 }

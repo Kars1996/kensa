@@ -1570,6 +1570,13 @@ pub async fn pipeline_findings(
     Ok(findings)
 }
 
+/// The expiry date of the token in use, from the token's own record. Older GitLab versions do not
+/// have that route, so any failure gives `None`.
+pub async fn token_expiry(api: &Api) -> Option<String> {
+    let value: serde_json::Value = api.get("personal_access_tokens/self").await.ok()?;
+    value.get("expires_at")?.as_str().map(str::to_owned)
+}
+
 /// Run the failed jobs of a pipeline again.
 pub async fn retry_pipeline(api: &Api, project_id: i32, pipeline_id: i32) -> AppResult<()> {
     api.send_empty(

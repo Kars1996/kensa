@@ -10,6 +10,7 @@ const TICK_MS = 60 * 1000;
 /** Hide a merge request until 09:00. It comes back by itself, or when the user brings it back. */
 export function useSnooze() {
   const [snoozed, setSnoozed] = useSetting('snoozed');
+  const [hour] = useSetting('snoozeHour');
   // The clock moves once a minute, so a snooze that ends wakes the row without a reload.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -21,12 +22,12 @@ export function useSnooze() {
     (row: Keyed) => {
       const next = { ...snoozed };
       if ((next[keyOf(row)] ?? 0) > Date.now()) delete next[keyOf(row)];
-      else next[keyOf(row)] = nextMorning();
+      else next[keyOf(row)] = nextMorning(hour);
       // Drop the ones that ended, so the setting does not grow for ever.
       for (const [key, until] of Object.entries(next)) if (until <= Date.now()) delete next[key];
       setSnoozed(next);
     },
-    [snoozed, setSnoozed]
+    [snoozed, setSnoozed, hour]
   );
   const snoozedCount = Object.values(snoozed).filter((until) => until > now).length;
   return { isSnoozed, toggle, snoozedCount };

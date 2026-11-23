@@ -181,11 +181,11 @@ export const COPY = {
       copyLink: 'Copy link',
       copyTitle: 'Copy title'
     },
-    snooze: 'Snooze until 09:00',
+    snooze: 'Snooze until morning',
     noFlags: 'None',
     flaggedFiles: (count: number) => `${count} flagged`,
     filesChanged: (count: number) => `${count} ${count === 1 ? 'file' : 'files'} changed`,
-    snoozedFooter: (count: number) => `${count} snoozed until 09:00`,
+    snoozedFooter: (count: number) => `${count} snoozed until morning`,
     showSnoozed: 'Show',
     unsnooze: 'Bring back',
     days: ['Today', 'Yesterday', 'This week', 'Earlier'],
@@ -311,6 +311,7 @@ export const COPY = {
     filesHide: 'Hide the file list',
     hideFile: 'Hide from this review',
     hiddenCount: (count: number) => `${count} hidden`,
+    hiddenByRules: (count: number) => `${count} hidden by your category rules`,
     showHidden: 'Show',
     fileFilters: {
       all: 'All',
@@ -852,6 +853,8 @@ export const COPY = {
       save: 'Save rule'
     },
     categories: {
+      behavior: 'What the review does with these files',
+      behaviors: { show: 'Show as normal', collapse: 'Start folded', hide: 'Hide until asked' },
       title: 'File categories',
       description:
         'Groups files so large-change rules can skip tests, lockfiles and generated code. The changes list labels them.',
@@ -866,7 +869,15 @@ export const COPY = {
       title: 'Profile',
       description: 'Who Kensa acts as on each connected host.',
       empty: 'Connect a GitLab to see your account here.',
-      user: (username: string) => `@${username}`
+      user: (username: string) => `@${username}`,
+      device: 'This device',
+      deviceHint: (system: string, version: string) =>
+        `${system} · Kensa ${version}. Settings, the local repo list and cached diffs live in the app data folder.`,
+      openData: 'Open data folder',
+      signOut: 'Sign out of every host',
+      signOutHint: 'Removes your tokens from this computer. Your local repos and settings stay.',
+      signOutButton: 'Sign out',
+      confirmSignOut: 'Click again to sign out'
     },
     notifications: {
       title: 'Notifications',
@@ -878,6 +889,8 @@ export const COPY = {
       reReviewsHint: 'New commits land on a merge request you are reviewing.',
       replies: 'Replies',
       repliesHint: 'Someone replies in a thread you started or joined.',
+      snoozeHour: 'Snooze until',
+      snoozeHourHint: 'A snoozed merge request comes back at this time, today or tomorrow.',
       quiet: 'Quiet hours',
       quietHint: 'No pop-ups at these times. The red dots still show.',
       quietBetween: 'Quiet between',
@@ -886,6 +899,7 @@ export const COPY = {
     },
     keyboard: {
       title: 'Keyboard',
+      search: 'Find a shortcut',
       resetAll: 'Reset all',
       reset: 'Reset',
       change: 'Click, then press the new keys',
@@ -907,6 +921,24 @@ export const COPY = {
       layout: 'Layout',
       theme: 'Theme',
       themeHint: 'System follows your operating system.',
+      autoSplit: 'Side by side on wide windows',
+      autoSplitHint:
+        'Use the split layout when the window is at least 1280 px wide, whatever the default above says.',
+      flaggedFirst: 'Flagged files first',
+      flaggedFirstHint: 'List the files that tripped a flag rule above the rest.',
+      collapseLong: 'Fold long files',
+      collapseLongHint:
+        'Files with more changed lines than this start folded. You can open them with a click.',
+      never: 'Never',
+      overLines: (count: number) => `Over ${count} lines`,
+      viewedPolicy: 'When a viewed file changes',
+      viewedPolicyHint:
+        'A push that touches a file you marked as viewed can unmark it, or leave the mark.',
+      viewedUnmark: 'Unmark it',
+      viewedKeep: 'Keep the mark',
+      openSince: 'Open re-reviews on what changed',
+      openSinceHint:
+        'When you have reviewed a request before, start on the pushes since your last comment.',
       lineNumbers: 'Line numbers',
       lineNumbersHint: 'Show the old and new line number beside each line.',
       indicators: 'Change markers',
@@ -940,6 +972,16 @@ export const COPY = {
     },
     editor: {
       title: 'Editor and local repos',
+      atLine: 'Open at the line',
+      atLineHint: 'When you open a file from a comment or a diff, jump to its line.',
+      cloneFolder: 'Clone into',
+      cloneFolderHint: 'New clones go in a folder named after the project, inside this one.',
+      cloneFolderPlaceholder: 'C:\\Users\\you\\code',
+      browse: 'Browse…',
+      missing: 'Folder not found',
+      detached: 'detached',
+      clean: 'clean',
+      changes: (count: number) => `${count} ${count === 1 ? 'change' : 'changes'}`,
       description:
         'Open repos in your editor and clone new ones. Kensa never commits or pushes unless you ask.',
       openIn: 'Open files in',
@@ -967,6 +1009,12 @@ export const COPY = {
       fileCategories: 'File categories arrive in milestone 3.'
     },
     connections: {
+      expires: (days: number) =>
+        days < 0
+          ? 'This token has expired'
+          : days === 0
+            ? 'This token expires today'
+            : `This token expires in ${days} ${days === 1 ? 'day' : 'days'}`,
       title: 'Connections',
       description:
         'The hosts Kensa reads from. It only writes, such as a comment or an approval, when you click.',
