@@ -61,8 +61,26 @@ function usePatchSummary({ instanceId, projectId, iid, headSha }: Ids) {
           : 'changes';
       lines[key] += file.added + file.removed;
     }
-    return { flags, lines, files: files.length };
+    return {
+      flags,
+      lines,
+      files: files.length,
+      added: files.reduce((sum, file) => sum + file.added, 0),
+      removed: files.reduce((sum, file) => sum + file.removed, 0)
+    };
   }, [patch, flagRules, categories]);
+}
+
+/** The lines added and removed, for the header. It shares the patch request with the other panels. */
+export function PatchTotals(props: Ids) {
+  const summary = usePatchSummary(props);
+  if (!summary) return null;
+  return (
+    <span className='shrink-0 font-mono text-xs'>
+      <span className='text-positive'>+{summary.added}</span>{' '}
+      <span className='text-negative'>−{summary.removed}</span>
+    </span>
+  );
 }
 
 /** The rules this change trips, each with the files that tripped it. */

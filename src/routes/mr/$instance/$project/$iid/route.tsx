@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { PatchTotals } from './-components/overview-panels';
 import { SubmitReview } from './-components/submit-review';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid')({
@@ -130,6 +131,14 @@ function MergeRequestLayout() {
             <span className='shrink-0 rounded-md bg-[#1c1c1a] px-2 py-1 font-mono text-xs text-foreground-muted ring-1 ring-white/7'>
               {COPY.mr.branches(row.sourceBranch, row.targetBranch)}
             </span>
+          )}
+          {data && (
+            <PatchTotals
+              instanceId={Number(params.instance)}
+              projectId={Number(params.project)}
+              iid={Number(params.iid)}
+              headSha={data.headSha}
+            />
           )}
           {row && (
             <SubmitReview

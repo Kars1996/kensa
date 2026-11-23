@@ -108,6 +108,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::instances::remove_instance,
         commands::local::list_contributors,
         crate::tray::set_close_to_tray,
+        commands::local::match_local_repo,
+        commands::local::cherry_pick_commit,
         commands::inbox::retry_pipeline,
         commands::inbox::retry_job,
         commands::inbox::get_job_log,

@@ -250,6 +250,7 @@ pub async fn pull_detail(
             approved_by,
             user_has_approved,
             user_can_approve: is_open && pull.user.login != login,
+            rules: Vec::new(),
         }),
     })
 }

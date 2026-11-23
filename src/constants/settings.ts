@@ -32,6 +32,7 @@ export const SETTING_DEFAULTS = {
   diffWrap: false,
   diffThemeDark: 'pierre-dark',
   diffThemeLight: 'pierre-light',
+  diffThemeBackground: 'app' as 'app' | 'theme',
   closeToTray: false,
   startMinimized: false,
   pausedUntil: 0,

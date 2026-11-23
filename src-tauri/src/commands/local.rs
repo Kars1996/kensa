@@ -253,6 +253,37 @@ pub async fn switch_branch(
     branches::switch(&repo_path(&state, repo_id).await?, &name).await
 }
 
+/// The local repo whose `origin` is this project on this host, if there is one.
+#[tauri::command]
+#[specta::specta]
+pub async fn match_local_repo(
+    state: State<'_, AppState>,
+    host: String,
+    project_path: String,
+) -> CommandResult<Option<LocalRepo>> {
+    for repo in local_repos::list(state.db().await?).await? {
+        let Some((remote_host, remote_path)) = branches::origin_web(&PathBuf::from(&repo.path)).await
+        else {
+            continue;
+        };
+        if remote_host.eq_ignore_ascii_case(&host) && remote_path.eq_ignore_ascii_case(&project_path) {
+            return Ok(Some(repo));
+        }
+    }
+    Ok(None)
+}
+
+/// Apply one commit to the branch that is checked out.
+#[tauri::command]
+#[specta::specta]
+pub async fn cherry_pick_commit(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    sha: String,
+) -> CommandResult<()> {
+    branches::cherry_pick(&repo_path(&state, repo_id).await?, &sha).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn create_branch(

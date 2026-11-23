@@ -19,6 +19,7 @@ function DiffSettingsPage() {
   const [theme, setTheme] = useSetting('theme');
   const [darkTheme, setDarkTheme] = useSetting('diffThemeDark');
   const [lightTheme, setLightTheme] = useSetting('diffThemeLight');
+  const [background, setBackground] = useSetting('diffThemeBackground');
   const options = [
     { value: 'unified', label: copy.unified },
     { value: 'split', label: copy.split }
@@ -76,6 +77,17 @@ function DiffSettingsPage() {
             value={lightTheme}
             onValueChange={setLightTheme}
             options={LIGHT_DIFF_THEMES.map((item) => ({ value: item.id, label: item.label }))}
+          />
+        </SettingsRow>
+        <SettingsRow title={copy.themeBackground} hint={copy.themeBackgroundHint}>
+          <SelectField
+            aria-label={copy.themeBackground}
+            value={background}
+            onValueChange={setBackground}
+            options={[
+              { value: 'app', label: copy.backgroundApp },
+              { value: 'theme', label: copy.backgroundTheme }
+            ]}
           />
         </SettingsRow>
         <SettingsRow title={copy.wrap} hint={copy.wrapHint}>

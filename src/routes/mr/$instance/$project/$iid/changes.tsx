@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { FileDiffMetadata } from '@pierre/diffs';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
+import { useHotkeys } from 'react-hotkeys-hook';
 import { FaCheck, FaChevronLeft, FaList, FaSitemap } from 'react-icons/fa';
 
 import { FileTreeView } from '@/components/diff/file-tree-view';
@@ -36,7 +37,7 @@ import {
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { COPY, SHORTCUTS } from '@/constants';
 import type { FlagSeverity } from '@/constants/flags';
 
 import { type Context, DraftView, Thread } from './-components/activity';
@@ -165,6 +166,7 @@ function ChangesPage() {
   const [panelWidth, setPanelWidth] = useSetting('filesPanelWidth');
   const [panelOpen, setPanelOpen] = useSetting('filesPanelOpen');
   const [dragWidth, setDragWidth] = useState<number | null>(null);
+  useHotkeys(SHORTCUTS.filesPanel.keys, () => setPanelOpen(!panelOpen), { preventDefault: true });
   const startResize = (event: React.PointerEvent) => {
     event.preventDefault();
     const startX = event.clientX;

@@ -220,6 +220,7 @@ const FileSection = memo(function FileSection({
   const light = useResolvedTheme() === 'light';
   const [darkTheme] = useSetting('diffThemeDark');
   const [lightTheme] = useSetting('diffThemeLight');
+  const [background] = useSetting('diffThemeBackground');
   const chosen = light ? lightTheme : darkTheme;
   const options = useMemo(
     () => ({
@@ -232,13 +233,15 @@ const FileSection = memo(function FileSection({
       enableGutterUtility: Boolean(onLineComment),
       onGutterUtilityClick: (range: { start: number; side?: 'additions' | 'deletions' }) =>
         onLineComment?.(file, range.side ?? 'additions', range.start),
-      unsafeCSS: chosen.startsWith('pierre-')
-        ? light
-          ? UNSAFE_CSS_LIGHT
-          : UNSAFE_CSS
-        : UNSAFE_CSS_THEMED
+      // Pierre themes and the app background keep the design's colours. A theme's own background brings its own.
+      unsafeCSS:
+        chosen.startsWith('pierre-') || background === 'app'
+          ? light
+            ? UNSAFE_CSS_LIGHT
+            : UNSAFE_CSS
+          : UNSAFE_CSS_THEMED
     }),
-    [diffStyle, onLineComment, file, wrap, light, chosen]
+    [diffStyle, onLineComment, file, wrap, light, chosen, background]
   ) as React.ComponentProps<typeof FileDiff>['options'];
 
   return (

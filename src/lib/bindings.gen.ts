@@ -208,6 +208,10 @@ export const commands = {
 	listContributors: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<Contributor[]>("list_contributors", { repoId }, options),
 	/**  Turn close-to-tray on or off. The UI calls this at start and whenever the setting changes. */
 	setCloseToTray: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_close_to_tray", { enabled }, options),
+	/**  The local repo whose `origin` is this project on this host, if there is one. */
+	matchLocalRepo: (host: string, projectPath: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo | null>("match_local_repo", { host, projectPath }, options),
+	/**  Apply one commit to the branch that is checked out. */
+	cherryPickCommit: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cherry_pick_commit", { repoId, sha }, options),
 	/**  Run the failed jobs of a pipeline again. */
 	retryPipeline: (instanceId: number, projectId: number, pipelineId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("retry_pipeline", { instanceId, projectId, pipelineId }, options),
 	/**  Run one job again, or start it when it is manual. */
@@ -226,6 +230,16 @@ export const commands = {
 /**  Error sent to the UI as `{ code, message }`. */
 export type AppError = { code: "db"; message: string } | { code: "git"; message: string } | { code: "notARepo"; message: string } | { code: "notFound"; message: string } | { code: "invalidInput"; message: string } | { code: "network"; message: string } | { code: "unauthorized"; message: string } | { code: "keychain"; message: string } | { code: "io"; message: string };
 
+export type ApprovalRule = {
+	name: string,
+	/**  `code_owner`, `regular` or `any_approver`. */
+	kind: string,
+	approvalsRequired: number,
+	approvedBy: Person[],
+	eligible: Person[],
+	approved: boolean,
+};
+
 export type ApprovalState = {
 	approved: boolean,
 	approvalsRequired: number,
@@ -233,6 +247,8 @@ export type ApprovalState = {
 	approvedBy: Person[],
 	userHasApproved: boolean,
 	userCanApprove: boolean,
+	/**  The approval rules, such as code owners. Empty when the host does not list them. */
+	rules: ApprovalRule[],
 };
 
 export type Branch = {

@@ -562,6 +562,20 @@ pub struct ApprovalState {
     pub approved_by: Vec<Person>,
     pub user_has_approved: bool,
     pub user_can_approve: bool,
+    /// The approval rules, such as code owners. Empty when the host does not list them.
+    pub rules: Vec<ApprovalRule>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalRule {
+    pub name: String,
+    /// `code_owner`, `regular` or `any_approver`.
+    pub kind: String,
+    pub approvals_required: i32,
+    pub approved_by: Vec<Person>,
+    pub eligible: Vec<Person>,
+    pub approved: bool,
 }
 
 /// A file Kensa uploaded. `markdown` is ready to put in a description or a comment.
@@ -711,6 +725,28 @@ struct RawMilestone {
 #[derive(Deserialize)]
 struct RawApprovedBy {
     user: RawPerson,
+}
+
+#[derive(Deserialize)]
+struct RawApprovalState {
+    #[serde(default)]
+    rules: Vec<RawApprovalRule>,
+}
+
+#[derive(Deserialize)]
+struct RawApprovalRule {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    rule_type: String,
+    #[serde(default)]
+    approvals_required: i32,
+    #[serde(default)]
+    approved: bool,
+    #[serde(default)]
+    approved_by: Vec<RawPerson>,
+    #[serde(default)]
+    eligible_approvers: Vec<RawPerson>,
 }
 
 #[derive(Deserialize)]
@@ -979,9 +1015,11 @@ pub async fn merge_request(
 ) -> AppResult<MergeRequestDetail> {
     let mr_path = format!("projects/{project_id}/merge_requests/{iid}");
     let approvals_path = format!("{mr_path}/approvals");
-    let (raw, approvals) = tokio::join!(
+    let state_path = format!("{mr_path}/approval_state");
+    let (raw, approvals, rules) = tokio::join!(
         api.get::<RawMr>(&mr_path),
-        api.get::<RawApprovals>(&approvals_path)
+        api.get::<RawApprovals>(&approvals_path),
+        api.get::<RawApprovalState>(&state_path)
     );
     let raw = raw?;
     let row = to_row(&raw, instance_id, "");
@@ -1030,6 +1068,23 @@ pub async fn merge_request(
                 .collect(),
             user_has_approved: approvals.user_has_approved,
             user_can_approve: approvals.user_can_approve,
+            // Not every plan has rules, and a failed call only leaves the list empty.
+            rules: rules
+                .map(|state| {
+                    state
+                        .rules
+                        .into_iter()
+                        .map(|rule| ApprovalRule {
+                            name: rule.name,
+                            kind: rule.rule_type,
+                            approvals_required: rule.approvals_required,
+                            approved: rule.approved,
+                            approved_by: rule.approved_by.into_iter().map(person).collect(),
+                            eligible: rule.eligible_approvers.into_iter().take(6).map(person).collect(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
         }),
         row,
     })
