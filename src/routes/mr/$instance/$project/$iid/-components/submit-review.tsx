@@ -10,6 +10,7 @@ import { Toggle } from '@/components/global/toggle';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
+import { useRefMark } from '@/hooks/use-ref-mark';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { commands, describeError, type ReviewDecision } from '@/lib/ipc';
 import { draftsQuery, instancesQuery, mergeRequestQuery } from '@/lib/queries';
@@ -74,6 +75,7 @@ function AutoMerge({ instanceId, projectId, iid }: Props) {
 
 /** The review buttons: auto-merge, finish the review in a popover, and approve. */
 export function SubmitReview({ instanceId, projectId, iid }: Props) {
+  const refMark = useRefMark();
   const [open, setOpen] = useState(false);
   const [summary, setSummary] = useState('');
   // A new key empties the editor once the review is sent.
@@ -152,7 +154,9 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
         <PopoverContent align='end' sideOffset={8} className='w-[440px] gap-3.5 rounded-2xl p-4'>
           <div className='flex items-baseline'>
             <h2 className='flex-1 text-[15px] font-semibold'>{copy.submitReview}</h2>
-            <span className='font-mono text-xs text-foreground-muted'>!{iid}</span>
+            <span className='font-mono text-xs text-foreground-muted'>
+              {refMark(instanceId, iid)}
+            </span>
           </div>
           <MarkdownEditor
             key={editorVersion}
