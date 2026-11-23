@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { fileStats, patchFilesOf } from '@/components/diff/patch-stats';
 import { askAi, extractJson, loadAi, storeAi } from '@/lib/ai';
+import { prepareDiff, skippedNote } from '@/lib/ai-input';
 import {
   mergeRequestCommitsQuery,
   mergeRequestPatchQuery,
@@ -78,6 +79,8 @@ export async function makeGuide({
     queryClient.fetchQuery(mergeRequestPatchQuery(instanceId, projectId, iid, headSha))
   ]);
   const files = patchFilesOf(whole);
+  const prepared = prepareDiff(queryClient, whole);
+  if (prepared.tooBig) throw new Error(prepared.tooBig);
   const names = files.map((file) => file.name);
   const listing = files
     .map((file) => {
@@ -120,7 +123,7 @@ export async function makeGuide({
           `Existing guide:\n${JSON.stringify({ steps: previous.steps })}`,
           `Commits now, oldest first:\n${commits.map((commit) => `${commit.shortSha} ${commit.title}`).join('\n')}`,
           `Changed files now:\n${listing}`,
-          `Diff of the new push only:\n${delta}`
+          `Diff of the new push only:\n${prepareDiff(queryClient, delta).text}`
         ].join('\n\n')
       );
       const updated = read(answer);
@@ -139,7 +142,8 @@ export async function makeGuide({
       `Description:\n${detail.description || '(none)'}`,
       `Commits, oldest first:\n${commits.map((commit) => `${commit.shortSha} ${commit.title}`).join('\n')}`,
       `Changed files:\n${listing}`,
-      `Diff:\n${whole}`
+      skippedNote(prepared.skipped),
+      `Diff:\n${prepared.text}`
     ].join('\n\n')
   );
   const fresh = read(answer);

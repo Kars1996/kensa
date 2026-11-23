@@ -229,6 +229,12 @@ export const COPY = {
     syncFailed: 'Could not sync',
     staleHint: 'Showing the last saved list.'
   },
+  aiInput: {
+    tooManyLines: (count: number, max: number) =>
+      `This change has ${count.toLocaleString()} changed lines once lockfiles and generated files are left out. A model skims that much, so Kensa will not ask it. The limit is ${max.toLocaleString()}.`,
+    tooManyFiles: (count: number) =>
+      `This change has ${count} files to read, too many for a model to cover well.`
+  },
   mr: {
     guide: {
       allSteps: 'All steps',
