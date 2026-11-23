@@ -20,9 +20,6 @@ async fn find_instance(state: &State<'_, AppState>, id: i32) -> CommandResult<in
         .ok_or_else(|| AppError::NotFound(format!("instance {id}")))
 }
 
-/// How long a saved repository list is used before it is read again.
-const REPO_LIST_TTL_MS: i64 = 60 * 60 * 1000;
-
 #[derive(serde::Serialize, serde::Deserialize)]
 struct SavedRepos {
     at: i64,
@@ -40,8 +37,8 @@ fn repo_list_namespace(instance_id: i32) -> i32 {
     -1_000_000 - instance_id
 }
 
-/// Every GitHub repository the user can reach. It comes from the saved list while that is fresh,
-/// and a stale or missing list is read again and saved. Someone in 800 repositories waits once.
+/// Every GitHub repository the user can reach. A saved list is always used as it is, and only a
+/// missing one is read. `refresh_remote_repos` updates it in the background, so nobody waits twice.
 async fn github_repos(
     state: &State<'_, AppState>,
     instance_id: i32,
@@ -53,7 +50,7 @@ async fn github_repos(
         .await?
         .and_then(|text| serde_json::from_str::<SavedRepos>(&text).ok());
     if let Some(saved) = &saved {
-        if !force && now_ms() - saved.at < REPO_LIST_TTL_MS {
+        if !force {
             return Ok(saved.repos.clone());
         }
     }
@@ -232,4 +229,19 @@ pub async fn clone_repo(
         &info.remotes_json,
     )
     .await
+}
+
+/// Read the repository list again and save it. The answers carry ETags, so when nothing changed
+/// this costs a few cheap requests. It runs in the background and returns the count.
+#[tauri::command]
+#[specta::specta]
+pub async fn refresh_remote_repos(
+    state: State<'_, AppState>,
+    instance_id: i32,
+) -> CommandResult<u32> {
+    let instance = find_instance(&state, instance_id).await?;
+    if instance.kind != "github" {
+        return Ok(0);
+    }
+    Ok(github_repos(&state, instance_id, true).await?.len() as u32)
 }
