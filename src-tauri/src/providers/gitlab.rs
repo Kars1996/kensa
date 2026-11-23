@@ -297,7 +297,7 @@ impl Api {
             .unwrap_or_default()
             .to_owned();
         let path = full.split_once(&host).map_or("", |(_, rest)| rest).to_owned();
-        let response = match builder.send().await {
+        let mut response = match builder.send().await {
             Ok(response) => response,
             Err(error) => {
                 let message = describe_network_error(&error);
@@ -305,6 +305,14 @@ impl Api {
                 return Ok(None);
             }
         };
+        // Some hosts want the token as a bearer for a picture, and others want no token. The
+        // first try had none, so a 401 gets one more try with it.
+        if is_avatar && send_token && response.status().as_u16() == 401 {
+            devtools::record_http("GET", &host, &full, &path, 401, started_at, timer.elapsed().as_secs_f64() * 1000.0, 0, Vec::new(), None);
+            if let Ok(second) = self.client.get(&full).bearer_auth(&self.token).send().await {
+                response = second;
+            }
+        }
         let status = response.status();
         let content_type = response
             .headers()
@@ -1023,6 +1031,14 @@ async fn review_states(
         .collect()
 }
 
+/// Hosts that answered 404 or 403 to the approval rules route, which plans without code owner
+/// rules do. They are not asked again, so one answer saves a failed request for every request.
+fn no_approval_rules() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
+    static SET: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+        std::sync::OnceLock::new();
+    SET.get_or_init(Default::default)
+}
+
 pub async fn merge_request(
     api: &Api,
     instance_id: i32,
@@ -1032,11 +1048,24 @@ pub async fn merge_request(
     let mr_path = format!("projects/{project_id}/merge_requests/{iid}");
     let approvals_path = format!("{mr_path}/approvals");
     let state_path = format!("{mr_path}/approval_state");
+    let host = api.host().to_owned();
+    let skip_rules = no_approval_rules().lock().is_ok_and(|set| set.contains(&host));
     let (raw, approvals, rules) = tokio::join!(
         api.get::<RawMr>(&mr_path),
         api.get::<RawApprovals>(&approvals_path),
-        api.get::<RawApprovalState>(&state_path)
+        async {
+            if skip_rules {
+                Err(AppError::NotFound("approval rules".to_owned()))
+            } else {
+                api.get::<RawApprovalState>(&state_path).await
+            }
+        }
     );
+    if matches!(rules, Err(AppError::NotFound(_)) | Err(AppError::Unauthorized(_))) && !skip_rules {
+        if let Ok(mut set) = no_approval_rules().lock() {
+            set.insert(host);
+        }
+    }
     let raw = raw?;
     let row = to_row(&raw, instance_id, "");
     Ok(MergeRequestDetail {
