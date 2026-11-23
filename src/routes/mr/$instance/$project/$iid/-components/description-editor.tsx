@@ -1,8 +1,12 @@
 import { useState } from 'react';
 
+import { Avatar } from '@/components/global/avatar';
+import { Card } from '@/components/global/card';
 import { Markdown } from '@/components/global/markdown';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';
+import { formatAge } from '@/lib/format';
+import type { Person } from '@/lib/ipc';
 
 import { COPY } from '@/constants';
 
@@ -12,27 +16,38 @@ type Props = {
   instanceId: number;
   projectId: number;
   projectPath: string;
+  author: Person;
+  /** When it was opened, as an ISO date. */
+  createdAt: string;
+  commitCount: number | undefined;
+  labels: string[];
   onSave: (description: string) => void;
 };
 
-/** The description as rendered markdown, with an Edit button for the editor. */
+/** The description card: who opened it and when, its labels, then the text with an Edit button. */
 export function DescriptionEditor({
   value,
   saving,
   instanceId,
   projectId,
   projectPath,
+  author,
+  createdAt,
+  commitCount,
+  labels,
   onSave
 }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
   const copy = COPY.mr;
+  const opened = createdAt ? formatAge(Math.floor(Date.parse(createdAt) / 1000)) : '';
 
-  if (!editing) {
-    return (
-      <section>
-        <div className='mb-2 flex items-center'>
-          <h2 className='flex-1 text-xs font-medium text-foreground-subtle'>{copy.description}</h2>
+  return (
+    <Card
+      variant='plain'
+      title={copy.description}
+      action={
+        !editing && (
           <Button
             variant='ghost'
             size='sm'
@@ -43,8 +58,58 @@ export function DescriptionEditor({
           >
             {copy.edit}
           </Button>
-        </div>
-        {value.trim() ? (
+        )
+      }
+    >
+      <div className='flex items-center gap-2.5'>
+        <Avatar name={author.name} instanceId={instanceId} src={author.avatarUrl} size={26} />
+        <span className='font-medium'>{author.name}</span>
+        <span className='text-xs text-foreground-muted'>{copy.openedAgo(opened, commitCount)}</span>
+        <span className='flex-1' />
+        {labels.map((label) => (
+          <span
+            key={label}
+            className='inline-flex h-[22px] items-center rounded-[7px] bg-white/6 px-2 text-xs text-foreground-muted'
+          >
+            {label}
+          </span>
+        ))}
+      </div>
+      <div className='mt-3'>
+        {editing ? (
+          <div className='flex flex-col gap-2'>
+            <MarkdownEditor
+              value={draft}
+              onChange={setDraft}
+              instanceId={instanceId}
+              projectId={projectId}
+              projectPath={projectPath}
+              placeholder={copy.descriptionPlaceholder}
+              actions={
+                <>
+                  <Button
+                    variant='ghost'
+                    size='sm'
+                    disabled={saving}
+                    onClick={() => setEditing(false)}
+                  >
+                    {copy.cancel}
+                  </Button>
+                  <Button
+                    size='sm'
+                    disabled={saving || draft === value}
+                    onClick={() => {
+                      onSave(draft);
+                      setEditing(false);
+                    }}
+                  >
+                    {saving ? copy.saving : copy.save}
+                  </Button>
+                </>
+              }
+            />
+          </div>
+        ) : value.trim() ? (
           <Markdown
             source={value}
             instanceId={instanceId}
@@ -54,36 +119,7 @@ export function DescriptionEditor({
         ) : (
           <p className='text-[13.5px] text-foreground-subtle'>{copy.noDescription}</p>
         )}
-      </section>
-    );
-  }
-
-  return (
-    <section className='flex flex-col gap-2'>
-      <h2 className='text-xs font-medium text-foreground-subtle'>{copy.description}</h2>
-      <MarkdownEditor
-        value={draft}
-        onChange={setDraft}
-        instanceId={instanceId}
-        projectId={projectId}
-        projectPath={projectPath}
-        placeholder={copy.descriptionPlaceholder}
-      />
-      <div className='flex justify-end gap-2'>
-        <Button variant='ghost' size='sm' disabled={saving} onClick={() => setEditing(false)}>
-          {copy.cancel}
-        </Button>
-        <Button
-          size='sm'
-          disabled={saving || draft === value}
-          onClick={() => {
-            onSave(draft);
-            setEditing(false);
-          }}
-        >
-          {saving ? copy.saving : copy.save}
-        </Button>
       </div>
-    </section>
+    </Card>
   );
 }

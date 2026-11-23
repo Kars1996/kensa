@@ -16,6 +16,11 @@ function DiffSettingsPage() {
   const copy = COPY.settings.diff;
   const [diffStyle, setDiffStyle] = useSetting('diffStyle');
   const [wrap, setWrap] = useSetting('diffWrap');
+  const [lineNumbers, setLineNumbers] = useSetting('diffLineNumbers');
+  const [indicators, setIndicators] = useSetting('diffIndicators');
+  const [highlight, setHighlight] = useSetting('diffHighlight');
+  const [fontSize, setFontSize] = useSetting('diffFontSize');
+  const [tabSize, setTabSize] = useSetting('diffTabSize');
   const [theme, setTheme] = useSetting('theme');
   const [darkTheme, setDarkTheme] = useSetting('diffThemeDark');
   const [lightTheme, setLightTheme] = useSetting('diffThemeLight');
@@ -88,6 +93,50 @@ function DiffSettingsPage() {
               { value: 'app', label: copy.backgroundApp },
               { value: 'theme', label: copy.backgroundTheme }
             ]}
+          />
+        </SettingsRow>
+        <SettingsRow title={copy.fontSize} hint={copy.fontSizeHint}>
+          <SelectField
+            aria-label={copy.fontSize}
+            value={String(fontSize)}
+            onValueChange={(value) => setFontSize(Number(value))}
+            options={['11', '12', '12.5', '13', '14', '15', '16'].map((size) => ({
+              value: size,
+              label: `${size} px`
+            }))}
+          />
+        </SettingsRow>
+        <SettingsRow title={copy.tabSize} hint={copy.tabSizeHint}>
+          <SelectField
+            aria-label={copy.tabSize}
+            value={String(tabSize)}
+            onValueChange={(value) => setTabSize(Number(value))}
+            options={['2', '4', '8'].map((size) => ({ value: size, label: size }))}
+          />
+        </SettingsRow>
+        <SettingsRow title={copy.lineNumbers} hint={copy.lineNumbersHint}>
+          <Toggle checked={lineNumbers} onChange={setLineNumbers} label={copy.lineNumbers} />
+        </SettingsRow>
+        <SettingsRow title={copy.indicators} hint={copy.indicatorsHint}>
+          <SelectField
+            aria-label={copy.indicators}
+            value={indicators}
+            onValueChange={setIndicators}
+            options={(['bars', 'classic', 'none'] as const).map((id) => ({
+              value: id,
+              label: copy.indicatorOptions[id]
+            }))}
+          />
+        </SettingsRow>
+        <SettingsRow title={copy.highlight} hint={copy.highlightHint}>
+          <SelectField
+            aria-label={copy.highlight}
+            value={highlight}
+            onValueChange={setHighlight}
+            options={(['word-alt', 'word', 'char', 'none'] as const).map((id) => ({
+              value: id,
+              label: copy.highlightOptions[id]
+            }))}
           />
         </SettingsRow>
         <SettingsRow title={copy.wrap} hint={copy.wrapHint}>

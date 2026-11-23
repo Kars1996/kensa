@@ -1,7 +1,9 @@
 import { useState } from 'react';
 
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { FaCheck, FaRegClock } from 'react-icons/fa';
 
+import { Card } from '@/components/global/card';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -46,13 +48,16 @@ function Option({
   label: string;
 }) {
   return (
-    <label className='flex items-center gap-2 text-[13px] text-foreground-muted'>
+    <label className='flex cursor-pointer items-center gap-2.5 text-[13.5px]'>
       <input
         type='checkbox'
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
-        className='size-3.5 accent-[#6ea8f7]'
+        className='peer sr-only'
       />
+      <span className='grid size-4 place-items-center rounded-[5px] bg-white/6 text-[#141413] shadow-[inset_0_0_0_1px_rgba(255,255,255,.14)] peer-checked:bg-foreground peer-checked:shadow-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring'>
+        {checked && <FaCheck size={9} />}
+      </span>
       {label}
     </label>
   );
@@ -74,12 +79,11 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
 
   if (!open) {
     return (
-      <div className='flex flex-col gap-1.5'>
-        <h3 className='text-xs font-medium text-foreground-subtle'>{copy.title}</h3>
+      <Card title={copy.title}>
         <p className='text-[13px] text-foreground-muted'>
           {detail.state === 'merged' ? copy.merged : copy.closed}
         </p>
-      </div>
+      </Card>
     );
   }
 
@@ -96,19 +100,28 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
   };
 
   return (
-    <div className='flex flex-col gap-2.5'>
-      <h3 className='text-xs font-medium text-foreground-subtle'>{copy.title}</h3>
+    <Card title={copy.title} bodyClassName='flex flex-col gap-3 p-4'>
       <div
         className={cn(
-          'rounded-lg px-3 py-2 text-[13px] leading-5',
-          mergeable ? 'bg-positive/10 text-positive' : 'bg-warning/10 text-warning',
-          row.hasConflicts && 'bg-negative/10 text-negative'
+          'flex gap-2.5 rounded-[10px] p-3 text-[13.5px] leading-5',
+          mergeable ? 'bg-positive/8' : row.hasConflicts ? 'bg-negative/8' : 'bg-[#F2B46B14]'
         )}
       >
-        {mergeable
-          ? copy.ready
-          : [...new Set(blockers)].map((blocker) => <p key={blocker}>{blocker}</p>)}
-        {detail.mergeError && <p className='mt-1'>{detail.mergeError}</p>}
+        <span
+          className={cn(
+            'mt-0.5 grid',
+            mergeable ? 'text-positive' : row.hasConflicts ? 'text-negative' : 'text-warning'
+          )}
+        >
+          {mergeable ? <FaCheck size={13} /> : <FaRegClock size={13} />}
+        </span>
+        <div>
+          <div className='font-medium'>{mergeable ? copy.ready : copy.notReady}</div>
+          {!mergeable && (
+            <div className='text-foreground-muted'>{[...new Set(blockers)].join(' · ')}</div>
+          )}
+          {detail.mergeError && <div className='mt-1 text-negative'>{detail.mergeError}</div>}
+        </div>
       </div>
       {row.hasConflicts && (
         <div className='flex flex-col gap-2'>
@@ -129,8 +142,7 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
       )}
       <Option checked={squash} onChange={setSquash} label={copy.squash} />
       <Option checked={removeBranch} onChange={setRemoveBranch} label={copy.removeBranch} />
-      {canAuto && <p className='text-xs text-foreground-subtle'>{copy.whenPipeline}</p>}
-      <Button disabled={!canMerge} onClick={() => setConfirming(true)}>
+      <Button variant='secondary' disabled={!canMerge} onClick={() => setConfirming(true)}>
         {merging ? copy.merging : canAuto ? copy.buttonAuto : copy.button}
       </Button>
       <Dialog open={confirming} onOpenChange={setConfirming}>
@@ -149,6 +161,7 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+      {canAuto && <p className='text-xs text-foreground-muted'>{copy.whenPipeline}</p>}
+    </Card>
   );
 }

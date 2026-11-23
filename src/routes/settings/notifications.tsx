@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
 import { Toggle } from '@/components/global/toggle';
+import { Input } from '@/components/ui/input';
 import { useSetting } from '@/hooks/use-setting';
 
 import { COPY } from '@/constants';
@@ -10,10 +11,7 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings
 
 export const Route = createFileRoute('/settings/notifications')({ component: NotificationsPage });
 
-type ToggleKey = Extract<
-  SettingKey,
-  'notifyReviewRequests' | 'notifyReReviews' | 'notifyReplies' | 'notifyApprovals'
->;
+type ToggleKey = Extract<SettingKey, 'notifyReviewRequests' | 'notifyReReviews' | 'notifyReplies'>;
 
 function NotifyRow({ setting, title, hint }: { setting: ToggleKey; title: string; hint: string }) {
   const [value, setValue] = useSetting(setting);
@@ -26,6 +24,9 @@ function NotifyRow({ setting, title, hint }: { setting: ToggleKey; title: string
 
 function NotificationsPage() {
   const copy = COPY.settings.notifications;
+  const [quiet, setQuiet] = useSetting('quietHours');
+  const [from, setFrom] = useSetting('quietFrom');
+  const [to, setTo] = useSetting('quietTo');
   return (
     <SettingsPage title={copy.title} description={copy.description}>
       <SettingsGroup>
@@ -36,7 +37,28 @@ function NotificationsPage() {
         />
         <NotifyRow setting='notifyReReviews' title={copy.reReviews} hint={copy.reReviewsHint} />
         <NotifyRow setting='notifyReplies' title={copy.replies} hint={copy.repliesHint} />
-        <NotifyRow setting='notifyApprovals' title={copy.approvals} hint={copy.approvalsHint} />
+      </SettingsGroup>
+      <SettingsGroup>
+        <SettingsRow title={copy.quiet} hint={copy.quietHint}>
+          <Toggle checked={quiet} onChange={setQuiet} label={copy.quiet} />
+        </SettingsRow>
+        {quiet && (
+          <SettingsRow title={copy.quietBetween} hint={copy.quietBetweenHint}>
+            <Input
+              type='time'
+              value={from}
+              onChange={(event) => setFrom(event.target.value)}
+              className='w-28'
+            />
+            <span className='text-xs text-foreground-subtle'>{copy.quietTo}</span>
+            <Input
+              type='time'
+              value={to}
+              onChange={(event) => setTo(event.target.value)}
+              className='w-28'
+            />
+          </SettingsRow>
+        )}
       </SettingsGroup>
     </SettingsPage>
   );

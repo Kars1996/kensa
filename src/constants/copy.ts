@@ -224,6 +224,15 @@ export const COPY = {
   mr: {
     overview: {
       flagged: 'Flagged for review',
+      severity: { review: 'review closely', block: 'blocking', 'heads-up': 'heads-up' },
+      matches: (patterns: string) => `matches ${patterns}`,
+      overLines: (count: number) => `more than ${count} lines changed`,
+      openChanges: 'Open changes',
+      lines: 'lines',
+      totalNote: (total: number, real: number) =>
+        `${total} lines in total. Only the ${real} lines of real changes are shown by default; lockfiles are summarised and generated files hidden.`,
+      failedJobs: (count: number) => `${count} failed`,
+      on: 'on',
       flaggedCount: (count: number) => `${count} ${count === 1 ? 'rule' : 'rules'} matched`,
       whatChanged: 'What changed',
       filesAndLines: (files: number, lines: number) =>
@@ -235,19 +244,22 @@ export const COPY = {
         generated: 'Generated',
         binaries: 'Binaries'
       },
-      hiddenByDefault:
-        'Lines in tests, dependencies and generated files are counted apart from the real changes.',
       commits: 'Commits',
       allCommits: (count: number) => `See all ${count} commits`,
       pipeline: 'Pipeline',
       jobs: (count: number) => `${count} ${count === 1 ? 'job' : 'jobs'}`,
       openPipeline: 'Open the pipeline'
     },
-    back: 'Review requests',
+    back: 'Back to review requests',
+    linkCopied: 'Link copied',
+    dismiss: 'Dismiss',
+    openOnGithub: 'Open on GitHub',
     openInGitlab: 'Open on the web',
     tabs: { overview: 'Overview', changes: 'Changes', commits: 'Commits', pipeline: 'Pipeline' },
     description: 'Description',
     noDescription: 'No description.',
+    openedAgo: (age: string, commits: number | undefined) =>
+      `opened ${age ? `${age} ago` : 'recently'}${commits ? ` · ${commits} ${commits === 1 ? 'commit' : 'commits'}` : ''}`,
     edit: 'Edit',
     save: 'Save',
     saving: 'Saving…',
@@ -338,6 +350,7 @@ export const COPY = {
     },
     approvals: {
       codeOwners: (name: string) => `Code owners · ${name}`,
+      ofTotal: (done: number, total: number) => `${done} of ${total}`,
       title: 'Approvals',
       approve: 'Approve',
       unapprove: 'Remove approval',
@@ -348,6 +361,7 @@ export const COPY = {
       approvedBy: 'Approved by'
     },
     merge: {
+      notReady: 'Not ready to merge',
       title: 'Merge',
       ready: 'Ready to merge',
       checking: 'GitLab is checking…',
@@ -861,14 +875,25 @@ export const COPY = {
       reviewRequests: 'Review requests',
       reviewRequestsHint: 'Someone asks you to review a merge request.',
       reReviews: 'Re-reviews',
-      reReviewsHint: 'New commits land on a merge request you already reviewed.',
+      reReviewsHint: 'New commits land on a merge request you are reviewing.',
       replies: 'Replies',
       repliesHint: 'Someone replies in a thread you started or joined.',
-      approvals: 'Approvals',
-      approvalsHint: 'Your merge request gets an approval.'
+      quiet: 'Quiet hours',
+      quietHint: 'No pop-ups at these times. The red dots still show.',
+      quietBetween: 'Quiet between',
+      quietBetweenHint: 'The end can be earlier than the start, so 22:00 to 08:00 runs overnight.',
+      quietTo: 'and'
     },
     keyboard: {
       title: 'Keyboard',
+      resetAll: 'Reset all',
+      reset: 'Reset',
+      change: 'Click, then press the new keys',
+      pressKeys: 'Press the new keys. Escape cancels.',
+      recording: 'Press keys…',
+      taken: (name: string) => `Already used for: ${name}`,
+      defaultsNote: (palette: string) =>
+        `Click a shortcut to change it. The command menu is ${palette} by default.`,
       description: 'Every shortcut in Kensa. The command menu searches the same list.',
       toggleSidebar: 'Show or hide the sidebar',
       back: 'Go back',
@@ -882,6 +907,23 @@ export const COPY = {
       layout: 'Layout',
       theme: 'Theme',
       themeHint: 'System follows your operating system.',
+      lineNumbers: 'Line numbers',
+      lineNumbersHint: 'Show the old and new line number beside each line.',
+      indicators: 'Change markers',
+      indicatorsHint: 'How added and removed lines are marked.',
+      indicatorOptions: { bars: 'Coloured bars', classic: 'Plus and minus', none: 'None' },
+      highlight: 'Highlight inside a line',
+      highlightHint: 'Mark the words or characters that changed within a changed line.',
+      highlightOptions: {
+        'word-alt': 'Words',
+        word: 'Words and spaces',
+        char: 'Characters',
+        none: 'Off'
+      },
+      fontSize: 'Code size',
+      fontSizeHint: 'In pixels. Lines are spaced to match.',
+      tabSize: 'Tab width',
+      tabSizeHint: 'Spaces a tab takes in the diff.',
       codeThemeDark: 'Code colours in dark mode',
       codeThemeHint: 'The colours used for code in diffs. Changes show on the next diff you open.',
       codeThemeLight: 'Code colours in light mode',

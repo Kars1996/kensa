@@ -79,6 +79,8 @@ type SectionProps = {
   collapsible: boolean;
   loadFiles?: FileDiffContentsLoader;
   renderActions?: (file: FileDiffMetadata) => ReactNode;
+  /** A strip under the file header, such as the flags this file tripped. */
+  banner?: (file: FileDiffMetadata) => ReactNode;
   label?: string;
   notesFor?: (file: FileDiffMetadata) => LineNote[];
   onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
@@ -166,6 +168,7 @@ const FileSection = memo(function FileSection({
   collapsible,
   loadFiles,
   renderActions,
+  banner,
   label,
   notesFor,
   onLineComment,
@@ -221,10 +224,18 @@ const FileSection = memo(function FileSection({
   const [darkTheme] = useSetting('diffThemeDark');
   const [lightTheme] = useSetting('diffThemeLight');
   const [background] = useSetting('diffThemeBackground');
+  const [lineNumbers] = useSetting('diffLineNumbers');
+  const [indicators] = useSetting('diffIndicators');
+  const [highlight] = useSetting('diffHighlight');
+  const [fontSize] = useSetting('diffFontSize');
+  const [tabSize] = useSetting('diffTabSize');
   const chosen = light ? lightTheme : darkTheme;
   const options = useMemo(
     () => ({
       theme: chosen,
+      disableLineNumbers: !lineNumbers,
+      diffIndicators: indicators,
+      lineDiffType: highlight,
       themeType: light ? 'light' : 'dark',
       diffStyle,
       overflow: wrap ? 'wrap' : 'scroll',
@@ -235,13 +246,28 @@ const FileSection = memo(function FileSection({
         onLineComment?.(file, range.side ?? 'additions', range.start),
       // Pierre themes and the app background keep the design's colours. A theme's own background brings its own.
       unsafeCSS:
-        chosen.startsWith('pierre-') || background === 'app'
+        (chosen.startsWith('pierre-') || background === 'app'
           ? light
             ? UNSAFE_CSS_LIGHT
             : UNSAFE_CSS
-          : UNSAFE_CSS_THEMED
+          : UNSAFE_CSS_THEMED) +
+        `
+* { --diffs-font-size: ${fontSize}px !important; --diffs-line-height: ${Math.round(fontSize * 1.75)}px !important; --diffs-tab-size: ${tabSize} !important; }`
     }),
-    [diffStyle, onLineComment, file, wrap, light, chosen, background]
+    [
+      diffStyle,
+      onLineComment,
+      file,
+      wrap,
+      light,
+      chosen,
+      background,
+      lineNumbers,
+      indicators,
+      highlight,
+      fontSize,
+      tabSize
+    ]
   ) as React.ComponentProps<typeof FileDiff>['options'];
 
   return (
@@ -294,6 +320,7 @@ const FileSection = memo(function FileSection({
           )}
         </div>
       )}
+      {!bare && open && banner?.(file)}
       {(open || bare) && (
         <div ref={bodyRef} style={ready ? undefined : { minHeight: estimate }}>
           {ready && loadImage && isImagePath(file.name) && (
@@ -344,6 +371,7 @@ type Props = {
   /** Loads full file text so a user can expand unchanged lines. */
   loadFiles?: FileDiffContentsLoader;
   renderActions?: (file: FileDiffMetadata) => ReactNode;
+  banner?: (file: FileDiffMetadata) => ReactNode;
   /** A small tag in every file header, for example `Staged`. */
   label?: string;
   /** Threads and comment boxes to draw under lines of each file. */
@@ -362,6 +390,7 @@ export default function PatchView({
   collapsible = true,
   loadFiles,
   renderActions,
+  banner,
   label,
   notesFor,
   onLineComment,
@@ -380,6 +409,7 @@ export default function PatchView({
           collapsible={collapsible}
           loadFiles={loadFiles}
           renderActions={renderActions}
+          banner={banner}
           label={label}
           notesFor={notesFor}
           onLineComment={onLineComment}

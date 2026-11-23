@@ -13,10 +13,7 @@ export const Route = createFileRoute('/onboarding/flags')({ component: FlagsStep
 
 const copy = COPY.onboarding.flags;
 
-type NotifyKey = Extract<
-  SettingKey,
-  'notifyReviewRequests' | 'notifyReReviews' | 'notifyReplies' | 'notifyApprovals'
->;
+type NotifyKey = Extract<SettingKey, 'notifyReviewRequests' | 'notifyReReviews' | 'notifyReplies'>;
 
 function NotifyRow({ setting, title }: { setting: NotifyKey; title: string }) {
   const [value, setValue] = useOnboardingSetting(setting);
@@ -75,7 +72,6 @@ function FlagsStep() {
           <NotifyRow setting='notifyReviewRequests' title={notifications.reviewRequests} />
           <NotifyRow setting='notifyReReviews' title={notifications.reReviews} />
           <NotifyRow setting='notifyReplies' title={notifications.replies} />
-          <NotifyRow setting='notifyApprovals' title={notifications.approvals} />
         </div>
       </div>
     </OnboardingStep>

@@ -28,7 +28,6 @@ import {
 } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { commands, describeError } from '@/lib/ipc';
-import { shortcutLabel } from '@/lib/platform';
 import {
   inboxQuery,
   instancesQuery,
@@ -38,8 +37,9 @@ import {
 } from '@/lib/queries';
 import { useShellActions } from '@/lib/shell-context';
 import { useShell } from '@/lib/shell-context';
+import { useShortcuts } from '@/lib/shortcuts';
 
-import { COPY, SHORTCUTS } from '@/constants';
+import { COPY } from '@/constants';
 
 type ActionProps = { icon: ReactNode; label: string; shortcut?: string; onSelect: () => void };
 
@@ -62,6 +62,7 @@ function ShortcutSheet({
   onOpenChange: (open: boolean) => void;
 }) {
   const names = COPY.commandMenu.shortcutNames;
+  const { label } = useShortcuts();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='sm:max-w-md'>
@@ -75,7 +76,7 @@ function ShortcutSheet({
               <li key={id} className='flex items-center gap-3 py-2 text-[13px]'>
                 <span className='flex-1'>{names[id]}</span>
                 <kbd className='rounded bg-white/8 px-1.5 py-0.5 font-sans text-xs text-foreground-muted'>
-                  {shortcutLabel(SHORTCUTS[id])}
+                  {label(id)}
                 </kbd>
               </li>
             ))}
@@ -99,8 +100,9 @@ export function CommandMenu() {
     useShell();
   const navigate = useNavigate();
   const { showError } = useShellActions();
+  const { keys, label } = useShortcuts();
   const [sheetOpen, setSheetOpen] = useState(false);
-  useHotkeys(SHORTCUTS.shortcutSheet.keys, () => setSheetOpen(true), { preventDefault: true });
+  useHotkeys(keys('shortcutSheet'), () => setSheetOpen(true), { preventDefault: true });
   const { data: instances = [] } = useQuery(instancesQuery);
   const { data: repos = [] } = useQuery(localReposQuery);
   const { data: inbox = [] } = useQuery(inboxQuery);
@@ -160,11 +162,11 @@ export function CommandMenu() {
       showError(COPY.commandMenu.cherryFailed, describeError(error));
     }
   };
-  useHotkeys(SHORTCUTS.openWeb.keys, () => current && void openUrl(current.row.webUrl), {
+  useHotkeys(keys('openWeb'), () => current && void openUrl(current.row.webUrl), {
     preventDefault: true,
     enabled: Boolean(current)
   });
-  useHotkeys(SHORTCUTS.checkOut.keys, () => void checkOut(), {
+  useHotkeys(keys('checkOut'), () => void checkOut(), {
     enabled: Boolean(current && current.state === 'opened')
   });
 
@@ -205,7 +207,7 @@ export function CommandMenu() {
               <Action
                 icon={<FaCodeBranch />}
                 label={COPY.commandMenu.checkOut(current.row.sourceBranch)}
-                shortcut={shortcutLabel(SHORTCUTS.checkOut)}
+                shortcut={label('checkOut')}
                 onSelect={run(() => void checkOut())}
               />
               {lastCommit && (
@@ -218,7 +220,7 @@ export function CommandMenu() {
               <Action
                 icon={<FaExternalLinkAlt />}
                 label={COPY.commandMenu.openWeb(current.row.iid)}
-                shortcut={shortcutLabel(SHORTCUTS.openWeb)}
+                shortcut={label('openWeb')}
                 onSelect={run(() => void openUrl(current.row.webUrl))}
               />
             </CommandGroup>
@@ -290,14 +292,14 @@ export function CommandMenu() {
             <Action
               icon={<FaColumns />}
               label={COPY.commandMenu.toggleSidebar}
-              shortcut={shortcutLabel(SHORTCUTS.toggleSidebar)}
+              shortcut={label('toggleSidebar')}
               onSelect={run(toggleSidebar)}
             />
             {import.meta.env.DEV && (
               <Action
                 icon={<FaTerminal />}
                 label={COPY.commandMenu.toggleDevToolbar}
-                shortcut={shortcutLabel(SHORTCUTS.devToolbar)}
+                shortcut={label('devToolbar')}
                 onSelect={run(toggleDevToolbar)}
               />
             )}

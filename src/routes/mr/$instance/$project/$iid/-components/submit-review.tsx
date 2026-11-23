@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { useHotkeys } from 'react-hotkeys-hook';
+import { FaCheck } from 'react-icons/fa';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -17,6 +18,7 @@ import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import type { ReviewDecision } from '@/lib/ipc';
 import { draftsQuery, mergeRequestQuery } from '@/lib/queries';
+import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -34,9 +36,10 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
   const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
   const { submit, removeDraft } = useReviewActions(instanceId, projectId, iid);
   const { approve } = useMergeRequestActions(instanceId, projectId, iid);
+  const { keys: shortcutKeys, label: shortcutLabelFor } = useShortcuts();
   const canApprove = detail?.approvals?.userCanApprove && !detail.approvals.userHasApproved;
   const isOpen = detail?.state === 'opened';
-  useHotkeys('shift+a', () => canApprove && approve.mutate(true), {
+  useHotkeys(shortcutKeys('approve'), () => canApprove && approve.mutate(true), {
     enabled: Boolean(isOpen && canApprove)
   });
   if (!isOpen) return null;
@@ -77,21 +80,22 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
     <>
       {canApprove && (
         <Button
-          variant='secondary'
           size='sm'
+          className='order-2 h-8'
           disabled={approve.isPending}
           onClick={() => approve.mutate(true)}
         >
+          <FaCheck size={10} />
           {copy.approveNow}
-          <kbd className='ml-1 rounded bg-white/8 px-1 font-sans text-[11px] text-foreground-muted'>
-            ⇧A
+          <kbd className='ml-0.5 rounded bg-black/10 px-1 font-sans text-[11px] text-[#141413]'>
+            {shortcutLabelFor('approve')}
           </kbd>
         </Button>
       )}
-      <Button size='sm' onClick={() => setOpen(true)}>
+      <Button variant='secondary' size='sm' className='order-1 h-8' onClick={() => setOpen(true)}>
         {copy.submitReview}
         {drafts.length > 0 && (
-          <span className='ml-1 rounded bg-black/20 px-1.5 text-xs tabular-nums'>
+          <span className='rounded-full bg-info/18 px-1.5 text-[11px] text-[#9CC3FA] tabular-nums'>
             {copy.pendingCount(drafts.length)}
           </span>
         )}

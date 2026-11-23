@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { Button } from '@/components/ui/button';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
-import { mergeRequestQuery } from '@/lib/queries';
+import { mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
 
@@ -40,6 +40,7 @@ function OverviewPage() {
   const projectId = Number(params.project);
   const iid = Number(params.iid);
   const { data, isError } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
+  const { data: commits } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
   const { update, rerequest, approve, merge, rebase } = useMergeRequestActions(
     instanceId,
     projectId,
@@ -58,8 +59,8 @@ function OverviewPage() {
     });
 
   return (
-    <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-8 overflow-y-auto px-6 py-5'>
-      <div className='flex min-w-0 flex-col gap-6'>
+    <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_340px] gap-8 overflow-y-auto px-6 py-5'>
+      <div className='flex min-w-0 flex-col gap-5'>
         <DescriptionEditor
           key={data.description}
           value={data.description}
@@ -67,11 +68,15 @@ function OverviewPage() {
           instanceId={instanceId}
           projectId={projectId}
           projectPath={data.row.projectPath}
+          author={data.row.author}
+          createdAt={data.createdAt}
+          commitCount={commits?.length}
+          labels={data.labels}
           onSave={(description) => update.mutate({ description })}
         />
         <FlaggedPanel {...ids} />
         <WhatChangedPanel {...ids} />
-        <CommitsPanel {...ids} />
+        <CommitsPanel {...ids} branch={data.row.sourceBranch} />
         <Activity context={{ instanceId, projectId, projectPath: data.row.projectPath, iid }} />
         <div className='flex gap-2'>
           {open && (

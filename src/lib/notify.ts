@@ -80,7 +80,7 @@ export function markAllRead(queryClient: QueryClient) {
   if (read(queryClient, 'unread').length > 0) write(queryClient, 'unread', []);
 }
 
-type Event = { kind: 'review' | 'mention' | 'comments'; row: MergeRequestRow };
+type Event = { kind: 'review' | 'rereview' | 'mention' | 'comments'; row: MergeRequestRow };
 
 /** What is new between two syncs: review requests and mentions that were not there before. */
 export function diffInbox(before: MergeRequestRow[], after: MergeRequestRow[]): Event[] {
@@ -90,6 +90,10 @@ export function diffInbox(before: MergeRequestRow[], after: MergeRequestRow[]): 
     const old = known.get(rowKey(row));
     if (row.reason === 'review' && old?.reason !== 'review') events.push({ kind: 'review', row });
     else if (row.mentioned && !old?.mentioned) events.push({ kind: 'mention', row });
+    // New commits landed on a request the user reviews. The head commit comes with the list.
+    else if (old && row.reviewing && row.headSha && old.headSha && row.headSha !== old.headSha) {
+      events.push({ kind: 'rereview', row });
+    }
     // Someone commented on a request you wrote or are reviewing. The count comes with the
     // list, so this costs no request.
     else if (old && row.comments > old.comments && (row.reason === 'mine' || row.reviewing)) {
@@ -101,6 +105,7 @@ export function diffInbox(before: MergeRequestRow[], after: MergeRequestRow[]): 
 
 const TITLES: Record<Event['kind'], string> = {
   review: 'Review requested',
+  rereview: 'New commits to review',
   mention: 'You were mentioned',
   comments: 'New comments'
 };
@@ -127,11 +132,31 @@ async function withoutOwnComments(queryClient: QueryClient, events: Event[], for
   return kept;
 }
 
+/** Whether the clock is inside the quiet hours the user set. They may run past midnight. */
+function inQuietHours(queryClient: QueryClient, now = new Date()) {
+  if (!read(queryClient, 'quietHours')) return false;
+  const minutes = (text: string) => {
+    const [hour = '0', minute = '0'] = text.split(':');
+    return Number(hour) * 60 + Number(minute);
+  };
+  const from = minutes(read(queryClient, 'quietFrom'));
+  const to = minutes(read(queryClient, 'quietTo'));
+  const current = now.getHours() * 60 + now.getMinutes();
+  return from <= to ? current >= from && current < to : current >= from || current < to;
+}
+
 export async function announce(queryClient: QueryClient, rawEvents: Event[], force = false) {
   const events = await withoutOwnComments(queryClient, rawEvents, force);
   const wantsReviews = force || read(queryClient, 'notifyReviewRequests');
   const wantsReplies = force || read(queryClient, 'notifyReplies');
-  const wanted = events.filter((event) => (event.kind === 'review' ? wantsReviews : wantsReplies));
+  const wantsReReviews = force || read(queryClient, 'notifyReReviews');
+  const wanted = events.filter((event) =>
+    event.kind === 'review'
+      ? wantsReviews
+      : event.kind === 'rereview'
+        ? wantsReReviews
+        : wantsReplies
+  );
   if (wanted.length === 0) return;
 
   // The red dot shows whether or not the system lets us pop a notification up.
@@ -140,7 +165,8 @@ export async function announce(queryClient: QueryClient, rawEvents: Event[], for
   write(queryClient, 'unread', [...unread]);
 
   // Paused from the tray: the dot still shows, the pop-up waits.
-  if (!force && read(queryClient, 'pausedUntil') > Date.now()) return;
+  if (!force && (read(queryClient, 'pausedUntil') > Date.now() || inQuietHours(queryClient)))
+    return;
 
   try {
     let granted = await isPermissionGranted();

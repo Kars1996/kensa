@@ -20,6 +20,7 @@ import {
 import type { LineNote } from '@/components/diff/patch-view';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { FlagBadge } from '@/components/global/flag-badge';
+import { FlagBanner } from '@/components/global/flag-banner';
 import { RowMenu } from '@/components/global/row-menu';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
@@ -35,9 +36,10 @@ import {
   mergeRequestVersionsQuery,
   rangePatchQuery
 } from '@/lib/queries';
+import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
-import { COPY, SHORTCUTS } from '@/constants';
+import { COPY } from '@/constants';
 import type { FlagSeverity } from '@/constants/flags';
 
 import { type Context, DraftView, Thread } from './-components/activity';
@@ -124,12 +126,23 @@ function ChangesPage() {
   const [categories] = useSetting('fileCategories');
   // The rules this change trips, by file, so the list can mark the files that tripped them.
   const flagsByFile = useMemo(() => {
-    const map = new Map<string, Array<{ id: string; name: string; severity: FlagSeverity }>>();
+    const map = new Map<
+      string,
+      Array<{ id: string; name: string; severity: FlagSeverity; detail: string }>
+    >();
     if (!patch) return map;
     for (const flag of evaluateFlags(flagRules, categories, summarizePatch(patch))) {
       for (const path of flag.files) {
         const list = map.get(path) ?? [];
-        list.push({ id: flag.rule.id, name: flag.rule.name, severity: flag.rule.severity });
+        list.push({
+          id: flag.rule.id,
+          name: flag.rule.name,
+          severity: flag.rule.severity,
+          detail:
+            flag.rule.kind === 'paths'
+              ? COPY.mr.overview.matches(flag.rule.patterns.join(', '))
+              : COPY.mr.overview.overLines(flag.rule.threshold)
+        });
         map.set(path, list);
       }
     }
@@ -176,7 +189,8 @@ function ChangesPage() {
   const [panelWidth, setPanelWidth] = useSetting('filesPanelWidth');
   const [panelOpen, setPanelOpen] = useSetting('filesPanelOpen');
   const [dragWidth, setDragWidth] = useState<number | null>(null);
-  useHotkeys(SHORTCUTS.filesPanel.keys, () => setPanelOpen(!panelOpen), { preventDefault: true });
+  const { keys: shortcutKeys } = useShortcuts();
+  useHotkeys(shortcutKeys('filesPanel'), () => setPanelOpen(!panelOpen), { preventDefault: true });
   const startResize = (event: React.PointerEvent) => {
     event.preventDefault();
     const startX = event.clientX;
@@ -534,6 +548,7 @@ function ChangesPage() {
             key={scope.kind === 'all' ? 'all' : `${sides?.from}:${sides?.to}`}
             patch={shownPatch ?? patch}
             group={GROUP}
+            banner={(file) => <FlagBanner key={file.name} flags={flagsByFile.get(file.name)} />}
             diffStyle={diffStyle}
             loadFiles={loader}
             loadImage={images}
