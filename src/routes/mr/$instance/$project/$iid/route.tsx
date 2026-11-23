@@ -13,6 +13,7 @@ import {
 
 import { RowMenu } from '@/components/global/row-menu';
 import { Input } from '@/components/ui/input';
+import { useGuideOnOpen } from '@/hooks/use-guide-on-open';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { markRead } from '@/lib/notify';
@@ -67,6 +68,7 @@ function MergeRequestLayout() {
   const refMark = useRefMark();
   const { data: commits } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
   const row = data?.row;
+  useGuideOnOpen(instanceId, projectId, iid, data?.headSha ?? '');
   const github = instances.find((item) => item.id === instanceId)?.kind === 'github';
   const { update } = useMergeRequestActions(instanceId, projectId, iid);
   const [editingTitle, setEditingTitle] = useState(false);
