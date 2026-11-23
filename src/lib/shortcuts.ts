@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 import { useSetting } from '@/hooks/use-setting';
 import { isMac } from '@/lib/platform';
 
-import { SHORTCUTS } from '@/constants';
+import { SHORTCUT_PRESETS, SHORTCUTS } from '@/constants';
 
 export type ShortcutId = keyof typeof SHORTCUTS;
 
@@ -52,14 +52,17 @@ export function keysFromEvent(event: KeyboardEvent) {
 /** Each shortcut's keys and label, with the user's own choices applied over the defaults. */
 export function useShortcuts() {
   const [overrides] = useSetting('shortcutOverrides');
+  const [preset] = useSetting('shortcutPreset');
   const keys = useCallback(
-    (id: ShortcutId): string => overrides[id] ?? SHORTCUTS[id].keys,
-    [overrides]
+    (id: ShortcutId): string => overrides[id] ?? SHORTCUT_PRESETS[preset][id] ?? SHORTCUTS[id].keys,
+    [overrides, preset]
   );
   const label = useCallback(
-    (id: ShortcutId): string =>
-      overrides[id] ? keysLabel(overrides[id]) : isMac ? SHORTCUTS[id].mac : SHORTCUTS[id].other,
-    [overrides]
+    (id: ShortcutId): string => {
+      const custom = overrides[id] ?? SHORTCUT_PRESETS[preset][id];
+      return custom ? keysLabel(custom) : isMac ? SHORTCUTS[id].mac : SHORTCUTS[id].other;
+    },
+    [overrides, preset]
   );
-  return { keys, label, overrides };
+  return { keys, label, overrides, preset };
 }

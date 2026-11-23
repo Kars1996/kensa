@@ -4,6 +4,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { SelectField } from '@/components/ui/select';
 import { useSetting } from '@/hooks/use-setting';
 import { keysFromEvent, keysLabel, useShortcuts, type ShortcutId } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
@@ -20,7 +21,8 @@ const IDS = (Object.keys(COPY.commandMenu.shortcutNames) as ShortcutId[]).filter
 
 function KeyboardPage() {
   const copy = COPY.settings.keyboard;
-  const { keys, label, overrides } = useShortcuts();
+  const { keys, label, overrides, preset } = useShortcuts();
+  const [, setPreset] = useSetting('shortcutPreset');
   const [, setOverrides] = useSetting('shortcutOverrides');
   const [recording, setRecording] = useState<ShortcutId | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
@@ -65,6 +67,19 @@ function KeyboardPage() {
         ) : undefined
       }
     >
+      <SettingsGroup>
+        <SettingsRow title={copy.preset} hint={copy.presetHint}>
+          <SelectField
+            aria-label={copy.preset}
+            value={preset}
+            onValueChange={setPreset}
+            options={(['default', 'vim', 'gitlab'] as const).map((id) => ({
+              value: id,
+              label: copy.presets[id]
+            }))}
+          />
+        </SettingsRow>
+      </SettingsGroup>
       <Input
         value={query}
         onChange={(event) => setQuery(event.target.value)}

@@ -1,5 +1,5 @@
 export { COPY } from './copy';
-export { SHORTCUTS } from './shortcuts';
+export { SHORTCUT_PRESETS, SHORTCUTS } from './shortcuts';
 
 export const SIDEBAR_WIDTH = 232;
 export const SIDEBAR_MIN_WIDTH = 200;

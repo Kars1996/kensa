@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { IconType } from 'react-icons';
 import { FaCloudDownloadAlt, FaChevronRight, FaCog, FaFolderOpen, FaPlus } from 'react-icons/fa';
 
+import { Avatar } from '@/components/global/avatar';
 import { CloneDialog } from '@/components/global/clone-dialog';
 import { CustomizeSidebarDialog } from '@/components/global/customize-sidebar';
 import { RowMenu } from '@/components/global/row-menu';
@@ -23,6 +24,7 @@ import {
 import { useInboxCounts } from '@/hooks/use-inbox-counts';
 import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inbox-sync';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
+import { useProfile } from '@/hooks/use-profile';
 import { useSetting } from '@/hooks/use-setting';
 import { formatAge } from '@/lib/format';
 import { commands } from '@/lib/ipc';
@@ -372,6 +374,21 @@ function SyncStatus() {
   );
 }
 
+/** The user's name and picture at the foot of the sidebar. It opens the profile settings. */
+function ProfileChip() {
+  const profile = useProfile();
+  if (!profile.name) return null;
+  return (
+    <Link
+      to='/settings/profile'
+      className='flex h-9 items-center gap-2.5 rounded-lg px-2 text-[13px] text-foreground-muted transition-colors hover:bg-white/4 hover:text-foreground'
+    >
+      <Avatar name={profile.name} instanceId={profile.instanceId} src={profile.avatar} size={22} />
+      <span className='min-w-0 truncate'>{profile.name}</span>
+    </Link>
+  );
+}
+
 export function Sidebar() {
   const counts = useInboxCounts();
   const [order] = useSetting('sidebarOrder');
@@ -426,6 +443,7 @@ export function Sidebar() {
         </RowMenu>
       </SidebarContent>
       <SidebarFooter className='p-2'>
+        <ProfileChip />
         <RowMenu
           items={() => [
             { label: COPY.sidebar.customize.open, onSelect: () => setCustomizing(true) }

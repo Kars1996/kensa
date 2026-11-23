@@ -25,6 +25,8 @@ function DiffSettingsPage() {
   const [autoSplit, setAutoSplit] = useSetting('autoSplit');
   const [openSince, setOpenSince] = useSetting('openSinceReview');
   const [viewedPolicy, setViewedPolicy] = useSetting('viewedPolicy');
+  const [viewedScroll, setViewedScroll] = useSetting('markViewedOnScroll');
+  const [ignoreSpace, setIgnoreSpace] = useSetting('ignoreWhitespace');
   const [tabSize, setTabSize] = useSetting('diffTabSize');
   const [theme, setTheme] = useSetting('theme');
   const [darkTheme, setDarkTheme] = useSetting('diffThemeDark');
@@ -167,6 +169,12 @@ function DiffSettingsPage() {
               { value: '800', label: copy.overLines(800) }
             ]}
           />
+        </SettingsRow>
+        <SettingsRow title={copy.ignoreSpace} hint={copy.ignoreSpaceHint}>
+          <Toggle checked={ignoreSpace} onChange={setIgnoreSpace} label={copy.ignoreSpace} />
+        </SettingsRow>
+        <SettingsRow title={copy.viewedScroll} hint={copy.viewedScrollHint}>
+          <Toggle checked={viewedScroll} onChange={setViewedScroll} label={copy.viewedScroll} />
         </SettingsRow>
         <SettingsRow title={copy.viewedPolicy} hint={copy.viewedPolicyHint}>
           <SelectField

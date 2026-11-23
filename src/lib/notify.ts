@@ -8,6 +8,7 @@ import {
 import { commands } from '@/lib/ipc';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { settingsQuery } from '@/lib/queries';
+import { playSound } from '@/lib/sound';
 
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
@@ -147,26 +148,38 @@ function inQuietHours(queryClient: QueryClient, now = new Date()) {
 
 export async function announce(queryClient: QueryClient, rawEvents: Event[], force = false) {
   const events = await withoutOwnComments(queryClient, rawEvents, force);
-  const wantsReviews = force || read(queryClient, 'notifyReviewRequests');
-  const wantsReplies = force || read(queryClient, 'notifyReplies');
-  const wantsReReviews = force || read(queryClient, 'notifyReReviews');
-  const wanted = events.filter((event) =>
-    event.kind === 'review'
-      ? wantsReviews
-      : event.kind === 'rereview'
-        ? wantsReReviews
-        : wantsReplies
+  const desktopKeys = {
+    review: 'notifyReviewRequests',
+    rereview: 'notifyReReviews',
+    mention: 'notifyReplies',
+    comments: 'notifyReplies'
+  } as const;
+  const dots = read(queryClient, 'notifyDot');
+  const sounds = read(queryClient, 'notifySound');
+  const wantsDesktop = (event: Event) => force || read(queryClient, desktopKeys[event.kind]);
+  const wantsDot = (event: Event) => force || (dots[event.kind] ?? true);
+  const wantsSound = (event: Event) => force || (sounds[event.kind] ?? false);
+  const relevant = events.filter(
+    (event) => wantsDesktop(event) || wantsDot(event) || wantsSound(event)
   );
-  if (wanted.length === 0) return;
+  if (relevant.length === 0) return;
 
   // The red dot shows whether or not the system lets us pop a notification up.
-  const unread = new Set(read(queryClient, 'unread'));
-  for (const event of wanted) unread.add(rowKey(event.row));
-  write(queryClient, 'unread', [...unread]);
+  const dotted = relevant.filter(wantsDot);
+  if (dotted.length > 0) {
+    const unread = new Set(read(queryClient, 'unread'));
+    for (const event of dotted) unread.add(rowKey(event.row));
+    write(queryClient, 'unread', [...unread]);
+  }
 
-  // Paused from the tray: the dot still shows, the pop-up waits.
-  if (!force && (read(queryClient, 'pausedUntil') > Date.now() || inQuietHours(queryClient)))
-    return;
+  const quiet =
+    !force && (read(queryClient, 'pausedUntil') > Date.now() || inQuietHours(queryClient));
+  if (!quiet && relevant.some(wantsSound)) playSound(read(queryClient, 'notifySoundName'));
+  const wanted = relevant.filter(wantsDesktop);
+  if (wanted.length === 0) return;
+
+  // Paused from the tray or in quiet hours: the dot still shows, the pop-up and the sound wait.
+  if (quiet) return;
 
   try {
     let granted = await isPermissionGranted();

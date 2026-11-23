@@ -15,7 +15,8 @@ import {
   patchTotals,
   splitPath,
   usePatchFiles,
-  filterPatch
+  filterPatch,
+  ignoreWhitespaceChanges
 } from '@/components/diff/patch-stats';
 import type { LineNote } from '@/components/diff/patch-view';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
@@ -122,6 +123,11 @@ function ChangesPage() {
   const isViewed = (path: string) =>
     signatures.has(path) &&
     (viewedPolicy === 'keep' ? path in viewed : viewed[path] === signatures.get(path));
+  const markViewed = (paths: string[]) => {
+    const next = { ...viewed };
+    for (const path of paths) next[path] = signatures.get(path) ?? '';
+    setViewedAll({ ...viewedAll, [mrKey]: next });
+  };
   const toggleViewed = (path: string) => {
     const next = { ...viewed };
     if (isViewed(path)) delete next[path];
@@ -195,18 +201,84 @@ function ChangesPage() {
   const autoHidden = files.filter(
     (file) => behaviorOf(file.name) === 'hide' && !hidden.has(file.name)
   ).length;
-  const shownPatch = useMemo(
-    () =>
-      patch === undefined || (hidden.size === 0 && filter === 'all' && autoHidden === 0)
+  const { keys: shortcutKeys } = useShortcuts();
+  const [ignoreSpace, setIgnoreSpace] = useSetting('ignoreWhitespace');
+  const [viewedOnScroll] = useSetting('markViewedOnScroll');
+  const shownPatch = useMemo(() => {
+    if (patch === undefined) return patch;
+    const filtered =
+      hidden.size === 0 && filter === 'all' && autoHidden === 0
         ? patch
-        : filterPatch(patch, (path) => !hidden.has(path) && inFilter(path)),
+        : filterPatch(patch, (path) => !hidden.has(path) && inFilter(path));
+    return ignoreSpace ? ignoreWhitespaceChanges(filtered) : filtered;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [patch, hidden, filter, flagsByFile, categories]
-  );
+  }, [patch, hidden, filter, flagsByFile, categories, ignoreSpace]);
+
+  // The latest values, for the scroll handler and the key shortcuts, which are set up once.
+  const live = useRef({ listFiles, isViewed, markViewed, toggleViewed });
+  useEffect(() => {
+    live.current = { listFiles, isViewed, markViewed, toggleViewed };
+  });
+  /** The index of the file at the top of the diff. */
+  const fileInView = () => {
+    const container = document.getElementById('diff-scroll');
+    if (!container) return 0;
+    const top = container.getBoundingClientRect().top + 40;
+    const names = live.current.listFiles;
+    const index = names.findIndex((file) => {
+      const element = document.getElementById(fileAnchor(GROUP, file.name));
+      return element !== null && element.getBoundingClientRect().bottom > top;
+    });
+    return index === -1 ? 0 : index;
+  };
+  const step = (by: number) => {
+    const names = live.current.listFiles;
+    const target = names[Math.min(names.length - 1, Math.max(0, fileInView() + by))];
+    if (target) scrollToFile(fileAnchor(GROUP, target.name));
+  };
+  useHotkeys(shortcutKeys('nextFile'), () => step(1));
+  useHotkeys(shortcutKeys('prevFile'), () => step(-1));
+  useHotkeys(shortcutKeys('toggleViewed'), () => {
+    const file = live.current.listFiles[fileInView()];
+    if (file && whole) live.current.toggleViewed(file.name);
+  });
+  useHotkeys(shortcutKeys('toggleWhitespace'), () => setIgnoreSpace(!ignoreSpace));
+
+  // Scrolling past a file marks it as viewed. A jump of many screens at once, such as clicking a
+  // file in the list, is not reading, so it marks nothing.
+  useEffect(() => {
+    if (!viewedOnScroll || !whole) return;
+    const container = document.getElementById('diff-scroll');
+    if (!container) return;
+    let last = container.scrollTop;
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const moved = Math.abs(container.scrollTop - last);
+      last = container.scrollTop;
+      if (moved > container.clientHeight * 1.5) return;
+      const top = container.getBoundingClientRect().top;
+      const passed = live.current.listFiles
+        .filter((file) => !live.current.isViewed(file.name))
+        .filter((file) => {
+          const element = document.getElementById(fileAnchor(GROUP, file.name));
+          return element !== null && element.getBoundingClientRect().bottom < top + 4;
+        })
+        .map((file) => file.name);
+      if (passed.length > 0) live.current.markViewed(passed);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    container.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      container.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, [viewedOnScroll, whole]);
   const [panelWidth, setPanelWidth] = useSetting('filesPanelWidth');
   const [panelOpen, setPanelOpen] = useSetting('filesPanelOpen');
   const [dragWidth, setDragWidth] = useState<number | null>(null);
-  const { keys: shortcutKeys } = useShortcuts();
   useHotkeys(shortcutKeys('filesPanel'), () => setPanelOpen(!panelOpen), { preventDefault: true });
   const startResize = (event: React.PointerEvent) => {
     event.preventDefault();
@@ -460,6 +532,20 @@ function ChangesPage() {
             </span>
           </p>
           <div className='flex flex-wrap gap-1 px-3 pb-2'>
+            <button
+              type='button'
+              aria-pressed={ignoreSpace}
+              onClick={() => setIgnoreSpace(!ignoreSpace)}
+              data-tip={COPY.mr.whitespaceHint}
+              className={cn(
+                'h-6 rounded-md px-2 text-[11.5px] transition-colors',
+                ignoreSpace
+                  ? 'bg-info/18 text-[#9CC3FA]'
+                  : 'text-foreground-subtle hover:bg-white/5 hover:text-foreground'
+              )}
+            >
+              {COPY.mr.whitespace}
+            </button>
             {FILTERS.filter((id) => id === 'all' || counts[id] > 0).map((id) => (
               <button
                 key={id}

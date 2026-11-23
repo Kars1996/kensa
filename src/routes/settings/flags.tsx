@@ -17,7 +17,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { SelectField } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { countHits } from '@/hooks/use-flag-hits';
 import { useSetting } from '@/hooks/use-setting';
+import { exportKensaConfig, parseKensaConfig } from '@/lib/kensa-config';
+import { useShellActions } from '@/lib/shell-context';
 
 import { COPY } from '@/constants';
 import type { FlagRule, FlagSeverity } from '@/constants/flags';
@@ -149,7 +152,35 @@ function RuleDialog({
 
 function FlagRulesPage() {
   const [rules, setRules] = useSetting('flagRules');
+  const [categories, setCategories] = useSetting('fileCategories');
+  const [hits] = useSetting('flagHits');
+  const { showError } = useShellActions();
   const [editing, setEditing] = useState<FlagRule | null>(null);
+  const [mode, setMode] = useState<'merge' | 'replace'>('merge');
+  /** Read a .kensa.yml the user picked, and add its rules or replace the current ones. */
+  const importFile = async (file: File) => {
+    try {
+      const config = parseKensaConfig(await file.text());
+      setRules(mode === 'replace' ? config.rules : [...rules, ...config.rules]);
+      if (config.categories.length > 0) {
+        setCategories(
+          categories.map(
+            (category) => config.categories.find((item) => item.id === category.id) ?? category
+          )
+        );
+      }
+    } catch (error) {
+      showError(copy.importFailed, error instanceof Error ? error.message : String(error));
+    }
+  };
+  const exportFile = () => {
+    const blob = new Blob([exportKensaConfig(rules, categories)], { type: 'text/yaml' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = '.kensa.yml';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
   const replace = (next: FlagRule) =>
     setRules(
       rules.some((rule) => rule.id === next.id)
@@ -161,10 +192,37 @@ function FlagRulesPage() {
       title={copy.title}
       description={copy.description}
       actions={
-        <Button size='sm' onClick={() => setEditing(blank())}>
-          <FaPlus size={10} />
-          {copy.new}
-        </Button>
+        <div className='flex items-center gap-2'>
+          <SelectField
+            aria-label={copy.importMode}
+            value={mode}
+            onValueChange={setMode}
+            options={[
+              { value: 'merge', label: copy.importAdd },
+              { value: 'replace', label: copy.importReplace }
+            ]}
+          />
+          <label className='inline-flex h-8 cursor-pointer items-center rounded-lg bg-secondary px-3 text-[13px] font-medium transition-colors hover:bg-secondary/80'>
+            {copy.import}
+            <input
+              type='file'
+              accept='.yml,.yaml'
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void importFile(file);
+                event.target.value = '';
+              }}
+            />
+          </label>
+          <Button variant='secondary' size='sm' onClick={exportFile}>
+            {copy.export}
+          </Button>
+          <Button size='sm' onClick={() => setEditing(blank())}>
+            <FaPlus size={10} />
+            {copy.new}
+          </Button>
+        </div>
       }
     >
       <SettingsGroup>
@@ -172,7 +230,11 @@ function FlagRulesPage() {
           <p className='px-4 py-6 text-[13px] text-foreground-subtle'>{copy.empty}</p>
         )}
         {rules.map((rule) => (
-          <SettingsRow key={rule.id} title={rule.name} hint={describe(rule)}>
+          <SettingsRow
+            key={rule.id}
+            title={rule.name}
+            hint={`${describe(rule)} · ${copy.hits(countHits(hits[rule.id]))}`}
+          >
             <FlagBadge name={copy.severities[rule.severity]} severity={rule.severity} />
             <button
               type='button'

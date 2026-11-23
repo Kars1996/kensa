@@ -6,6 +6,7 @@ import { FaCheck, FaExclamation, FaRegFlag } from 'react-icons/fa';
 
 import { Card } from '@/components/global/card';
 import { Button } from '@/components/ui/button';
+import { useRecordFlagHits } from '@/hooks/use-flag-hits';
 import { useSetting } from '@/hooks/use-setting';
 import { categoryOf, evaluateFlags, summarizePatch } from '@/lib/flags';
 import { formatAge } from '@/lib/format';
@@ -37,7 +38,7 @@ export function usePatchSummary({ instanceId, projectId, iid, headSha }: Ids) {
   });
   const [flagRules] = useSetting('flagRules');
   const [categories] = useSetting('fileCategories');
-  return useMemo(() => {
+  const summary = useMemo(() => {
     if (patch === undefined) return null;
     const files = summarizePatch(patch);
     const flags = evaluateFlags(flagRules, categories, files);
@@ -58,6 +59,11 @@ export function usePatchSummary({ instanceId, projectId, iid, headSha }: Ids) {
       removed: files.reduce((sum, file) => sum + file.removed, 0)
     };
   }, [patch, flagRules, categories]);
+  useRecordFlagHits(
+    `${instanceId}:${projectId}:${iid}`,
+    summary ? summary.flags.map((flag) => flag.rule.id) : null
+  );
+  return summary;
 }
 
 /** The lines added and removed, for the header. It shares the patch request with the other panels. */

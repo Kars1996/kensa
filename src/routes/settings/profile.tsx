@@ -7,10 +7,14 @@ import { openPath } from '@tauri-apps/plugin-opener';
 
 import { Avatar } from '@/components/global/avatar';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useProfile } from '@/hooks/use-profile';
+import { avatarFromFile } from '@/lib/avatar-file';
 import { commands } from '@/lib/ipc';
 import { isMac, isWindows } from '@/lib/platform';
 import { instancesQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
+import { useShellActions } from '@/lib/shell-context';
 
 import { COPY } from '@/constants';
 
@@ -23,6 +27,8 @@ function ProfilePage() {
   const queryClient = useQueryClient();
   const copy = COPY.settings.profile;
   const [confirming, setConfirming] = useState(false);
+  const profile = useProfile();
+  const { showError } = useShellActions();
   const signOut = useMutation({
     mutationFn: async () => {
       for (const instance of instances) await commands.removeInstance(instance.id);
@@ -36,6 +42,46 @@ function ProfilePage() {
   const system = isMac ? 'macOS' : isWindows ? 'Windows' : 'Linux';
   return (
     <SettingsPage title={copy.title} description={copy.description}>
+      <SettingsGroup>
+        <SettingsRow title={copy.you} hint={copy.youHint}>
+          <Avatar
+            name={profile.name || '?'}
+            instanceId={profile.instanceId}
+            src={profile.avatar}
+            size={40}
+          />
+          <Input
+            value={profile.customName}
+            onChange={(event) => profile.setCustomName(event.target.value)}
+            placeholder={profile.name || copy.namePlaceholder}
+            className='w-48'
+            aria-label={copy.name}
+          />
+        </SettingsRow>
+        <SettingsRow title={copy.picture} hint={copy.pictureHint}>
+          <label className='inline-flex h-8 cursor-pointer items-center rounded-lg bg-secondary px-3 text-[13px] font-medium transition-colors hover:bg-secondary/80'>
+            {copy.choosePicture}
+            <input
+              type='file'
+              accept='image/*'
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                void avatarFromFile(file)
+                  .then(profile.setCustomAvatar)
+                  .catch(() => showError(copy.pictureFailed, copy.pictureFailedBody));
+              }}
+            />
+          </label>
+          {profile.customAvatar && (
+            <Button variant='ghost' size='sm' onClick={() => profile.setCustomAvatar('')}>
+              {copy.useHostPicture}
+            </Button>
+          )}
+        </SettingsRow>
+      </SettingsGroup>
       {instances.length === 0 ? (
         <p className='text-[13px] text-foreground-subtle'>{copy.empty}</p>
       ) : (

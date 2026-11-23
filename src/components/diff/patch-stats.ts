@@ -8,6 +8,46 @@ export function usePatchFiles(patch: string | undefined) {
   return useMemo(() => (patch ? processPatch(patch).files : []), [patch]);
 }
 
+/**
+ * The patch with whitespace-only changes turned into plain lines. A removed line and the added
+ * line that follows it count as the same when they differ only in spaces, tabs or indentation.
+ * The hunk counts stay right, because each pair becomes one unchanged line.
+ */
+export function ignoreWhitespaceChanges(patch: string) {
+  const strip = (text: string) => text.replace(/\s+/g, '');
+  const lines = patch.split('\n');
+  const out: string[] = [];
+  let inHunk = false;
+  for (let index = 0; index < lines.length;) {
+    const line = lines[index] ?? '';
+    if (line.startsWith('diff --git ')) inHunk = false;
+    else if (line.startsWith('@@')) inHunk = true;
+    if (!inHunk || !line.startsWith('-')) {
+      out.push(line);
+      index += 1;
+      continue;
+    }
+    let minusEnd = index;
+    while (minusEnd < lines.length && (lines[minusEnd] ?? '').startsWith('-')) minusEnd += 1;
+    let plusEnd = minusEnd;
+    while (plusEnd < lines.length && (lines[plusEnd] ?? '').startsWith('+')) plusEnd += 1;
+    const minus = lines.slice(index, minusEnd);
+    const plus = lines.slice(minusEnd, plusEnd);
+    let paired = 0;
+    while (
+      paired < minus.length &&
+      paired < plus.length &&
+      strip((minus[paired] ?? '').slice(1)) === strip((plus[paired] ?? '').slice(1))
+    ) {
+      paired += 1;
+    }
+    for (let pair = 0; pair < paired; pair += 1) out.push(` ${(plus[pair] ?? '').slice(1)}`);
+    out.push(...minus.slice(paired), ...plus.slice(paired));
+    index = plusEnd;
+  }
+  return out.join('\n');
+}
+
 /** The patch with only the files `keep` accepts. */
 export function filterPatch(patch: string, keep: (path: string) => boolean) {
   const parts = patch.split(/^(?=diff --git )/m);

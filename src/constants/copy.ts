@@ -307,6 +307,8 @@ export const COPY = {
       emptyLog: 'This job has no log yet.'
     },
     fileView: { flat: 'Flat list', tree: 'Folder tree' },
+    whitespace: 'Ignore whitespace',
+    whitespaceHint: 'Hide lines that changed only in spaces or indentation',
     filesShow: 'Show the file list',
     filesHide: 'Hide the file list',
     hideFile: 'Hide from this review',
@@ -829,6 +831,16 @@ export const COPY = {
       general: 'General'
     },
     flags: {
+      import: 'Import .kensa.yml',
+      export: 'Export',
+      importMode: 'When importing',
+      importAdd: 'Add to my rules',
+      importReplace: 'Replace my rules',
+      importFailed: 'Could not read that file',
+      hits: (count: number) =>
+        count === 0
+          ? 'no matches in 30 days'
+          : `${count} ${count === 1 ? 'request' : 'requests'} in 30 days`,
       title: 'Flag rules',
       description:
         'A flag marks a review request that touches code needing extra care, and names the rule that matched. Rules run on the requests you are asked to review.',
@@ -870,6 +882,17 @@ export const COPY = {
       description: 'Who Kensa acts as on each connected host.',
       empty: 'Connect a GitLab to see your account here.',
       user: (username: string) => `@${username}`,
+      you: 'You',
+      youHint:
+        'The name and picture Kensa shows for you. Leave the name empty to use your host account.',
+      name: 'Display name',
+      namePlaceholder: 'Your name',
+      picture: 'Picture',
+      pictureHint: 'Stays on this computer. It is cropped to a square and shrunk.',
+      choosePicture: 'Choose a picture…',
+      useHostPicture: 'Use my host picture',
+      pictureFailed: 'Could not use that picture',
+      pictureFailedBody: 'Try a PNG or JPEG file.',
       device: 'This device',
       deviceHint: (system: string, version: string) =>
         `${system} · Kensa ${version}. Settings, the local repo list and cached diffs live in the app data folder.`,
@@ -889,6 +912,24 @@ export const COPY = {
       reReviewsHint: 'New commits land on a merge request you are reviewing.',
       replies: 'Replies',
       repliesHint: 'Someone replies in a thread you started or joined.',
+      channels: { desktop: 'Pop-up', dot: 'Red dot', sound: 'Sound' },
+      events: {
+        review: { title: 'Review requests', hint: 'Someone asks you to review a merge request.' },
+        rereview: {
+          title: 'Re-reviews',
+          hint: 'New commits land on a merge request you are reviewing.'
+        },
+        mention: { title: 'Mentions and replies', hint: 'Someone mentions you.' },
+        comments: {
+          title: 'New comments',
+          hint: 'Someone comments on a request you wrote or are reviewing.'
+        }
+      },
+      soundName: 'Sound',
+      soundNameHint:
+        'Played with an event that has its Sound switch on. Quiet hours and pause mute it.',
+      sounds: { soft: 'Soft chime', bell: 'Bell', pop: 'Pop' },
+      playSound: 'Play',
       snoozeHour: 'Snooze until',
       snoozeHourHint: 'A snoozed merge request comes back at this time, today or tomorrow.',
       quiet: 'Quiet hours',
@@ -899,6 +940,10 @@ export const COPY = {
     },
     keyboard: {
       title: 'Keyboard',
+      preset: 'Key set',
+      presetHint:
+        'Start from a set of keys, then change single shortcuts below. Your own choices win.',
+      presets: { default: 'Kensa', vim: 'Vim-like', gitlab: 'GitLab' },
       search: 'Find a shortcut',
       resetAll: 'Reset all',
       reset: 'Reset',
@@ -931,6 +976,12 @@ export const COPY = {
         'Files with more changed lines than this start folded. You can open them with a click.',
       never: 'Never',
       overLines: (count: number) => `Over ${count} lines`,
+      ignoreSpace: 'Ignore whitespace changes',
+      ignoreSpaceHint:
+        'Lines that differ only in spaces or indentation show as unchanged. Press W in a review to switch.',
+      viewedScroll: 'Mark files as viewed when I scroll past',
+      viewedScrollHint:
+        'A file is marked once it has scrolled out of view. Jumping with the file list marks nothing.',
       viewedPolicy: 'When a viewed file changes',
       viewedPolicyHint:
         'A push that touches a file you marked as viewed can unmark it, or leave the mark.',
@@ -1092,6 +1143,10 @@ export const COPY = {
       openWeb: 'Open this merge request on the web',
       checkOut: 'Check out this merge request',
       approve: 'Approve this merge request',
+      nextFile: 'Next file in the review',
+      prevFile: 'Previous file in the review',
+      toggleViewed: 'Mark the file in view as viewed',
+      toggleWhitespace: 'Ignore whitespace changes',
       shortcutSheet: 'Show this list',
       devToolbar: 'Show or hide the dev toolbar'
     },
