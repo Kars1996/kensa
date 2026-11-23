@@ -430,6 +430,17 @@ export const COPY = {
     }
   },
   review: {
+    thread: 'Thread',
+    resolvedThread: 'Resolved thread',
+    suggestion: {
+      title: 'Suggested change',
+      apply: 'Apply suggestion',
+      applying: 'Applying…',
+      applied: 'Applied',
+      failed: 'Could not apply the suggestion',
+      message: (path: string) => `Apply suggestion to ${path}`,
+      tool: 'Suggest a change'
+    },
     activity: 'Activity',
     filters: { everything: 'Everything', comments: 'Comments', openThreads: 'Open threads' },
     placeholder: 'Leave a comment… (Enter to send)',

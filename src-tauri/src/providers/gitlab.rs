@@ -1156,6 +1156,27 @@ pub async fn merge(api: &Api, project_id: i32, iid: i32, options: &MergeOptions)
     .await
 }
 
+/// Replace the text of one file on a branch with a new commit. This is how a suggestion is applied.
+pub async fn commit_file(
+    api: &Api,
+    project_id: i32,
+    branch: &str,
+    path: &str,
+    content: &str,
+    message: &str,
+) -> AppResult<()> {
+    api.send_empty(
+        Method::POST,
+        &format!("projects/{project_id}/repository/commits"),
+        Some(serde_json::json!({
+            "branch": branch,
+            "commit_message": message,
+            "actions": [{ "action": "update", "file_path": path, "content": content }],
+        })),
+    )
+    .await
+}
+
 /// Stop GitLab from merging when the pipeline succeeds.
 pub async fn cancel_auto_merge(api: &Api, project_id: i32, iid: i32) -> AppResult<()> {
     api.send_empty(

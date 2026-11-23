@@ -616,6 +616,34 @@ pub async fn discussions(token: &str, full_name: &str, number: i32) -> AppResult
     Ok(result)
 }
 
+#[derive(Deserialize)]
+struct GhContent {
+    sha: String,
+}
+
+/// Replace the text of one file on a branch with a new commit. This is how a suggestion is applied.
+pub async fn commit_file(
+    token: &str,
+    full_name: &str,
+    branch: &str,
+    path: &str,
+    content: &str,
+    message: &str,
+) -> AppResult<()> {
+    use base64::Engine;
+    let url = format!("repos/{full_name}/contents/{path}?ref={branch}");
+    let current: GhContent = get(token, &url).await?;
+    let payload = serde_json::json!({
+        "message": message,
+        "content": base64::engine::general_purpose::STANDARD.encode(content),
+        "sha": current.sha,
+        "branch": branch,
+    });
+    send_json(reqwest::Method::PUT, token, &format!("repos/{full_name}/contents/{path}"), &payload)
+        .await
+        .map(|_| ())
+}
+
 /// A comment on the conversation, or a reply in a review thread.
 pub async fn post_comment(
     token: &str,

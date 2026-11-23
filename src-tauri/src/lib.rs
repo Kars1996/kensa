@@ -113,6 +113,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::local::cherry_pick_commit,
         commands::local::get_repo_web_url,
         commands::inbox::get_pipeline_findings,
+        commands::inbox::apply_suggestion,
         commands::inbox::cancel_auto_merge,
         commands::inbox::retry_pipeline,
         commands::inbox::retry_job,

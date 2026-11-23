@@ -5,7 +5,6 @@ import { FaRegSmile } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
 import { EmojiPicker } from '@/components/global/emoji-picker';
-import { Markdown } from '@/components/global/markdown';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { RowMenu } from '@/components/global/row-menu';
 import { Button } from '@/components/ui/button';
@@ -30,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { COPY } from '@/constants';
 
 import type { Context } from './activity';
+import { NoteBody } from './suggestion-card';
 
 const copy = COPY.review;
 
@@ -271,11 +271,9 @@ export function NoteView({ note, discussionId, context }: Props) {
                 onClose={() => setEditing(false)}
               />
             ) : (
-              <Markdown
-                source={note.body}
-                instanceId={context.instanceId}
-                projectId={context.projectId}
-                projectPath={context.projectPath}
+              <NoteBody
+                note={note}
+                context={context}
                 className='mt-1 text-[14px] leading-[22px] text-[#E4E2DC]'
               />
             )}

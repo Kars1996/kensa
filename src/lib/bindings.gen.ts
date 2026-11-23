@@ -221,6 +221,11 @@ export const commands = {
 	getRepoWebUrl: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_repo_web_url", { repoId }, options),
 	/**  What the security jobs of the latest pipeline found. GitHub has no such reports here. */
 	getPipelineFindings: (instanceId: number, projectId: number, pipelineId: number, options?: InvokeOptions) => __TAURI_INVOKE<Finding[]>("get_pipeline_findings", { instanceId, projectId, pipelineId }, options),
+	/**
+	 *  Apply a suggestion: commit the changed file to the merge request's branch. The text is built in
+	 *  the UI from the file at the head commit, so GitLab and GitHub are given the same thing.
+	 */
+	applySuggestion: (instanceId: number, projectId: number, branch: string, path: string, content: string, message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("apply_suggestion", { instanceId, projectId, branch, path, content, message }, options),
 	/**  Turn off merging when the pipeline succeeds. */
 	cancelAutoMerge: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("cancel_auto_merge", { instanceId, projectId, iid }, options),
 	/**  Run the failed jobs of a pipeline again. */

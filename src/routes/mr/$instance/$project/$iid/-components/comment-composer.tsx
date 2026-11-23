@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { FaArrowUp } from 'react-icons/fa';
+import { FaArrowUp, FaExchangeAlt } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
@@ -15,8 +15,12 @@ type Props = {
   projectPath: string;
   pending: boolean;
   placeholder?: string;
-  /** Marks a reply: one line, a send arrow, and Escape closes it. */
+  /** A reply in a thread: one line and a send arrow. */
+  reply?: boolean;
+  /** Closes the box. Escape does it too. */
   onCancel?: () => void;
+  /** The line a diff comment is on, so the box can offer to suggest a change to it. */
+  lineText?: string | null;
   /** `draft` joins the pending review. `now` posts at once. */
   onSubmit: (body: string, mode: 'draft' | 'now') => void;
   /** Texts for the two buttons. */
@@ -30,7 +34,9 @@ export function CommentComposer({
   projectPath,
   pending,
   placeholder,
+  reply = false,
   onCancel,
+  lineText,
   onSubmit,
   labels
 }: Props) {
@@ -45,7 +51,6 @@ export function CommentComposer({
     setBody('');
     setVersion((value) => value + 1);
   };
-  const reply = onCancel !== undefined;
   return (
     <MarkdownEditor
       key={version}
@@ -67,6 +72,22 @@ export function CommentComposer({
       // Enter posts, Shift+Enter starts a new line, Escape closes a reply.
       onSubmit={() => !pending && send('now')}
       onEscape={onCancel}
+      tools={
+        lineText == null
+          ? undefined
+          : (insert) => (
+              <button
+                type='button'
+                aria-label={copy.suggestion.tool}
+                data-tip={copy.suggestion.tool}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => insert(`\`\`\`suggestion\n${lineText}\n\`\`\``)}
+                className='grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground'
+              >
+                <FaExchangeAlt size={13} />
+              </button>
+            )
+      }
       actions={
         reply ? (
           <button
@@ -81,6 +102,16 @@ export function CommentComposer({
           </button>
         ) : (
           <>
+            {onCancel && (
+              <Button
+                variant='ghost'
+                size='sm'
+                className='h-8 text-foreground-muted'
+                onClick={onCancel}
+              >
+                {COPY.mr.cancel}
+              </Button>
+            )}
             <Button
               variant='ghost'
               size='sm'

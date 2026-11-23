@@ -169,6 +169,8 @@ type Props = {
   avatar?: React.ReactNode;
   /** Escape calls this, to close a reply. */
   onEscape?: () => void;
+  /** Extra tools for the composer bar. `insert` puts markdown at the cursor. */
+  tools?: (insert: (markdown: string) => void) => React.ReactNode;
 };
 
 /**
@@ -187,7 +189,8 @@ export function MarkdownEditor({
   actions,
   variant = 'full',
   avatar,
-  onEscape
+  onEscape,
+  tools
 }: Props) {
   const { showError } = useShellActions();
   const [uploading, setUploading] = useState(0);
@@ -384,6 +387,9 @@ export function MarkdownEditor({
           >
             <FaCode size={13} />
           </button>
+          {tools?.((markdown) =>
+            editor?.chain().focus().insertContent(markdown, { contentType: 'markdown' }).run()
+          )}
           <span className='flex-1' />
           {actions}
         </div>

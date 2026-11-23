@@ -29,6 +29,7 @@ import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
 import { useWideScreen } from '@/hooks/use-wide-screen';
 import { categoryOf, evaluateFlags, summarizePatch } from '@/lib/flags';
+import { commands } from '@/lib/ipc';
 import { mergeRequestFileLoader, mergeRequestImageLoader } from '@/lib/mr-file-loader';
 import {
   discussionsQuery,
@@ -106,6 +107,17 @@ function ChangesPage() {
     line: number;
   } | null>(null);
   const files = usePatchFiles(patch);
+  // The text of the line being commented on, so the box can offer to suggest a change to it.
+  const { data: composeFile } = useQuery({
+    queryKey: ['mr-file', instanceId, projectId, headSha, composing?.path],
+    queryFn: () =>
+      commands.getMergeRequestFile(instanceId, projectId, headSha, composing?.path ?? ''),
+    enabled: Boolean(composing && headSha)
+  });
+  const composeLine =
+    composing && composing.side === 'additions' && composeFile != null
+      ? (composeFile.split(/\r?\n/)[composing.line - 1] ?? null)
+      : null;
   // A link from the pipeline page asks for one file. Wait for the files, then scroll to it.
   const { file: targetFile } = Route.useSearch();
   useEffect(() => {
@@ -441,6 +453,7 @@ function ChangesPage() {
           projectId={projectId}
           projectPath={context.projectPath}
           pending={actions.comment.isPending || actions.draft.isPending}
+          lineText={composeLine}
           onCancel={() => setComposing(null)}
           onSubmit={(body, mode) => {
             const position = {

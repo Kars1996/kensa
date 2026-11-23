@@ -154,7 +154,6 @@ type ThreadProps = {
 /** A thread as a card: the file and line on top when it is on the diff, then the notes, then a reply. */
 export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
   const actions = useReviewActions(context.instanceId, context.projectId, context.iid);
-  const [replying, setReplying] = useState(false);
   const first = discussion.notes[0];
   const path = pathOf(first?.position);
   const line = lineOf(first?.position);
@@ -165,13 +164,35 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
         discussion.resolved && 'opacity-75'
       )}
     >
-      {path && (
-        <header className='flex h-[38px] items-center gap-2 bg-inset px-4 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
-          <FaRegFileAlt size={11} className='shrink-0 text-foreground-subtle' />
-          <span className='min-w-0 flex-1 truncate font-mono text-xs'>{path}</span>
-          {line && <span className='text-xs text-foreground-subtle'>Line {line}</span>}
-        </header>
-      )}
+      <header className='flex h-[38px] items-center gap-2 bg-inset px-4 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+        {path ? (
+          <>
+            <FaRegFileAlt size={11} className='shrink-0 text-foreground-subtle' />
+            <span className='min-w-0 flex-1 truncate font-mono text-xs'>{path}</span>
+            {line && <span className='text-xs text-foreground-subtle'>Line {line}</span>}
+          </>
+        ) : (
+          <span className='min-w-0 flex-1 text-xs text-foreground-subtle'>
+            {discussion.resolved ? copy.resolvedThread : copy.thread}
+          </span>
+        )}
+        {discussion.resolvable && (
+          <Button
+            variant='ghost'
+            size='sm'
+            className='h-7'
+            disabled={actions.resolve.isPending}
+            onClick={() =>
+              actions.resolve.mutate({
+                discussionId: discussion.id,
+                resolved: !discussion.resolved
+              })
+            }
+          >
+            {discussion.resolved ? copy.unresolve : copy.resolve}
+          </Button>
+        )}
+      </header>
       {showCode && first?.position && <CodeContext position={first.position} context={context} />}
       <div className='divide-y divide-white/6'>
         {discussion.notes.map((note) => (
@@ -187,48 +208,20 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
         ))}
       </div>
       <footer className='border-t border-white/6 p-2.5'>
-        {replying ? (
-          <CommentComposer
-            instanceId={context.instanceId}
-            projectId={context.projectId}
-            projectPath={context.projectPath}
-            pending={actions.comment.isPending || actions.draft.isPending}
-            placeholder={copy.replyPlaceholder}
-            onCancel={() => setReplying(false)}
-            labels={{ draft: copy.addToReview, now: copy.reply }}
-            onSubmit={(body, mode) => {
-              const input = { body, replyTo: discussion.id };
-              if (mode === 'draft') actions.draft.mutate(input);
-              else actions.comment.mutate(input);
-              setReplying(false);
-            }}
-          />
-        ) : (
-          <div className='flex items-center gap-2'>
-            <button
-              type='button'
-              onClick={() => setReplying(true)}
-              className='h-8 flex-1 rounded-lg bg-inset px-3 text-left text-[13px] text-foreground-subtle ring-1 ring-white/7 transition-colors hover:text-foreground-muted'
-            >
-              {copy.replyPlaceholder}
-            </button>
-            {discussion.resolvable && (
-              <Button
-                variant='secondary'
-                size='sm'
-                disabled={actions.resolve.isPending}
-                onClick={() =>
-                  actions.resolve.mutate({
-                    discussionId: discussion.id,
-                    resolved: !discussion.resolved
-                  })
-                }
-              >
-                {discussion.resolved ? copy.unresolve : copy.resolve}
-              </Button>
-            )}
-          </div>
-        )}
+        <CommentComposer
+          reply
+          instanceId={context.instanceId}
+          projectId={context.projectId}
+          projectPath={context.projectPath}
+          pending={actions.comment.isPending || actions.draft.isPending}
+          placeholder={copy.replyPlaceholder}
+          labels={{ draft: copy.addToReview, now: copy.reply }}
+          onSubmit={(body, mode) => {
+            const input = { body, replyTo: discussion.id };
+            if (mode === 'draft') actions.draft.mutate(input);
+            else actions.comment.mutate(input);
+          }}
+        />
       </footer>
     </article>
   );

@@ -479,6 +479,27 @@ pub async fn merge_merge_request(
     gitlab::merge_request(&api, instance_id, project_id, iid).await
 }
 
+/// Apply a suggestion: commit the changed file to the merge request's branch. The text is built in
+/// the UI from the file at the head commit, so GitLab and GitHub are given the same thing.
+#[tauri::command]
+#[specta::specta]
+#[allow(clippy::too_many_arguments)]
+pub async fn apply_suggestion(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    branch: String,
+    path: String,
+    content: String,
+    message: String,
+) -> CommandResult<()> {
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::commit_file(&token, &name, &branch, &path, &content, &message).await;
+    }
+    let api = api_for(&state, instance_id).await?;
+    gitlab::commit_file(&api, project_id, &branch, &path, &content, &message).await
+}
+
 /// Turn off merging when the pipeline succeeds.
 #[tauri::command]
 #[specta::specta]
