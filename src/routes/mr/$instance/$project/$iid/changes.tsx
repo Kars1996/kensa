@@ -23,6 +23,7 @@ import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { FlagBadge } from '@/components/global/flag-badge';
 import { FlagBanner } from '@/components/global/flag-banner';
 import { RowMenu } from '@/components/global/row-menu';
+import { Segmented } from '@/components/global/segmented';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
 import { useWideScreen } from '@/hooks/use-wide-screen';
@@ -47,6 +48,7 @@ import type { FlagSeverity } from '@/constants/flags';
 import { type Context, DraftView, Thread } from './-components/activity';
 import { CommentComposer } from './-components/comment-composer';
 import { ScopeBar, type Scope } from './-components/scope-bar';
+import { SubmitReview } from './-components/submit-review';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid/changes')({
   validateSearch: (search: Record<string, unknown>): { file?: string } => ({
@@ -65,7 +67,7 @@ function ChangesPage() {
   const instanceId = Number(params.instance);
   const projectId = Number(params.project);
   const iid = Number(params.iid);
-  const [storedStyle] = useSetting('diffStyle');
+  const [storedStyle, setStoredStyle] = useSetting('diffStyle');
   const [autoSplit] = useSetting('autoSplit');
   const wide = useWideScreen();
   const diffStyle = autoSplit && wide ? 'split' : storedStyle;
@@ -201,7 +203,11 @@ function ChangesPage() {
   const autoHidden = files.filter(
     (file) => behaviorOf(file.name) === 'hide' && !hidden.has(file.name)
   ).length;
-  const { keys: shortcutKeys } = useShortcuts();
+  const { keys: shortcutKeys, label: shortcutLabel } = useShortcuts();
+  const reviewLines = listFiles.reduce((sum, file) => {
+    const stats = fileStats(file);
+    return sum + stats.added + stats.removed;
+  }, 0);
   const [ignoreSpace, setIgnoreSpace] = useSetting('ignoreWhitespace');
   const [viewedOnScroll] = useSetting('markViewedOnScroll');
   const shownPatch = useMemo(() => {
@@ -474,15 +480,20 @@ function ChangesPage() {
       {bar}
       <div className='flex min-h-0 flex-1'>
         {!panelOpen && (
-          <button
-            type='button'
-            onClick={() => setPanelOpen(true)}
-            data-tip={COPY.mr.filesShow}
-            aria-label={COPY.mr.filesShow}
-            className='flex w-9 shrink-0 items-start justify-center pt-3 text-foreground-subtle shadow-[inset_-1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)] hover:text-foreground'
-          >
-            <FaList size={12} />
-          </button>
+          <div className='flex w-11 shrink-0 flex-col items-center gap-2 pt-2.5 shadow-[inset_-1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+            <button
+              type='button'
+              onClick={() => setPanelOpen(true)}
+              data-tip={`${COPY.mr.filesShow} (${shortcutLabel('filesPanel')})`}
+              aria-label={COPY.mr.filesShow}
+              className='grid size-8 place-items-center rounded-lg bg-white/6 text-foreground-muted ring-1 ring-white/8 transition-colors hover:bg-white/10 hover:text-foreground'
+            >
+              <FaList size={12} />
+            </button>
+            <span className='text-[11px] text-foreground-subtle tabular-nums'>
+              {viewedCount}/{files.length}
+            </span>
+          </div>
         )}
         <aside
           style={{ width: dragWidth ?? panelWidth }}
@@ -497,55 +508,59 @@ function ChangesPage() {
             aria-orientation='vertical'
             className='absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize hover:bg-white/10'
           />
-          <p className='flex items-center gap-3 px-4 pt-3 pb-2 text-xs text-foreground-subtle'>
-            <span>{COPY.localRepo.fileCount(files.length)}</span>
-            <span>{COPY.mr.viewed.progress(viewedCount, files.length)}</span>
-            <span className='font-mono'>
-              <span className='text-positive'>+{totals.added}</span>{' '}
-              <span className='text-negative'>−{totals.removed}</span>
-            </span>
-            <span className='ml-auto flex gap-0.5'>
-              <button
-                type='button'
-                onClick={() => setPanelOpen(false)}
-                data-tip={COPY.mr.filesHide}
-                aria-label={COPY.mr.filesHide}
-                className='flex size-6 items-center justify-center rounded-md text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
-              >
-                <FaChevronLeft size={10} />
-              </button>
+          <div className='flex h-11 shrink-0 items-center gap-2 px-3'>
+            <h2 className='text-[13px] font-semibold'>{COPY.mr.filesTitle}</h2>
+            <span className='text-xs text-foreground-subtle tabular-nums'>{files.length}</span>
+            <span className='flex-1' />
+            <span className='flex gap-0.5 rounded-lg bg-white/4 p-0.5'>
               {(['flat', 'tree'] as const).map((view) => (
                 <button
                   key={view}
                   type='button'
                   onClick={() => setFileView(view)}
                   data-tip={COPY.mr.fileView[view]}
+                  aria-label={COPY.mr.fileView[view]}
                   aria-pressed={fileView === view}
                   className={cn(
-                    'flex size-6 items-center justify-center rounded-md transition-colors hover:bg-white/6',
-                    fileView === view ? 'bg-white/8 text-foreground' : 'text-foreground-subtle'
+                    'grid size-6 place-items-center rounded-md transition-colors',
+                    fileView === view
+                      ? 'bg-secondary text-foreground'
+                      : 'text-foreground-subtle hover:text-foreground'
                   )}
                 >
                   {view === 'flat' ? <FaList size={11} /> : <FaSitemap size={11} />}
                 </button>
               ))}
             </span>
-          </p>
-          <div className='flex flex-wrap gap-1 px-3 pb-2'>
             <button
               type='button'
-              aria-pressed={ignoreSpace}
-              onClick={() => setIgnoreSpace(!ignoreSpace)}
-              data-tip={COPY.mr.whitespaceHint}
-              className={cn(
-                'h-6 rounded-md px-2 text-[11.5px] transition-colors',
-                ignoreSpace
-                  ? 'bg-info/18 text-[#9CC3FA]'
-                  : 'text-foreground-subtle hover:bg-white/5 hover:text-foreground'
-              )}
+              onClick={() => setPanelOpen(false)}
+              data-tip={`${COPY.mr.filesHide} (${shortcutLabel('filesPanel')})`}
+              aria-label={COPY.mr.filesHide}
+              className='grid size-7 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
             >
-              {COPY.mr.whitespace}
+              <FaChevronLeft size={10} />
             </button>
+          </div>
+          <div className='flex flex-col gap-1.5 px-3 pb-2.5'>
+            <div className='flex items-center gap-2 text-xs'>
+              <span className='text-foreground-muted tabular-nums'>
+                {COPY.mr.viewed.progress(viewedCount, files.length)}
+              </span>
+              <span className='flex-1' />
+              <span className='font-mono'>
+                <span className='text-positive'>+{totals.added}</span>
+                <span className='ml-1.5 text-negative'>−{totals.removed}</span>
+              </span>
+            </div>
+            <div className='h-1 overflow-hidden rounded-full bg-white/6'>
+              <div
+                style={{ width: `${files.length ? (viewedCount / files.length) * 100 : 0}%` }}
+                className='h-full rounded-full bg-positive transition-[width] duration-300'
+              />
+            </div>
+          </div>
+          <div className='no-scrollbar flex shrink-0 gap-1 overflow-x-auto px-3 pb-2.5'>
             {FILTERS.filter((id) => id === 'all' || counts[id] > 0).map((id) => (
               <button
                 key={id}
@@ -553,7 +568,7 @@ function ChangesPage() {
                 aria-pressed={filter === id}
                 onClick={() => setFilter(id)}
                 className={cn(
-                  'h-6 rounded-md px-2 text-[11.5px] transition-colors',
+                  'h-6 shrink-0 rounded-md px-2 text-[11.5px] whitespace-nowrap transition-colors',
                   filter === id
                     ? 'bg-white/10 text-foreground'
                     : 'text-foreground-subtle hover:bg-white/5 hover:text-foreground'
@@ -660,51 +675,83 @@ function ChangesPage() {
             </p>
           )}
         </aside>
-        <section
-          id='diff-scroll'
-          className='flex min-w-0 flex-1 flex-col overflow-y-auto [overflow-anchor:none]'
-        >
-          <PatchView
-            key={scope.kind === 'all' ? 'all' : `${sides?.from}:${sides?.to}`}
-            patch={shownPatch ?? patch}
-            group={GROUP}
-            collapsedFor={(file) => {
-              const stats = fileStats(file);
-              return (
-                behaviorOf(file.name) === 'collapse' ||
-                (collapseLong > 0 && stats.added + stats.removed > collapseLong)
-              );
-            }}
-            banner={(file) => <FlagBanner key={file.name} flags={flagsByFile.get(file.name)} />}
-            diffStyle={diffStyle}
-            loadFiles={loader}
-            loadImage={images}
-            notesFor={notesFor}
-            renderActions={
-              whole
-                ? (file) => (
-                    <button
-                      type='button'
-                      onClick={() => toggleViewed(file.name)}
-                      data-tip={isViewed(file.name) ? COPY.mr.viewed.unmark : undefined}
-                      className={cn(
-                        'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-white/6',
-                        isViewed(file.name) ? 'text-positive' : 'text-foreground-muted'
-                      )}
-                    >
-                      <FaCheck size={9} />
-                      {COPY.mr.viewed.mark}
-                    </button>
-                  )
-                : undefined
-            }
-            onLineComment={
-              whole
-                ? (file, side, line) => setComposing({ path: file.name, side, line })
-                : undefined
-            }
-          />
-        </section>
+        <div className='flex min-w-0 flex-1 flex-col'>
+          <div className='flex h-11 shrink-0 items-center gap-3 px-4 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+            <span className='min-w-0 truncate text-[13px] text-foreground-muted'>
+              {COPY.mr.toolbarSummary(listFiles.length, reviewLines)}
+            </span>
+            <span className='flex-1' />
+            <Segmented
+              value={diffStyle}
+              onChange={setStoredStyle}
+              options={[
+                { value: 'unified', label: COPY.settings.diff.unified },
+                { value: 'split', label: COPY.settings.diff.split }
+              ]}
+            />
+            <button
+              type='button'
+              aria-pressed={ignoreSpace}
+              onClick={() => setIgnoreSpace(!ignoreSpace)}
+              data-tip={`${COPY.mr.whitespaceHint} (${shortcutLabel('toggleWhitespace')})`}
+              className={cn(
+                'inline-flex h-[30px] items-center rounded-lg px-3 text-[12.5px] font-medium ring-1 transition-colors',
+                ignoreSpace
+                  ? 'bg-info/14 text-[#9CC3FA] ring-info/30'
+                  : 'text-foreground-muted ring-white/8 hover:text-foreground'
+              )}
+            >
+              {ignoreSpace ? COPY.mr.whitespaceHidden : COPY.mr.whitespace}
+            </button>
+            <span className='h-5 w-px bg-white/8' />
+            <SubmitReview instanceId={instanceId} projectId={projectId} iid={iid} />
+          </div>
+          <section
+            id='diff-scroll'
+            className='flex min-w-0 flex-1 flex-col overflow-y-auto [overflow-anchor:none]'
+          >
+            <PatchView
+              key={scope.kind === 'all' ? 'all' : `${sides?.from}:${sides?.to}`}
+              patch={shownPatch ?? patch}
+              group={GROUP}
+              collapsedFor={(file) => {
+                const stats = fileStats(file);
+                return (
+                  behaviorOf(file.name) === 'collapse' ||
+                  (collapseLong > 0 && stats.added + stats.removed > collapseLong)
+                );
+              }}
+              banner={(file) => <FlagBanner key={file.name} flags={flagsByFile.get(file.name)} />}
+              diffStyle={diffStyle}
+              loadFiles={loader}
+              loadImage={images}
+              notesFor={notesFor}
+              renderActions={
+                whole
+                  ? (file) => (
+                      <button
+                        type='button'
+                        onClick={() => toggleViewed(file.name)}
+                        data-tip={isViewed(file.name) ? COPY.mr.viewed.unmark : undefined}
+                        className={cn(
+                          'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-white/6',
+                          isViewed(file.name) ? 'text-positive' : 'text-foreground-muted'
+                        )}
+                      >
+                        <FaCheck size={9} />
+                        {COPY.mr.viewed.mark}
+                      </button>
+                    )
+                  : undefined
+              }
+              onLineComment={
+                whole
+                  ? (file, side, line) => setComposing({ path: file.name, side, line })
+                  : undefined
+              }
+            />
+          </section>
+        </div>
       </div>
     </div>
   );

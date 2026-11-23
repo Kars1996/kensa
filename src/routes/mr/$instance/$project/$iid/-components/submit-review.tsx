@@ -78,11 +78,24 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
 
   return (
     <>
-      {canApprove && (
+      {detail?.approvals?.userHasApproved ? (
+        <Button
+          variant='secondary'
+          size='sm'
+          className='order-2 h-8 text-positive'
+          disabled={approve.isPending}
+          data-tip={copy.takeBackApproval}
+          onClick={() => approve.mutate(false)}
+        >
+          <FaCheck size={10} />
+          {copy.approved}
+        </Button>
+      ) : (
         <Button
           size='sm'
           className='order-2 h-8'
-          disabled={approve.isPending}
+          disabled={approve.isPending || !canApprove}
+          data-tip={canApprove ? undefined : copy.cannotApprove}
           onClick={() => approve.mutate(true)}
         >
           <FaCheck size={10} />

@@ -307,6 +307,10 @@ export const COPY = {
       emptyLog: 'This job has no log yet.'
     },
     fileView: { flat: 'Flat list', tree: 'Folder tree' },
+    filesTitle: 'Files',
+    toolbarSummary: (files: number, lines: number) =>
+      `${files} ${files === 1 ? 'file' : 'files'} · ${lines} lines to review`,
+    whitespaceHidden: 'Whitespace hidden',
     whitespace: 'Ignore whitespace',
     whitespaceHint: 'Hide lines that changed only in spaces or indentation',
     filesShow: 'Show the file list',
@@ -414,6 +418,9 @@ export const COPY = {
     placeholder: 'Leave a comment… (Enter to send)',
     replyPlaceholder: 'Reply… (Enter to send)',
     approveNow: 'Approve',
+    approved: 'Approved',
+    takeBackApproval: 'Take back your approval',
+    cannotApprove: 'You cannot approve this one. It may be yours, or you lack the role for it.',
     pendingCount: (count: number) => `${count} pending`,
     pendingTitle: (count: number) => `${count} pending ${count === 1 ? 'comment' : 'comments'}`,
     discardAll: 'Discard all',

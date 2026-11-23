@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
+import { createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import {
   FaCheck,
@@ -55,6 +55,9 @@ function MergeRequestLayout() {
   useEffect(() => {
     markRead(queryClient, [`${params.instance}:${params.project}:${params.iid}`]);
   }, [queryClient, params.instance, params.project, params.iid]);
+  const onChanges = useRouterState({
+    select: (state) => state.location.pathname.endsWith('/changes')
+  });
   const instanceId = Number(params.instance);
   const projectId = Number(params.project);
   const iid = Number(params.iid);
@@ -220,7 +223,7 @@ function MergeRequestLayout() {
           {COPY.mr.tabs.pipeline}
         </Link>
         <span className='flex-1' />
-        {row && (
+        {row && !onChanges && (
           <div className='flex items-center gap-2'>
             <SubmitReview instanceId={instanceId} projectId={projectId} iid={iid} />
           </div>
