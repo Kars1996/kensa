@@ -187,14 +187,116 @@ function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
   );
 }
 
+/** The chosen requests as text for a person or an assistant: one JSON block with what matters. */
+function requestsAsText(entries: HttpEntry[], withBodies: boolean) {
+  const clip = (text: string | null) =>
+    text === null
+      ? null
+      : text.length > 3000
+        ? `${text.slice(0, 3000)}… (${text.length} chars)`
+        : text;
+  const rows = entries.map((entry) => ({
+    time: new Date(entry.at ?? 0).toISOString(),
+    method: entry.method,
+    url: entry.url,
+    status: entry.status || 'no answer',
+    ms: Math.round(entry.durationMs ?? 0),
+    bytes: entry.size ?? 0,
+    from: entry.from,
+    ...(entry.error ? { error: entry.error } : {}),
+    ...(withBodies
+      ? {
+          requestBody: clip(entry.requestBody),
+          responseBody: clip(entry.responseBody),
+          responseHeaders: Object.fromEntries(entry.headers)
+        }
+      : {})
+  }));
+  return `${entries.length} requests from Kensa's network log, oldest first:\n${JSON.stringify(rows, null, 2)}`;
+}
+
 function NetworkTable() {
   const columns = COPY.devToolbar.columns;
   const { data: requests = [] } = useQuery(networkLogQuery);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // Requests ticked for copying. Ctrl or Cmd click toggles one, Shift click ticks a range.
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const [copied, setCopied] = useState(false);
   const selected = requests.find((entry) => entry.id === selectedId) ?? null;
+  const newestFirst = [...requests].reverse();
+  const pick = (id: number, event: React.MouseEvent) => {
+    const next = new Set(picked);
+    if (event.shiftKey && anchor !== null) {
+      const from = newestFirst.findIndex((entry) => entry.id === anchor);
+      const to = newestFirst.findIndex((entry) => entry.id === id);
+      for (const entry of newestFirst.slice(Math.min(from, to), Math.max(from, to) + 1)) {
+        next.add(entry.id);
+      }
+    } else if (!next.delete(id)) {
+      next.add(id);
+    }
+    setPicked(next);
+    setAnchor(id);
+  };
+  const chosen = requests.filter((entry) => picked.has(entry.id));
+  const copy = (withBodies: boolean) => {
+    void navigator.clipboard.writeText(requestsAsText(chosen, withBodies));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  const failed = requests.filter((entry) => entry.status === 0 || entry.status >= 400);
   return (
     <div className='flex min-h-0 flex-1'>
       <div className='flex min-w-0 flex-1 flex-col'>
+        <div className='flex h-7 shrink-0 items-center gap-1 px-2 text-[11.5px] shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+          {picked.size === 0 ? (
+            <>
+              <span className='px-1 text-foreground-subtle'>{COPY.devToolbar.selectHint}</span>
+              <button
+                type='button'
+                onClick={() => setPicked(new Set(requests.map((entry) => entry.id)))}
+                className='h-5 rounded px-2 text-foreground-muted hover:bg-white/6 hover:text-foreground'
+              >
+                {COPY.devToolbar.selectAll}
+              </button>
+              {failed.length > 0 && (
+                <button
+                  type='button'
+                  onClick={() => setPicked(new Set(failed.map((entry) => entry.id)))}
+                  className='h-5 rounded px-2 text-negative hover:bg-white/6'
+                >
+                  {COPY.devToolbar.selectFailed(failed.length)}
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <span className='px-1 text-foreground'>{COPY.devToolbar.selected(picked.size)}</span>
+              <button
+                type='button'
+                onClick={() => copy(false)}
+                className='h-5 rounded bg-white/8 px-2 text-foreground hover:bg-white/12'
+              >
+                {copied ? COPY.devToolbar.copied : COPY.devToolbar.copySummary}
+              </button>
+              <button
+                type='button'
+                onClick={() => copy(true)}
+                className='h-5 rounded px-2 text-foreground-muted hover:bg-white/6 hover:text-foreground'
+              >
+                {COPY.devToolbar.copyWithBodies}
+              </button>
+              <button
+                type='button'
+                onClick={() => setPicked(new Set())}
+                className='h-5 rounded px-2 text-foreground-muted hover:bg-white/6 hover:text-foreground'
+              >
+                {COPY.devToolbar.clearSelection}
+              </button>
+            </>
+          )}
+        </div>
         <div
           className={cn(
             NETWORK_GRID,
@@ -213,16 +315,21 @@ function NetworkTable() {
           <p className='p-4 text-xs text-foreground-subtle'>{COPY.devToolbar.empty.network}</p>
         ) : (
           <div className='min-h-0 flex-1 overflow-y-auto'>
-            {[...requests].reverse().map((entry) => (
+            {newestFirst.map((entry) => (
               <button
                 key={entry.id}
                 type='button'
-                onClick={() => setSelectedId(entry.id === selectedId ? null : entry.id)}
+                onClick={(event) =>
+                  event.ctrlKey || event.metaKey || event.shiftKey
+                    ? pick(entry.id, event)
+                    : setSelectedId(entry.id === selectedId ? null : entry.id)
+                }
                 data-tip={entry.error ?? `${entry.host}${entry.path}`}
                 className={cn(
                   NETWORK_GRID,
                   'h-6.5 w-full items-center border-b border-white/4 px-3 text-left font-mono text-[11.5px] transition-colors hover:bg-white/4',
-                  entry.id === selectedId && 'bg-white/6'
+                  entry.id === selectedId && 'bg-white/6',
+                  picked.has(entry.id) && 'bg-info/12 shadow-[inset_2px_0_0_var(--color-info)]'
                 )}
               >
                 <span className='text-foreground-subtle'>{formatClock(entry.at ?? 0)}</span>
