@@ -44,6 +44,12 @@ pub(crate) async fn github_target(
     Ok(Some((secrets::read_token(instance_id)?, instance.username, full_name)))
 }
 
+/// Whether a connected host is GitHub. The GitLab-only calls use it to answer without asking GitHub
+/// a question it does not understand.
+async fn on_github(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<bool> {
+    Ok(instances::find(state.db().await?, instance_id).await?.is_some_and(|item| item.kind == "github"))
+}
+
 fn unsupported() -> AppError {
     AppError::InvalidInput("Kensa cannot do that on GitHub yet.".to_owned())
 }
@@ -378,9 +384,21 @@ pub async fn get_past_merge_requests(
     let db = state.db().await?;
     let mut rows = Vec::new();
     for instance in instances::list(db).await? {
-        let api = api_for(&state, instance.id).await?;
-        let user_id = user_id_for(&state, &instance).await?;
-        rows.extend(gitlab::past(&api, instance.id, user_id, &mr_state).await?);
+        // A host that fails only leaves its own requests out of the list.
+        let one: CommandResult<Vec<MergeRequestRow>> = async {
+            if instance.kind == "github" {
+                let token = secrets::read_token(instance.id)?;
+                github::past(&token, instance.id, &instance.username, &mr_state).await
+            } else {
+                let api = api_for(&state, instance.id).await?;
+                let user_id = user_id_for(&state, &instance).await?;
+                gitlab::past(&api, instance.id, user_id, &mr_state).await
+            }
+        }
+        .await;
+        if let Ok(found) = one {
+            rows.extend(found);
+        }
     }
     rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
     Ok(rows)
@@ -544,6 +562,9 @@ pub async fn search_members(
     project_id: i32,
     query: String,
 ) -> CommandResult<Vec<Member>> {
+    if on_github(&state, instance_id).await? {
+        return Ok(Vec::new());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::search_members(&api, project_id, &query).await
 }
@@ -555,6 +576,9 @@ pub async fn list_labels(
     instance_id: i32,
     project_id: i32,
 ) -> CommandResult<Vec<LabelInfo>> {
+    if on_github(&state, instance_id).await? {
+        return Ok(Vec::new());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::labels(&api, project_id).await
 }
@@ -566,6 +590,9 @@ pub async fn list_milestones(
     instance_id: i32,
     project_id: i32,
 ) -> CommandResult<Vec<Milestone>> {
+    if on_github(&state, instance_id).await? {
+        return Ok(Vec::new());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::milestones(&api, project_id).await
 }
@@ -723,6 +750,9 @@ pub async fn upload_file(
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.as_bytes())
         .map_err(|_| AppError::InvalidInput("The file could not be read.".to_owned()))?;
+    if on_github(&state, instance_id).await? {
+        return Err(unsupported());
+    }
     let api = api_for(&state, instance_id).await?;
     api.upload(project_id, &file_name, bytes).await
 }
@@ -788,6 +818,9 @@ pub async fn resolve_thread(
     discussion_id: String,
     resolved: bool,
 ) -> CommandResult<()> {
+    if on_github(&state, instance_id).await? {
+        return Err(unsupported());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::resolve_discussion(&api, project_id, iid, &discussion_id, resolved).await
 }
@@ -820,6 +853,9 @@ pub async fn add_draft_note(
     position: Option<CommentPosition>,
     reply_to: Option<String>,
 ) -> CommandResult<()> {
+    if on_github(&state, instance_id).await? {
+        return Err(unsupported());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::create_draft(&api, project_id, iid, &body, position.as_ref(), reply_to.as_deref()).await
 }
@@ -833,6 +869,9 @@ pub async fn delete_draft_note(
     iid: i32,
     draft_id: i32,
 ) -> CommandResult<()> {
+    if on_github(&state, instance_id).await? {
+        return Err(unsupported());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::delete_draft(&api, project_id, iid, draft_id).await
 }

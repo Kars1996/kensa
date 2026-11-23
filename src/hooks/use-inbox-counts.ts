@@ -1,13 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
-
 import { useFlagged } from '@/hooks/use-flagged';
+import { useInboxRows } from '@/hooks/use-focus';
 import { useSetting } from '@/hooks/use-setting';
 import { rowKey } from '@/lib/notify';
-import { inboxQuery } from '@/lib/queries';
 
 /** The numbers beside the sidebar pages, from the cached inbox. */
 export function useInboxCounts() {
-  const { data: rows = [] } = useQuery(inboxQuery);
+  const { data: rows = [] } = useInboxRows();
   const flagged = useFlagged();
   const [unread] = useSetting('unread');
   const waiting = new Set(unread);

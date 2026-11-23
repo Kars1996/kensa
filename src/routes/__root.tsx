@@ -21,6 +21,7 @@ import { useNativeMenuBlock } from '@/hooks/use-native-menu-block';
 import { useOnboardingWindow } from '@/hooks/use-onboarding-window';
 import { useShellShortcuts } from '@/hooks/use-shell-shortcuts';
 import { useApplyTheme } from '@/hooks/use-theme';
+import { useWarmRepos } from '@/hooks/use-warm-repos';
 import { isMac } from '@/lib/platform';
 import { instancesQuery, settingsQuery } from '@/lib/queries';
 import { ShellProvider, useShell } from '@/lib/shell-context';
@@ -89,6 +90,7 @@ function Shell() {
     return () => window.clearTimeout(timer);
   }, [onboarding]);
   useInboxSync();
+  useWarmRepos();
   return (
     <div className='flex h-screen flex-col bg-background'>
       {!onboarding && !isMac && <TitleBarWin />}

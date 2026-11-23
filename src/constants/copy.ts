@@ -589,6 +589,11 @@ export const COPY = {
     fade: 'Fade between before and after',
     modes: { swipe: 'Swipe', side: 'Side by side', fade: 'Fade' }
   },
+  focus: {
+    all: 'All accounts',
+    hint: 'Focus one account to leave the others out of your lists and counts. They stay connected and keep syncing.',
+    focusOn: (name: string) => `Focus on ${name}`
+  },
   tray: {
     popover: {
       title: 'Waiting on you',
@@ -732,6 +737,8 @@ export const COPY = {
     host: 'Host',
     search: 'Search your repositories',
     searching: 'Searching…',
+    owner: 'Account or organisation',
+    allOwners: (count: number) => `All ${count} organisations`,
     none: 'No repositories found.',
     address: 'Address',
     folder: 'Clone into',

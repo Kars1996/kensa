@@ -245,6 +245,82 @@ pub async fn inbox(token: &str, instance_id: i32, login: &str) -> AppResult<Vec<
     Ok(rows)
 }
 
+/// Merged or closed pull requests that involve the user, newest first. One page of each list.
+pub async fn past(
+    token: &str,
+    instance_id: i32,
+    login: &str,
+    state: &str,
+) -> AppResult<Vec<MergeRequestRow>> {
+    let filter = if state == "merged" { "is:merged" } else { "is:closed+is:unmerged" };
+    let path =
+        format!("search/issues?q=is:pr+{filter}+involves:{login}&sort=updated&per_page=50");
+    let found: SearchBody = get(token, &path).await?;
+    Ok(found
+        .items
+        .into_iter()
+        .map(|item| {
+            let full_name = item
+                .repository_url
+                .strip_prefix(&format!("{API}/repos/"))
+                .unwrap_or(&item.repository_url)
+                .to_owned();
+            MergeRequestRow {
+                instance_id,
+                project_id: project_key(&full_name),
+                iid: item.number,
+                title: item.title,
+                project_path: full_name,
+                author: Person {
+                    id: item.user.id as i32,
+                    name: item.user.login.clone(),
+                    username: item.user.login,
+                    avatar_url: item.user.avatar_url,
+                },
+                source_branch: String::new(),
+                target_branch: String::new(),
+                draft: item.draft,
+                has_conflicts: false,
+                comments: item.comments,
+                web_url: item.html_url,
+                updated_at: item.updated_at,
+                reason: String::new(),
+                reviewing: false,
+                mentioned: false,
+                head_sha: String::new(),
+            }
+        })
+        .collect())
+}
+
+/// Every repository the user can reach, across their own account and every organisation. GitHub
+/// gives 100 at a time, so this reads page after page. The answers carry ETags, so reading the list
+/// again costs almost nothing when nothing changed.
+pub async fn all_repos(token: &str) -> AppResult<Vec<RemoteRepo>> {
+    const MAX_PAGES: u32 = 30;
+    let mut found = Vec::new();
+    for page in 1..=MAX_PAGES {
+        let batch: Vec<RepoBody> = get(
+            token,
+            &format!(
+                "user/repos?sort=pushed&per_page=100&page={page}&affiliation=owner,collaborator,organization_member"
+            ),
+        )
+        .await?;
+        let count = batch.len();
+        found.extend(batch.into_iter().map(|repo| RemoteRepo {
+            full_name: repo.full_name,
+            description: repo.description.unwrap_or_default(),
+            http_url: repo.clone_url,
+            ssh_url: repo.ssh_url,
+        }));
+        if count < 100 {
+            break;
+        }
+    }
+    Ok(found)
+}
+
 #[derive(Deserialize)]
 struct RepoBody {
     full_name: String,
@@ -287,22 +363,3 @@ pub async fn search_people(
         .collect())
 }
 
-pub async fn repos(token: &str, query: &str) -> AppResult<Vec<RemoteRepo>> {
-    let list: Vec<RepoBody> = get(
-        token,
-        "user/repos?sort=pushed&per_page=100&affiliation=owner,collaborator,organization_member",
-    )
-    .await?;
-    let needle = query.trim().to_lowercase();
-    Ok(list
-        .into_iter()
-        .filter(|repo| needle.is_empty() || repo.full_name.to_lowercase().contains(&needle))
-        .take(40)
-        .map(|repo| RemoteRepo {
-            full_name: repo.full_name,
-            description: repo.description.unwrap_or_default(),
-            http_url: repo.clone_url,
-            ssh_url: repo.ssh_url,
-        })
-        .collect())
-}

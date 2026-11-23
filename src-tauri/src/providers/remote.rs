@@ -10,7 +10,7 @@ use crate::devtools;
 use crate::error::{AppError, AppResult};
 
 /// A repository on a host that the user could clone.
-#[derive(Debug, Clone, Serialize, Type)]
+#[derive(Debug, Clone, Serialize, serde::Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteRepo {
     pub full_name: String,

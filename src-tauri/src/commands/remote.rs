@@ -8,6 +8,7 @@ use crate::providers::remote::{self, RemoteRepo};
 use crate::providers::{github, gitlab};
 use crate::secrets;
 use crate::state::AppState;
+use crate::store::cache;
 use crate::store::instances;
 use crate::store::local_repos::{self, LocalRepo};
 
@@ -19,22 +20,131 @@ async fn find_instance(state: &State<'_, AppState>, id: i32) -> CommandResult<in
         .ok_or_else(|| AppError::NotFound(format!("instance {id}")))
 }
 
-/// The repositories of a host that match a search, for the clone dialog.
+/// How long a saved repository list is used before it is read again.
+const REPO_LIST_TTL_MS: i64 = 60 * 60 * 1000;
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SavedRepos {
+    at: i64,
+    repos: Vec<RemoteRepo>,
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_millis() as i64)
+}
+
+/// The cache folder of one host's repository list, apart from the per-repo caches.
+fn repo_list_namespace(instance_id: i32) -> i32 {
+    -1_000_000 - instance_id
+}
+
+/// Every GitHub repository the user can reach. It comes from the saved list while that is fresh,
+/// and a stale or missing list is read again and saved. Someone in 800 repositories waits once.
+async fn github_repos(
+    state: &State<'_, AppState>,
+    instance_id: i32,
+    force: bool,
+) -> CommandResult<Vec<RemoteRepo>> {
+    let db = state.db().await?;
+    let namespace = repo_list_namespace(instance_id);
+    let saved = cache::get(db, namespace, "repos")
+        .await?
+        .and_then(|text| serde_json::from_str::<SavedRepos>(&text).ok());
+    if let Some(saved) = &saved {
+        if !force && now_ms() - saved.at < REPO_LIST_TTL_MS {
+            return Ok(saved.repos.clone());
+        }
+    }
+    let token = secrets::read_token(instance_id)?;
+    match github::all_repos(&token).await {
+        Ok(repos) => {
+            let text = serde_json::to_string(&SavedRepos { at: now_ms(), repos: repos.clone() })
+                .map_err(|error| AppError::Io(error.to_string()))?;
+            cache::put(db, namespace, "repos", &text).await?;
+            Ok(repos)
+        }
+        // A failed read keeps the last list, so the dialog still works offline.
+        Err(error) => saved.map(|saved| saved.repos).ok_or(error),
+    }
+}
+
+/// The owner of a repository: the account or organisation before the slash.
+fn owner_of(full_name: &str) -> &str {
+    full_name.split('/').next().unwrap_or(full_name)
+}
+
+/// The repositories of a host that match a search, for the clone dialog. `owner` narrows it to one
+/// account or organisation.
 #[tauri::command]
 #[specta::specta]
 pub async fn list_remote_repos(
     state: State<'_, AppState>,
     instance_id: i32,
     query: String,
+    owner: Option<String>,
 ) -> CommandResult<Vec<RemoteRepo>> {
     let instance = find_instance(&state, instance_id).await?;
-    let token = secrets::read_token(instance_id)?;
+    let owner = owner.filter(|owner| !owner.is_empty());
+    let needle = query.trim().to_lowercase();
     if instance.kind == "github" {
-        github::repos(&token, &query).await
-    } else {
-        let api = gitlab::Api::new(&instance.base_url, &token, instance.ca_path.as_deref())?;
-        gitlab::remote_projects(&api, &query).await
+        let all = github_repos(&state, instance_id, false).await?;
+        return Ok(all
+            .into_iter()
+            .filter(|repo| owner.as_deref().is_none_or(|owner| owner_of(&repo.full_name) == owner))
+            .filter(|repo| needle.is_empty() || repo.full_name.to_lowercase().contains(&needle))
+            .take(80)
+            .collect());
     }
+    let token = secrets::read_token(instance_id)?;
+    let api = gitlab::Api::new(&instance.base_url, &token, instance.ca_path.as_deref())?;
+    let found = gitlab::remote_projects(&api, &query).await?;
+    Ok(found
+        .into_iter()
+        .filter(|repo| owner.as_deref().is_none_or(|owner| owner_of(&repo.full_name) == owner))
+        .collect())
+}
+
+/// An account or organisation and how many repositories it has.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnerCount {
+    pub name: String,
+    pub count: u32,
+}
+
+/// The accounts and organisations the user has repositories in, biggest first. GitHub only.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_remote_owners(
+    state: State<'_, AppState>,
+    instance_id: i32,
+) -> CommandResult<Vec<OwnerCount>> {
+    let instance = find_instance(&state, instance_id).await?;
+    if instance.kind != "github" {
+        return Ok(Vec::new());
+    }
+    let mut counts: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+    for repo in github_repos(&state, instance_id, false).await? {
+        *counts.entry(owner_of(&repo.full_name).to_owned()).or_default() += 1;
+    }
+    let mut owners: Vec<OwnerCount> =
+        counts.into_iter().map(|(name, count)| OwnerCount { name, count }).collect();
+    owners.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.name.cmp(&b.name)));
+    Ok(owners)
+}
+
+/// Read the repository list ahead of time, so the clone dialog opens with everything in it. It
+/// returns how many repositories there are.
+#[tauri::command]
+#[specta::specta]
+pub async fn warm_remote_repos(state: State<'_, AppState>, instance_id: i32) -> CommandResult<u32> {
+    let instance = find_instance(&state, instance_id).await?;
+    if instance.kind != "github" {
+        return Ok(0);
+    }
+    Ok(github_repos(&state, instance_id, false).await?.len() as u32)
 }
 
 /// People on every connected host who match a search, for the co-author picker.

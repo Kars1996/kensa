@@ -8,11 +8,12 @@ import { FilterChip } from '@/components/global/filter-chip';
 import { TableGroup, TableHeader } from '@/components/global/mr-table';
 import { Segmented } from '@/components/global/segmented';
 import { Button } from '@/components/ui/button';
+import { useFocus, useInboxRows } from '@/hooks/use-focus';
 import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inbox-sync';
 import { useOpenMergeRequest } from '@/hooks/use-open-merge-request';
 import { useSnooze } from '@/hooks/use-snooze';
 import type { MergeRequestRow } from '@/lib/ipc';
-import { inboxQuery, instancesQuery, pastMergeRequestsQuery } from '@/lib/queries';
+import { instancesQuery, pastMergeRequestsQuery } from '@/lib/queries';
 import { useShellActions } from '@/lib/shell-context';
 import { cn } from '@/lib/utils';
 
@@ -48,7 +49,8 @@ function InboxPage() {
   const shows = (label: string) => status.includes(label);
   const { addLocalRepo } = useShellActions();
   const { data: instances = [], isSuccess: hostsLoaded } = useQuery(instancesQuery);
-  const { data: open = [] } = useQuery(inboxQuery);
+  const { data: open = [] } = useInboxRows();
+  const { matches: inFocus } = useFocus();
   const merged = useQuery({
     ...pastMergeRequestsQuery('merged'),
     enabled: shows(COPY.inbox.views.merged)
@@ -114,14 +116,14 @@ function InboxPage() {
       title: copy.views.merged,
       rows:
         shows(copy.views.merged) && tab !== 'snoozed'
-          ? byAge([...(merged.data ?? [])]).reverse()
+          ? byAge([...(merged.data ?? []).filter(inFocus)]).reverse()
           : []
     },
     {
       title: copy.views.closed,
       rows:
         shows(copy.views.closed) && tab !== 'snoozed'
-          ? byAge([...(closed.data ?? [])]).reverse()
+          ? byAge([...(closed.data ?? []).filter(inFocus)]).reverse()
           : []
     }
   ];

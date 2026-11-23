@@ -1,13 +1,12 @@
 import { useState, type ReactNode } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
 import { FaPlus } from 'react-icons/fa';
 
 import { FilterChip } from '@/components/global/filter-chip';
 import { TableGroup, TableHeader } from '@/components/global/mr-table';
+import { useInboxRows } from '@/hooks/use-focus';
 import { useOpenMergeRequest } from '@/hooks/use-open-merge-request';
 import type { MergeRequestRow } from '@/lib/ipc';
-import { inboxQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -27,7 +26,7 @@ const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.local
  */
 export function MrListPage({ title, pick, badgesFor }: Props) {
   const copy = COPY.inbox;
-  const { data: all = [] } = useQuery(inboxQuery);
+  const { data: all = [] } = useInboxRows();
   const [repositories, setRepositories] = useState<string[]>([]);
   const [authors, setAuthors] = useState<string[]>([]);
   const [conflictsOnly, setConflictsOnly] = useState(false);

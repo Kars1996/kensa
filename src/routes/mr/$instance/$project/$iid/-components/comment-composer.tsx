@@ -1,11 +1,13 @@
 import { useState } from 'react';
 
+import { useQuery } from '@tanstack/react-query';
 import { FaArrowUp, FaExchangeAlt } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';
 import { useProfile } from '@/hooks/use-profile';
+import { instancesQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
 
@@ -44,6 +46,9 @@ export function CommentComposer({
   // A new key empties the editor after a send.
   const [version, setVersion] = useState(0);
   const profile = useProfile();
+  const { data: instances = [] } = useQuery(instancesQuery);
+  // GitHub has no pending review in the API Kensa uses, so there is only Comment now.
+  const github = instances.find((item) => item.id === instanceId)?.kind === 'github';
   const copy = COPY.review;
   const send = (mode: 'draft' | 'now') => {
     if (!body.trim()) return;
@@ -112,15 +117,17 @@ export function CommentComposer({
                 {COPY.mr.cancel}
               </Button>
             )}
-            <Button
-              variant='ghost'
-              size='sm'
-              className='h-8 text-foreground-muted'
-              disabled={pending || !body.trim()}
-              onClick={() => send('draft')}
-            >
-              {labels?.draft ?? copy.addToReview}
-            </Button>
+            {!github && (
+              <Button
+                variant='ghost'
+                size='sm'
+                className='h-8 text-foreground-muted'
+                disabled={pending || !body.trim()}
+                onClick={() => send('draft')}
+              >
+                {labels?.draft ?? copy.addToReview}
+              </Button>
+            )}
             <Button
               variant='secondary'
               size='sm'

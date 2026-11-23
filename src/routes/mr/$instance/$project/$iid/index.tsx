@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { Button } from '@/components/ui/button';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
-import { mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
+import { instancesQuery, mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
 
@@ -33,6 +33,7 @@ function OverviewPage() {
   const iid = Number(params.iid);
   const { data, isError } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
   const { data: commits } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
+  const { data: instances = [] } = useQuery(instancesQuery);
   const { update, rerequest, approve, merge, rebase } = useMergeRequestActions(
     instanceId,
     projectId,
@@ -43,6 +44,8 @@ function OverviewPage() {
   if (!data) return <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.loading}</p>;
 
   const ids = { instanceId, projectId, iid, headSha: data.headSha };
+  // GitHub has no pickers for people, labels or milestones that Kensa can drive yet.
+  const github = instances.find((item) => item.id === instanceId)?.kind === 'github';
   const open = data.state === 'opened';
   const draft = DRAFT_PREFIX.test(data.row.title) || data.row.draft;
   const toggleDraft = () =>
@@ -111,34 +114,38 @@ function OverviewPage() {
           pending={approve.isPending}
           onApprove={(value) => approve.mutate(value)}
         />
-        <PeoplePicker
-          title={COPY.mr.reviewers}
-          instanceId={instanceId}
-          projectId={projectId}
-          people={data.reviewers}
-          approvedBy={data.approvals?.approvedBy.map((person) => person.username)}
-          onRerequest={(person) => rerequest.mutate(person.username)}
-          onChange={(ids) => update.mutate({ reviewerIds: ids })}
-        />
-        <PeoplePicker
-          title={COPY.mr.assignees}
-          instanceId={instanceId}
-          projectId={projectId}
-          people={data.assignees}
-          onChange={(ids) => update.mutate({ assigneeIds: ids })}
-        />
-        <LabelsPicker
-          instanceId={instanceId}
-          projectId={projectId}
-          labels={data.labels}
-          onChange={(labels) => update.mutate({ labels })}
-        />
-        <MilestonePicker
-          instanceId={instanceId}
-          projectId={projectId}
-          milestone={data.milestone}
-          onChange={(id) => update.mutate({ milestoneId: id })}
-        />
+        {!github && (
+          <>
+            <PeoplePicker
+              title={COPY.mr.reviewers}
+              instanceId={instanceId}
+              projectId={projectId}
+              people={data.reviewers}
+              approvedBy={data.approvals?.approvedBy.map((person) => person.username)}
+              onRerequest={(person) => rerequest.mutate(person.username)}
+              onChange={(ids) => update.mutate({ reviewerIds: ids })}
+            />
+            <PeoplePicker
+              title={COPY.mr.assignees}
+              instanceId={instanceId}
+              projectId={projectId}
+              people={data.assignees}
+              onChange={(ids) => update.mutate({ assigneeIds: ids })}
+            />
+            <LabelsPicker
+              instanceId={instanceId}
+              projectId={projectId}
+              labels={data.labels}
+              onChange={(labels) => update.mutate({ labels })}
+            />
+            <MilestonePicker
+              instanceId={instanceId}
+              projectId={projectId}
+              milestone={data.milestone}
+              onChange={(id) => update.mutate({ milestoneId: id })}
+            />
+          </>
+        )}
       </aside>
     </div>
   );

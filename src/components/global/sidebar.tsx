@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { IconType } from 'react-icons';
 import { FaCloudDownloadAlt, FaChevronRight, FaCog, FaFolderOpen, FaPlus } from 'react-icons/fa';
 
+import { AccountSwitcher } from '@/components/global/account-switcher';
 import { Avatar } from '@/components/global/avatar';
 import { CloneDialog } from '@/components/global/clone-dialog';
 import { CustomizeSidebarDialog } from '@/components/global/customize-sidebar';
@@ -412,6 +413,7 @@ export function Sidebar() {
       <SidebarHeader className='p-2 pb-0'>
         {isMac && <SidebarTopRowMac />}
         {isMac && <div className='h-1.5' />}
+        <AccountSwitcher />
       </SidebarHeader>
       <SidebarContent className='p-2'>
         <RowMenu

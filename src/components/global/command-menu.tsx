@@ -27,10 +27,10 @@ import {
   CommandShortcut
 } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useFocus, useInboxRows } from '@/hooks/use-focus';
 import { useSetting } from '@/hooks/use-setting';
 import { commands, describeError } from '@/lib/ipc';
 import {
-  inboxQuery,
   instancesQuery,
   localReposQuery,
   mergeRequestCommitsQuery,
@@ -111,7 +111,8 @@ export function CommandMenu() {
   useHotkeys(keys('shortcutSheet'), () => setSheetOpen(true), { preventDefault: true });
   const { data: instances = [] } = useQuery(instancesQuery);
   const { data: repos = [] } = useQuery(localReposQuery);
-  const { data: inbox = [] } = useQuery(inboxQuery);
+  const { data: inbox = [] } = useInboxRows();
+  const { focus, setFocus, instances: focusable } = useFocus();
   // On a merge request page the menu offers what can be done to that request.
   const params = useParams({ strict: false }) as {
     instance?: string;
@@ -305,6 +306,31 @@ export function CommandMenu() {
                   )}
                 />
               ))}
+            </CommandGroup>
+          )}
+          {focusable.length > 1 && (
+            <CommandGroup heading={COPY.focus.all}>
+              {focus !== 0 && (
+                <Action
+                  icon={<FaPlay />}
+                  label={COPY.focus.all}
+                  onSelect={run(() => setFocus(0))}
+                />
+              )}
+              {focusable
+                .filter((instance) => instance.id !== focus)
+                .map((instance) => (
+                  <Action
+                    key={instance.id}
+                    icon={<FaPlay />}
+                    label={COPY.focus.focusOn(
+                      instance.kind === 'github'
+                        ? 'GitHub'
+                        : instance.baseUrl.replace(/^https?:\/\//, '')
+                    )}
+                    onSelect={run(() => setFocus(instance.id))}
+                  />
+                ))}
             </CommandGroup>
           )}
           <CommandGroup heading={COPY.commandMenu.actions}>

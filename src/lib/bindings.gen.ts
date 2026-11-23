@@ -191,8 +191,18 @@ export const commands = {
 	addGithubInstance: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("add_github_instance", { token }, options),
 	/**  Check a connected host and its token, and report what was found. */
 	getConnectionReport: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionReport>("get_connection_report", { id }, options),
-	/**  The repositories of a host that match a search, for the clone dialog. */
-	listRemoteRepos: (instanceId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RemoteRepo[]>("list_remote_repos", { instanceId, query }, options),
+	/**
+	 *  The repositories of a host that match a search, for the clone dialog. `owner` narrows it to one
+	 *  account or organisation.
+	 */
+	listRemoteRepos: (instanceId: number, query: string, owner: string | null, options?: InvokeOptions) => __TAURI_INVOKE<RemoteRepo[]>("list_remote_repos", { instanceId, query, owner }, options),
+	/**  The accounts and organisations the user has repositories in, biggest first. GitHub only. */
+	listRemoteOwners: (instanceId: number, options?: InvokeOptions) => __TAURI_INVOKE<OwnerCount[]>("list_remote_owners", { instanceId }, options),
+	/**
+	 *  Read the repository list ahead of time, so the clone dialog opens with everything in it. It
+	 *  returns how many repositories there are.
+	 */
+	warmRemoteRepos: (instanceId: number, options?: InvokeOptions) => __TAURI_INVOKE<number>("warm_remote_repos", { instanceId }, options),
 	/**  People on every connected host who match a search, for the co-author picker. */
 	searchPeople: (query: string, options?: InvokeOptions) => __TAURI_INVOKE<PersonHit[]>("search_people", { query }, options),
 	/**
@@ -226,7 +236,10 @@ export const commands = {
 	aiClearKey: (options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_clear_key", undefined, options),
 	/**  Which coding agents are installed, so Settings can offer them. */
 	aiAgents: (options?: InvokeOptions) => __TAURI_INVOKE<AgentInfo[]>("ai_agents", undefined, options),
-	/**  Ask the chosen model one question and return its answer as text. Nothing is posted anywhere. */
+	/**
+	 *  Ask the chosen model one question and return its answer as text. Nothing is posted anywhere.
+	 *  The call shows in the dev toolbar: an API request in the network log, an agent run in the logs.
+	 */
 	aiComplete: (config: AiConfig, system: string, prompt: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("ai_complete", { config, system, prompt }, options),
 	/**  The local repo whose `origin` is this project on this host, if there is one. */
 	matchLocalRepo: (host: string, projectPath: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo | null>("match_local_repo", { host, projectPath }, options),
@@ -693,6 +706,12 @@ export type NotePosition = ({
 } & {
 	new_line?: number | null,
 });
+
+/**  An account or organisation and how many repositories it has. */
+export type OwnerCount = {
+	name: string,
+	count: number,
+};
 
 export type Person = {
 	/**  The GitLab user id. Older saved rows have none, so it defaults to 0. */

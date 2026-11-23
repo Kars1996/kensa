@@ -101,6 +101,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::instances::add_github_instance,
         commands::instances::get_connection_report,
         commands::remote::list_remote_repos,
+        commands::remote::list_remote_owners,
+        commands::remote::warm_remote_repos,
         commands::remote::search_people,
         commands::remote::clone_repo,
         commands::instances::check_instance,

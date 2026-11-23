@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { SelectField } from '@/components/ui/select';
+import { useFocus } from '@/hooks/use-focus';
 import { useSetting } from '@/hooks/use-setting';
 import { commands, describeError, type RemoteRepo } from '@/lib/ipc';
 import { instancesQuery } from '@/lib/queries';
@@ -52,15 +53,29 @@ export function CloneDialog({
   const [folder, setFolder] = useSetting('cloneDirectory');
   const [hostId, setHostId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
+  const [owner, setOwner] = useState('');
   // What the user typed wins. Until then the address the dialog was opened with is shown.
   const [typedUrl, setUrl] = useState<string | null>(null);
   const url = typedUrl ?? initialUrl ?? '';
   const search = useDebounced(query);
-  const host = instances.find((instance) => instance.id === hostId) ?? instances[0] ?? null;
+  // The account in focus is the one the list starts on.
+  const { focus } = useFocus();
+  const host =
+    instances.find((instance) => instance.id === hostId) ??
+    instances.find((instance) => instance.id === focus) ??
+    instances[0] ??
+    null;
 
+  // For GitHub, the accounts and organisations the user has repositories in, with how many.
+  const { data: owners = [] } = useQuery({
+    queryKey: ['remote-owners', host?.id],
+    queryFn: () => commands.listRemoteOwners(host?.id ?? 0),
+    enabled: open && host !== null,
+    staleTime: 60_000
+  });
   const { data: repos = [], isFetching } = useQuery({
-    queryKey: ['remote-repos', host?.id, search],
-    queryFn: () => commands.listRemoteRepos(host?.id ?? 0, search),
+    queryKey: ['remote-repos', host?.id, search, owner],
+    queryFn: () => commands.listRemoteRepos(host?.id ?? 0, search, owner || null),
     enabled: open && host !== null,
     staleTime: 60_000
   });
@@ -105,7 +120,10 @@ export function CloneDialog({
               aria-label={copy.host}
               className='h-9'
               value={host?.id ?? 0}
-              onValueChange={setHostId}
+              onValueChange={(id) => {
+                setHostId(id);
+                setOwner('');
+              }}
               options={instances.map((instance) => ({
                 value: instance.id,
                 label:
@@ -114,6 +132,21 @@ export function CloneDialog({
                     : instance.baseUrl.replace(/^https?:\/\//, '')
               }))}
             />
+            {owners.length > 1 && (
+              <SelectField
+                aria-label={copy.owner}
+                className='h-9'
+                value={owner}
+                onValueChange={setOwner}
+                options={[
+                  { value: '', label: copy.allOwners(owners.length) },
+                  ...owners.map((item) => ({
+                    value: item.name,
+                    label: `${item.name} (${item.count})`
+                  }))
+                ]}
+              />
+            )}
             <Input
               autoFocus
               value={query}

@@ -54,6 +54,7 @@ export const SETTING_DEFAULTS = {
   aiFeatures: { guide: true, summary: true, jobs: true } as Record<string, boolean>,
   aiCache: {} as Record<string, string>,
   guideReviewed: {} as Record<string, string[]>,
+  focusInstance: 0,
   flaggedFirst: true,
   viewedPolicy: 'unmark' as 'unmark' | 'keep',
   collapseLong: 400,
