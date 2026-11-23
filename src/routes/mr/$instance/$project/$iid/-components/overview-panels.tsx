@@ -319,7 +319,7 @@ export function PipelinePanel({ instanceId, projectId, iid, headSha }: Ids) {
         {total > 0 && <span>· {seconds(total)}</span>}
         {headSha && (
           <span>
-            · {copy.on} <span className='font-mono'>{headSha.slice(0, 7)}</span>
+            · {copy.on} <span className='font-mono'>{headSha.slice(0, 6)}</span>
           </span>
         )}
         <span className='flex-1' />

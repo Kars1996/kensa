@@ -169,6 +169,8 @@ type Props = {
   avatar?: React.ReactNode;
   /** Escape calls this, to close a reply. */
   onEscape?: () => void;
+  /** Ctrl or Cmd with Enter calls this, for boxes where plain Enter starts a new line. */
+  onModEnter?: () => void;
   /** Extra tools for the composer bar. `insert` puts markdown at the cursor. */
   tools?: (insert: (markdown: string) => void) => React.ReactNode;
 };
@@ -190,6 +192,7 @@ export function MarkdownEditor({
   variant = 'full',
   avatar,
   onEscape,
+  onModEnter,
   tools
 }: Props) {
   const { showError } = useShellActions();
@@ -199,9 +202,11 @@ export function MarkdownEditor({
   // The editor is made once, so it reads the latest handler through a ref.
   const submitRef = useRef(onSubmit);
   const escapeRef = useRef(onEscape);
+  const modEnterRef = useRef(onModEnter);
   useEffect(() => {
     submitRef.current = onSubmit;
     escapeRef.current = onEscape;
+    modEnterRef.current = onModEnter;
   });
 
   const upload = useCallback(
@@ -260,6 +265,10 @@ export function MarkdownEditor({
       handleKeyDown: (_view, event) => {
         if (event.key === 'Escape' && escapeRef.current) {
           escapeRef.current();
+          return true;
+        }
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && modEnterRef.current) {
+          modEnterRef.current();
           return true;
         }
         const submit = submitRef.current;

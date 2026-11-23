@@ -370,7 +370,7 @@ pub async fn pull_commits(token: &str, full_name: &str, number: i32) -> AppResul
     Ok(commits
         .into_iter()
         .map(|item| MrCommit {
-            short_sha: item.sha.chars().take(8).collect(),
+            short_sha: item.sha.chars().take(6).collect(),
             title: item.commit.message.lines().next().unwrap_or_default().to_owned(),
             author_name: item.commit.author.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
             committed_at: item

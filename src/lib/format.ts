@@ -7,6 +7,11 @@ const UNITS: Array<[string, number]> = [
 ];
 
 /** Short age such as `2 d` or `5 h`, from Unix seconds. */
+/** A full commit hash cut to the six characters people read. Other text is left alone. */
+export function shortenHashes(text: string) {
+  return text.replace(/\b[0-9a-f]{40}\b/g, (hash) => hash.slice(0, 6));
+}
+
 export function formatAge(unixSeconds: number | null, now = Date.now()) {
   if (unixSeconds === null) return '';
   const seconds = Math.max(0, Math.floor(now / 1000 - unixSeconds));

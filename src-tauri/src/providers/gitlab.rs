@@ -1411,8 +1411,6 @@ pub struct MrCommit {
 struct RawCommit {
     id: String,
     #[serde(default)]
-    short_id: String,
-    #[serde(default)]
     title: String,
     #[serde(default)]
     author_name: String,
@@ -1430,11 +1428,7 @@ pub async fn merge_request_commits(api: &Api, project_id: i32, iid: i32) -> AppR
     let mut commits: Vec<MrCommit> = raw
         .into_iter()
         .map(|commit| MrCommit {
-            short_sha: if commit.short_id.is_empty() {
-                commit.id.chars().take(8).collect()
-            } else {
-                commit.short_id
-            },
+            short_sha: commit.id.chars().take(6).collect(),
             sha: commit.id,
             title: commit.title,
             author_name: commit.author_name,

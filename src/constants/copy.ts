@@ -1035,6 +1035,7 @@ export const COPY = {
       layout: 'Layout',
       theme: 'Theme',
       themeHint: 'System follows your operating system.',
+      preview: 'Preview',
       autoSplit: 'Side by side on wide windows',
       autoSplitHint:
         'Use the split layout when the window is at least 1280 px wide, whatever the default above says.',

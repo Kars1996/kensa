@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { FaCheck, FaRegCommentAlt, FaRegEdit } from 'react-icons/fa';
 
+import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Toggle } from '@/components/global/toggle';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -75,6 +76,8 @@ function AutoMerge({ instanceId, projectId, iid }: Props) {
 export function SubmitReview({ instanceId, projectId, iid }: Props) {
   const [open, setOpen] = useState(false);
   const [summary, setSummary] = useState('');
+  // A new key empties the editor once the review is sent.
+  const [editorVersion, setEditorVersion] = useState(0);
   const [decision, setDecision] = useState<ReviewDecision>('comment');
   const { data: drafts = [] } = useQuery(draftsQuery(instanceId, projectId, iid));
   const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
@@ -124,6 +127,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
         onSuccess: () => {
           setOpen(false);
           setSummary('');
+          setEditorVersion((value) => value + 1);
           setDecision('comment');
         }
       }
@@ -150,24 +154,15 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
             <h2 className='flex-1 text-[15px] font-semibold'>{copy.submitReview}</h2>
             <span className='font-mono text-xs text-foreground-muted'>!{iid}</span>
           </div>
-          <textarea
-            autoFocus
-            value={summary}
-            onChange={(event) => setSummary(event.target.value)}
-            onKeyDown={(event) => {
-              if (
-                (event.ctrlKey || event.metaKey) &&
-                event.key === 'Enter' &&
-                !empty &&
-                !submit.isPending
-              ) {
-                event.preventDefault();
-                send();
-              }
-            }}
+          <MarkdownEditor
+            key={editorVersion}
+            value=''
+            onChange={setSummary}
+            instanceId={instanceId}
+            projectId={projectId}
+            projectPath={detail.row.projectPath}
             placeholder={copy.summaryPlaceholder}
-            rows={3}
-            className='w-full resize-none rounded-xl bg-inset px-3.5 py-3 text-[14px] leading-6 ring-1 ring-white/8 outline-none placeholder:text-foreground-subtle focus-visible:ring-ring/50'
+            onModEnter={() => !empty && !submit.isPending && send()}
           />
           {drafts.length > 0 && (
             <div className='flex flex-col'>

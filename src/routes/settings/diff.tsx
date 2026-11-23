@@ -1,12 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 
+import { PatchView } from '@/components/diff/lazy-patch-view';
+import { Segmented } from '@/components/global/segmented';
 import { Toggle } from '@/components/global/toggle';
 import { SelectField } from '@/components/ui/select';
 import { useSetting } from '@/hooks/use-setting';
-import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 import { DARK_DIFF_THEMES, LIGHT_DIFF_THEMES } from '@/constants/diff-themes';
+import { PREVIEW_PATCH } from '@/constants/preview-patch';
 
 import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings-page';
 
@@ -38,42 +40,34 @@ function DiffSettingsPage() {
   ] as const;
   return (
     <SettingsPage title={copy.title} description={copy.description}>
+      <div className='overflow-hidden rounded-[14px] bg-inset ring-1 ring-white/8'>
+        <p className='px-4 pt-3 pb-2 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
+          {copy.preview}
+        </p>
+        <PatchView
+          patch={PREVIEW_PATCH}
+          group='settings-preview'
+          diffStyle={diffStyle}
+          collapsible={false}
+        />
+      </div>
       <SettingsGroup>
         <SettingsRow title={copy.layout} hint={copy.layoutHint}>
-          <div className='inline-flex gap-0.5 rounded-[10px] bg-inset p-[3px] ring-1 ring-white/7'>
-            {options.map((option) => (
-              <button
-                key={option.value}
-                type='button'
-                onClick={() => setDiffStyle(option.value)}
-                className={cn(
-                  'h-[26px] rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground',
-                  diffStyle === option.value &&
-                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
-                )}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            value={diffStyle}
+            onChange={setDiffStyle}
+            options={options.map((option) => ({ value: option.value, label: option.label }))}
+          />
         </SettingsRow>
         <SettingsRow title={copy.theme} hint={copy.themeHint}>
-          <div className='inline-flex gap-0.5 rounded-[10px] bg-inset p-[3px] ring-1 ring-white/7'>
-            {(['system', 'dark', 'light'] as const).map((value) => (
-              <button
-                key={value}
-                type='button'
-                onClick={() => setTheme(value)}
-                className={cn(
-                  'h-[26px] rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground',
-                  theme === value &&
-                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
-                )}
-              >
-                {copy.themes[value]}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            value={theme}
+            onChange={setTheme}
+            options={(['system', 'dark', 'light'] as const).map((value) => ({
+              value,
+              label: copy.themes[value]
+            }))}
+          />
         </SettingsRow>
         <SettingsRow title={copy.codeThemeDark} hint={copy.codeThemeHint}>
           <SelectField

@@ -6,6 +6,7 @@ import { FaPlus } from 'react-icons/fa';
 
 import { FilterChip } from '@/components/global/filter-chip';
 import { TableGroup, TableHeader } from '@/components/global/mr-table';
+import { Segmented } from '@/components/global/segmented';
 import { Button } from '@/components/ui/button';
 import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inbox-sync';
 import { useOpenMergeRequest } from '@/hooks/use-open-merge-request';
@@ -29,25 +30,7 @@ function Seg<T extends string>({
   options: Array<{ value: T; label: string; disabled?: boolean }>;
   onChange: (value: T) => void;
 }) {
-  return (
-    <div className='inline-flex gap-0.5 rounded-[10px] bg-well p-[3px] ring-1 ring-white/7'>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type='button'
-          disabled={option.disabled}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            'inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground disabled:opacity-40 disabled:hover:text-foreground-muted',
-            value === option.value &&
-              'bg-secondary text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
-          )}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
+  return <Segmented value={value} options={options} onChange={onChange} />;
 }
 
 const unique = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b));
