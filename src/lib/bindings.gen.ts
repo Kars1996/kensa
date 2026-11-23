@@ -203,6 +203,11 @@ export const commands = {
 	 *  returns how many repositories there are.
 	 */
 	warmRemoteRepos: (instanceId: number, options?: InvokeOptions) => __TAURI_INVOKE<number>("warm_remote_repos", { instanceId }, options),
+	/**
+	 *  Read the repository list again and save it. The answers carry ETags, so when nothing changed
+	 *  this costs a few cheap requests. It runs in the background and returns the count.
+	 */
+	refreshRemoteRepos: (instanceId: number, options?: InvokeOptions) => __TAURI_INVOKE<number>("refresh_remote_repos", { instanceId }, options),
 	/**  People on every connected host who match a search, for the co-author picker. */
 	searchPeople: (query: string, options?: InvokeOptions) => __TAURI_INVOKE<PersonHit[]>("search_people", { query }, options),
 	/**
