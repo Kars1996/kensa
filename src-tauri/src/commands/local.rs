@@ -253,6 +253,42 @@ pub async fn switch_branch(
     branches::switch(&repo_path(&state, repo_id).await?, &name).await
 }
 
+/// Which supported editors are installed.
+#[tauri::command]
+#[specta::specta]
+pub async fn detect_editors() -> Vec<crate::git::editor::EditorInfo> {
+    crate::git::editor::detect().await
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GitInfo {
+    pub path: Option<String>,
+    pub version: Option<String>,
+}
+
+/// Where Git is installed and its version.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_git_info() -> GitInfo {
+    let (path, version) = crate::git::editor::git_info().await;
+    GitInfo { path, version }
+}
+
+/// Check a branch out in a new worktree folder, so the user's current branch stays as it is.
+/// Returns the folder. A branch that exists only on the remote gets a local branch that tracks it.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_worktree(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    folder: String,
+    branch: String,
+) -> CommandResult<String> {
+    let repo = repo_path(&state, repo_id).await?;
+    branches::add_worktree(&repo, &PathBuf::from(folder), &branch).await
+}
+
 /// The local repo whose `origin` is this project on this host, if there is one.
 #[tauri::command]
 #[specta::specta]

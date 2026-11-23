@@ -221,6 +221,15 @@ export const commands = {
 	hideTray: (options?: InvokeOptions) => __TAURI_INVOKE<void>("hide_tray", undefined, options),
 	/**  The local repo whose `origin` is this project on this host, if there is one. */
 	matchLocalRepo: (host: string, projectPath: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo | null>("match_local_repo", { host, projectPath }, options),
+	/**  Which supported editors are installed. */
+	detectEditors: (options?: InvokeOptions) => __TAURI_INVOKE<EditorInfo[]>("detect_editors", undefined, options),
+	/**  Where Git is installed and its version. */
+	getGitInfo: (options?: InvokeOptions) => __TAURI_INVOKE<GitInfo>("get_git_info", undefined, options),
+	/**
+	 *  Check a branch out in a new worktree folder, so the user's current branch stays as it is.
+	 *  Returns the folder. A branch that exists only on the remote gets a local branch that tracks it.
+	 */
+	addWorktree: (repoId: number, folder: string, branch: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("add_worktree", { repoId, folder, branch }, options),
 	/**  Apply one commit to the branch that is checked out. */
 	cherryPickCommit: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cherry_pick_commit", { repoId, sha }, options),
 	/**  The web page of the repo's `origin` on its host, for opening in a browser. */
@@ -383,6 +392,13 @@ export type EdgeKind =
 /**  A line from the commit to the bottom of the row. */
 "bottom";
 
+/**  An editor found on this computer, or not. */
+export type EditorInfo = {
+	id: string,
+	installed: boolean,
+	version: string | null,
+};
+
 /**  One problem a security job reported. */
 export type Finding = {
 	/**  The job it came from, such as `sast`. */
@@ -401,6 +417,11 @@ export type FoundRepo = {
 	remoteUrl: string,
 	/**  `gitlab`, `github` or empty when the remote is neither or there is none. */
 	provider: string,
+};
+
+export type GitInfo = {
+	path: string | null,
+	version: string | null,
 };
 
 export type Graph = {

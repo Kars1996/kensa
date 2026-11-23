@@ -906,6 +906,10 @@ export const COPY = {
         count === 0
           ? 'no matches in 30 days'
           : `${count} ${count === 1 ? 'request' : 'requests'} in 30 days`,
+      columns: { rule: 'Rule', severity: 'Severity', hits: 'Hits' },
+      hitsShort: (count: number) => `${count} in 30 d`,
+      footnote:
+        'Rules can live in your repo as .kensa.yml, so they are reviewed like code. Hits count the merge requests a rule matched in the last 30 days.',
       title: 'Flag rules',
       description:
         'A flag marks a review request that touches code needing extra care, and names the rule that matched. Rules run on the requests you are asked to review.',
@@ -1088,6 +1092,27 @@ export const COPY = {
     },
     editor: {
       title: 'Editor and local repos',
+      customHint: 'Any command line that takes a file and a line',
+      detected: (version: string) => (version ? `Detected · ${version}` : 'Detected'),
+      notInstalled: 'Not installed',
+      columns: { project: 'Project', path: 'Local path', status: 'Status' },
+      found: 'Found',
+      notCloned: 'Not cloned',
+      clone: 'Clone',
+      checkout: 'Checking out',
+      checkoutHint: 'What Kensa does when you check out a merge request from the command menu.',
+      checkoutWith: 'Check out with',
+      switchBranch: 'Switch branch',
+      newWorktree: 'New worktree',
+      worktreeHint: 'A worktree keeps your current branch as it is.',
+      worktreeFolder: 'Worktree folder',
+      worktreeFolderHint: 'Each branch gets its own folder inside this one.',
+      worktreePlaceholder: 'C:/Users/you/code/.worktrees',
+      stashFirst: 'Stash uncommitted changes first',
+      stashFirstHint:
+        'When switching branches, set your changes aside so the switch cannot fail on them.',
+      git: 'Git',
+      gitMissing: 'Git was not found on your PATH.',
       atLine: 'Open at the line',
       atLineHint: 'When you open a file from a comment or a diff, jump to its line.',
       cloneFolder: 'Clone into',
@@ -1189,6 +1214,7 @@ export const COPY = {
     empty: 'Nothing matches.',
     goTo: 'Go to',
     mergeRequests: 'Merge requests',
+    stashMessage: (branch: string) => `Kensa: before checking out ${branch}`,
     checkOut: (branch: string) => `Check out ${branch}`,
     checkOutHint: 'Fetches, then switches your clone to it',
     noClone: 'No local clone of this project is added yet.',

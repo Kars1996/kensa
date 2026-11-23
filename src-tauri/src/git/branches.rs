@@ -79,6 +79,36 @@ pub async fn origin_web(repo: &Path) -> Option<(String, String)> {
     split_remote(&remote)
 }
 
+/// Add a worktree for `branch` inside `folder`, in a subfolder named after the branch.
+pub async fn add_worktree(repo: &Path, folder: &Path, branch: &str) -> AppResult<String> {
+    let name: String = branch
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '-' })
+        .collect();
+    let dest = folder.join(&name);
+    if dest.exists() {
+        // A worktree made earlier for this branch is reused.
+        return Ok(dest.to_string_lossy().into_owned());
+    }
+    std::fs::create_dir_all(folder).map_err(|error| AppError::Io(error.to_string()))?;
+    let dest_text = dest.to_string_lossy().into_owned();
+    let local = git(repo, &["rev-parse", "--verify", &format!("refs/heads/{branch}")], &[1, 128])
+        .await
+        .map(|text| !text.trim().is_empty())
+        .unwrap_or(false);
+    if local {
+        git(repo, &["worktree", "add", &dest_text, branch], &[]).await?;
+    } else {
+        git(
+            repo,
+            &["worktree", "add", "--track", "-b", branch, &dest_text, &format!("origin/{branch}")],
+            &[],
+        )
+        .await?;
+    }
+    Ok(dest_text)
+}
+
 /// Apply one commit on top of the current branch. A conflict is undone, so the repo is left clean.
 pub async fn cherry_pick(repo: &Path, sha: &str) -> AppResult<()> {
     if let Err(error) = git(repo, &["cherry-pick", sha], &[]).await {

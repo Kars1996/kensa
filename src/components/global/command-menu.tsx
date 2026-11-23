@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useHotkeys } from 'react-hotkeys-hook';
@@ -27,6 +27,7 @@ import {
   CommandShortcut
 } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useSetting } from '@/hooks/use-setting';
 import { commands, describeError } from '@/lib/ipc';
 import {
   inboxQuery,
@@ -35,6 +36,7 @@ import {
   mergeRequestCommitsQuery,
   mergeRequestQuery
 } from '@/lib/queries';
+import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 import { useShell } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
@@ -101,6 +103,10 @@ export function CommandMenu() {
   const navigate = useNavigate();
   const { showError } = useShellActions();
   const { keys, label } = useShortcuts();
+  const queryClient = useQueryClient();
+  const [method] = useSetting('checkoutMethod');
+  const [worktreeFolder] = useSetting('worktreeFolder');
+  const [stashFirst] = useSetting('stashFirst');
   const [sheetOpen, setSheetOpen] = useState(false);
   useHotkeys(keys('shortcutSheet'), () => setSheetOpen(true), { preventDefault: true });
   const { data: instances = [] } = useQuery(instancesQuery);
@@ -139,6 +145,24 @@ export function CommandMenu() {
         return;
       }
       await commands.fetchRemote(repo.id);
+      if (method === 'worktree') {
+        // The branch goes in its own folder, which then opens as a repo of its own.
+        const folder = worktreeFolder.trim() || `${repo.path}/../.worktrees`;
+        const path = await commands.addWorktree(repo.id, folder, current.row.sourceBranch);
+        const added = await commands.addLocalRepo(path);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.localRepos });
+        void navigate({ to: '/local/$repo/changes', params: { repo: String(added.id) } });
+        return;
+      }
+      if (stashFirst) {
+        const status = await commands.getStatus(repo.id).catch(() => null);
+        if (status && status.staged.length + status.unstaged.length > 0) {
+          await commands.stashChanges(
+            repo.id,
+            COPY.commandMenu.stashMessage(current.row.sourceBranch)
+          );
+        }
+      }
       await commands.switchBranch(repo.id, current.row.sourceBranch);
       void navigate({ to: '/local/$repo/changes', params: { repo: String(repo.id) } });
     } catch (error) {

@@ -5,6 +5,66 @@ use tokio::process::Command;
 
 use crate::error::{AppError, AppResult};
 
+/// An editor found on this computer, or not.
+#[derive(Debug, Clone, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct EditorInfo {
+    pub id: String,
+    pub installed: bool,
+    pub version: Option<String>,
+}
+
+/// The first line a program prints for `--version`, or `None` when it is not on the PATH.
+async fn version_of(program: &str) -> Option<String> {
+    #[cfg(windows)]
+    let mut command = {
+        let mut command = Command::new("cmd");
+        command.args(["/C", program, "--version"]);
+        command.creation_flags(0x0800_0000);
+        command
+    };
+    #[cfg(not(windows))]
+    let mut command = {
+        let mut command = Command::new(program);
+        command.arg("--version");
+        command
+    };
+    let output = tokio::time::timeout(Duration::from_secs(4), command.output()).await.ok()?.ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8_lossy(&output.stdout).lines().next().map(|line| line.trim().to_owned())
+}
+
+/// Which of the supported editors are installed, and their versions.
+pub async fn detect() -> Vec<EditorInfo> {
+    let mut found = Vec::new();
+    for id in ["code", "cursor", "zed"] {
+        let version = version_of(id).await;
+        found.push(EditorInfo { id: id.to_owned(), installed: version.is_some(), version });
+    }
+    found
+}
+
+/// Where Git is and which version it is.
+pub async fn git_info() -> (Option<String>, Option<String>) {
+    let version = version_of("git").await;
+    #[cfg(windows)]
+    let finder = "where";
+    #[cfg(not(windows))]
+    let finder = "which";
+    let mut command = Command::new(finder);
+    command.arg("git");
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000);
+    let path = command
+        .output()
+        .await
+        .ok()
+        .and_then(|output| String::from_utf8_lossy(&output.stdout).lines().next().map(str::to_owned));
+    (path, version)
+}
+
 /// Open `target` in an editor from the command line. The command is looked up on the user's PATH.
 pub async fn open(editor: &str, custom: &str, target: &Path, line: Option<u32>) -> AppResult<()> {
     let target_text = target.to_string_lossy().into_owned();
