@@ -73,6 +73,17 @@ pub async fn switch(repo: &Path, name: &str) -> AppResult<()> {
     Ok(())
 }
 
+/// Set the address of `origin`, adding the remote when there is none.
+pub async fn set_origin(repo: &Path, url: &str) -> AppResult<()> {
+    if url.is_empty() {
+        return Err(AppError::InvalidInput("Enter an address for the remote.".to_owned()));
+    }
+    let has_origin = git(repo, &["remote", "get-url", "origin"], &[2, 128]).await.is_ok_and(|text| !text.trim().is_empty());
+    let action = if has_origin { "set-url" } else { "add" };
+    git(repo, &["remote", action, "origin", url], &[]).await?;
+    Ok(())
+}
+
 /// The host and project path of the `origin` remote, in the form the web pages use.
 pub async fn origin_web(repo: &Path) -> Option<(String, String)> {
     let remote = git(repo, &["remote", "get-url", "origin"], &[]).await.ok()?;

@@ -253,6 +253,18 @@ pub async fn switch_branch(
     branches::switch(&repo_path(&state, repo_id).await?, &name).await
 }
 
+/// Point the repo's `origin` at another address. A repo with no `origin` gets one.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_remote_url(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    url: String,
+) -> CommandResult<()> {
+    let repo = repo_path(&state, repo_id).await?;
+    branches::set_origin(&repo, url.trim()).await
+}
+
 /// Which supported editors are installed.
 #[tauri::command]
 #[specta::specta]

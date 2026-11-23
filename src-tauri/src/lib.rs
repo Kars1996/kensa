@@ -113,6 +113,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         crate::tray::show_main_window,
         crate::tray::hide_tray,
         commands::local::match_local_repo,
+        commands::local::set_remote_url,
         commands::local::detect_editors,
         commands::local::get_git_info,
         commands::local::add_worktree,

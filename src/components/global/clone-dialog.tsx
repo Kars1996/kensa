@@ -38,10 +38,13 @@ function useDebounced(value: string, delay = 300) {
 /** Pick a repository from a connected host, or paste an address, and clone it to a folder. */
 export function CloneDialog({
   open,
-  onOpenChange
+  onOpenChange,
+  initialUrl
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** An address to start with, for a project that is known already. */
+  initialUrl?: string;
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -49,7 +52,9 @@ export function CloneDialog({
   const [folder, setFolder] = useSetting('cloneDirectory');
   const [hostId, setHostId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
-  const [url, setUrl] = useState('');
+  // What the user typed wins. Until then the address the dialog was opened with is shown.
+  const [typedUrl, setUrl] = useState<string | null>(null);
+  const url = typedUrl ?? initialUrl ?? '';
   const search = useDebounced(query);
   const host = instances.find((instance) => instance.id === hostId) ?? instances[0] ?? null;
 

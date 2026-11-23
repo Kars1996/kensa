@@ -1,8 +1,11 @@
+import { useState } from 'react';
+
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { open as pickFolder } from '@tauri-apps/plugin-dialog';
 import { FaCheck } from 'react-icons/fa';
 
+import { CloneDialog } from '@/components/global/clone-dialog';
 import { Segmented } from '@/components/global/segmented';
 import { Toggle } from '@/components/global/toggle';
 import { Button } from '@/components/ui/button';
@@ -114,13 +117,20 @@ function ProjectRow({
   name,
   kind,
   repo,
+  mismatch,
   onClone,
+  onLocate,
+  onFixRemote,
   onRemove
 }: {
   name: string;
   kind: 'gitlab' | 'github';
   repo: LocalRepo | null | undefined;
-  onClone: () => void;
+  /** The folder was chosen by hand and its remote is another address. */
+  mismatch?: boolean;
+  onClone?: () => void;
+  onLocate?: () => void;
+  onFixRemote?: () => void;
   onRemove: (id: number) => void;
 }) {
   const { data: status, isError } = useQuery({
@@ -148,6 +158,8 @@ function ProjectRow({
           <span className='text-foreground-muted'>{copy.notCloned}</span>
         ) : isError ? (
           <span className='text-negative'>{copy.missing}</span>
+        ) : mismatch ? (
+          <span className='text-warning'>{copy.mismatch}</span>
         ) : status ? (
           <span className='text-foreground-muted'>
             <span className='text-positive'>{copy.found}</span> ·{' '}
@@ -160,15 +172,31 @@ function ProjectRow({
           <span className='text-foreground-subtle'>…</span>
         )}
       </span>
-      {repo ? (
-        <Button variant='ghost' size='sm' onClick={() => onRemove(repo.id)}>
-          {copy.remove}
-        </Button>
-      ) : (
-        <Button variant='secondary' size='sm' onClick={onClone}>
-          {copy.clone}
-        </Button>
-      )}
+      <span className='flex justify-end gap-1.5'>
+        {repo && mismatch && onFixRemote && (
+          <Button variant='secondary' size='sm' onClick={onFixRemote}>
+            {copy.fixRemote}
+          </Button>
+        )}
+        {repo ? (
+          <Button variant='ghost' size='sm' onClick={() => onRemove(repo.id)}>
+            {mismatch ? copy.unlink : copy.remove}
+          </Button>
+        ) : (
+          <>
+            {onLocate && (
+              <Button variant='ghost' size='sm' onClick={onLocate}>
+                {copy.locate}
+              </Button>
+            )}
+            {onClone && (
+              <Button variant='secondary' size='sm' onClick={onClone}>
+                {copy.clone}
+              </Button>
+            )}
+          </>
+        )}
+      </span>
     </div>
   );
 }
@@ -217,8 +245,45 @@ function EditorPage() {
       };
     })
   });
-  const matchedIds = new Set(matches.flatMap((match) => (match.data ? [match.data.id] : [])));
-  const others = repos.filter((repo) => !matchedIds.has(repo.id));
+  const [links, setLinks] = useSetting('projectRepoLinks');
+  const [cloning, setCloning] = useState<string | null>(null);
+  const projectKey = (row: (typeof projects)[number]) => `${row.instanceId}:${row.projectPath}`;
+  /** The address to clone a project from, and to give its remote. */
+  const urlOf = (row: (typeof projects)[number]) => {
+    const instance = instances.find((item) => item.id === row.instanceId);
+    return instance?.kind === 'github'
+      ? `https://github.com/${row.projectPath}.git`
+      : `${instance?.baseUrl ?? ''}/${row.projectPath}.git`;
+  };
+  // A clone found by its remote wins. Otherwise the folder the user pointed at, if it is still known.
+  const resolved = projects.map((row, index) => {
+    const auto = matches[index]?.data ?? null;
+    const linked = repos.find((repo) => repo.id === links[projectKey(row)]) ?? null;
+    return {
+      pending: matches[index]?.isPending ?? true,
+      repo: auto ?? linked,
+      mismatch: auto === null && linked !== null
+    };
+  });
+  const shownIds = new Set(resolved.flatMap((item) => (item.repo ? [item.repo.id] : [])));
+  const others = repos.filter((repo) => !shownIds.has(repo.id));
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.localRepos });
+    void queryClient.invalidateQueries({ queryKey: ['local-match'] });
+    void queryClient.invalidateQueries({ queryKey: ['repo-web-url'] });
+  };
+  /** Point at a folder the user already has, when the clone is somewhere Kensa did not look. */
+  const locate = async (row: (typeof projects)[number]) => {
+    const folder = await pickFolder({ directory: true });
+    if (typeof folder !== 'string') return;
+    const added = await commands.addLocalRepo(folder);
+    setLinks({ ...links, [projectKey(row)]: added.id });
+    refresh();
+  };
+  const fixRemote = async (row: (typeof projects)[number], repoId: number) => {
+    await commands.setRemoteUrl(repoId, urlOf(row));
+    refresh();
+  };
 
   const editorRows: Array<{ id: 'code' | 'cursor' | 'zed' | 'custom'; initials: string }> = [
     { id: 'zed', initials: 'Z' },
@@ -307,14 +372,26 @@ function EditorPage() {
           </div>
           {projects.map((row, index) => {
             const instance = instances.find((item) => item.id === row.instanceId);
+            const state = resolved[index];
             return (
               <ProjectRow
-                key={`${row.instanceId}:${row.projectPath}`}
+                key={projectKey(row)}
                 name={row.projectPath}
                 kind={instance?.kind === 'github' ? 'github' : 'gitlab'}
-                repo={matches[index]?.isPending ? undefined : (matches[index]?.data ?? null)}
-                onClone={addLocalRepo}
-                onRemove={(id) => remove.mutate(id)}
+                repo={state?.pending ? undefined : (state?.repo ?? null)}
+                mismatch={state?.mismatch}
+                onClone={() => setCloning(urlOf(row))}
+                onLocate={() => void locate(row)}
+                onFixRemote={() => state?.repo && void fixRemote(row, state.repo.id)}
+                onRemove={(id) => {
+                  if (state?.mismatch) {
+                    const next = { ...links };
+                    delete next[projectKey(row)];
+                    setLinks(next);
+                  } else {
+                    remove.mutate(id);
+                  }
+                }}
               />
             );
           })}
@@ -334,6 +411,11 @@ function EditorPage() {
         </Frame>
       </Section>
 
+      <CloneDialog
+        open={cloning !== null}
+        onOpenChange={(open) => !open && setCloning(null)}
+        initialUrl={cloning ?? undefined}
+      />
       <Section title={copy.checkout} hint={copy.checkoutHint}>
         <Frame>
           <Row title={copy.checkoutWith} hint={copy.worktreeHint}>

@@ -57,6 +57,7 @@ export const SETTING_DEFAULTS = {
   checkoutMethod: 'switch' as 'switch' | 'worktree',
   worktreeFolder: '',
   stashFirst: true,
+  projectRepoLinks: {} as Record<string, number>,
   diffWrap: false,
   diffLineNumbers: true,
   diffIndicators: 'bars' as 'bars' | 'classic' | 'none',

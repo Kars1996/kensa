@@ -221,6 +221,8 @@ export const commands = {
 	hideTray: (options?: InvokeOptions) => __TAURI_INVOKE<void>("hide_tray", undefined, options),
 	/**  The local repo whose `origin` is this project on this host, if there is one. */
 	matchLocalRepo: (host: string, projectPath: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo | null>("match_local_repo", { host, projectPath }, options),
+	/**  Point the repo's `origin` at another address. A repo with no `origin` gets one. */
+	setRemoteUrl: (repoId: number, url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_remote_url", { repoId, url }, options),
 	/**  Which supported editors are installed. */
 	detectEditors: (options?: InvokeOptions) => __TAURI_INVOKE<EditorInfo[]>("detect_editors", undefined, options),
 	/**  Where Git is installed and its version. */
