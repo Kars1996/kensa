@@ -14,6 +14,7 @@ import {
 import { RowMenu } from '@/components/global/row-menu';
 import { Input } from '@/components/ui/input';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
+import { useRefMark } from '@/hooks/use-ref-mark';
 import { markRead } from '@/lib/notify';
 import { instancesQuery, mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -63,6 +64,7 @@ function MergeRequestLayout() {
   const iid = Number(params.iid);
   const { data } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
   const { data: instances = [] } = useQuery(instancesQuery);
+  const refMark = useRefMark();
   const { data: commits } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
   const row = data?.row;
   const github = instances.find((item) => item.id === instanceId)?.kind === 'github';
@@ -157,7 +159,7 @@ function MergeRequestLayout() {
         {row && (
           <>
             <span className='shrink-0 font-mono text-[12.5px] text-foreground-muted'>
-              !{row.iid}
+              {refMark(instanceId, row.iid)}
             </span>
             <span className='inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-[7px] bg-[#1C1C1A] px-2 font-mono text-xs text-[#C9C7C1] shadow-[inset_0_0_0_1px_rgba(255,255,255,.07)]'>
               <FaCodeBranch size={10} />
