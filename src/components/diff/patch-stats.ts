@@ -3,6 +3,11 @@ import { useMemo } from 'react';
 import { processPatch } from '@pierre/diffs';
 import type { FileDiffMetadata } from '@pierre/diffs';
 
+/** The changed files of a patch, for code that is not a component. */
+export function patchFilesOf(patch: string | undefined) {
+  return patch ? processPatch(patch).files : [];
+}
+
 /** Read a unified git patch into its changed files. */
 export function usePatchFiles(patch: string | undefined) {
   return useMemo(() => (patch ? processPatch(patch).files : []), [patch]);

@@ -229,6 +229,9 @@ export const COPY = {
       draftedBy: (model: string) => `Drafted by ${model || 'your model'}`,
       draft: 'Draft steps with AI',
       redraft: 'Draft again',
+      update: 'Update for the new push',
+      stale:
+        'This guide is from an earlier push. Updating sends only what changed, so it costs far less than drafting again.',
       drafting: 'Drafting…',
       aiHint:
         'Turn on AI in Settings to group the changes into steps with a short explanation of each.',
@@ -973,6 +976,10 @@ export const COPY = {
       testButton: 'Send a test',
       testSystem: 'You answer in as few words as you can.',
       testPrompt: 'Reply with the single word OK.',
+      autoGuide: 'Draft guides automatically',
+      autoGuideHint:
+        'Writes the guide when a request arrives, and edits it when the request is pushed to. An edit sends only the new push, so it costs much less than a fresh draft. This uses your model, so it costs tokens.',
+      autoOptions: { off: 'Off', review: 'Requests I review', all: 'Every open request' },
       features: {
         guide: {
           title: 'Guided review',

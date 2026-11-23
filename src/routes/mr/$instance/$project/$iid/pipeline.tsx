@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
+import { Markdown } from '@/components/global/markdown';
 import { RowMenu } from '@/components/global/row-menu';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
@@ -94,7 +95,13 @@ function JobLog({
               <SparkLabel onDismiss={() => ai.forget(explainKey)}>
                 {copy.explainedBy(ai.model)}
               </SparkLabel>
-              <p className='text-[13.5px] leading-5 text-[#D9D7D1]'>{explained}</p>
+              <Markdown
+                source={explained}
+                instanceId={instanceId}
+                projectId={projectId}
+                projectPath=''
+                className='text-[13.5px] leading-5 text-[#D9D7D1]'
+              />
             </>
           ) : (
             <div className='flex items-center gap-3'>

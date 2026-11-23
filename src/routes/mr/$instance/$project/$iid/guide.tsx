@@ -1,16 +1,18 @@
 import { useMemo, useState } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { FaArrowRight, FaCheck, FaRegFileAlt } from 'react-icons/fa';
 
 import { PatchView } from '@/components/diff/lazy-patch-view';
 import { fileStats, filterPatch, splitPath, usePatchFiles } from '@/components/diff/patch-stats';
 import { Checkbox } from '@/components/global/checkbox';
+import { Markdown } from '@/components/global/markdown';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useSetting } from '@/hooks/use-setting';
-import { extractJson, useAi } from '@/lib/ai';
+import { useAi } from '@/lib/ai';
+import { guideKey, makeGuide, type SavedGuide } from '@/lib/guide';
 import { describeError } from '@/lib/ipc';
 import { mergeRequestFileLoader } from '@/lib/mr-file-loader';
 import {
@@ -38,18 +40,6 @@ type Step = {
   parentSha?: string;
 };
 
-type Draft = {
-  steps: Array<{ title: string; summary: string; caveat?: string | null; files: string[] }>;
-};
-
-/** The drafted steps of a merge request, saved against its head commit. */
-export const guideKey = (mrKey: string, headSha: string) => `guide:${mrKey}:${headSha}`;
-
-const SYSTEM = `You help a code reviewer read a merge request in a sensible order.
-Reply with only a JSON object, no other text:
-{"steps":[{"title":string,"summary":string,"caveat":string|null,"files":[string]}]}
-Rules: 3 to 6 steps. Order them so each step builds on the one before. Every changed file appears in exactly one step, written exactly as given. A title is short and says what the step does. A summary is one to three plain sentences on what changed and why. A caveat is one sentence on a risk or a behaviour change the reviewer should check, or null. Do not praise, do not tell the reviewer to approve, and do not invent files.`;
-
 function GuidePage() {
   const params = Route.useParams();
   const instanceId = Number(params.instance);
@@ -57,6 +47,7 @@ function GuidePage() {
   const iid = Number(params.iid);
   const mrKey = `${instanceId}:${projectId}:${iid}`;
   const ai = useAi();
+  const queryClient = useQueryClient();
   const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
   const { data: commits = [] } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
   const headSha = detail?.headSha ?? '';
@@ -64,28 +55,34 @@ function GuidePage() {
     ...mergeRequestPatchQuery(instanceId, projectId, iid, headSha),
     enabled: headSha !== ''
   });
-  const allFiles = usePatchFiles(wholePatch);
   const [reviewedAll, setReviewedAll] = useSetting('guideReviewed');
   const [selected, setSelected] = useState(0);
   const [drafting, setDrafting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const saved = ai.cached(guideKey(mrKey, headSha));
-  const drafted = useMemo<Step[] | null>(() => {
-    if (!saved) return null;
+  const savedText = ai.cached(guideKey(mrKey));
+  const saved = useMemo<SavedGuide | null>(() => {
+    if (!savedText) return null;
     try {
-      const data = JSON.parse(saved) as Draft;
-      return data.steps.map((step, index) => ({
+      const data = JSON.parse(savedText) as SavedGuide;
+      return Array.isArray(data.steps) ? data : null;
+    } catch {
+      return null;
+    }
+  }, [savedText]);
+  // A guide from an earlier push is still shown, with an offer to bring it up to date.
+  const stale = saved !== null && saved.sha !== headSha;
+  const drafted = useMemo<Step[] | null>(
+    () =>
+      saved?.steps.map((step, index) => ({
         id: String(index),
         title: step.title,
         summary: step.summary,
         caveat: step.caveat ?? null,
         files: step.files
-      }));
-    } catch {
-      return null;
-    }
-  }, [saved]);
+      })) ?? null,
+    [saved]
+  );
   // With no draft, a step is a commit, in the order they were made.
   const steps: Step[] =
     drafted ??
@@ -126,35 +123,11 @@ function GuidePage() {
     [instanceId, projectId, loaderBase, loaderHead]
   );
 
-  const draft = async () => {
+  const draft = async (reuse: boolean) => {
     setDrafting(true);
     setError(null);
     try {
-      const listing = allFiles
-        .map((file) => {
-          const stats = fileStats(file);
-          return `${file.name} (+${stats.added} -${stats.removed})`;
-        })
-        .join('\n');
-      const prompt = [
-        `Title: ${detail?.row.title ?? ''}`,
-        `Description:\n${detail?.description || '(none)'}`,
-        `Commits, oldest first:\n${commits.map((commit) => `${commit.shortSha} ${commit.title}`).join('\n')}`,
-        `Changed files:\n${listing}`,
-        `Diff:\n${wholePatch ?? ''}`
-      ].join('\n\n');
-      const answer = await ai.complete(SYSTEM, prompt);
-      const parsed = extractJson<Draft>(answer);
-      if (!parsed || !Array.isArray(parsed.steps) || parsed.steps.length === 0) {
-        throw new Error(copy.unreadable);
-      }
-      // Files the model left out go in a last step, so nothing is missed in the review.
-      const named = new Set(parsed.steps.flatMap((item) => item.files));
-      const rest = allFiles.map((file) => file.name).filter((name) => !named.has(name));
-      const steps = rest.length
-        ? [...parsed.steps, { title: copy.restTitle, summary: copy.restSummary, files: rest }]
-        : parsed.steps;
-      ai.remember(guideKey(mrKey, headSha), JSON.stringify({ steps }));
+      await makeGuide({ queryClient, instanceId, projectId, iid, headSha, reuse });
       setSelected(0);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : describeError(failure));
@@ -197,21 +170,33 @@ function GuidePage() {
         </ol>
         <div className='mt-1 flex flex-col gap-2 border-t border-white/6 pt-3'>
           {drafted ? (
-            <SparkLabel onDismiss={() => ai.forget(guideKey(mrKey, headSha))}>
+            <SparkLabel onDismiss={() => ai.forget(guideKey(mrKey))}>
               {copy.draftedBy(ai.model)}
             </SparkLabel>
           ) : (
             <p className='text-xs text-foreground-subtle'>{copy.fromCommits}</p>
           )}
+          {stale && <p className='text-xs leading-4 text-warning'>{copy.stale}</p>}
           {ai.on('guide') && (
-            <Button
-              variant='secondary'
-              size='sm'
-              disabled={drafting || !wholePatch}
-              onClick={() => void draft()}
-            >
-              {drafting ? copy.drafting : drafted ? copy.redraft : copy.draft}
-            </Button>
+            <div className='flex flex-wrap gap-2'>
+              {stale && (
+                <Button
+                  size='sm'
+                  disabled={drafting || !wholePatch}
+                  onClick={() => void draft(true)}
+                >
+                  {drafting ? copy.drafting : copy.update}
+                </Button>
+              )}
+              <Button
+                variant='secondary'
+                size='sm'
+                disabled={drafting || !wholePatch}
+                onClick={() => void draft(false)}
+              >
+                {drafting && !stale ? copy.drafting : drafted ? copy.redraft : copy.draft}
+              </Button>
+            </div>
           )}
           {!ai.on('guide') && (
             <p className='text-xs leading-4 text-foreground-subtle'>{copy.aiHint}</p>
@@ -237,12 +222,23 @@ function GuidePage() {
               />
             </header>
             {step.summary && (
-              <p className='text-[14.5px] leading-6 text-[#D9D7D1]'>{step.summary}</p>
+              <Markdown
+                source={step.summary}
+                instanceId={instanceId}
+                projectId={projectId}
+                projectPath={detail.row.projectPath}
+                className='text-[14.5px] leading-6 text-[#D9D7D1]'
+              />
             )}
             {step.caveat && (
-              <p className='rounded-[10px] bg-warning/8 px-3.5 py-2.5 text-[13.5px] leading-5 text-[#E8C48F]'>
-                {step.caveat}
-              </p>
+              <div className='rounded-[10px] bg-warning/8 px-3.5 py-2.5 text-[13.5px] leading-5 text-[#E8C48F]'>
+                <Markdown
+                  source={step.caveat}
+                  instanceId={instanceId}
+                  projectId={projectId}
+                  projectPath={detail.row.projectPath}
+                />
+              </div>
             )}
             <ul className='flex flex-wrap gap-2'>
               {stepFiles.map((file) => {

@@ -45,6 +45,7 @@ function AiPage() {
   const [model, setModel] = useSetting('aiModel');
   const [baseUrl, setBaseUrl] = useSetting('aiBaseUrl');
   const [features, setFeatures] = useSetting('aiFeatures');
+  const [auto, setAuto] = useSetting('aiAutoGuide');
   const [key, setKey] = useState('');
   const { data: keySaved = false } = useQuery({
     queryKey: ['ai-key-saved'],
@@ -203,6 +204,19 @@ function AiPage() {
             />
           </SettingsRow>
         ))}
+      </SettingsGroup>
+      <SettingsGroup>
+        <SettingsRow title={copy.autoGuide} hint={copy.autoGuideHint}>
+          <SelectField
+            aria-label={copy.autoGuide}
+            value={auto}
+            onValueChange={setAuto}
+            options={(['off', 'review', 'all'] as const).map((id) => ({
+              value: id,
+              label: copy.autoOptions[id]
+            }))}
+          />
+        </SettingsRow>
       </SettingsGroup>
       <ul className='flex flex-col gap-2 text-[13px] leading-5 text-foreground-muted'>
         {copy.rules.map((rule) => (

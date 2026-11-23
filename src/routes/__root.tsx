@@ -16,6 +16,7 @@ import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { UpdatePrompt, useAutoUpdate } from '@/components/global/update-prompt';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useAttention } from '@/hooks/use-attention';
+import { useAutoGuides } from '@/hooks/use-auto-guides';
 import { useInboxSync } from '@/hooks/use-inbox-sync';
 import { useNativeMenuBlock } from '@/hooks/use-native-menu-block';
 import { useOnboardingWindow } from '@/hooks/use-onboarding-window';
@@ -91,6 +92,7 @@ function Shell() {
   }, [onboarding]);
   useInboxSync();
   useWarmRepos();
+  useAutoGuides();
   return (
     <div className='flex h-screen flex-col bg-background'>
       {!onboarding && !isMac && <TitleBarWin />}

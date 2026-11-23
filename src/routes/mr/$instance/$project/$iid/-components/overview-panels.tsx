@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { FaCheck, FaExclamation, FaRegFlag } from 'react-icons/fa';
 
 import { Card } from '@/components/global/card';
+import { Markdown } from '@/components/global/markdown';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useRecordFlagHits } from '@/hooks/use-flag-hits';
@@ -148,7 +149,13 @@ export function SummaryPanel({ instanceId, projectId, iid, headSha }: Ids) {
       }
     >
       {text ? (
-        <p className='text-[14.5px] leading-6 text-[#D9D7D1]'>{text}</p>
+        <Markdown
+          source={text}
+          instanceId={instanceId}
+          projectId={projectId}
+          projectPath={detail?.row.projectPath ?? ''}
+          className='text-[14.5px] leading-6 text-[#D9D7D1]'
+        />
       ) : (
         <div className='flex items-center gap-3'>
           <Button

@@ -51,6 +51,7 @@ export const SETTING_DEFAULTS = {
   aiProvider: 'anthropic' as 'anthropic' | 'openai' | 'claude-code' | 'codex',
   aiModel: 'claude-sonnet-5-5',
   aiBaseUrl: '',
+  aiAutoGuide: 'off' as 'off' | 'review' | 'all',
   aiFeatures: { guide: true, summary: true, jobs: true } as Record<string, boolean>,
   aiCache: {} as Record<string, string>,
   guideReviewed: {} as Record<string, string[]>,
