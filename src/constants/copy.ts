@@ -602,6 +602,7 @@ export const COPY = {
   },
   focus: {
     all: 'All accounts',
+    everything: 'All',
     hint: 'Focus one account to leave the others out of your lists and counts. They stay connected and keep syncing.',
     focusOn: (name: string) => `Focus on ${name}`
   },

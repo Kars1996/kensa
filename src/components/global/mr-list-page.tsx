@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { FaPlus } from 'react-icons/fa';
 
 import { FilterChip } from '@/components/global/filter-chip';
+import { FocusSwitch } from '@/components/global/focus-switch';
 import { TableGroup, TableHeader } from '@/components/global/mr-table';
 import { useInboxRows } from '@/hooks/use-focus';
 import { useOpenMergeRequest } from '@/hooks/use-open-merge-request';
@@ -52,6 +53,8 @@ export function MrListPage({ title, pick, badgesFor }: Props) {
         <div className='flex items-center gap-3'>
           <h1 className='text-[22px] leading-7 font-semibold tracking-[-0.015em]'>{title}</h1>
           <span className='text-sm text-foreground-subtle tabular-nums'>{source.length}</span>
+          <span className='flex-1' />
+          <FocusSwitch />
         </div>
         {source.length > 0 && (
           <div className='mt-4 flex items-center gap-2'>
