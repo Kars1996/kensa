@@ -993,8 +993,13 @@ export const COPY = {
       testPrompt: 'Reply with the single word OK.',
       autoGuide: 'Draft guides automatically',
       autoGuideHint:
-        'Writes the guide when a request arrives, and edits it when the request is pushed to. An edit sends only the new push, so it costs much less than a fresh draft. This uses your model, so it costs tokens.',
-      autoOptions: { off: 'Off', review: 'Requests I review', all: 'Every open request' },
+        'Writes the guide when a request arrives (or only when you open it, if you pick that), and edits it when the request is pushed to. An edit sends only the new push, so it costs much less than a fresh draft. This uses your model, so it costs tokens.',
+      autoOptions: {
+        off: 'Off',
+        open: 'When I open a request',
+        review: 'Requests I review',
+        all: 'Every open request'
+      },
       features: {
         guide: {
           title: 'Guided review',

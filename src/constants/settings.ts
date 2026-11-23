@@ -52,7 +52,7 @@ export const SETTING_DEFAULTS = {
   aiModel: 'claude-sonnet-5-5',
   aiBaseUrl: '',
   aiMaxLines: 4000,
-  aiAutoGuide: 'off' as 'off' | 'review' | 'all',
+  aiAutoGuide: 'off' as 'off' | 'open' | 'review' | 'all',
   aiFeatures: { guide: true, summary: true, jobs: true } as Record<string, boolean>,
   aiCache: {} as Record<string, string>,
   guideReviewed: {} as Record<string, string[]>,

@@ -27,7 +27,7 @@ export function useAutoGuides() {
   const running = useRef(false);
   useEffect(() => {
     const mode = read(queryClient, 'aiAutoGuide');
-    if (mode === 'off' || running.current || !aiReady(queryClient, 'guide')) return;
+    if (mode === 'off' || mode === 'open' || running.current || !aiReady(queryClient, 'guide')) return;
     const wanted = rows
       .filter((row) => (mode === 'all' ? true : row.reason === 'review'))
       .slice(0, 30);
