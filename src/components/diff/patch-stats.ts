@@ -8,6 +8,19 @@ export function usePatchFiles(patch: string | undefined) {
   return useMemo(() => (patch ? processPatch(patch).files : []), [patch]);
 }
 
+/** The patch with only the files `keep` accepts. */
+export function filterPatch(patch: string, keep: (path: string) => boolean) {
+  const parts = patch.split(/^(?=diff --git )/m);
+  return parts
+    .filter((part) => {
+      if (!part.startsWith('diff --git ')) return true;
+      const end = part.indexOf('\n');
+      const header = end === -1 ? part : part.slice(0, end);
+      return keep(header.slice(header.lastIndexOf(' b/') + 3));
+    })
+    .join('');
+}
+
 export function fileStats(file: FileDiffMetadata) {
   let added = 0;
   let removed = 0;

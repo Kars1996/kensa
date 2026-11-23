@@ -1441,6 +1441,54 @@ pub async fn merge_request_pipeline(
     }))
 }
 
+/// Run the failed jobs of a pipeline again.
+pub async fn retry_pipeline(api: &Api, project_id: i32, pipeline_id: i32) -> AppResult<()> {
+    api.send_empty(
+        Method::POST,
+        &format!("projects/{project_id}/pipelines/{pipeline_id}/retry"),
+        None,
+    )
+    .await
+}
+
+/// Run one job again, or start a manual one.
+pub async fn retry_job(api: &Api, project_id: i32, job_id: i32, manual: bool) -> AppResult<()> {
+    let action = if manual { "play" } else { "retry" };
+    api.send_empty(Method::POST, &format!("projects/{project_id}/jobs/{job_id}/{action}"), None)
+        .await
+}
+
+/// The log of a job as plain text. Colour codes are removed and only the last part is kept.
+pub async fn job_log(api: &Api, project_id: i32, job_id: i32) -> AppResult<String> {
+    const KEEP_BYTES: usize = 200 * 1024;
+    let (bytes, _) = api
+        .request(Method::GET, &format!("projects/{project_id}/jobs/{job_id}/trace"), None)
+        .await?;
+    let text = String::from_utf8_lossy(&bytes);
+    let mut clean = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            // An escape sequence ends at its first letter.
+            for next in chars.by_ref() {
+                if next.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else if c != '\r' {
+            clean.push(c);
+        }
+    }
+    if clean.len() > KEEP_BYTES {
+        let mut start = clean.len() - KEEP_BYTES;
+        while !clean.is_char_boundary(start) {
+            start += 1;
+        }
+        return Ok(format!("…\n{}", &clean[start..]));
+    }
+    Ok(clean)
+}
+
 /// Change the text of a note.
 pub async fn update_note(api: &Api, project_id: i32, iid: i32, note_id: i32, body: &str) -> AppResult<()> {
     api.send_empty(

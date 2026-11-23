@@ -1,9 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
 import { RowMenu } from '@/components/global/row-menu';
+import { Button } from '@/components/ui/button';
+import { commands, describeError } from '@/lib/ipc';
 import { mergeRequestPipelineQuery } from '@/lib/queries';
+import { queryKeys } from '@/lib/query-keys';
+import { useShellActions } from '@/lib/shell-context';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -34,9 +40,51 @@ function seconds(value: number | null) {
     : `${Math.round(value)} s`;
 }
 
+/** The log of one job, read when the job is opened. */
+function JobLog({
+  instanceId,
+  projectId,
+  jobId
+}: {
+  instanceId: number;
+  projectId: number;
+  jobId: number;
+}) {
+  const { data, isPending, isError } = useQuery({
+    queryKey: ['job-log', instanceId, projectId, jobId],
+    queryFn: () => commands.getJobLog(instanceId, projectId, jobId),
+    staleTime: 10_000
+  });
+  return (
+    <pre className='max-h-[420px] overflow-auto bg-inset px-4 py-3 font-mono text-[11.5px] leading-[18px] whitespace-pre-wrap text-foreground-muted'>
+      {isPending ? copy.loadingLog : isError ? copy.logFailed : data || copy.emptyLog}
+    </pre>
+  );
+}
+
 /** The latest pipeline: its status, then the jobs grouped by stage. */
 function PipelinePage() {
   const params = Route.useParams();
+  const queryClient = useQueryClient();
+  const { showError } = useShellActions();
+  const [openJob, setOpenJob] = useState<number | null>(null);
+  const instanceId = Number(params.instance);
+  const projectId = Number(params.project);
+  const refresh = () =>
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.mergeRequestPipeline(instanceId, projectId, Number(params.iid))
+    });
+  const retryAll = useMutation({
+    mutationFn: (pipelineId: number) => commands.retryPipeline(instanceId, projectId, pipelineId),
+    onSuccess: refresh,
+    onError: (error) => showError(copy.retryFailed, describeError(error))
+  });
+  const retryOne = useMutation({
+    mutationFn: ({ jobId, manual }: { jobId: number; manual: boolean }) =>
+      commands.retryJob(instanceId, projectId, jobId, manual),
+    onSuccess: refresh,
+    onError: (error) => showError(copy.retryFailed, describeError(error))
+  });
   const { data: pipeline, isPending } = useQuery(
     mergeRequestPipelineQuery(Number(params.instance), Number(params.project), Number(params.iid))
   );
@@ -60,6 +108,16 @@ function PipelinePage() {
           </h2>
           <span className='text-sm text-foreground-muted'>{pipeline.status}</span>
           <span className='flex-1' />
+          {pipeline.jobs.some((job) => job.status === 'failed') && (
+            <Button
+              variant='secondary'
+              size='sm'
+              disabled={retryAll.isPending}
+              onClick={() => retryAll.mutate(pipeline.id)}
+            >
+              {copy.retryFailed}
+            </Button>
+          )}
           <button
             type='button'
             onClick={() => void openUrl(pipeline.webUrl)}
@@ -88,18 +146,36 @@ function PipelinePage() {
                   ]}
                 >
                   <li className='border-b border-white/6 last:border-b-0'>
-                    <button
-                      type='button'
-                      onClick={() => void openUrl(job.webUrl)}
-                      className='flex h-9 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-white/3'
-                    >
-                      <span className={cn('size-2 rounded-full', dot(job.status))} />
-                      <span className='min-w-0 flex-1 truncate text-[13px]'>{job.name}</span>
-                      <span className='text-xs text-foreground-subtle'>{job.status}</span>
-                      <span className='w-16 text-right text-xs text-foreground-subtle tabular-nums'>
-                        {seconds(job.durationSecs)}
-                      </span>
-                    </button>
+                    <div className='flex items-center transition-colors hover:bg-white/3'>
+                      <button
+                        type='button'
+                        onClick={() => setOpenJob(openJob === job.id ? null : job.id)}
+                        aria-expanded={openJob === job.id}
+                        className='flex h-9 min-w-0 flex-1 items-center gap-3 px-3 text-left'
+                      >
+                        <span className={cn('size-2 rounded-full', dot(job.status))} />
+                        <span className='min-w-0 flex-1 truncate text-[13px]'>{job.name}</span>
+                        <span className='text-xs text-foreground-subtle'>{job.status}</span>
+                        <span className='w-16 text-right text-xs text-foreground-subtle tabular-nums'>
+                          {seconds(job.durationSecs)}
+                        </span>
+                      </button>
+                      {['failed', 'canceled', 'success', 'manual'].includes(job.status) && (
+                        <button
+                          type='button'
+                          disabled={retryOne.isPending}
+                          onClick={() =>
+                            retryOne.mutate({ jobId: job.id, manual: job.status === 'manual' })
+                          }
+                          className='mr-2 h-6 rounded-md px-2 text-xs text-foreground-muted hover:bg-white/8 hover:text-foreground'
+                        >
+                          {job.status === 'manual' ? copy.start : copy.retryJob}
+                        </button>
+                      )}
+                    </div>
+                    {openJob === job.id && (
+                      <JobLog instanceId={instanceId} projectId={projectId} jobId={job.id} />
+                    )}
                   </li>
                 </RowMenu>
               ))}

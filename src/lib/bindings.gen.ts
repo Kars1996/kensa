@@ -208,6 +208,12 @@ export const commands = {
 	listContributors: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<Contributor[]>("list_contributors", { repoId }, options),
 	/**  Turn close-to-tray on or off. The UI calls this at start and whenever the setting changes. */
 	setCloseToTray: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_close_to_tray", { enabled }, options),
+	/**  Run the failed jobs of a pipeline again. */
+	retryPipeline: (instanceId: number, projectId: number, pipelineId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("retry_pipeline", { instanceId, projectId, pipelineId }, options),
+	/**  Run one job again, or start it when it is manual. */
+	retryJob: (instanceId: number, projectId: number, jobId: number, manual: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("retry_job", { instanceId, projectId, jobId, manual }, options),
+	/**  The log of a job, as plain text. */
+	getJobLog: (instanceId: number, projectId: number, jobId: number, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_job_log", { instanceId, projectId, jobId }, options),
 	/**  Dev log lines, oldest first. Release builds return none. */
 	getDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<LogEntry[]>("get_dev_logs", undefined, options),
 	clearDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<void>("clear_dev_logs", undefined, options),

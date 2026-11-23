@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { FileDiffMetadata } from '@pierre/diffs';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { FaCheck, FaList, FaSitemap } from 'react-icons/fa';
+import { FaCheck, FaChevronLeft, FaList, FaSitemap } from 'react-icons/fa';
 
 import { FileTreeView } from '@/components/diff/file-tree-view';
 import { PatchView } from '@/components/diff/lazy-patch-view';
@@ -13,7 +13,8 @@ import {
   fileStats,
   patchTotals,
   splitPath,
-  usePatchFiles
+  usePatchFiles,
+  filterPatch
 } from '@/components/diff/patch-stats';
 import type { LineNote } from '@/components/diff/patch-view';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
@@ -47,6 +48,9 @@ export const Route = createFileRoute('/mr/$instance/$project/$iid/changes')({
 });
 
 const GROUP = 'mr';
+
+type FileFilter = 'all' | 'flagged' | 'tests' | 'dependencies' | 'generated' | 'binaries';
+const FILTERS: FileFilter[] = ['all', 'flagged', 'tests', 'dependencies', 'generated', 'binaries'];
 
 function ChangesPage() {
   const params = Route.useParams();
@@ -121,6 +125,61 @@ function ChangesPage() {
     return map;
   }, [patch, flagRules, categories]);
   const totals = patchTotals(files);
+  // Files the user hid from this review, and the quick filter above the list.
+  const [hiddenAll, setHiddenAll] = useSetting('hiddenFiles');
+  const hidden = useMemo(() => new Set(hiddenAll[mrKey] ?? []), [hiddenAll, mrKey]);
+  const toggleHidden = (path: string) => {
+    const next = new Set(hidden);
+    if (!next.delete(path)) next.add(path);
+    setHiddenAll({ ...hiddenAll, [mrKey]: [...next] });
+  };
+  const [filter, setFilter] = useState<FileFilter>('all');
+  const inFilter = (path: string) =>
+    filter === 'all'
+      ? true
+      : filter === 'flagged'
+        ? flagsByFile.has(path)
+        : categoryOf(categories, path)?.id === filter;
+  const countIn = (id: string) =>
+    files.filter((file) => categoryOf(categories, file.name)?.id === id).length;
+  const counts: Record<FileFilter, number> = {
+    all: files.length,
+    flagged: files.filter((file) => flagsByFile.has(file.name)).length,
+    tests: countIn('tests'),
+    dependencies: countIn('dependencies'),
+    generated: countIn('generated'),
+    binaries: countIn('binaries')
+  };
+  // Flagged files come first, then the rest in the order of the patch.
+  const listFiles = files
+    .filter((file) => !hidden.has(file.name) && inFilter(file.name))
+    .sort((a, b) => Number(flagsByFile.has(b.name)) - Number(flagsByFile.has(a.name)));
+  const shownPatch = useMemo(
+    () =>
+      patch === undefined || (hidden.size === 0 && filter === 'all')
+        ? patch
+        : filterPatch(patch, (path) => !hidden.has(path) && inFilter(path)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [patch, hidden, filter, flagsByFile, categories]
+  );
+  const [panelWidth, setPanelWidth] = useSetting('filesPanelWidth');
+  const [panelOpen, setPanelOpen] = useSetting('filesPanelOpen');
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const startResize = (event: React.PointerEvent) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = panelWidth;
+    const clamp = (value: number) => Math.min(560, Math.max(220, value));
+    const move = (moved: PointerEvent) => setDragWidth(clamp(startWidth + moved.clientX - startX));
+    const up = (ended: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      setPanelWidth(clamp(startWidth + ended.clientX - startX));
+      setDragWidth(null);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
   // The two sides of what is on show, so unchanged lines can expand.
   const baseSha = whole
     ? (detail?.baseSha ?? '')
@@ -287,7 +346,30 @@ function ChangesPage() {
     <div className='flex min-h-0 flex-1 flex-col'>
       {bar}
       <div className='flex min-h-0 flex-1'>
-        <aside className='flex w-[300px] shrink-0 flex-col shadow-[inset_-1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+        {!panelOpen && (
+          <button
+            type='button'
+            onClick={() => setPanelOpen(true)}
+            data-tip={COPY.mr.filesShow}
+            aria-label={COPY.mr.filesShow}
+            className='flex w-9 shrink-0 items-start justify-center pt-3 text-foreground-subtle shadow-[inset_-1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)] hover:text-foreground'
+          >
+            <FaList size={12} />
+          </button>
+        )}
+        <aside
+          style={{ width: dragWidth ?? panelWidth }}
+          className={cn(
+            'relative flex shrink-0 flex-col shadow-[inset_-1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]',
+            !panelOpen && 'hidden'
+          )}
+        >
+          <div
+            onPointerDown={startResize}
+            role='separator'
+            aria-orientation='vertical'
+            className='absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize hover:bg-white/10'
+          />
           <p className='flex items-center gap-3 px-4 pt-3 pb-2 text-xs text-foreground-subtle'>
             <span>{COPY.localRepo.fileCount(files.length)}</span>
             <span>{COPY.mr.viewed.progress(viewedCount, files.length)}</span>
@@ -296,6 +378,15 @@ function ChangesPage() {
               <span className='text-negative'>−{totals.removed}</span>
             </span>
             <span className='ml-auto flex gap-0.5'>
+              <button
+                type='button'
+                onClick={() => setPanelOpen(false)}
+                data-tip={COPY.mr.filesHide}
+                aria-label={COPY.mr.filesHide}
+                className='flex size-6 items-center justify-center rounded-md text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
+              >
+                <FaChevronLeft size={10} />
+              </button>
               {(['flat', 'tree'] as const).map((view) => (
                 <button
                   key={view}
@@ -313,11 +404,30 @@ function ChangesPage() {
               ))}
             </span>
           </p>
+          <div className='flex flex-wrap gap-1 px-3 pb-2'>
+            {FILTERS.filter((id) => id === 'all' || counts[id] > 0).map((id) => (
+              <button
+                key={id}
+                type='button'
+                aria-pressed={filter === id}
+                onClick={() => setFilter(id)}
+                className={cn(
+                  'h-6 rounded-md px-2 text-[11.5px] transition-colors',
+                  filter === id
+                    ? 'bg-white/10 text-foreground'
+                    : 'text-foreground-subtle hover:bg-white/5 hover:text-foreground'
+                )}
+              >
+                {COPY.mr.fileFilters[id]}
+                {id !== 'all' && <span className='ml-1 tabular-nums'>{counts[id]}</span>}
+              </button>
+            ))}
+          </div>
           {fileView === 'tree' ? (
             <div className='min-h-0 flex-1 px-1 pb-3'>
               <FileTreeView
                 key={viewedCount}
-                files={files}
+                files={listFiles}
                 viewed={
                   new Set(files.filter((file) => isViewed(file.name)).map((file) => file.name))
                 }
@@ -326,7 +436,7 @@ function ChangesPage() {
             </div>
           ) : (
             <ul className='min-h-0 flex-1 overflow-y-auto px-2 pb-3'>
-              {files.map((file) => {
+              {listFiles.map((file) => {
                 const stats = fileStats(file);
                 const { dir, name } = splitPath(file.name);
                 return (
@@ -341,6 +451,10 @@ function ChangesPage() {
                         label: isViewed(file.name) ? COPY.mr.viewed.unmark : COPY.menus.markViewed,
                         hidden: !whole,
                         onSelect: () => toggleViewed(file.name)
+                      },
+                      {
+                        label: COPY.mr.hideFile,
+                        onSelect: () => toggleHidden(file.name)
                       },
                       {
                         label: COPY.menus.scrollTo,
@@ -387,6 +501,18 @@ function ChangesPage() {
               })}
             </ul>
           )}
+          {hidden.size > 0 && (
+            <p className='px-4 pb-3 text-xs text-foreground-subtle'>
+              {COPY.mr.hiddenCount(hidden.size)} ·{' '}
+              <button
+                type='button'
+                onClick={() => setHiddenAll({ ...hiddenAll, [mrKey]: [] })}
+                className='text-foreground-muted hover:text-foreground'
+              >
+                {COPY.mr.showHidden}
+              </button>
+            </p>
+          )}
         </aside>
         <section
           id='diff-scroll'
@@ -394,7 +520,7 @@ function ChangesPage() {
         >
           <PatchView
             key={scope.kind === 'all' ? 'all' : `${sides?.from}:${sides?.to}`}
-            patch={patch}
+            patch={shownPatch ?? patch}
             group={GROUP}
             diffStyle={diffStyle}
             loadFiles={loader}

@@ -259,9 +259,28 @@ export const COPY = {
     pipelinePage: {
       title: 'Pipeline',
       none: 'This merge request has no pipeline yet.',
-      open: 'Open in GitLab'
+      open: 'Open in GitLab',
+      retryFailed: 'Retry failed jobs',
+      retryJob: 'Retry',
+      start: 'Start',
+      loadingLog: 'Loading the log…',
+      logFailed: 'Could not read the log.',
+      emptyLog: 'This job has no log yet.'
     },
     fileView: { flat: 'Flat list', tree: 'Folder tree' },
+    filesShow: 'Show the file list',
+    filesHide: 'Hide the file list',
+    hideFile: 'Hide from this review',
+    hiddenCount: (count: number) => `${count} hidden`,
+    showHidden: 'Show',
+    fileFilters: {
+      all: 'All',
+      flagged: 'Flagged',
+      tests: 'Tests',
+      dependencies: 'Dependencies',
+      generated: 'Generated',
+      binaries: 'Binaries'
+    },
     viewed: {
       mark: 'Viewed',
       unmark: 'Mark as not viewed',
@@ -349,6 +368,11 @@ export const COPY = {
     filters: { everything: 'Everything', comments: 'Comments', openThreads: 'Open threads' },
     placeholder: 'Leave a comment… (Enter to send)',
     replyPlaceholder: 'Reply… (Enter to send)',
+    approveNow: 'Approve',
+    pendingCount: (count: number) => `${count} pending`,
+    pendingTitle: (count: number) => `${count} pending ${count === 1 ? 'comment' : 'comments'}`,
+    discardAll: 'Discard all',
+    general: 'General',
     addToReview: 'Add to review',
     commentNow: 'Comment now',
     reply: 'Reply now',

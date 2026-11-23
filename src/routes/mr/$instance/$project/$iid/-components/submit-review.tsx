@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
+import { useHotkeys } from 'react-hotkeys-hook';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -12,6 +13,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import type { ReviewDecision } from '@/lib/ipc';
 import { draftsQuery, mergeRequestQuery } from '@/lib/queries';
@@ -30,9 +32,13 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
   const [decision, setDecision] = useState<ReviewDecision>('comment');
   const { data: drafts = [] } = useQuery(draftsQuery(instanceId, projectId, iid));
   const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
-  const { submit } = useReviewActions(instanceId, projectId, iid);
+  const { submit, removeDraft } = useReviewActions(instanceId, projectId, iid);
+  const { approve } = useMergeRequestActions(instanceId, projectId, iid);
   const canApprove = detail?.approvals?.userCanApprove && !detail.approvals.userHasApproved;
   const isOpen = detail?.state === 'opened';
+  useHotkeys('shift+a', () => canApprove && approve.mutate(true), {
+    enabled: Boolean(isOpen && canApprove)
+  });
   if (!isOpen) return null;
 
   const options: Array<{ value: ReviewDecision; title: string; hint: string }> = [
@@ -69,11 +75,24 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
 
   return (
     <>
+      {canApprove && (
+        <Button
+          variant='secondary'
+          size='sm'
+          disabled={approve.isPending}
+          onClick={() => approve.mutate(true)}
+        >
+          {copy.approveNow}
+          <kbd className='ml-1 rounded bg-white/8 px-1 font-sans text-[11px] text-foreground-muted'>
+            ⇧A
+          </kbd>
+        </Button>
+      )}
       <Button size='sm' onClick={() => setOpen(true)}>
         {copy.submitReview}
         {drafts.length > 0 && (
           <span className='ml-1 rounded bg-black/20 px-1.5 text-xs tabular-nums'>
-            {drafts.length}
+            {copy.pendingCount(drafts.length)}
           </span>
         )}
       </Button>
@@ -83,6 +102,42 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
             <DialogTitle>{copy.submitTitle}</DialogTitle>
             <DialogDescription>{copy.submitBody(drafts.length)}</DialogDescription>
           </DialogHeader>
+          {drafts.length > 0 && (
+            <div className='flex flex-col gap-1.5'>
+              <div className='flex items-center'>
+                <span className='text-xs font-medium text-foreground-muted'>
+                  {copy.pendingTitle(drafts.length)}
+                </span>
+                <span className='flex-1' />
+                <Button
+                  variant='ghost'
+                  size='xs'
+                  disabled={removeDraft.isPending}
+                  onClick={() => drafts.forEach((item) => removeDraft.mutate(item.id))}
+                >
+                  {copy.discardAll}
+                </Button>
+              </div>
+              <ul className='max-h-32 divide-y divide-white/6 overflow-y-auto rounded-lg bg-well ring-1 ring-white/7'>
+                {drafts.map((item) => {
+                  const place = item.position?.newPath ?? item.position?.oldPath;
+                  const line = item.position?.newLine ?? item.position?.oldLine;
+                  return (
+                    <li key={item.id} className='flex gap-2 px-3 py-1.5 text-xs'>
+                      <span className='w-36 shrink-0 truncate font-mono text-foreground-subtle'>
+                        {place
+                          ? `${place.split('/').pop()}${line ? `:${line}` : ''}`
+                          : copy.general}
+                      </span>
+                      <span className='truncate text-foreground-muted'>
+                        {item.body.split(/\r?\n/)[0]}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
           <Textarea
             autoFocus
             value={summary}

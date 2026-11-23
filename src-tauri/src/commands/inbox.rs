@@ -185,6 +185,46 @@ pub async fn get_merge_request_pipeline(
     gitlab::merge_request_pipeline(&api, project_id, iid).await
 }
 
+/// Run the failed jobs of a pipeline again.
+#[tauri::command]
+#[specta::specta]
+pub async fn retry_pipeline(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    pipeline_id: i32,
+) -> CommandResult<()> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::retry_pipeline(&api, project_id, pipeline_id).await
+}
+
+/// Run one job again, or start it when it is manual.
+#[tauri::command]
+#[specta::specta]
+pub async fn retry_job(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    job_id: i32,
+    manual: bool,
+) -> CommandResult<()> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::retry_job(&api, project_id, job_id, manual).await
+}
+
+/// The log of a job, as plain text.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_job_log(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    job_id: i32,
+) -> CommandResult<String> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::job_log(&api, project_id, job_id).await
+}
+
 /// The commits of a merge request, the first one made first.
 #[tauri::command]
 #[specta::specta]
