@@ -178,11 +178,27 @@ pub async fn get_merge_request_pipeline(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<Option<gitlab::PipelineInfo>> {
-    if github_target(&state, instance_id, project_id).await?.is_some() {
-        return Ok(None);
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::pull_checks(&token, &name, iid).await;
     }
     let api = api_for(&state, instance_id).await?;
     gitlab::merge_request_pipeline(&api, project_id, iid).await
+}
+
+/// What the security jobs of the latest pipeline found. GitHub has no such reports here.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_pipeline_findings(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    pipeline_id: i32,
+) -> CommandResult<Vec<gitlab::Finding>> {
+    if github_target(&state, instance_id, project_id).await?.is_some() {
+        return Ok(Vec::new());
+    }
+    let api = api_for(&state, instance_id).await?;
+    gitlab::pipeline_findings(&api, project_id, pipeline_id).await
 }
 
 /// Run the failed jobs of a pipeline again.

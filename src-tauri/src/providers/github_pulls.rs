@@ -8,7 +8,7 @@ use crate::devtools;
 use crate::error::{AppError, AppResult};
 use crate::providers::github::{client, get, API};
 use crate::providers::gitlab::{
-    ApprovalState, CommentPosition, Discussion, MergeRequestDetail, MergeRequestRow, Milestone,
+    ApprovalState, CommentPosition, PipelineInfo, PipelineJob, Discussion, MergeRequestDetail, MergeRequestRow, Milestone,
     MrCommit, Note, NotePosition, Person,
 };
 
@@ -382,6 +382,112 @@ pub async fn pull_commits(token: &str, full_name: &str, number: i32) -> AppResul
             sha: item.sha,
         })
         .collect())
+}
+
+#[derive(Deserialize)]
+struct GhCheckRuns {
+    #[serde(default)]
+    check_runs: Vec<GhCheckRun>,
+}
+
+#[derive(Deserialize)]
+struct GhCheckRun {
+    id: i64,
+    name: String,
+    status: String,
+    #[serde(default)]
+    conclusion: Option<String>,
+    #[serde(default)]
+    html_url: Option<String>,
+    #[serde(default)]
+    started_at: Option<String>,
+    #[serde(default)]
+    completed_at: Option<String>,
+    #[serde(default)]
+    app: Option<GhApp>,
+}
+
+#[derive(Deserialize)]
+struct GhApp {
+    name: String,
+}
+
+/// Seconds since 1970 for a GitHub time such as `2026-11-23T12:34:56Z`.
+fn epoch_secs(text: &str) -> Option<i64> {
+    let (date, time) = text.trim_end_matches('Z').split_once('T')?;
+    let mut d = date.split('-').map(|part| part.parse::<i64>().ok());
+    let (year, month, day) = (d.next()??, d.next()??, d.next()??);
+    let mut t = time.split(':').map(|part| part.get(..2).and_then(|n| n.parse::<i64>().ok()));
+    let (hour, minute, second) = (t.next()??, t.next()??, t.next()??);
+    // Days from the civil date, as in Howard Hinnant's algorithm.
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(days * 86_400 + hour * 3_600 + minute * 60 + second)
+}
+
+/// The checks of a pull request's head commit, shaped like a GitLab pipeline. Each app is a stage.
+pub async fn pull_checks(
+    token: &str,
+    full_name: &str,
+    number: i32,
+) -> AppResult<Option<PipelineInfo>> {
+    let pull: GhPull = get(token, &pull_path(full_name, number)).await?;
+    let runs: GhCheckRuns = get(
+        token,
+        &format!("repos/{full_name}/commits/{}/check-runs?per_page=100", pull.head.sha),
+    )
+    .await?;
+    if runs.check_runs.is_empty() {
+        return Ok(None);
+    }
+    let seconds = |run: &GhCheckRun| -> Option<f64> {
+        let start = epoch_secs(run.started_at.as_deref()?)?;
+        let end = epoch_secs(run.completed_at.as_deref()?)?;
+        Some((end - start) as f64)
+    };
+    let status_of = |run: &GhCheckRun| -> String {
+        match (run.status.as_str(), run.conclusion.as_deref()) {
+            ("completed", Some("success")) => "success",
+            ("completed", Some("failure" | "timed_out" | "startup_failure")) => "failed",
+            ("completed", Some("cancelled")) => "canceled",
+            ("completed", Some("action_required")) => "manual",
+            ("completed", _) => "skipped",
+            ("in_progress", _) => "running",
+            _ => "pending",
+        }
+        .to_owned()
+    };
+    let jobs: Vec<PipelineJob> = runs
+        .check_runs
+        .iter()
+        .map(|run| PipelineJob {
+            // Check run ids can be longer than the integers the UI uses, and only GitLab jobs
+            // are acted on by id, so a folded value is enough to tell rows apart.
+            id: i32::try_from(run.id % i64::from(i32::MAX)).unwrap_or_default(),
+            name: run.name.clone(),
+            stage: run.app.as_ref().map_or_else(|| "Checks".to_owned(), |app| app.name.clone()),
+            status: status_of(run),
+            duration_secs: seconds(run),
+            web_url: run.html_url.clone().unwrap_or_default(),
+        })
+        .collect();
+    let status = if jobs.iter().any(|job| job.status == "failed") {
+        "failed"
+    } else if jobs.iter().any(|job| job.status == "running" || job.status == "pending") {
+        "running"
+    } else {
+        "success"
+    };
+    Ok(Some(PipelineInfo {
+        id: number,
+        status: status.to_owned(),
+        web_url: format!("{}/checks", pull.html_url),
+        jobs,
+    }))
 }
 
 /// A file at one commit, as text. Missing and binary files give `None`.

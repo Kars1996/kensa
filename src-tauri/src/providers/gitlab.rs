@@ -1496,6 +1496,80 @@ pub async fn merge_request_pipeline(
     }))
 }
 
+/// One problem a security job reported.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Finding {
+    /// The job it came from, such as `sast`.
+    pub job: String,
+    pub severity: String,
+    pub title: String,
+    pub file: Option<String>,
+    pub line: Option<i32>,
+}
+
+/// The report file a security job leaves, chosen from the job's name.
+fn report_name(job: &str) -> Option<&'static str> {
+    let lower = job.to_lowercase();
+    if lower.contains("secret") {
+        Some("gl-secret-detection-report.json")
+    } else if lower.contains("dependency") {
+        Some("gl-dependency-scanning-report.json")
+    } else if lower.contains("container") {
+        Some("gl-container-scanning-report.json")
+    } else if lower.contains("sast") || lower.contains("semgrep") {
+        Some("gl-sast-report.json")
+    } else {
+        None
+    }
+}
+
+/// What the security jobs of a pipeline found. A job without a report, or a report that cannot be
+/// read, is skipped: findings are extra, and the pipeline page works without them.
+pub async fn pipeline_findings(
+    api: &Api,
+    project_id: i32,
+    pipeline_id: i32,
+) -> AppResult<Vec<Finding>> {
+    let jobs: Vec<RawJob> = api
+        .get_all(&format!("projects/{project_id}/pipelines/{pipeline_id}/jobs"))
+        .await?;
+    let mut findings = Vec::new();
+    for job in jobs {
+        let Some(report) = report_name(&job.name) else {
+            continue;
+        };
+        let path = format!("projects/{project_id}/jobs/{}/artifacts/{report}", job.id);
+        let Ok((bytes, _)) = api.request(Method::GET, &path, None).await else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        let Some(items) = value.get("vulnerabilities").and_then(|items| items.as_array()) else {
+            continue;
+        };
+        for item in items {
+            let text = |key: &str| item.get(key).and_then(|v| v.as_str()).map(str::to_owned);
+            let location = item.get("location");
+            findings.push(Finding {
+                job: job.name.clone(),
+                severity: text("severity").unwrap_or_else(|| "Unknown".to_owned()).to_lowercase(),
+                title: text("message").or_else(|| text("name")).unwrap_or_default(),
+                file: location
+                    .and_then(|l| l.get("file"))
+                    .and_then(|v| v.as_str())
+                    .map(str::to_owned),
+                line: location
+                    .and_then(|l| l.get("start_line"))
+                    .and_then(|v| v.as_i64())
+                    .and_then(|n| i32::try_from(n).ok()),
+            });
+        }
+    }
+    Ok(findings)
+}
+
 /// Run the failed jobs of a pipeline again.
 pub async fn retry_pipeline(api: &Api, project_id: i32, pipeline_id: i32) -> AppResult<()> {
     api.send_empty(

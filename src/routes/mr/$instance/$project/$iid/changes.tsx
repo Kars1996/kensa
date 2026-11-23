@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import type { FileDiffMetadata } from '@pierre/diffs';
 import { useQuery } from '@tanstack/react-query';
@@ -45,6 +45,9 @@ import { CommentComposer } from './-components/comment-composer';
 import { ScopeBar, type Scope } from './-components/scope-bar';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid/changes')({
+  validateSearch: (search: Record<string, unknown>): { file?: string } => ({
+    file: typeof search.file === 'string' ? search.file : undefined
+  }),
   component: ChangesPage
 });
 
@@ -95,6 +98,13 @@ function ChangesPage() {
     line: number;
   } | null>(null);
   const files = usePatchFiles(patch);
+  // A link from the pipeline page asks for one file. Wait for the files, then scroll to it.
+  const { file: targetFile } = Route.useSearch();
+  useEffect(() => {
+    if (!targetFile || files.length === 0) return;
+    const timer = setTimeout(() => scrollToFile(fileAnchor(GROUP, targetFile)), 150);
+    return () => clearTimeout(timer);
+  }, [targetFile, files.length]);
   // A file marked as viewed is remembered with a signature of its changes.
   const [viewedAll, setViewedAll] = useSetting('viewedFiles');
   const mrKey = `${instanceId}:${projectId}:${iid}`;

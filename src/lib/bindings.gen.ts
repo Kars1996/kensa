@@ -212,6 +212,8 @@ export const commands = {
 	matchLocalRepo: (host: string, projectPath: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo | null>("match_local_repo", { host, projectPath }, options),
 	/**  Apply one commit to the branch that is checked out. */
 	cherryPickCommit: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cherry_pick_commit", { repoId, sha }, options),
+	/**  What the security jobs of the latest pipeline found. GitHub has no such reports here. */
+	getPipelineFindings: (instanceId: number, projectId: number, pipelineId: number, options?: InvokeOptions) => __TAURI_INVOKE<Finding[]>("get_pipeline_findings", { instanceId, projectId, pipelineId }, options),
 	/**  Run the failed jobs of a pipeline again. */
 	retryPipeline: (instanceId: number, projectId: number, pipelineId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("retry_pipeline", { instanceId, projectId, pipelineId }, options),
 	/**  Run one job again, or start it when it is manual. */
@@ -360,6 +362,16 @@ export type EdgeKind =
 "top" | 
 /**  A line from the commit to the bottom of the row. */
 "bottom";
+
+/**  One problem a security job reported. */
+export type Finding = {
+	/**  The job it came from, such as `sast`. */
+	job: string,
+	severity: string,
+	title: string,
+	file: string | null,
+	line: number | null,
+};
 
 /**  A clone found on disk. */
 export type FoundRepo = {

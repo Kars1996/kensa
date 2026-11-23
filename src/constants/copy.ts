@@ -286,6 +286,9 @@ export const COPY = {
       open: 'Open in GitLab',
       retryFailed: 'Retry failed jobs',
       retryJob: 'Retry',
+      findings: (count: number) =>
+        `${count} ${count === 1 ? 'finding' : 'findings'} from security jobs`,
+      showInDiff: 'Show in diff',
       start: 'Start',
       loadingLog: 'Loading the log…',
       logFailed: 'Could not read the log.',

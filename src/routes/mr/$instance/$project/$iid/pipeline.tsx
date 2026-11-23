@@ -1,13 +1,13 @@
 import { useState } from 'react';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
 import { RowMenu } from '@/components/global/row-menu';
 import { Button } from '@/components/ui/button';
 import { commands, describeError } from '@/lib/ipc';
-import { mergeRequestPipelineQuery } from '@/lib/queries';
+import { instancesQuery, mergeRequestPipelineQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 import { cn } from '@/lib/utils';
@@ -68,6 +68,8 @@ function PipelinePage() {
   const queryClient = useQueryClient();
   const { showError } = useShellActions();
   const [openJob, setOpenJob] = useState<number | null>(null);
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const github = instances.find((item) => item.id === Number(params.instance))?.kind === 'github';
   const instanceId = Number(params.instance);
   const projectId = Number(params.project);
   const refresh = () =>
@@ -88,6 +90,17 @@ function PipelinePage() {
   const { data: pipeline, isPending } = useQuery(
     mergeRequestPipelineQuery(Number(params.instance), Number(params.project), Number(params.iid))
   );
+  const { data: findings = [] } = useQuery({
+    queryKey: ['pipeline-findings', Number(params.instance), Number(params.project), pipeline?.id],
+    queryFn: () =>
+      commands.getPipelineFindings(
+        Number(params.instance),
+        Number(params.project),
+        pipeline?.id ?? 0
+      ),
+    enabled: Boolean(pipeline) && !github,
+    staleTime: 60_000
+  });
   if (isPending) return <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.loading}</p>;
   if (!pipeline) return <p className='p-6 text-[13px] text-foreground-subtle'>{copy.none}</p>;
 
@@ -108,7 +121,7 @@ function PipelinePage() {
           </h2>
           <span className='text-sm text-foreground-muted'>{pipeline.status}</span>
           <span className='flex-1' />
-          {pipeline.jobs.some((job) => job.status === 'failed') && (
+          {!github && pipeline.jobs.some((job) => job.status === 'failed') && (
             <Button
               variant='secondary'
               size='sm'
@@ -126,6 +139,57 @@ function PipelinePage() {
             {copy.open}
           </button>
         </div>
+        {findings.length > 0 && (
+          <section>
+            <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>
+              {copy.findings(findings.length)}
+            </h3>
+            <ul className='overflow-hidden rounded-xl bg-well ring-1 ring-white/7'>
+              {findings.map((finding, index) => (
+                <li
+                  key={`${finding.job}:${finding.file}:${finding.line}:${index}`}
+                  className='flex items-center gap-3 border-b border-white/6 px-3 py-2 last:border-b-0'
+                >
+                  <span
+                    className={cn(
+                      'shrink-0 rounded-md px-1.5 py-px text-[11px]',
+                      finding.severity === 'critical' || finding.severity === 'high'
+                        ? 'bg-negative/14 text-negative'
+                        : finding.severity === 'medium'
+                          ? 'bg-warning/14 text-warning'
+                          : 'bg-white/8 text-foreground-muted'
+                    )}
+                  >
+                    {finding.severity}
+                  </span>
+                  <span className='min-w-0 flex-1'>
+                    <span className='block truncate text-[13px]'>{finding.title}</span>
+                    {finding.file && (
+                      <span className='block truncate font-mono text-xs text-foreground-subtle'>
+                        {finding.file}
+                        {finding.line ? `:${finding.line}` : ''}
+                      </span>
+                    )}
+                  </span>
+                  {finding.file && (
+                    <Link
+                      to='/mr/$instance/$project/$iid/changes'
+                      params={{
+                        instance: params.instance,
+                        project: params.project,
+                        iid: params.iid
+                      }}
+                      search={{ file: finding.file }}
+                      className='shrink-0 text-xs text-foreground-muted hover:text-foreground'
+                    >
+                      {copy.showInDiff}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {stages.map((stage) => (
           <section key={stage.name}>
             <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>{stage.name}</h3>
@@ -149,7 +213,11 @@ function PipelinePage() {
                     <div className='flex items-center transition-colors hover:bg-white/3'>
                       <button
                         type='button'
-                        onClick={() => setOpenJob(openJob === job.id ? null : job.id)}
+                        onClick={() =>
+                          github
+                            ? void openUrl(job.webUrl)
+                            : setOpenJob(openJob === job.id ? null : job.id)
+                        }
                         aria-expanded={openJob === job.id}
                         className='flex h-9 min-w-0 flex-1 items-center gap-3 px-3 text-left'
                       >
@@ -160,18 +228,19 @@ function PipelinePage() {
                           {seconds(job.durationSecs)}
                         </span>
                       </button>
-                      {['failed', 'canceled', 'success', 'manual'].includes(job.status) && (
-                        <button
-                          type='button'
-                          disabled={retryOne.isPending}
-                          onClick={() =>
-                            retryOne.mutate({ jobId: job.id, manual: job.status === 'manual' })
-                          }
-                          className='mr-2 h-6 rounded-md px-2 text-xs text-foreground-muted hover:bg-white/8 hover:text-foreground'
-                        >
-                          {job.status === 'manual' ? copy.start : copy.retryJob}
-                        </button>
-                      )}
+                      {!github &&
+                        ['failed', 'canceled', 'success', 'manual'].includes(job.status) && (
+                          <button
+                            type='button'
+                            disabled={retryOne.isPending}
+                            onClick={() =>
+                              retryOne.mutate({ jobId: job.id, manual: job.status === 'manual' })
+                            }
+                            className='mr-2 h-6 rounded-md px-2 text-xs text-foreground-muted hover:bg-white/8 hover:text-foreground'
+                          >
+                            {job.status === 'manual' ? copy.start : copy.retryJob}
+                          </button>
+                        )}
                     </div>
                     {openJob === job.id && (
                       <JobLog instanceId={instanceId} projectId={projectId} jobId={job.id} />
