@@ -273,6 +273,19 @@ pub async fn match_local_repo(
     Ok(None)
 }
 
+/// The web page of the repo's `origin` on its host, for opening in a browser.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_repo_web_url(
+    state: State<'_, AppState>,
+    repo_id: i32,
+) -> CommandResult<Option<String>> {
+    let path = repo_path(&state, repo_id).await?;
+    Ok(branches::origin_web(&path)
+        .await
+        .map(|(host, project)| format!("https://{host}/{project}")))
+}
+
 /// Apply one commit to the branch that is checked out.
 #[tauri::command]
 #[specta::specta]

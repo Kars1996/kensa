@@ -479,6 +479,23 @@ pub async fn merge_merge_request(
     gitlab::merge_request(&api, instance_id, project_id, iid).await
 }
 
+/// Turn off merging when the pipeline succeeds.
+#[tauri::command]
+#[specta::specta]
+pub async fn cancel_auto_merge(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+) -> CommandResult<MergeRequestDetail> {
+    if github_target(&state, instance_id, project_id).await?.is_some() {
+        return Err(unsupported());
+    }
+    let api = api_for(&state, instance_id).await?;
+    gitlab::cancel_auto_merge(&api, project_id, iid).await?;
+    gitlab::merge_request(&api, instance_id, project_id, iid).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn rebase_merge_request(

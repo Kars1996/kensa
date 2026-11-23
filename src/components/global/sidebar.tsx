@@ -25,6 +25,7 @@ import { useInboxCounts } from '@/hooks/use-inbox-counts';
 import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inbox-sync';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useProfile } from '@/hooks/use-profile';
+import { useRemoteLink } from '@/hooks/use-remote-link';
 import { useSetting } from '@/hooks/use-setting';
 import { formatAge } from '@/lib/format';
 import { commands } from '@/lib/ipc';
@@ -140,6 +141,7 @@ function RepoItem({
 }) {
   const { pathname } = useLocation();
   const openInEditor = useOpenInEditor(id);
+  const remote = useRemoteLink(id);
   const [editor] = useSetting('editor');
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -160,6 +162,7 @@ function RepoItem({
           label: COPY.editorOpen.openIn(COPY.editorOpen.names[editor]),
           onSelect: () => void openInEditor()
         },
+        { label: remote.label, hidden: !remote.url, onSelect: remote.open },
         { label: COPY.editorOpen.openFolder, onSelect: () => void openPath(path) },
         {
           label: COPY.editorOpen.copyPath,

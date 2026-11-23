@@ -1,23 +1,19 @@
 import { useState } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { FaCheck } from 'react-icons/fa';
+import { FaCheck, FaRegCommentAlt, FaRegEdit } from 'react-icons/fa';
 
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog';
-import { Textarea } from '@/components/ui/textarea';
+import { Toggle } from '@/components/global/toggle';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useReviewActions } from '@/hooks/use-review-actions';
-import type { ReviewDecision } from '@/lib/ipc';
-import { draftsQuery, mergeRequestQuery } from '@/lib/queries';
+import { commands, describeError, type ReviewDecision } from '@/lib/ipc';
+import { draftsQuery, instancesQuery, mergeRequestQuery } from '@/lib/queries';
+import { queryKeys } from '@/lib/query-keys';
+import { useShellActions } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
@@ -27,43 +23,100 @@ type Props = { instanceId: number; projectId: number; iid: number };
 
 const copy = COPY.review;
 
-/** The review button for the header. It shows how many comments wait, and sends them all at once. */
+/** The switch for GitLab's merge-when-the-pipeline-succeeds. It is only offered while a pipeline can still finish. */
+function AutoMerge({ instanceId, projectId, iid }: Props) {
+  const queryClient = useQueryClient();
+  const { showError } = useShellActions();
+  const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const { merge } = useMergeRequestActions(instanceId, projectId, iid);
+  const off = useMutation({
+    mutationFn: () => commands.cancelAutoMerge(instanceId, projectId, iid),
+    onSuccess: (next) =>
+      queryClient.setQueryData(queryKeys.mergeRequest(instanceId, projectId, iid), next),
+    onError: (error) => showError(copy.autoMergeFailed, describeError(error))
+  });
+  const github = instances.find((item) => item.id === instanceId)?.kind === 'github';
+  if (!detail || github || detail.state !== 'opened') return null;
+  const waiting = detail.pipelineStatus === 'running' || detail.pipelineStatus === 'pending';
+  const canTurnOn = waiting && !detail.row.hasConflicts;
+  const busy = merge.isPending || off.isPending;
+  return (
+    <label
+      data-tip={detail.autoMerge || canTurnOn ? copy.autoMergeHint : copy.autoMergeUnavailable}
+      className={cn(
+        'inline-flex h-8 items-center gap-2.5 rounded-[10px] px-3 text-[13px] text-foreground-muted ring-1 ring-white/8',
+        !detail.autoMerge && !canTurnOn && 'opacity-60'
+      )}
+    >
+      {copy.autoMerge}
+      <Toggle
+        checked={detail.autoMerge}
+        label={copy.autoMerge}
+        onChange={(value) => {
+          if (busy || (value && !canTurnOn)) return;
+          if (value) {
+            merge.mutate({
+              squash: detail.squash,
+              removeSourceBranch: detail.removeSourceBranch,
+              whenPipelineSucceeds: true,
+              sha: detail.headSha
+            });
+          } else {
+            off.mutate();
+          }
+        }}
+      />
+    </label>
+  );
+}
+
+/** The review buttons: auto-merge, finish the review in a popover, and approve. */
 export function SubmitReview({ instanceId, projectId, iid }: Props) {
   const [open, setOpen] = useState(false);
   const [summary, setSummary] = useState('');
   const [decision, setDecision] = useState<ReviewDecision>('comment');
   const { data: drafts = [] } = useQuery(draftsQuery(instanceId, projectId, iid));
   const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
+  const { data: instances = [] } = useQuery(instancesQuery);
   const { submit, removeDraft } = useReviewActions(instanceId, projectId, iid);
   const { approve } = useMergeRequestActions(instanceId, projectId, iid);
   const { keys: shortcutKeys, label: shortcutLabelFor } = useShortcuts();
   const canApprove = detail?.approvals?.userCanApprove && !detail.approvals.userHasApproved;
   const isOpen = detail?.state === 'opened';
+  const host =
+    instances.find((item) => item.id === instanceId)?.kind === 'github' ? 'GitHub' : 'GitLab';
   useHotkeys(shortcutKeys('approve'), () => canApprove && approve.mutate(true), {
     enabled: Boolean(isOpen && canApprove)
   });
-  if (!isOpen) return null;
+  if (!detail) return null;
 
-  const options: Array<{ value: ReviewDecision; title: string; hint: string }> = [
-    { value: 'comment', title: copy.decisions.comment, hint: copy.decisions.commentHint },
+  const options: Array<{ value: ReviewDecision; title: string; hint: string; tone: string }> = [
+    {
+      value: 'comment',
+      title: copy.decisions.comment,
+      hint: copy.decisions.commentHint,
+      tone: 'ring-white/30'
+    },
     ...(canApprove
       ? [
           {
             value: 'approve' as const,
             title: copy.decisions.approve,
-            hint: copy.decisions.approveHint
+            hint: copy.decisions.approveHint,
+            tone: 'ring-positive/50 bg-positive/8'
           }
         ]
       : []),
     {
       value: 'requestChanges',
       title: copy.decisions.requestChanges,
-      hint: copy.decisions.requestChangesHint
+      hint: copy.decisions.requestChangesHint,
+      tone: 'ring-negative/50 bg-negative/8'
     }
   ];
   // A review that does nothing has nothing to send.
   const empty = decision === 'comment' && drafts.length === 0 && !summary.trim();
-
   const send = () =>
     submit.mutate(
       { summary, decision },
@@ -75,94 +128,36 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
         }
       }
     );
+  const params = { instance: String(instanceId), project: String(projectId), iid: String(iid) };
 
   return (
     <>
-      {detail?.approvals?.userHasApproved ? (
-        <Button
-          variant='secondary'
-          size='sm'
-          className='order-2 h-8 text-positive'
-          disabled={approve.isPending}
-          data-tip={copy.takeBackApproval}
-          onClick={() => approve.mutate(false)}
+      <AutoMerge instanceId={instanceId} projectId={projectId} iid={iid} />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+          className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'h-8 gap-2')}
         >
-          <FaCheck size={10} />
-          {copy.approved}
-        </Button>
-      ) : (
-        <Button
-          size='sm'
-          className='order-2 h-8'
-          disabled={approve.isPending || !canApprove}
-          data-tip={canApprove ? undefined : copy.cannotApprove}
-          onClick={() => approve.mutate(true)}
-        >
-          <FaCheck size={10} />
-          {copy.approveNow}
-          <kbd className='ml-0.5 rounded bg-black/10 px-1 font-sans text-[11px] text-[#141413]'>
-            {shortcutLabelFor('approve')}
-          </kbd>
-        </Button>
-      )}
-      <Button variant='secondary' size='sm' className='order-1 h-8' onClick={() => setOpen(true)}>
-        {copy.submitReview}
-        {drafts.length > 0 && (
-          <span className='rounded-full bg-info/18 px-1.5 text-[11px] text-[#9CC3FA] tabular-nums'>
-            {copy.pendingCount(drafts.length)}
-          </span>
-        )}
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent showCloseButton={false} className='sm:max-w-lg'>
-          <DialogHeader>
-            <DialogTitle>{copy.submitTitle}</DialogTitle>
-            <DialogDescription>{copy.submitBody(drafts.length)}</DialogDescription>
-          </DialogHeader>
+          <FaRegCommentAlt size={12} />
+          {copy.submitReview}
           {drafts.length > 0 && (
-            <div className='flex flex-col gap-1.5'>
-              <div className='flex items-center'>
-                <span className='text-xs font-medium text-foreground-muted'>
-                  {copy.pendingTitle(drafts.length)}
-                </span>
-                <span className='flex-1' />
-                <Button
-                  variant='ghost'
-                  size='xs'
-                  disabled={removeDraft.isPending}
-                  onClick={() => drafts.forEach((item) => removeDraft.mutate(item.id))}
-                >
-                  {copy.discardAll}
-                </Button>
-              </div>
-              <ul className='max-h-32 divide-y divide-white/6 overflow-y-auto rounded-lg bg-well ring-1 ring-white/7'>
-                {drafts.map((item) => {
-                  const place = item.position?.newPath ?? item.position?.oldPath;
-                  const line = item.position?.newLine ?? item.position?.oldLine;
-                  return (
-                    <li key={item.id} className='flex gap-2 px-3 py-1.5 text-xs'>
-                      <span className='w-36 shrink-0 truncate font-mono text-foreground-subtle'>
-                        {place
-                          ? `${place.split('/').pop()}${line ? `:${line}` : ''}`
-                          : copy.general}
-                      </span>
-                      <span className='truncate text-foreground-muted'>
-                        {item.body.split(/\r?\n/)[0]}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+            <span className='rounded-full bg-info/18 px-2 text-[11.5px] leading-[18px] text-[#9CC3FA] tabular-nums'>
+              {copy.pendingCount(drafts.length)}
+            </span>
           )}
-          <Textarea
+        </PopoverTrigger>
+        <PopoverContent align='end' sideOffset={8} className='w-[440px] gap-3.5 rounded-2xl p-4'>
+          <div className='flex items-baseline'>
+            <h2 className='flex-1 text-[15px] font-semibold'>{copy.submitReview}</h2>
+            <span className='font-mono text-xs text-foreground-muted'>!{iid}</span>
+          </div>
+          <textarea
             autoFocus
             value={summary}
             onChange={(event) => setSummary(event.target.value)}
             onKeyDown={(event) => {
               if (
-                event.key === 'Enter' &&
                 (event.ctrlKey || event.metaKey) &&
+                event.key === 'Enter' &&
                 !empty &&
                 !submit.isPending
               ) {
@@ -171,49 +166,143 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
               }
             }}
             placeholder={copy.summaryPlaceholder}
-            rows={4}
-            className='resize-none bg-well text-[13px]'
+            rows={3}
+            className='w-full resize-none rounded-xl bg-inset px-3.5 py-3 text-[14px] leading-6 ring-1 ring-white/8 outline-none placeholder:text-foreground-subtle focus-visible:ring-ring/50'
           />
-          <div role='radiogroup' className='flex flex-col gap-1.5'>
-            {options.map((option) => (
-              <button
-                key={option.value}
-                type='button'
-                role='radio'
-                aria-checked={decision === option.value}
-                onClick={() => setDecision(option.value)}
-                className={cn(
-                  'flex items-start gap-3 rounded-lg px-3 py-2.5 text-left ring-1 ring-white/8 transition-colors hover:bg-white/3',
-                  decision === option.value && 'bg-white/4 ring-white/20'
-                )}
-              >
-                <span
+          {drafts.length > 0 && (
+            <div className='flex flex-col'>
+              <div className='flex h-7 items-center'>
+                <span className='flex-1 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
+                  {copy.pendingTitle(drafts.length)}
+                </span>
+                <button
+                  type='button'
+                  disabled={removeDraft.isPending}
+                  onClick={() => drafts.forEach((item) => removeDraft.mutate(item.id))}
+                  className='text-xs text-foreground-muted transition-colors hover:text-foreground'
+                >
+                  {copy.discardAll}
+                </button>
+              </div>
+              <ul className='max-h-44 overflow-y-auto'>
+                {drafts.map((item) => {
+                  const place = item.position?.newPath ?? item.position?.oldPath;
+                  const line = item.position?.newLine ?? item.position?.oldLine;
+                  return (
+                    <li
+                      key={item.id}
+                      className='grid grid-cols-[110px_minmax(0,1fr)_28px] items-start gap-3 py-2 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)] last:shadow-none'
+                    >
+                      <span className='truncate pt-0.5 font-mono text-xs text-foreground-subtle'>
+                        {place
+                          ? `${place.split('/').pop()}${line ? `:${line}` : ''}`
+                          : copy.general}
+                      </span>
+                      <span className='line-clamp-2 text-[13.5px] leading-5'>{item.body}</span>
+                      {place ? (
+                        <Link
+                          to='/mr/$instance/$project/$iid/changes'
+                          params={params}
+                          search={{ file: place }}
+                          onClick={() => setOpen(false)}
+                          data-tip={copy.showComment}
+                          aria-label={copy.showComment}
+                          className='grid size-7 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
+                        >
+                          <FaRegEdit size={12} />
+                        </Link>
+                      ) : (
+                        <span />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+          <div role='radiogroup' className='flex flex-col gap-2'>
+            {options.map((option) => {
+              const chosen = decision === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type='button'
+                  role='radio'
+                  aria-checked={chosen}
+                  onClick={() => setDecision(option.value)}
                   className={cn(
-                    'mt-0.5 grid size-4 shrink-0 place-items-center rounded-full ring-1 ring-white/25',
-                    decision === option.value && 'ring-info'
+                    'flex items-start gap-3 rounded-xl px-3.5 py-3 text-left ring-1 ring-white/8 transition-colors hover:bg-white/3',
+                    chosen && option.tone
                   )}
                 >
-                  {decision === option.value && <span className='size-2 rounded-full bg-info' />}
-                </span>
-                <span className='min-w-0'>
-                  <span className='block text-[13px] font-medium'>{option.title}</span>
-                  <span className='block text-xs leading-4 text-foreground-subtle'>
-                    {option.hint}
+                  <span
+                    className={cn(
+                      'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-white/25',
+                      chosen && option.value === 'requestChanges' && 'bg-negative/90 ring-negative',
+                      chosen && option.value === 'approve' && 'bg-positive ring-positive',
+                      chosen && option.value === 'comment' && 'bg-foreground ring-foreground'
+                    )}
+                  >
+                    {chosen && <span className='size-2 rounded-full bg-[#141413]' />}
                   </span>
-                </span>
-              </button>
-            ))}
+                  <span className='min-w-0'>
+                    <span
+                      className={cn(
+                        'block text-[14px] font-medium',
+                        chosen && option.value === 'requestChanges' && 'text-negative'
+                      )}
+                    >
+                      {option.title}
+                    </span>
+                    <span className='block text-[13px] leading-5 text-foreground-muted'>
+                      {option.hint}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          <DialogFooter>
-            <Button variant='ghost' onClick={() => setOpen(false)}>
-              {COPY.mr.cancel}
-            </Button>
+          <div className='flex items-center gap-3'>
+            <p className='min-w-0 flex-1 text-[13px] leading-5 text-foreground-muted'>
+              {copy.sentAs(host, drafts.length, Boolean(summary.trim()))}
+            </p>
             <Button disabled={submit.isPending || empty} onClick={send}>
               {submit.isPending ? copy.submitting : copy.submit}
+              <kbd className='ml-1 rounded bg-black/10 px-1 font-sans text-[11px] text-[#141413]'>
+                ⌘↵
+              </kbd>
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </PopoverContent>
+      </Popover>
+      {isOpen &&
+        (detail.approvals?.userHasApproved ? (
+          <Button
+            variant='secondary'
+            size='sm'
+            className='h-8 text-positive'
+            disabled={approve.isPending}
+            data-tip={copy.takeBackApproval}
+            onClick={() => approve.mutate(false)}
+          >
+            <FaCheck size={10} />
+            {copy.approved}
+          </Button>
+        ) : (
+          <Button
+            size='sm'
+            className='h-8'
+            disabled={approve.isPending || !canApprove}
+            data-tip={canApprove ? undefined : copy.cannotApprove}
+            onClick={() => approve.mutate(true)}
+          >
+            <FaCheck size={10} />
+            {copy.approveNow}
+            <kbd className='ml-0.5 rounded bg-black/10 px-1 font-sans text-[11px] text-[#141413]'>
+              {shortcutLabelFor('approve')}
+            </kbd>
+          </Button>
+        ))}
     </>
   );
 }

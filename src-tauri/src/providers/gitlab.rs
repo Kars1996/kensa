@@ -522,6 +522,8 @@ pub struct MergeRequestRow {
 pub struct MergeRequestDetail {
     pub row: MergeRequestRow,
     /// How many files changed, and the lines added and removed when the host says so.
+    /// GitLab will merge it when the pipeline succeeds.
+    pub auto_merge: bool,
     pub files_changed: Option<u32>,
     pub lines_added: Option<u32>,
     pub lines_removed: Option<u32>,
@@ -821,6 +823,8 @@ struct RawMr {
     #[serde(default)]
     changes_count: Option<String>,
     #[serde(default)]
+    merge_when_pipeline_succeeds: bool,
+    #[serde(default)]
     detailed_merge_status: Option<String>,
     #[serde(default)]
     sha: Option<String>,
@@ -1046,6 +1050,7 @@ pub async fn merge_request(
             id: milestone.id,
             title: milestone.title,
         }),
+        auto_merge: raw.merge_when_pipeline_succeeds,
         files_changed: raw
             .changes_count
             .as_deref()
@@ -1147,6 +1152,16 @@ pub async fn merge(api: &Api, project_id: i32, iid: i32, options: &MergeOptions)
             "merge_when_pipeline_succeeds": options.when_pipeline_succeeds,
             "sha": options.sha,
         })),
+    )
+    .await
+}
+
+/// Stop GitLab from merging when the pipeline succeeds.
+pub async fn cancel_auto_merge(api: &Api, project_id: i32, iid: i32) -> AppResult<()> {
+    api.send_empty(
+        Method::POST,
+        &format!("projects/{project_id}/merge_requests/{iid}/cancel_merge_when_pipeline_succeeds"),
+        None,
     )
     .await
 }

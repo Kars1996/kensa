@@ -417,6 +417,21 @@ export const COPY = {
     filters: { everything: 'Everything', comments: 'Comments', openThreads: 'Open threads' },
     placeholder: 'Leave a comment… (Enter to send)',
     replyPlaceholder: 'Reply… (Enter to send)',
+    autoMerge: 'Auto-merge',
+    autoMergeHint:
+      "Uses GitLab's auto-merge: it merges once the pipeline succeeds and the rules pass.",
+    autoMergeUnavailable: 'Auto-merge needs a pipeline that is still running.',
+    autoMergeFailed: 'Could not change auto-merge',
+    showComment: 'Show it in the diff',
+    sentAs: (host: string, count: number, summary: boolean) => {
+      const parts = [
+        count > 0 ? `${count} draft ${count === 1 ? 'note' : 'notes'}` : '',
+        summary ? 'a summary' : ''
+      ].filter(Boolean);
+      return parts.length > 0
+        ? `Sent to ${host} as one review: ${parts.join(' and ')}`
+        : `Sent to ${host} as one review`;
+    },
     approveNow: 'Approve',
     approved: 'Approved',
     takeBackApproval: 'Take back your approval',
@@ -500,6 +515,9 @@ export const COPY = {
     names: { code: 'VS Code', cursor: 'Cursor', zed: 'Zed', custom: 'your editor' },
     openIn: (name: string) => `Open in ${name}`,
     openFolder: 'Open folder',
+    openOnGithub: 'Open on GitHub',
+    openOnGitlab: 'Open on GitLab',
+    openOnRemote: 'Open on the remote',
     copyPath: 'Copy path',
     openFile: (name: string) => `Open file in ${name}`
   },

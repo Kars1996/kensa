@@ -217,8 +217,12 @@ export const commands = {
 	matchLocalRepo: (host: string, projectPath: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo | null>("match_local_repo", { host, projectPath }, options),
 	/**  Apply one commit to the branch that is checked out. */
 	cherryPickCommit: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cherry_pick_commit", { repoId, sha }, options),
+	/**  The web page of the repo's `origin` on its host, for opening in a browser. */
+	getRepoWebUrl: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_repo_web_url", { repoId }, options),
 	/**  What the security jobs of the latest pipeline found. GitHub has no such reports here. */
 	getPipelineFindings: (instanceId: number, projectId: number, pipelineId: number, options?: InvokeOptions) => __TAURI_INVOKE<Finding[]>("get_pipeline_findings", { instanceId, projectId, pipelineId }, options),
+	/**  Turn off merging when the pipeline succeeds. */
+	cancelAutoMerge: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("cancel_auto_merge", { instanceId, projectId, iid }, options),
 	/**  Run the failed jobs of a pipeline again. */
 	retryPipeline: (instanceId: number, projectId: number, pipelineId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("retry_pipeline", { instanceId, projectId, pipelineId }, options),
 	/**  Run one job again, or start it when it is manual. */
@@ -504,7 +508,11 @@ export type MergeOptions = {
 
 export type MergeRequestDetail = {
 	row: MergeRequestRow,
-	/**  How many files changed, and the lines added and removed when the host says so. */
+	/**
+	 *  How many files changed, and the lines added and removed when the host says so.
+	 *  GitLab will merge it when the pipeline succeeds.
+	 */
+	autoMerge: boolean,
 	filesChanged: number | null,
 	linesAdded: number | null,
 	linesRemoved: number | null,

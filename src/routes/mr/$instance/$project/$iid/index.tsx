@@ -25,15 +25,6 @@ export const Route = createFileRoute('/mr/$instance/$project/$iid/')({
 
 const DRAFT_PREFIX = /^\s*(draft|wip)\s*[:-]\s*/i;
 
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className='flex items-center gap-3 text-[13px]'>
-      <span className='w-24 shrink-0 text-foreground-subtle'>{label}</span>
-      <span className='min-w-0 truncate'>{value || '—'}</span>
-    </div>
-  );
-}
-
 function OverviewPage() {
   const params = Route.useParams();
   const instanceId = Number(params.instance);
@@ -95,13 +86,6 @@ function OverviewPage() {
         </div>
       </div>
       <aside className='flex flex-col gap-5'>
-        <div className='flex flex-col gap-2'>
-          <Fact
-            label={COPY.mr.state}
-            value={COPY.mr.states[data.state as keyof typeof COPY.mr.states] ?? data.state}
-          />
-          <Fact label={COPY.mr.pipeline} value={data.pipelineStatus ?? ''} />
-        </div>
         <PipelinePanel {...ids} />
         <MergeBox
           key={data.headSha}

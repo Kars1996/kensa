@@ -79,11 +79,15 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
 
   if (!open) {
     return (
-      <Card title={copy.title}>
-        <p className='text-[13px] text-foreground-muted'>
-          {detail.state === 'merged' ? copy.merged : copy.closed}
-        </p>
-      </Card>
+      <p className='flex items-center gap-2 text-[13px] text-foreground-muted'>
+        <span
+          className={cn(
+            'size-2 rounded-full',
+            detail.state === 'merged' ? 'bg-[#B16CEA]' : 'bg-negative'
+          )}
+        />
+        {detail.state === 'merged' ? copy.merged : copy.closed}
+      </p>
     );
   }
 

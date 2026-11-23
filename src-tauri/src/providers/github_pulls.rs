@@ -221,6 +221,7 @@ pub async fn pull_detail(
     };
     Ok(MergeRequestDetail {
         row,
+        auto_merge: false,
         files_changed: Some(pull.changed_files),
         lines_added: Some(pull.additions),
         lines_removed: Some(pull.deletions),
