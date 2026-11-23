@@ -259,8 +259,8 @@ impl Api {
     /// Any other host gives `None`, so a hostile comment cannot make Kensa call it.
     pub async fn get_image(&self, url: &str) -> AppResult<Option<(String, Vec<u8>)>> {
         const MAX_BYTES: usize = 10 * 1024 * 1024;
-        let (full, send_token) = if let Some(path) = url.strip_prefix('/') {
-            (format!("{}/{path}", self.base_url), true)
+        let (full, send_token) = if url.starts_with('/') {
+            (format!("{}/{}", self.base_url, url.trim_start_matches('/')), true)
         } else if url.starts_with(&self.base_url) {
             (url.to_owned(), true)
         } else if url.starts_with("https://secure.gravatar.com/")
@@ -271,10 +271,22 @@ impl Api {
         } else {
             return Ok(None);
         };
+        // A host with a trailing slash in its address hands out pictures at `https://host//uploads/…`,
+        // which GitLab answers with 401. Collapse the slashes after the host.
+        let full = match full.split_once("://").and_then(|(scheme, rest)| {
+            rest.split_once('/').map(|(host, path)| (scheme, host, path))
+        }) {
+            Some((scheme, host, path)) => format!("{scheme}://{host}/{}", path.trim_start_matches('/')),
+            None => full,
+        };
         let started_at = devtools::now_ms();
         let timer = Instant::now();
+        // The token is for the API. GitLab answers 401 when a token comes with a request for a
+        // user's picture, because that address is a web page and not an API route. Pictures are
+        // fetched without it first. Anything else under the host still goes with the token.
+        let is_avatar = full.contains("/uploads/-/system/");
         let mut builder = self.client.get(&full);
-        if send_token {
+        if send_token && !is_avatar {
             builder = builder.header("PRIVATE-TOKEN", &self.token);
         }
         let host = full
@@ -285,7 +297,7 @@ impl Api {
             .unwrap_or_default()
             .to_owned();
         let path = full.split_once(&host).map_or("", |(_, rest)| rest).to_owned();
-        let response = match builder.send().await {
+        let mut response = match builder.send().await {
             Ok(response) => response,
             Err(error) => {
                 let message = describe_network_error(&error);
@@ -293,6 +305,14 @@ impl Api {
                 return Ok(None);
             }
         };
+        // Some hosts want the token as a bearer for a picture, and others want no token. The
+        // first try had none, so a 401 gets one more try with it.
+        if is_avatar && send_token && response.status().as_u16() == 401 {
+            devtools::record_http("GET", &host, &full, &path, 401, started_at, timer.elapsed().as_secs_f64() * 1000.0, 0, Vec::new(), None);
+            if let Ok(second) = self.client.get(&full).bearer_auth(&self.token).send().await {
+                response = second;
+            }
+        }
         let status = response.status();
         let content_type = response
             .headers()
@@ -521,6 +541,12 @@ pub struct MergeRequestRow {
 #[serde(rename_all = "camelCase")]
 pub struct MergeRequestDetail {
     pub row: MergeRequestRow,
+    /// How many files changed, and the lines added and removed when the host says so.
+    /// GitLab will merge it when the pipeline succeeds.
+    pub auto_merge: bool,
+    pub files_changed: Option<u32>,
+    pub lines_added: Option<u32>,
+    pub lines_removed: Option<u32>,
     pub description: String,
     pub state: String,
     pub labels: Vec<String>,
@@ -558,6 +584,20 @@ pub struct ApprovalState {
     pub approved_by: Vec<Person>,
     pub user_has_approved: bool,
     pub user_can_approve: bool,
+    /// The approval rules, such as code owners. Empty when the host does not list them.
+    pub rules: Vec<ApprovalRule>,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalRule {
+    pub name: String,
+    /// `code_owner`, `regular` or `any_approver`.
+    pub kind: String,
+    pub approvals_required: i32,
+    pub approved_by: Vec<Person>,
+    pub eligible: Vec<Person>,
+    pub approved: bool,
 }
 
 /// A file Kensa uploaded. `markdown` is ready to put in a description or a comment.
@@ -710,6 +750,28 @@ struct RawApprovedBy {
 }
 
 #[derive(Deserialize)]
+struct RawApprovalState {
+    #[serde(default)]
+    rules: Vec<RawApprovalRule>,
+}
+
+#[derive(Deserialize)]
+struct RawApprovalRule {
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    rule_type: String,
+    #[serde(default)]
+    approvals_required: i32,
+    #[serde(default)]
+    approved: bool,
+    #[serde(default)]
+    approved_by: Vec<RawPerson>,
+    #[serde(default)]
+    eligible_approvers: Vec<RawPerson>,
+}
+
+#[derive(Deserialize)]
 struct RawApprovals {
     #[serde(default)]
     approved: bool,
@@ -777,6 +839,11 @@ struct RawMr {
     user_notes_count: i32,
     #[serde(default)]
     has_conflicts: bool,
+    /// A number as text, with a plus sign when GitLab stopped counting ("1000+").
+    #[serde(default)]
+    changes_count: Option<String>,
+    #[serde(default)]
+    merge_when_pipeline_succeeds: bool,
     #[serde(default)]
     detailed_merge_status: Option<String>,
     #[serde(default)]
@@ -964,6 +1031,14 @@ async fn review_states(
         .collect()
 }
 
+/// Hosts that answered 404 or 403 to the approval rules route, which plans without code owner
+/// rules do. They are not asked again, so one answer saves a failed request for every request.
+fn no_approval_rules() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
+    static SET: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+        std::sync::OnceLock::new();
+    SET.get_or_init(Default::default)
+}
+
 pub async fn merge_request(
     api: &Api,
     instance_id: i32,
@@ -972,10 +1047,25 @@ pub async fn merge_request(
 ) -> AppResult<MergeRequestDetail> {
     let mr_path = format!("projects/{project_id}/merge_requests/{iid}");
     let approvals_path = format!("{mr_path}/approvals");
-    let (raw, approvals) = tokio::join!(
+    let state_path = format!("{mr_path}/approval_state");
+    let host = api.host().to_owned();
+    let skip_rules = no_approval_rules().lock().is_ok_and(|set| set.contains(&host));
+    let (raw, approvals, rules) = tokio::join!(
         api.get::<RawMr>(&mr_path),
-        api.get::<RawApprovals>(&approvals_path)
+        api.get::<RawApprovals>(&approvals_path),
+        async {
+            if skip_rules {
+                Err(AppError::NotFound("approval rules".to_owned()))
+            } else {
+                api.get::<RawApprovalState>(&state_path).await
+            }
+        }
     );
+    if matches!(rules, Err(AppError::NotFound(_)) | Err(AppError::Unauthorized(_))) && !skip_rules {
+        if let Ok(mut set) = no_approval_rules().lock() {
+            set.insert(host);
+        }
+    }
     let raw = raw?;
     let row = to_row(&raw, instance_id, "");
     Ok(MergeRequestDetail {
@@ -1001,6 +1091,13 @@ pub async fn merge_request(
             id: milestone.id,
             title: milestone.title,
         }),
+        auto_merge: raw.merge_when_pipeline_succeeds,
+        files_changed: raw
+            .changes_count
+            .as_deref()
+            .and_then(|count| count.trim_end_matches('+').parse().ok()),
+        lines_added: None,
+        lines_removed: None,
         squash: raw.squash,
         blocking_discussions_resolved: raw.blocking_discussions_resolved,
         remove_source_branch: raw.force_remove_source_branch.unwrap_or(false),
@@ -1017,6 +1114,23 @@ pub async fn merge_request(
                 .collect(),
             user_has_approved: approvals.user_has_approved,
             user_can_approve: approvals.user_can_approve,
+            // Not every plan has rules, and a failed call only leaves the list empty.
+            rules: rules
+                .map(|state| {
+                    state
+                        .rules
+                        .into_iter()
+                        .map(|rule| ApprovalRule {
+                            name: rule.name,
+                            kind: rule.rule_type,
+                            approvals_required: rule.approvals_required,
+                            approved: rule.approved,
+                            approved_by: rule.approved_by.into_iter().map(person).collect(),
+                            eligible: rule.eligible_approvers.into_iter().take(6).map(person).collect(),
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
         }),
         row,
     })
@@ -1079,6 +1193,37 @@ pub async fn merge(api: &Api, project_id: i32, iid: i32, options: &MergeOptions)
             "merge_when_pipeline_succeeds": options.when_pipeline_succeeds,
             "sha": options.sha,
         })),
+    )
+    .await
+}
+
+/// Replace the text of one file on a branch with a new commit. This is how a suggestion is applied.
+pub async fn commit_file(
+    api: &Api,
+    project_id: i32,
+    branch: &str,
+    path: &str,
+    content: &str,
+    message: &str,
+) -> AppResult<()> {
+    api.send_empty(
+        Method::POST,
+        &format!("projects/{project_id}/repository/commits"),
+        Some(serde_json::json!({
+            "branch": branch,
+            "commit_message": message,
+            "actions": [{ "action": "update", "file_path": path, "content": content }],
+        })),
+    )
+    .await
+}
+
+/// Stop GitLab from merging when the pipeline succeeds.
+pub async fn cancel_auto_merge(api: &Api, project_id: i32, iid: i32) -> AppResult<()> {
+    api.send_empty(
+        Method::POST,
+        &format!("projects/{project_id}/merge_requests/{iid}/cancel_merge_when_pipeline_succeeds"),
+        None,
     )
     .await
 }
@@ -1192,6 +1337,38 @@ struct RawProject {
 }
 
 /// The projects the user belongs to that match a search, the most recently active first.
+#[derive(Deserialize)]
+struct RawUserHit {
+    id: i32,
+    name: String,
+    username: String,
+    #[serde(default)]
+    public_email: Option<String>,
+}
+
+/// People on a GitLab host whose name or username matches. A person who shows no email gets the
+/// host's noreply address, which GitLab links to the account.
+pub async fn search_people(
+    api: &Api,
+    query: &str,
+) -> AppResult<Vec<crate::providers::remote::PersonHit>> {
+    let users: Vec<RawUserHit> = api
+        .get(&format!("users?active=true&per_page=8&search={}", percent_encode(query.trim())))
+        .await?;
+    let host = api.host().to_owned();
+    Ok(users
+        .into_iter()
+        .map(|user| crate::providers::remote::PersonHit {
+            email: user
+                .public_email
+                .filter(|email| !email.is_empty())
+                .unwrap_or_else(|| format!("{}-{}@users.noreply.{host}", user.id, user.username)),
+            name: user.name,
+            host: host.clone(),
+        })
+        .collect())
+}
+
 pub async fn remote_projects(
     api: &Api,
     query: &str,
@@ -1271,8 +1448,6 @@ pub struct MrCommit {
 struct RawCommit {
     id: String,
     #[serde(default)]
-    short_id: String,
-    #[serde(default)]
     title: String,
     #[serde(default)]
     author_name: String,
@@ -1290,11 +1465,7 @@ pub async fn merge_request_commits(api: &Api, project_id: i32, iid: i32) -> AppR
     let mut commits: Vec<MrCommit> = raw
         .into_iter()
         .map(|commit| MrCommit {
-            short_sha: if commit.short_id.is_empty() {
-                commit.id.chars().take(8).collect()
-            } else {
-                commit.short_id
-            },
+            short_sha: commit.id.chars().take(6).collect(),
             sha: commit.id,
             title: commit.title,
             author_name: commit.author_name,
@@ -1426,6 +1597,135 @@ pub async fn merge_request_pipeline(
             })
             .collect(),
     }))
+}
+
+/// One problem a security job reported.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Finding {
+    /// The job it came from, such as `sast`.
+    pub job: String,
+    pub severity: String,
+    pub title: String,
+    pub file: Option<String>,
+    pub line: Option<i32>,
+}
+
+/// The report file a security job leaves, chosen from the job's name.
+fn report_name(job: &str) -> Option<&'static str> {
+    let lower = job.to_lowercase();
+    if lower.contains("secret") {
+        Some("gl-secret-detection-report.json")
+    } else if lower.contains("dependency") {
+        Some("gl-dependency-scanning-report.json")
+    } else if lower.contains("container") {
+        Some("gl-container-scanning-report.json")
+    } else if lower.contains("sast") || lower.contains("semgrep") {
+        Some("gl-sast-report.json")
+    } else {
+        None
+    }
+}
+
+/// What the security jobs of a pipeline found. A job without a report, or a report that cannot be
+/// read, is skipped: findings are extra, and the pipeline page works without them.
+pub async fn pipeline_findings(
+    api: &Api,
+    project_id: i32,
+    pipeline_id: i32,
+) -> AppResult<Vec<Finding>> {
+    let jobs: Vec<RawJob> = api
+        .get_all(&format!("projects/{project_id}/pipelines/{pipeline_id}/jobs"))
+        .await?;
+    let mut findings = Vec::new();
+    for job in jobs {
+        let Some(report) = report_name(&job.name) else {
+            continue;
+        };
+        let path = format!("projects/{project_id}/jobs/{}/artifacts/{report}", job.id);
+        let Ok((bytes, _)) = api.request(Method::GET, &path, None).await else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_slice::<serde_json::Value>(&bytes) else {
+            continue;
+        };
+        let Some(items) = value.get("vulnerabilities").and_then(|items| items.as_array()) else {
+            continue;
+        };
+        for item in items {
+            let text = |key: &str| item.get(key).and_then(|v| v.as_str()).map(str::to_owned);
+            let location = item.get("location");
+            findings.push(Finding {
+                job: job.name.clone(),
+                severity: text("severity").unwrap_or_else(|| "Unknown".to_owned()).to_lowercase(),
+                title: text("message").or_else(|| text("name")).unwrap_or_default(),
+                file: location
+                    .and_then(|l| l.get("file"))
+                    .and_then(|v| v.as_str())
+                    .map(str::to_owned),
+                line: location
+                    .and_then(|l| l.get("start_line"))
+                    .and_then(|v| v.as_i64())
+                    .and_then(|n| i32::try_from(n).ok()),
+            });
+        }
+    }
+    Ok(findings)
+}
+
+/// The expiry date of the token in use, from the token's own record. Older GitLab versions do not
+/// have that route, so any failure gives `None`.
+pub async fn token_expiry(api: &Api) -> Option<String> {
+    let value: serde_json::Value = api.get("personal_access_tokens/self").await.ok()?;
+    value.get("expires_at")?.as_str().map(str::to_owned)
+}
+
+/// Run the failed jobs of a pipeline again.
+pub async fn retry_pipeline(api: &Api, project_id: i32, pipeline_id: i32) -> AppResult<()> {
+    api.send_empty(
+        Method::POST,
+        &format!("projects/{project_id}/pipelines/{pipeline_id}/retry"),
+        None,
+    )
+    .await
+}
+
+/// Run one job again, or start a manual one.
+pub async fn retry_job(api: &Api, project_id: i32, job_id: i32, manual: bool) -> AppResult<()> {
+    let action = if manual { "play" } else { "retry" };
+    api.send_empty(Method::POST, &format!("projects/{project_id}/jobs/{job_id}/{action}"), None)
+        .await
+}
+
+/// The log of a job as plain text. Colour codes are removed and only the last part is kept.
+pub async fn job_log(api: &Api, project_id: i32, job_id: i32) -> AppResult<String> {
+    const KEEP_BYTES: usize = 200 * 1024;
+    let (bytes, _) = api
+        .request(Method::GET, &format!("projects/{project_id}/jobs/{job_id}/trace"), None)
+        .await?;
+    let text = String::from_utf8_lossy(&bytes);
+    let mut clean = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\u{1b}' {
+            // An escape sequence ends at its first letter.
+            for next in chars.by_ref() {
+                if next.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else if c != '\r' {
+            clean.push(c);
+        }
+    }
+    if clean.len() > KEEP_BYTES {
+        let mut start = clean.len() - KEEP_BYTES;
+        while !clean.is_char_boundary(start) {
+            start += 1;
+        }
+        return Ok(format!("…\n{}", &clean[start..]));
+    }
+    Ok(clean)
 }
 
 /// Change the text of a note.

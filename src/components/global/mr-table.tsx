@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -6,10 +6,12 @@ import { FaCheck, FaChevronDown, FaRegClock, FaRegComment, FaTimes } from 'react
 
 import { Avatar } from '@/components/global/avatar';
 import { RowMenu } from '@/components/global/row-menu';
+import { useSetting } from '@/hooks/use-setting';
+import { evaluateFlags, summarizePatch } from '@/lib/flags';
 import { formatAge } from '@/lib/format';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
-import { instancesQuery, mergeRequestQuery } from '@/lib/queries';
+import { instancesQuery, mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -24,7 +26,8 @@ export function mrParams(row: MergeRequestRow) {
   };
 }
 
-const TABLE_COLUMNS = 'grid grid-cols-[36px_170px_minmax(0,1fr)_36px_56px_56px_70px_24px] gap-3';
+const TABLE_COLUMNS =
+  'grid grid-cols-[36px_170px_minmax(0,1fr)_84px_104px_36px_56px_56px_70px_24px] gap-3';
 
 /** `true` once the element has been on screen. Detail requests wait for it, so a long table stays cheap. */
 function useSeen() {
@@ -68,6 +71,58 @@ function CiDot({ status }: { status: string | null }) {
   );
 }
 
+/** How many files tripped a flag rule. Nothing shows until the patch has been read. */
+function FlagsCell({ flagged }: { flagged: number | null }) {
+  if (flagged === null) return <span className='text-xs text-foreground-subtle'>—</span>;
+  if (flagged === 0)
+    return <span className='text-xs text-foreground-subtle'>{COPY.inbox.noFlags}</span>;
+  return <span className='text-xs text-warning'>{COPY.inbox.flaggedFiles(flagged)}</span>;
+}
+
+/** S, M or L from the number of files, then the lines when the host gave them. */
+function SizeCell({
+  files,
+  added,
+  removed
+}: {
+  files: number | null;
+  added: number | null;
+  removed: number | null;
+}) {
+  if (files === null) return <span className='text-xs text-foreground-subtle'>—</span>;
+  const lines = added !== null && removed !== null ? added + removed : null;
+  const size =
+    lines !== null
+      ? lines <= 50
+        ? 'S'
+        : lines <= 300
+          ? 'M'
+          : 'L'
+      : files <= 3
+        ? 'S'
+        : files <= 10
+          ? 'M'
+          : 'L';
+  return (
+    <span
+      className='inline-flex items-center gap-1.5 text-xs tabular-nums'
+      data-tip={COPY.inbox.filesChanged(files)}
+    >
+      <span className='grid size-4 place-items-center rounded bg-white/7 text-[10px] font-medium text-foreground-muted'>
+        {size}
+      </span>
+      {added !== null && removed !== null ? (
+        <span className='font-mono text-[11px]'>
+          <span className='text-positive'>+{added}</span>{' '}
+          <span className='text-negative'>−{removed}</span>
+        </span>
+      ) : (
+        <span className='text-foreground-subtle'>{files}</span>
+      )}
+    </span>
+  );
+}
+
 /** One row of the table. Pipeline and approvals load once the row is on screen. */
 export function TableRow({
   row,
@@ -89,6 +144,26 @@ export function TableRow({
     enabled: seen
   });
   const approvals = data?.approvals;
+  // The patch is read once per head commit and kept, so each row costs one request the first
+  // time it scrolls into view, and the review page reuses it.
+  const headSha = data?.headSha ?? row.headSha ?? '';
+  const { data: patch } = useQuery({
+    ...mergeRequestPatchQuery(row.instanceId, row.projectId, row.iid, headSha),
+    enabled: seen && headSha !== ''
+  });
+  const [flagRules] = useSetting('flagRules');
+  const [categories] = useSetting('fileCategories');
+  const summary = useMemo(() => {
+    if (patch === undefined) return null;
+    const files = summarizePatch(patch);
+    return {
+      files: files.length,
+      added: files.reduce((sum, file) => sum + file.added, 0),
+      removed: files.reduce((sum, file) => sum + file.removed, 0),
+      flagged: new Set(evaluateFlags(flagRules, categories, files).flatMap((flag) => flag.files))
+        .size
+    };
+  }, [patch, flagRules, categories]);
   return (
     <RowMenu
       items={() => [
@@ -143,6 +218,12 @@ export function TableRow({
             )}
             {badges}
           </span>
+          <FlagsCell flagged={summary?.flagged ?? null} />
+          <SizeCell
+            files={summary?.files ?? data?.filesChanged ?? null}
+            added={summary?.added ?? data?.linesAdded ?? null}
+            removed={summary?.removed ?? data?.linesRemoved ?? null}
+          />
           <CiDot status={data?.pipelineStatus ?? null} />
           <span className='text-[12.5px] text-foreground-muted tabular-nums'>
             {approvals
@@ -157,7 +238,12 @@ export function TableRow({
               </>
             )}
           </span>
-          <span className='text-right text-xs text-foreground-subtle tabular-nums'>
+          <span
+            className={cn(
+              'text-right text-xs text-foreground-subtle tabular-nums',
+              snooze && 'group-hover/row:invisible'
+            )}
+          >
             {formatAge(toUnixSeconds(row.updatedAt))}
           </span>
           <Avatar
@@ -247,6 +333,8 @@ export function TableHeader() {
       <span />
       <span>{columns.repository}</span>
       <span>{columns.title}</span>
+      <span>{columns.flags}</span>
+      <span>{columns.size}</span>
       <span className='text-center'>{columns.ci}</span>
       <span>{columns.approvals}</span>
       <span />

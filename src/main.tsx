@@ -3,10 +3,12 @@ import ReactDOM from 'react-dom/client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createRouter, RouterProvider } from '@tanstack/react-router';
+import { listen } from '@tauri-apps/api/event';
 
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { trackHistory } from '@/lib/history-nav';
 import { listenIpcEvents } from '@/lib/ipc-events';
+import { listenTray } from '@/lib/tray';
 
 import { routeTree } from './routeTree.gen';
 
@@ -34,6 +36,11 @@ const router = createRouter({
 
 trackHistory(router.history);
 listenIpcEvents(queryClient);
+listenTray(queryClient);
+// A row in the tray popover asks for its merge request.
+void listen<{ instance: string; project: string; iid: string }>('tray-open', (event) => {
+  void router.navigate({ to: '/mr/$instance/$project/$iid', params: event.payload });
+});
 
 declare module '@tanstack/react-router' {
   interface Register {

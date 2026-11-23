@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries } from '@tanstack/react-query';
 
+import { useInboxRows } from '@/hooks/use-focus';
 import { useSetting } from '@/hooks/use-setting';
 import { evaluateFlags, summarizePatch, type Flag } from '@/lib/flags';
-import { inboxQuery, mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
+import { mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
 
 // Looking at every request would cost a patch each. The first ones are the ones that wait longest.
 const MAX_CHECKED = 20;
@@ -20,7 +21,7 @@ const rowKey = (row: { instanceId: number; projectId: number; iid: number }) =>
 export function useFlagged() {
   const [rules] = useSetting('flagRules');
   const [categories] = useSetting('fileCategories');
-  const { data: rows = [] } = useQuery(inboxQuery);
+  const { data: rows = [] } = useInboxRows();
   const active = rules.some((rule) => rule.enabled);
   const waiting = useMemo(
     () =>

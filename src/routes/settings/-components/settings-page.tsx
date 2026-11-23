@@ -7,7 +7,7 @@ type PageProps = { title: string; description: string; actions?: ReactNode; chil
 /** The frame of every settings page: a title, one sentence, then the content. */
 export function SettingsPage({ title, description, actions, children }: PageProps) {
   return (
-    <div className='mx-auto flex w-full max-w-[720px] flex-col gap-6 px-8 py-8'>
+    <div className='mx-auto flex w-full max-w-[820px] flex-col gap-6 px-8 py-8'>
       <header className='flex items-start gap-4'>
         <div className='min-w-0 flex-1'>
           <h1 className='text-[22px] leading-7 font-semibold tracking-tight'>{title}</h1>
@@ -31,7 +31,7 @@ export function SettingsGroup({
   return (
     <div
       className={cn(
-        'divide-y divide-white/6 overflow-hidden rounded-xl bg-well ring-1 ring-white/7',
+        'divide-y divide-white/6 overflow-hidden rounded-[14px] bg-white/[0.035] ring-1 ring-white/8',
         className
       )}
     >

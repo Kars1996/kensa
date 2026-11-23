@@ -21,7 +21,10 @@ export function FlagBadge({
   return (
     <span
       data-tip={tip}
-      className={cn('shrink-0 rounded-md px-1.5 py-px text-[11px]', TONE[severity])}
+      className={cn(
+        'inline-flex w-fit shrink-0 items-center justify-self-start rounded-md px-1.5 py-px text-[11px] whitespace-nowrap',
+        TONE[severity]
+      )}
     >
       {name}
     </span>

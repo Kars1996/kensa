@@ -8,7 +8,7 @@
 [![Rust](https://img.shields.io/badge/core-Rust-DEA584?logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![React](https://img.shields.io/badge/ui-React%2019-61DAFB?logo=react&logoColor=black)](https://react.dev)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS-informational)](#install)
-[![Version](https://img.shields.io/badge/version-0.2.0-blue)](#status)
+[![Version](https://img.shields.io/github/package-json/v/Kars1996/kensa?label=version&color=blue)](#status)
 [![Status](https://img.shields.io/badge/status-early-orange)](#status)
 
 [Fit](#is-it-for-you) · [Features](#what-you-get) · [Install](#install) · [Connect a host](#connect-a-host) · [Develop](#develop) · [Where to edit](#where-to-edit-things) · [Releasing](#releasing) · [Status](#status)

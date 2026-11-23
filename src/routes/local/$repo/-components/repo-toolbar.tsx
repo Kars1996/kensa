@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { openPath } from '@tauri-apps/plugin-opener';
 import { FaCheck, FaChevronDown, FaCodeBranch, FaEllipsisH, FaPlus, FaTrash } from 'react-icons/fa';
 
+import { EditorIcon } from '@/components/global/editor-icon';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -32,6 +33,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
+import { useRemoteLink } from '@/hooks/use-remote-link';
 import { isDirtySwitchError, useRepoActions } from '@/hooks/use-repo-actions';
 import { useSetting } from '@/hooks/use-setting';
 import { commands, describeError, type Branch } from '@/lib/ipc';
@@ -291,6 +293,7 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
   const { openPullRequest } = useRepoActions(repoId);
   const repo = repos?.find((item) => item.id === repoId);
   const openInEditor = useOpenInEditor(repoId);
+  const remote = useRemoteLink(repoId);
   const [editor] = useSetting('editor');
 
   const remove = useMutation({
@@ -329,10 +332,12 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>
           <DropdownMenuItem onClick={() => void openInEditor()}>
+            <EditorIcon editor={editor === 'code' ? 'vscode' : editor} size={14} />
             {COPY.editorOpen.openIn(
               editor === 'custom' ? COPY.editorOpen.names.custom : COPY.editorOpen.names[editor]
             )}
           </DropdownMenuItem>
+          {remote.url && <DropdownMenuItem onClick={remote.open}>{remote.label}</DropdownMenuItem>}
           <DropdownMenuItem onClick={() => repo && void openPath(repo.path)}>
             {COPY.editorOpen.openFolder}
           </DropdownMenuItem>

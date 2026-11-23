@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { Button } from '@/components/ui/button';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
-import { mergeRequestQuery } from '@/lib/queries';
+import { instancesQuery, mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
 
@@ -11,6 +11,13 @@ import { Activity } from './-components/activity';
 import { ApprovalBox } from './-components/approval-box';
 import { DescriptionEditor } from './-components/description-editor';
 import { MergeBox } from './-components/merge-box';
+import {
+  CommitsPanel,
+  FlaggedPanel,
+  PipelinePanel,
+  SummaryPanel,
+  WhatChangedPanel
+} from './-components/overview-panels';
 import { LabelsPicker, MilestonePicker, PeoplePicker } from './-components/pickers';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid/')({
@@ -19,21 +26,14 @@ export const Route = createFileRoute('/mr/$instance/$project/$iid/')({
 
 const DRAFT_PREFIX = /^\s*(draft|wip)\s*[:-]\s*/i;
 
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className='flex items-center gap-3 text-[13px]'>
-      <span className='w-24 shrink-0 text-foreground-subtle'>{label}</span>
-      <span className='min-w-0 truncate'>{value || '—'}</span>
-    </div>
-  );
-}
-
 function OverviewPage() {
   const params = Route.useParams();
   const instanceId = Number(params.instance);
   const projectId = Number(params.project);
   const iid = Number(params.iid);
   const { data, isError } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
+  const { data: commits } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
+  const { data: instances = [] } = useQuery(instancesQuery);
   const { update, rerequest, approve, merge, rebase } = useMergeRequestActions(
     instanceId,
     projectId,
@@ -43,6 +43,9 @@ function OverviewPage() {
   if (isError) return <p className='p-6 text-[13px] text-negative'>{COPY.mr.loadFailed}</p>;
   if (!data) return <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.loading}</p>;
 
+  const ids = { instanceId, projectId, iid, headSha: data.headSha };
+  // GitHub has no pickers for people, labels or milestones that Kensa can drive yet.
+  const github = instances.find((item) => item.id === instanceId)?.kind === 'github';
   const open = data.state === 'opened';
   const draft = DRAFT_PREFIX.test(data.row.title) || data.row.draft;
   const toggleDraft = () =>
@@ -51,8 +54,8 @@ function OverviewPage() {
     });
 
   return (
-    <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_300px] gap-8 overflow-y-auto px-6 py-5'>
-      <div className='flex min-w-0 flex-col gap-6'>
+    <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_340px] gap-8 overflow-y-auto px-6 py-5'>
+      <div className='flex min-w-0 flex-col gap-5'>
         <DescriptionEditor
           key={data.description}
           value={data.description}
@@ -60,8 +63,16 @@ function OverviewPage() {
           instanceId={instanceId}
           projectId={projectId}
           projectPath={data.row.projectPath}
+          author={data.row.author}
+          createdAt={data.createdAt}
+          commitCount={commits?.length}
+          labels={data.labels}
           onSave={(description) => update.mutate({ description })}
         />
+        <SummaryPanel {...ids} />
+        <FlaggedPanel {...ids} />
+        <WhatChangedPanel {...ids} />
+        <CommitsPanel {...ids} branch={data.row.sourceBranch} />
         <Activity context={{ instanceId, projectId, projectPath: data.row.projectPath, iid }} />
         <div className='flex gap-2'>
           {open && (
@@ -80,13 +91,7 @@ function OverviewPage() {
         </div>
       </div>
       <aside className='flex flex-col gap-5'>
-        <div className='flex flex-col gap-2'>
-          <Fact
-            label={COPY.mr.state}
-            value={COPY.mr.states[data.state as keyof typeof COPY.mr.states] ?? data.state}
-          />
-          <Fact label={COPY.mr.pipeline} value={data.pipelineStatus ?? ''} />
-        </div>
+        <PipelinePanel {...ids} />
         <MergeBox
           key={data.headSha}
           detail={data}
@@ -109,34 +114,38 @@ function OverviewPage() {
           pending={approve.isPending}
           onApprove={(value) => approve.mutate(value)}
         />
-        <PeoplePicker
-          title={COPY.mr.reviewers}
-          instanceId={instanceId}
-          projectId={projectId}
-          people={data.reviewers}
-          approvedBy={data.approvals?.approvedBy.map((person) => person.username)}
-          onRerequest={(person) => rerequest.mutate(person.username)}
-          onChange={(ids) => update.mutate({ reviewerIds: ids })}
-        />
-        <PeoplePicker
-          title={COPY.mr.assignees}
-          instanceId={instanceId}
-          projectId={projectId}
-          people={data.assignees}
-          onChange={(ids) => update.mutate({ assigneeIds: ids })}
-        />
-        <LabelsPicker
-          instanceId={instanceId}
-          projectId={projectId}
-          labels={data.labels}
-          onChange={(labels) => update.mutate({ labels })}
-        />
-        <MilestonePicker
-          instanceId={instanceId}
-          projectId={projectId}
-          milestone={data.milestone}
-          onChange={(id) => update.mutate({ milestoneId: id })}
-        />
+        {!github && (
+          <>
+            <PeoplePicker
+              title={COPY.mr.reviewers}
+              instanceId={instanceId}
+              projectId={projectId}
+              people={data.reviewers}
+              approvedBy={data.approvals?.approvedBy.map((person) => person.username)}
+              onRerequest={(person) => rerequest.mutate(person.username)}
+              onChange={(ids) => update.mutate({ reviewerIds: ids })}
+            />
+            <PeoplePicker
+              title={COPY.mr.assignees}
+              instanceId={instanceId}
+              projectId={projectId}
+              people={data.assignees}
+              onChange={(ids) => update.mutate({ assigneeIds: ids })}
+            />
+            <LabelsPicker
+              instanceId={instanceId}
+              projectId={projectId}
+              labels={data.labels}
+              onChange={(labels) => update.mutate({ labels })}
+            />
+            <MilestonePicker
+              instanceId={instanceId}
+              projectId={projectId}
+              milestone={data.milestone}
+              onChange={(id) => update.mutate({ milestoneId: id })}
+            />
+          </>
+        )}
       </aside>
     </div>
   );

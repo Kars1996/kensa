@@ -13,6 +13,7 @@ import {
 } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
+  FaAt,
   FaBold,
   FaCode,
   FaItalic,
@@ -94,7 +95,7 @@ function ToolbarButton({ label, active, onClick, children }: ToolbarButtonProps)
 function Toolbar({ editor, onAttach }: { editor: Editor; onAttach: () => void }) {
   const copy = COPY.editor;
   return (
-    <div className='flex items-center gap-0.5 border-b border-white/6 px-1.5 py-1'>
+    <div className='flex items-center gap-0.5'>
       <ToolbarButton
         label={copy.bold}
         active={editor.isActive('bold')}
@@ -157,6 +158,21 @@ type Props = {
   className?: string;
   /** Enter calls this, as in a chat box. Shift+Enter still starts a new line. */
   onSubmit?: () => void;
+  /** Buttons shown at the right of the bar under the text. */
+  actions?: React.ReactNode;
+  /**
+   * `full` has the whole formatting bar. `composer` is the comment box of the design: a picture,
+   * the text, and a slim bar of three tools. `reply` is one line with a clip and a send button.
+   */
+  variant?: 'full' | 'composer' | 'reply';
+  /** The picture of the person writing, for the composer and the reply. */
+  avatar?: React.ReactNode;
+  /** Escape calls this, to close a reply. */
+  onEscape?: () => void;
+  /** Ctrl or Cmd with Enter calls this, for boxes where plain Enter starts a new line. */
+  onModEnter?: () => void;
+  /** Extra tools for the composer bar. `insert` puts markdown at the cursor. */
+  tools?: (insert: (markdown: string) => void) => React.ReactNode;
 };
 
 /**
@@ -171,7 +187,13 @@ export function MarkdownEditor({
   projectPath,
   placeholder,
   className,
-  onSubmit
+  onSubmit,
+  actions,
+  variant = 'full',
+  avatar,
+  onEscape,
+  onModEnter,
+  tools
 }: Props) {
   const { showError } = useShellActions();
   const [uploading, setUploading] = useState(0);
@@ -179,8 +201,12 @@ export function MarkdownEditor({
   const editorRef = useRef<Editor | null>(null);
   // The editor is made once, so it reads the latest handler through a ref.
   const submitRef = useRef(onSubmit);
+  const escapeRef = useRef(onEscape);
+  const modEnterRef = useRef(onModEnter);
   useEffect(() => {
     submitRef.current = onSubmit;
+    escapeRef.current = onEscape;
+    modEnterRef.current = onModEnter;
   });
 
   const upload = useCallback(
@@ -237,6 +263,14 @@ export function MarkdownEditor({
     onUpdate: ({ editor: updated }) => onChange(updated.getMarkdown()),
     editorProps: {
       handleKeyDown: (_view, event) => {
+        if (event.key === 'Escape' && escapeRef.current) {
+          escapeRef.current();
+          return true;
+        }
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && modEnterRef.current) {
+          modEnterRef.current();
+          return true;
+        }
         const submit = submitRef.current;
         if (event.key !== 'Enter' || event.shiftKey || event.isComposing || !submit) return false;
         // Inside a list or a code block Enter keeps its normal job.
@@ -274,30 +308,122 @@ export function MarkdownEditor({
     editorRef.current = editor;
   }, [editor]);
 
+  const fileField = (
+    <input
+      ref={fileInput}
+      type='file'
+      multiple
+      hidden
+      onChange={(event) => {
+        void upload(Array.from(event.target.files ?? []));
+        event.target.value = '';
+      }}
+    />
+  );
+  const attach = (
+    <button
+      type='button'
+      aria-label={COPY.editor.attach}
+      data-tip={COPY.editor.attach}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => fileInput.current?.click()}
+      className='grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground'
+    >
+      <FaPaperclip size={13} />
+    </button>
+  );
+
+  if (variant === 'reply') {
+    return (
+      <div
+        className={cn(
+          'flex items-center gap-3 rounded-2xl bg-white/[0.03] px-3 py-2 ring-1 ring-white/8 transition-shadow focus-within:ring-ring/50',
+          className
+        )}
+      >
+        {avatar}
+        <EditorContent editor={editor} className='kensa-editor kensa-editor-line min-w-0 flex-1' />
+        {uploading > 0 && (
+          <span className='text-xs text-foreground-subtle'>{COPY.editor.uploading}</span>
+        )}
+        {attach}
+        {actions}
+        {fileField}
+      </div>
+    );
+  }
+
+  if (variant === 'composer') {
+    return (
+      <div
+        className={cn(
+          'rounded-2xl bg-white/[0.03] ring-1 ring-white/8 transition-shadow focus-within:ring-ring/50',
+          className
+        )}
+      >
+        <div className='flex gap-3 px-3 pt-3'>
+          <span className='shrink-0 pt-0.5'>{avatar}</span>
+          <EditorContent
+            editor={editor}
+            className='kensa-editor kensa-editor-line min-w-0 flex-1 pt-1.5'
+          />
+        </div>
+        {uploading > 0 && (
+          <p className='px-4 pt-1 text-xs text-foreground-subtle'>{COPY.editor.uploading}</p>
+        )}
+        <div className='flex items-center gap-1 px-3 pt-2 pb-2.5'>
+          {attach}
+          <button
+            type='button'
+            aria-label={COPY.editor.mention}
+            data-tip={COPY.editor.mention}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => editor?.chain().focus().insertContent('@').run()}
+            className='grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground'
+          >
+            <FaAt size={13} />
+          </button>
+          <button
+            type='button'
+            aria-label={COPY.editor.code}
+            data-tip={COPY.editor.code}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => editor?.chain().focus().toggleCode().run()}
+            className={cn(
+              'grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground',
+              editor?.isActive('code') && 'bg-white/10 text-foreground'
+            )}
+          >
+            <FaCode size={13} />
+          </button>
+          {tools?.((markdown) =>
+            editor?.chain().focus().insertContent(markdown, { contentType: 'markdown' }).run()
+          )}
+          <span className='flex-1' />
+          {actions}
+        </div>
+        {fileField}
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-xl bg-well ring-1 ring-white/8 focus-within:ring-ring/50',
+        'overflow-hidden rounded-2xl bg-well ring-1 ring-white/8 transition-shadow focus-within:ring-ring/50',
         className
       )}
     >
-      {editor && <Toolbar editor={editor} onAttach={() => fileInput.current?.click()} />}
-      <EditorContent editor={editor} className='kensa-editor px-3 py-2' />
+      <EditorContent editor={editor} className='kensa-editor px-4 pt-3 pb-1' />
       {uploading > 0 && (
-        <p className='border-t border-white/6 px-3 py-1.5 text-xs text-foreground-subtle'>
-          {COPY.editor.uploading}
-        </p>
+        <p className='px-4 pb-1 text-xs text-foreground-subtle'>{COPY.editor.uploading}</p>
       )}
-      <input
-        ref={fileInput}
-        type='file'
-        multiple
-        hidden
-        onChange={(event) => {
-          void upload(Array.from(event.target.files ?? []));
-          event.target.value = '';
-        }}
-      />
+      <div className='flex items-center gap-2 px-2 pt-1 pb-2'>
+        {editor && <Toolbar editor={editor} onAttach={() => fileInput.current?.click()} />}
+        <span className='flex-1' />
+        {actions}
+      </div>
+      {fileField}
     </div>
   );
 }

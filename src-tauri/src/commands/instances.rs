@@ -132,6 +132,23 @@ pub async fn add_gitlab_instance(
         .ok_or_else(|| AppError::NotFound(format!("instance {id}")))
 }
 
+/// When the saved token stops working, as the date GitLab gives, or `None` when it never expires
+/// or the host is not GitLab.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_token_expiry(state: State<'_, AppState>, id: i32) -> CommandResult<Option<String>> {
+    let db = state.db().await?;
+    let instance = instances::find(db, id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("instance {id}")))?;
+    if instance.kind != "gitlab" {
+        return Ok(None);
+    }
+    let token = secrets::read_token(id)?;
+    let api = gitlab::Api::new(&instance.base_url, &token, instance.ca_path.as_deref())?;
+    Ok(gitlab::token_expiry(&api).await)
+}
+
 /// Check the saved token again and refresh the version and the user.
 #[tauri::command]
 #[specta::specta]

@@ -1,3 +1,4 @@
+mod tray;
 mod commands;
 mod devtools;
 mod error;
@@ -100,12 +101,37 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::instances::add_github_instance,
         commands::instances::get_connection_report,
         commands::remote::list_remote_repos,
+        commands::remote::list_remote_owners,
+        commands::remote::warm_remote_repos,
+        commands::remote::search_people,
         commands::remote::clone_repo,
         commands::instances::check_instance,
+        commands::instances::get_token_expiry,
         commands::instances::replace_instance_token,
         commands::instances::set_instance_polling,
         commands::instances::remove_instance,
         commands::local::list_contributors,
+        crate::tray::set_close_to_tray,
+        crate::tray::show_main_window,
+        crate::tray::hide_tray,
+        commands::ai::ai_key_saved,
+        commands::ai::ai_set_key,
+        commands::ai::ai_clear_key,
+        commands::ai::ai_agents,
+        commands::ai::ai_complete,
+        commands::local::match_local_repo,
+        commands::local::set_remote_url,
+        commands::local::detect_editors,
+        commands::local::get_git_info,
+        commands::local::add_worktree,
+        commands::local::cherry_pick_commit,
+        commands::local::get_repo_web_url,
+        commands::inbox::get_pipeline_findings,
+        commands::inbox::apply_suggestion,
+        commands::inbox::cancel_auto_merge,
+        commands::inbox::retry_pipeline,
+        commands::inbox::retry_job,
+        commands::inbox::get_job_log,
         commands::dev::get_dev_logs,
         commands::dev::clear_dev_logs,
         commands::dev::get_network_log,
@@ -127,6 +153,8 @@ pub fn run() {
     }
 
     let builder = tauri::Builder::default()
+        // Remembers the window's size, position, monitor and maximised state between launches.
+        .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_process::init())
@@ -142,11 +170,20 @@ pub fn run() {
                 .button_hover_bg("rgba(255,255,255,0.08)")
                 .build(),
         )
+        .on_window_event(tray::on_window_event)
         .invoke_handler(specta.invoke_handler())
         .setup(move |app| {
             specta.mount_events(app);
             let data_dir = app.path().app_data_dir()?;
             app.manage(AppState::new(data_dir));
+            app.manage(tray::CloseToTray::default());
+            tray::build(app.handle())?;
+            // Started by the sign-in entry: stay in the tray until the user opens the window.
+            if std::env::args().any(|arg| arg == "--minimized") {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide();
+                }
+            }
             devtools::set_handle(app.handle().clone());
             // Open the database while the window loads, so the first command does not wait for it.
             let handle = app.handle().clone();

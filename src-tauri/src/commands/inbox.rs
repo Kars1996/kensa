@@ -44,6 +44,12 @@ pub(crate) async fn github_target(
     Ok(Some((secrets::read_token(instance_id)?, instance.username, full_name)))
 }
 
+/// Whether a connected host is GitHub. The GitLab-only calls use it to answer without asking GitHub
+/// a question it does not understand.
+async fn on_github(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<bool> {
+    Ok(instances::find(state.db().await?, instance_id).await?.is_some_and(|item| item.kind == "github"))
+}
+
 fn unsupported() -> AppError {
     AppError::InvalidInput("Kensa cannot do that on GitHub yet.".to_owned())
 }
@@ -178,11 +184,67 @@ pub async fn get_merge_request_pipeline(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<Option<gitlab::PipelineInfo>> {
-    if github_target(&state, instance_id, project_id).await?.is_some() {
-        return Ok(None);
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::pull_checks(&token, &name, iid).await;
     }
     let api = api_for(&state, instance_id).await?;
     gitlab::merge_request_pipeline(&api, project_id, iid).await
+}
+
+/// What the security jobs of the latest pipeline found. GitHub has no such reports here.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_pipeline_findings(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    pipeline_id: i32,
+) -> CommandResult<Vec<gitlab::Finding>> {
+    if github_target(&state, instance_id, project_id).await?.is_some() {
+        return Ok(Vec::new());
+    }
+    let api = api_for(&state, instance_id).await?;
+    gitlab::pipeline_findings(&api, project_id, pipeline_id).await
+}
+
+/// Run the failed jobs of a pipeline again.
+#[tauri::command]
+#[specta::specta]
+pub async fn retry_pipeline(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    pipeline_id: i32,
+) -> CommandResult<()> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::retry_pipeline(&api, project_id, pipeline_id).await
+}
+
+/// Run one job again, or start it when it is manual.
+#[tauri::command]
+#[specta::specta]
+pub async fn retry_job(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    job_id: i32,
+    manual: bool,
+) -> CommandResult<()> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::retry_job(&api, project_id, job_id, manual).await
+}
+
+/// The log of a job, as plain text.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_job_log(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    job_id: i32,
+) -> CommandResult<String> {
+    let api = api_for(&state, instance_id).await?;
+    gitlab::job_log(&api, project_id, job_id).await
 }
 
 /// The commits of a merge request, the first one made first.
@@ -322,9 +384,21 @@ pub async fn get_past_merge_requests(
     let db = state.db().await?;
     let mut rows = Vec::new();
     for instance in instances::list(db).await? {
-        let api = api_for(&state, instance.id).await?;
-        let user_id = user_id_for(&state, &instance).await?;
-        rows.extend(gitlab::past(&api, instance.id, user_id, &mr_state).await?);
+        // A host that fails only leaves its own requests out of the list.
+        let one: CommandResult<Vec<MergeRequestRow>> = async {
+            if instance.kind == "github" {
+                let token = secrets::read_token(instance.id)?;
+                github::past(&token, instance.id, &instance.username, &mr_state).await
+            } else {
+                let api = api_for(&state, instance.id).await?;
+                let user_id = user_id_for(&state, &instance).await?;
+                gitlab::past(&api, instance.id, user_id, &mr_state).await
+            }
+        }
+        .await;
+        if let Ok(found) = one {
+            rows.extend(found);
+        }
     }
     rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
     Ok(rows)
@@ -423,6 +497,44 @@ pub async fn merge_merge_request(
     gitlab::merge_request(&api, instance_id, project_id, iid).await
 }
 
+/// Apply a suggestion: commit the changed file to the merge request's branch. The text is built in
+/// the UI from the file at the head commit, so GitLab and GitHub are given the same thing.
+#[tauri::command]
+#[specta::specta]
+#[allow(clippy::too_many_arguments)]
+pub async fn apply_suggestion(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    branch: String,
+    path: String,
+    content: String,
+    message: String,
+) -> CommandResult<()> {
+    if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
+        return github_pulls::commit_file(&token, &name, &branch, &path, &content, &message).await;
+    }
+    let api = api_for(&state, instance_id).await?;
+    gitlab::commit_file(&api, project_id, &branch, &path, &content, &message).await
+}
+
+/// Turn off merging when the pipeline succeeds.
+#[tauri::command]
+#[specta::specta]
+pub async fn cancel_auto_merge(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    iid: i32,
+) -> CommandResult<MergeRequestDetail> {
+    if github_target(&state, instance_id, project_id).await?.is_some() {
+        return Err(unsupported());
+    }
+    let api = api_for(&state, instance_id).await?;
+    gitlab::cancel_auto_merge(&api, project_id, iid).await?;
+    gitlab::merge_request(&api, instance_id, project_id, iid).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn rebase_merge_request(
@@ -450,6 +562,9 @@ pub async fn search_members(
     project_id: i32,
     query: String,
 ) -> CommandResult<Vec<Member>> {
+    if on_github(&state, instance_id).await? {
+        return Ok(Vec::new());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::search_members(&api, project_id, &query).await
 }
@@ -461,6 +576,9 @@ pub async fn list_labels(
     instance_id: i32,
     project_id: i32,
 ) -> CommandResult<Vec<LabelInfo>> {
+    if on_github(&state, instance_id).await? {
+        return Ok(Vec::new());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::labels(&api, project_id).await
 }
@@ -472,6 +590,9 @@ pub async fn list_milestones(
     instance_id: i32,
     project_id: i32,
 ) -> CommandResult<Vec<Milestone>> {
+    if on_github(&state, instance_id).await? {
+        return Ok(Vec::new());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::milestones(&api, project_id).await
 }
@@ -629,6 +750,9 @@ pub async fn upload_file(
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.as_bytes())
         .map_err(|_| AppError::InvalidInput("The file could not be read.".to_owned()))?;
+    if on_github(&state, instance_id).await? {
+        return Err(unsupported());
+    }
     let api = api_for(&state, instance_id).await?;
     api.upload(project_id, &file_name, bytes).await
 }
@@ -694,6 +818,9 @@ pub async fn resolve_thread(
     discussion_id: String,
     resolved: bool,
 ) -> CommandResult<()> {
+    if on_github(&state, instance_id).await? {
+        return Err(unsupported());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::resolve_discussion(&api, project_id, iid, &discussion_id, resolved).await
 }
@@ -726,6 +853,9 @@ pub async fn add_draft_note(
     position: Option<CommentPosition>,
     reply_to: Option<String>,
 ) -> CommandResult<()> {
+    if on_github(&state, instance_id).await? {
+        return Err(unsupported());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::create_draft(&api, project_id, iid, &body, position.as_ref(), reply_to.as_deref()).await
 }
@@ -739,6 +869,9 @@ pub async fn delete_draft_note(
     iid: i32,
     draft_id: i32,
 ) -> CommandResult<()> {
+    if on_github(&state, instance_id).await? {
+        return Err(unsupported());
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::delete_draft(&api, project_id, iid, draft_id).await
 }

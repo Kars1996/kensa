@@ -11,6 +11,7 @@ import { formatBytes } from '@/lib/format';
 import { commands } from '@/lib/ipc';
 import { cacheSizeQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
+import { syncCloseToTray } from '@/lib/tray';
 import { checkForUpdates, useUpdateState } from '@/lib/updater';
 
 import { COPY } from '@/constants';
@@ -32,10 +33,12 @@ function GeneralPage() {
   });
   const changeAutostart = (enabled: boolean) =>
     void commands
-      .setAutostart(enabled)
+      .setAutostart(enabled, startMinimized)
       .then(() => queryClient.invalidateQueries({ queryKey: ['autostart'] }))
       .catch(() => queryClient.invalidateQueries({ queryKey: ['autostart'] }));
   const [autoUpdate, setAutoUpdate] = useSetting('autoUpdate');
+  const [closeToTray, setCloseToTray] = useSetting('closeToTray');
+  const [startMinimized, setStartMinimized] = useSetting('startMinimized');
   const clear = useMutation({
     mutationFn: () => commands.clearCache(),
     onSuccess: async () => {
@@ -81,6 +84,26 @@ function GeneralPage() {
         </SettingsRow>
         <SettingsRow title={COPY.autostart.title} hint={COPY.autostart.hint}>
           <Toggle checked={startAtLogin} onChange={changeAutostart} label={COPY.autostart.title} />
+        </SettingsRow>
+        <SettingsRow title={COPY.tray.closeTitle} hint={COPY.tray.closeHint}>
+          <Toggle
+            checked={closeToTray}
+            onChange={(value) => {
+              setCloseToTray(value);
+              syncCloseToTray(value);
+            }}
+            label={COPY.tray.closeTitle}
+          />
+        </SettingsRow>
+        <SettingsRow title={COPY.tray.minimizedTitle} hint={COPY.tray.minimizedHint}>
+          <Toggle
+            checked={startMinimized}
+            onChange={(value) => {
+              setStartMinimized(value);
+              if (startAtLogin) void commands.setAutostart(true, value);
+            }}
+            label={COPY.tray.minimizedTitle}
+          />
         </SettingsRow>
         <SettingsRow title={COPY.update.auto} hint={COPY.update.autoHint}>
           <Toggle checked={autoUpdate} onChange={setAutoUpdate} label={COPY.update.auto} />

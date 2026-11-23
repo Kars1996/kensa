@@ -13,7 +13,8 @@ type Props = {
 
 /** A round avatar. It shows the picture when it loads, and the person's initials until then. */
 export function Avatar({ name, instanceId, src, size = 24, className }: Props) {
-  const picture = useAsset(instanceId, src);
+  const loaded = useAsset(instanceId, src);
+  const picture = src?.startsWith('data:') ? src : loaded;
   return (
     <span
       aria-hidden

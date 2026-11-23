@@ -253,6 +253,98 @@ pub async fn switch_branch(
     branches::switch(&repo_path(&state, repo_id).await?, &name).await
 }
 
+/// Point the repo's `origin` at another address. A repo with no `origin` gets one.
+#[tauri::command]
+#[specta::specta]
+pub async fn set_remote_url(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    url: String,
+) -> CommandResult<()> {
+    let repo = repo_path(&state, repo_id).await?;
+    branches::set_origin(&repo, url.trim()).await
+}
+
+/// Which supported editors are installed.
+#[tauri::command]
+#[specta::specta]
+pub async fn detect_editors() -> Vec<crate::git::editor::EditorInfo> {
+    crate::git::editor::detect().await
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct GitInfo {
+    pub path: Option<String>,
+    pub version: Option<String>,
+}
+
+/// Where Git is installed and its version.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_git_info() -> GitInfo {
+    let (path, version) = crate::git::editor::git_info().await;
+    GitInfo { path, version }
+}
+
+/// Check a branch out in a new worktree folder, so the user's current branch stays as it is.
+/// Returns the folder. A branch that exists only on the remote gets a local branch that tracks it.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_worktree(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    folder: String,
+    branch: String,
+) -> CommandResult<String> {
+    let repo = repo_path(&state, repo_id).await?;
+    branches::add_worktree(&repo, &PathBuf::from(folder), &branch).await
+}
+
+/// The local repo whose `origin` is this project on this host, if there is one.
+#[tauri::command]
+#[specta::specta]
+pub async fn match_local_repo(
+    state: State<'_, AppState>,
+    host: String,
+    project_path: String,
+) -> CommandResult<Option<LocalRepo>> {
+    for repo in local_repos::list(state.db().await?).await? {
+        let Some((remote_host, remote_path)) = branches::origin_web(&PathBuf::from(&repo.path)).await
+        else {
+            continue;
+        };
+        if remote_host.eq_ignore_ascii_case(&host) && remote_path.eq_ignore_ascii_case(&project_path) {
+            return Ok(Some(repo));
+        }
+    }
+    Ok(None)
+}
+
+/// The web page of the repo's `origin` on its host, for opening in a browser.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_repo_web_url(
+    state: State<'_, AppState>,
+    repo_id: i32,
+) -> CommandResult<Option<String>> {
+    let path = repo_path(&state, repo_id).await?;
+    Ok(branches::origin_web(&path)
+        .await
+        .map(|(host, project)| format!("https://{host}/{project}")))
+}
+
+/// Apply one commit to the branch that is checked out.
+#[tauri::command]
+#[specta::specta]
+pub async fn cherry_pick_commit(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    sha: String,
+) -> CommandResult<()> {
+    branches::cherry_pick(&repo_path(&state, repo_id).await?, &sha).await
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn create_branch(

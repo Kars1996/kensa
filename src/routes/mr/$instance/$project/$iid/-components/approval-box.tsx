@@ -1,4 +1,7 @@
+import { FaCheck, FaRegUser, FaShieldAlt } from 'react-icons/fa';
+
 import { Avatar } from '@/components/global/avatar';
+import { Card } from '@/components/global/card';
 import { Button } from '@/components/ui/button';
 import type { ApprovalState } from '@/lib/ipc';
 
@@ -14,27 +17,66 @@ type Props = {
 
 const copy = COPY.mr.approvals;
 
-/** Who approved, how many are still needed, and the button to approve or take it back. */
+/** Each approval rule with who can meet it, then who approved, and the button to approve or take it back. */
 export function ApprovalBox({ instanceId, approvals, open, pending, onApprove }: Props) {
+  const given = approvals ? approvals.approvalsRequired - approvals.approvalsLeft : 0;
   return (
-    <div className='flex flex-col gap-2'>
-      <h3 className='text-xs font-medium text-foreground-subtle'>{copy.title}</h3>
+    <Card
+      variant='plain'
+      title={copy.title}
+      bodyClassName=''
+      action={
+        approvals && approvals.approvalsRequired > 0 ? (
+          <span className='text-xs text-foreground-muted tabular-nums'>
+            {copy.ofTotal(Math.max(0, given), approvals.approvalsRequired)}
+          </span>
+        ) : undefined
+      }
+    >
       {approvals === null ? (
-        <p className='text-[13px] text-foreground-subtle'>{copy.none}</p>
+        <p className='py-3 text-[13px] text-foreground-subtle'>{copy.none}</p>
       ) : (
         <>
-          <p className='text-[13px]'>
-            <span className={approvals.approved ? 'text-positive' : undefined}>
-              {approvals.approved
-                ? copy.approved
-                : copy.progress(
-                    approvals.approvalsRequired - approvals.approvalsLeft,
-                    approvals.approvalsRequired
-                  )}
-            </span>
-          </p>
-          {approvals.approvedBy.length > 0 && (
-            <ul className='flex flex-col gap-1'>
+          {approvals.rules.map((rule) => {
+            const met = rule.approved || rule.approvedBy.length >= rule.approvalsRequired;
+            return (
+              <div
+                key={`${rule.kind}:${rule.name}`}
+                className='flex min-h-10 items-center gap-2.5 py-1.5 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)]'
+              >
+                <span style={{ color: met ? '#5CC98A' : '#F2B46B' }} className='grid'>
+                  {rule.kind === 'code_owner' ? <FaShieldAlt size={14} /> : <FaRegUser size={13} />}
+                </span>
+                <div className='min-w-0 flex-1'>
+                  <div className='truncate text-[13.5px]'>
+                    {rule.kind === 'code_owner' ? copy.codeOwners(rule.name) : rule.name}
+                  </div>
+                  <div className='truncate text-xs text-foreground-muted'>
+                    {rule.approvedBy.length > 0
+                      ? rule.approvedBy.map((person) => person.name).join(', ')
+                      : rule.eligible.map((person) => person.name).join(', ')}
+                  </div>
+                </div>
+                <span
+                  style={{ color: met ? '#5CC98A' : '#F2B46B' }}
+                  className='text-xs tabular-nums'
+                >
+                  {copy.ofTotal(rule.approvedBy.length, rule.approvalsRequired)}
+                </span>
+              </div>
+            );
+          })}
+          {approvals.rules.length === 0 && (
+            <p className='py-3 text-[13px]'>
+              <span className={approvals.approved ? 'text-positive' : 'text-foreground-muted'}>
+                {approvals.approved
+                  ? copy.approved
+                  : copy.progress(given, approvals.approvalsRequired)}
+              </span>
+            </p>
+          )}
+          {approvals.rules.length === 0 && approvals.approvedBy.length > 0 && (
+            <ul className='flex flex-col gap-1 pb-3'>
               {approvals.approvedBy.map((person) => (
                 <li key={person.username} className='flex items-center gap-2 text-[13px]'>
                   <Avatar
@@ -48,25 +90,29 @@ export function ApprovalBox({ instanceId, approvals, open, pending, onApprove }:
               ))}
             </ul>
           )}
-          {open &&
-            (approvals.userHasApproved ? (
-              <Button
-                variant='secondary'
-                size='sm'
-                disabled={pending}
-                onClick={() => onApprove(false)}
-              >
-                {copy.unapprove}
-              </Button>
-            ) : approvals.userCanApprove ? (
-              <Button size='sm' disabled={pending} onClick={() => onApprove(true)}>
-                {copy.approve}
-              </Button>
-            ) : (
-              <p className='text-xs text-foreground-subtle'>{copy.cannot}</p>
-            ))}
+          {open && (
+            <div className='py-3'>
+              {approvals.userHasApproved ? (
+                <Button
+                  variant='secondary'
+                  size='sm'
+                  disabled={pending}
+                  onClick={() => onApprove(false)}
+                >
+                  {copy.unapprove}
+                </Button>
+              ) : approvals.userCanApprove ? (
+                <Button size='sm' disabled={pending} onClick={() => onApprove(true)}>
+                  <FaCheck size={10} />
+                  {copy.approve}
+                </Button>
+              ) : (
+                <p className='text-xs text-foreground-subtle'>{copy.cannot}</p>
+              )}
+            </div>
+          )}
         </>
       )}
-    </div>
+    </Card>
   );
 }

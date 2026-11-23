@@ -156,7 +156,7 @@ pub fn commit_info(commit: &gix::Commit<'_>) -> AppResult<CommitInfo> {
     let author = commit.author().map_err(git_err)?;
     let sha = commit.id.to_string();
     Ok(CommitInfo {
-        short_sha: sha.chars().take(7).collect(),
+        short_sha: sha.chars().take(6).collect(),
         sha,
         summary: message.summary().to_string(),
         body: message

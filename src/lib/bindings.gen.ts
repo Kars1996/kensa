@@ -71,7 +71,7 @@ export const commands = {
 	 *  Start Kensa when the user signs in, or stop doing so. This is the same entry the installer
 	 *  offers to add, so the two always agree.
 	 */
-	setAutostart: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_autostart", { enabled }, options),
+	setAutostart: (enabled: boolean, minimized: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_autostart", { enabled, minimized }, options),
 	/**  Change the text of a comment the user wrote. */
 	editNote: (instanceId: number, projectId: number, iid: number, noteId: string, discussionId: string, body: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("edit_note", { instanceId, projectId, iid, noteId, discussionId, body }, options),
 	/**  Delete a comment the user wrote. */
@@ -191,8 +191,20 @@ export const commands = {
 	addGithubInstance: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("add_github_instance", { token }, options),
 	/**  Check a connected host and its token, and report what was found. */
 	getConnectionReport: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionReport>("get_connection_report", { id }, options),
-	/**  The repositories of a host that match a search, for the clone dialog. */
-	listRemoteRepos: (instanceId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RemoteRepo[]>("list_remote_repos", { instanceId, query }, options),
+	/**
+	 *  The repositories of a host that match a search, for the clone dialog. `owner` narrows it to one
+	 *  account or organisation.
+	 */
+	listRemoteRepos: (instanceId: number, query: string, owner: string | null, options?: InvokeOptions) => __TAURI_INVOKE<RemoteRepo[]>("list_remote_repos", { instanceId, query, owner }, options),
+	/**  The accounts and organisations the user has repositories in, biggest first. GitHub only. */
+	listRemoteOwners: (instanceId: number, options?: InvokeOptions) => __TAURI_INVOKE<OwnerCount[]>("list_remote_owners", { instanceId }, options),
+	/**
+	 *  Read the repository list ahead of time, so the clone dialog opens with everything in it. It
+	 *  returns how many repositories there are.
+	 */
+	warmRemoteRepos: (instanceId: number, options?: InvokeOptions) => __TAURI_INVOKE<number>("warm_remote_repos", { instanceId }, options),
+	/**  People on every connected host who match a search, for the co-author picker. */
+	searchPeople: (query: string, options?: InvokeOptions) => __TAURI_INVOKE<PersonHit[]>("search_people", { query }, options),
 	/**
 	 *  Clone a repository into `parent_dir` and add it to the local repos. With a host given, the
 	 *  host's token signs the clone when the address is on that host.
@@ -200,12 +212,67 @@ export const commands = {
 	cloneRepo: (instanceId: number | null, url: string, parentDir: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo>("clone_repo", { instanceId, url, parentDir }, options),
 	/**  Check the saved token again and refresh the version and the user. */
 	checkInstance: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("check_instance", { id }, options),
+	/**
+	 *  When the saved token stops working, as the date GitLab gives, or `None` when it never expires
+	 *  or the host is not GitLab.
+	 */
+	getTokenExpiry: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_token_expiry", { id }, options),
 	/**  Replace the token of a connected host. The old token is checked out of use first. */
 	replaceInstanceToken: (id: number, token: string, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("replace_instance_token", { id, token }, options),
 	setInstancePolling: (id: number, focusedSecs: number, backgroundSecs: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_instance_polling", { id, focusedSecs, backgroundSecs }, options),
 	/**  Remove a host. Its token leaves the keychain and its rows leave SQLite. */
 	removeInstance: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("remove_instance", { id }, options),
 	listContributors: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<Contributor[]>("list_contributors", { repoId }, options),
+	/**  Turn close-to-tray on or off. The UI calls this at start and whenever the setting changes. */
+	setCloseToTray: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_close_to_tray", { enabled }, options),
+	/**  Bring the main window forward. The popover calls this and then closes itself. */
+	showMainWindow: (options?: InvokeOptions) => __TAURI_INVOKE<void>("show_main_window", undefined, options),
+	/**  Close the popover without bringing the main window forward. */
+	hideTray: (options?: InvokeOptions) => __TAURI_INVOKE<void>("hide_tray", undefined, options),
+	/**  Whether a key is saved in the keychain. */
+	aiKeySaved: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("ai_key_saved", undefined, options),
+	/**  Save the key in the OS keychain. It never goes in the database, the logs or the webview again. */
+	aiSetKey: (key: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_set_key", { key }, options),
+	aiClearKey: (options?: InvokeOptions) => __TAURI_INVOKE<null>("ai_clear_key", undefined, options),
+	/**  Which coding agents are installed, so Settings can offer them. */
+	aiAgents: (options?: InvokeOptions) => __TAURI_INVOKE<AgentInfo[]>("ai_agents", undefined, options),
+	/**
+	 *  Ask the chosen model one question and return its answer as text. Nothing is posted anywhere.
+	 *  The call shows in the dev toolbar: an API request in the network log, an agent run in the logs.
+	 */
+	aiComplete: (config: AiConfig, system: string, prompt: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("ai_complete", { config, system, prompt }, options),
+	/**  The local repo whose `origin` is this project on this host, if there is one. */
+	matchLocalRepo: (host: string, projectPath: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo | null>("match_local_repo", { host, projectPath }, options),
+	/**  Point the repo's `origin` at another address. A repo with no `origin` gets one. */
+	setRemoteUrl: (repoId: number, url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_remote_url", { repoId, url }, options),
+	/**  Which supported editors are installed. */
+	detectEditors: (options?: InvokeOptions) => __TAURI_INVOKE<EditorInfo[]>("detect_editors", undefined, options),
+	/**  Where Git is installed and its version. */
+	getGitInfo: (options?: InvokeOptions) => __TAURI_INVOKE<GitInfo>("get_git_info", undefined, options),
+	/**
+	 *  Check a branch out in a new worktree folder, so the user's current branch stays as it is.
+	 *  Returns the folder. A branch that exists only on the remote gets a local branch that tracks it.
+	 */
+	addWorktree: (repoId: number, folder: string, branch: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("add_worktree", { repoId, folder, branch }, options),
+	/**  Apply one commit to the branch that is checked out. */
+	cherryPickCommit: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cherry_pick_commit", { repoId, sha }, options),
+	/**  The web page of the repo's `origin` on its host, for opening in a browser. */
+	getRepoWebUrl: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_repo_web_url", { repoId }, options),
+	/**  What the security jobs of the latest pipeline found. GitHub has no such reports here. */
+	getPipelineFindings: (instanceId: number, projectId: number, pipelineId: number, options?: InvokeOptions) => __TAURI_INVOKE<Finding[]>("get_pipeline_findings", { instanceId, projectId, pipelineId }, options),
+	/**
+	 *  Apply a suggestion: commit the changed file to the merge request's branch. The text is built in
+	 *  the UI from the file at the head commit, so GitLab and GitHub are given the same thing.
+	 */
+	applySuggestion: (instanceId: number, projectId: number, branch: string, path: string, content: string, message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("apply_suggestion", { instanceId, projectId, branch, path, content, message }, options),
+	/**  Turn off merging when the pipeline succeeds. */
+	cancelAutoMerge: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("cancel_auto_merge", { instanceId, projectId, iid }, options),
+	/**  Run the failed jobs of a pipeline again. */
+	retryPipeline: (instanceId: number, projectId: number, pipelineId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("retry_pipeline", { instanceId, projectId, pipelineId }, options),
+	/**  Run one job again, or start it when it is manual. */
+	retryJob: (instanceId: number, projectId: number, jobId: number, manual: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("retry_job", { instanceId, projectId, jobId, manual }, options),
+	/**  The log of a job, as plain text. */
+	getJobLog: (instanceId: number, projectId: number, jobId: number, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_job_log", { instanceId, projectId, jobId }, options),
 	/**  Dev log lines, oldest first. Release builds return none. */
 	getDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<LogEntry[]>("get_dev_logs", undefined, options),
 	clearDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<void>("clear_dev_logs", undefined, options),
@@ -215,8 +282,34 @@ export const commands = {
 };
 
 /* Types */
+/**  A coding agent found on this computer. */
+export type AgentInfo = {
+	id: string,
+	installed: boolean,
+	version: string | null,
+};
+
+/**  Which model to ask and how. Chosen in Settings and sent with every call. */
+export type AiConfig = {
+	/**  `anthropic`, `openai`, `claude-code` or `codex`. */
+	provider: string,
+	model: string,
+	/**  For `openai`: the address of the endpoint. Empty means OpenAI itself. */
+	baseUrl: string,
+};
+
 /**  Error sent to the UI as `{ code, message }`. */
 export type AppError = { code: "db"; message: string } | { code: "git"; message: string } | { code: "notARepo"; message: string } | { code: "notFound"; message: string } | { code: "invalidInput"; message: string } | { code: "network"; message: string } | { code: "unauthorized"; message: string } | { code: "keychain"; message: string } | { code: "io"; message: string };
+
+export type ApprovalRule = {
+	name: string,
+	/**  `code_owner`, `regular` or `any_approver`. */
+	kind: string,
+	approvalsRequired: number,
+	approvedBy: Person[],
+	eligible: Person[],
+	approved: boolean,
+};
 
 export type ApprovalState = {
 	approved: boolean,
@@ -225,6 +318,8 @@ export type ApprovalState = {
 	approvedBy: Person[],
 	userHasApproved: boolean,
 	userCanApprove: boolean,
+	/**  The approval rules, such as code owners. Empty when the host does not list them. */
+	rules: ApprovalRule[],
 };
 
 export type Branch = {
@@ -337,6 +432,23 @@ export type EdgeKind =
 /**  A line from the commit to the bottom of the row. */
 "bottom";
 
+/**  An editor found on this computer, or not. */
+export type EditorInfo = {
+	id: string,
+	installed: boolean,
+	version: string | null,
+};
+
+/**  One problem a security job reported. */
+export type Finding = {
+	/**  The job it came from, such as `sast`. */
+	job: string,
+	severity: string,
+	title: string,
+	file: string | null,
+	line: number | null,
+};
+
 /**  A clone found on disk. */
 export type FoundRepo = {
 	path: string,
@@ -345,6 +457,11 @@ export type FoundRepo = {
 	remoteUrl: string,
 	/**  `gitlab`, `github` or empty when the remote is neither or there is none. */
 	provider: string,
+};
+
+export type GitInfo = {
+	path: string | null,
+	version: string | null,
 };
 
 export type Graph = {
@@ -463,6 +580,14 @@ export type MergeOptions = {
 
 export type MergeRequestDetail = {
 	row: MergeRequestRow,
+	/**
+	 *  How many files changed, and the lines added and removed when the host says so.
+	 *  GitLab will merge it when the pipeline succeeds.
+	 */
+	autoMerge: boolean,
+	filesChanged: number | null,
+	linesAdded: number | null,
+	linesRemoved: number | null,
 	description: string,
 	state: string,
 	labels: string[],
@@ -582,12 +707,26 @@ export type NotePosition = ({
 	new_line?: number | null,
 });
 
+/**  An account or organisation and how many repositories it has. */
+export type OwnerCount = {
+	name: string,
+	count: number,
+};
+
 export type Person = {
 	/**  The GitLab user id. Older saved rows have none, so it defaults to 0. */
 	id?: number,
 	name: string,
 	username: string,
 	avatarUrl: string | null,
+};
+
+/**  A person found on a host, with an address to credit them by. */
+export type PersonHit = {
+	name: string,
+	email: string,
+	/**  The host the person was found on, such as `gitlab.com`. */
+	host: string,
 };
 
 /**  The latest pipeline of a merge request with its jobs. */

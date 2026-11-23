@@ -79,6 +79,10 @@ type SectionProps = {
   collapsible: boolean;
   loadFiles?: FileDiffContentsLoader;
   renderActions?: (file: FileDiffMetadata) => ReactNode;
+  /** A strip under the file header, such as the flags this file tripped. */
+  banner?: (file: FileDiffMetadata) => ReactNode;
+  /** Files for which this is true start folded. */
+  collapsedFor?: (file: FileDiffMetadata) => boolean;
   label?: string;
   notesFor?: (file: FileDiffMetadata) => LineNote[];
   onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
@@ -104,6 +108,20 @@ const UNSAFE_CSS_LIGHT = LIGHT_SWAPS.reduce(
   (css, [dark, light]) => css.replaceAll(dark, light),
   UNSAFE_CSS
 );
+
+// Any other theme brings its own colours, so only the layout rules stay and the colours come from it.
+const THEMED_FONT = `* {
+  --diffs-font-family: 'Geist Mono Variable', ui-monospace, monospace !important;
+}
+`;
+const UNSAFE_CSS_THEMED = (
+  THEMED_FONT + UNSAFE_CSS.slice(UNSAFE_CSS.indexOf('/* The rows that fold'))
+)
+  .replaceAll('#1a1a19', 'var(--diffs-bg-separator)')
+  .replaceAll('#262624', 'var(--diffs-bg-separator)')
+  .replaceAll('#85837d', 'var(--diffs-fg-number)')
+  .replaceAll('#d9d7d1', 'var(--diffs-fg)')
+  .replaceAll('#f2f1ee', 'var(--diffs-fg)');
 
 // Rows are about 22px tall. This stands in for a diff that has not rendered yet.
 const ROW_HEIGHT = 22;
@@ -152,13 +170,15 @@ const FileSection = memo(function FileSection({
   collapsible,
   loadFiles,
   renderActions,
+  banner,
+  collapsedFor,
   label,
   notesFor,
   onLineComment,
   bare,
   loadImage
 }: SectionProps) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(() => !collapsedFor?.(file));
   const bodyRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const near = useNearViewport(bodyRef);
@@ -204,9 +224,21 @@ const FileSection = memo(function FileSection({
   const stats = fileStats(file);
   const [wrap] = useSetting('diffWrap');
   const light = useResolvedTheme() === 'light';
+  const [darkTheme] = useSetting('diffThemeDark');
+  const [lightTheme] = useSetting('diffThemeLight');
+  const [background] = useSetting('diffThemeBackground');
+  const [lineNumbers] = useSetting('diffLineNumbers');
+  const [indicators] = useSetting('diffIndicators');
+  const [highlight] = useSetting('diffHighlight');
+  const [fontSize] = useSetting('diffFontSize');
+  const [tabSize] = useSetting('diffTabSize');
+  const chosen = light ? lightTheme : darkTheme;
   const options = useMemo(
     () => ({
-      theme: light ? 'pierre-light' : 'pierre-dark',
+      theme: chosen,
+      disableLineNumbers: !lineNumbers,
+      diffIndicators: indicators,
+      lineDiffType: highlight,
       themeType: light ? 'light' : 'dark',
       diffStyle,
       overflow: wrap ? 'wrap' : 'scroll',
@@ -215,9 +247,30 @@ const FileSection = memo(function FileSection({
       enableGutterUtility: Boolean(onLineComment),
       onGutterUtilityClick: (range: { start: number; side?: 'additions' | 'deletions' }) =>
         onLineComment?.(file, range.side ?? 'additions', range.start),
-      unsafeCSS: light ? UNSAFE_CSS_LIGHT : UNSAFE_CSS
+      // Pierre themes and the app background keep the design's colours. A theme's own background brings its own.
+      unsafeCSS:
+        (chosen.startsWith('pierre-') || background === 'app'
+          ? light
+            ? UNSAFE_CSS_LIGHT
+            : UNSAFE_CSS
+          : UNSAFE_CSS_THEMED) +
+        `
+* { --diffs-font-size: ${fontSize}px !important; --diffs-line-height: ${Math.round(fontSize * 1.75)}px !important; --diffs-tab-size: ${tabSize} !important; }`
     }),
-    [diffStyle, onLineComment, file, wrap, light]
+    [
+      diffStyle,
+      onLineComment,
+      file,
+      wrap,
+      light,
+      chosen,
+      background,
+      lineNumbers,
+      indicators,
+      highlight,
+      fontSize,
+      tabSize
+    ]
   ) as React.ComponentProps<typeof FileDiff>['options'];
 
   return (
@@ -270,6 +323,7 @@ const FileSection = memo(function FileSection({
           )}
         </div>
       )}
+      {!bare && open && banner?.(file)}
       {(open || bare) && (
         <div ref={bodyRef} style={ready ? undefined : { minHeight: estimate }}>
           {ready && loadImage && isImagePath(file.name) && (
@@ -320,6 +374,8 @@ type Props = {
   /** Loads full file text so a user can expand unchanged lines. */
   loadFiles?: FileDiffContentsLoader;
   renderActions?: (file: FileDiffMetadata) => ReactNode;
+  banner?: (file: FileDiffMetadata) => ReactNode;
+  collapsedFor?: (file: FileDiffMetadata) => boolean;
   /** A small tag in every file header, for example `Staged`. */
   label?: string;
   /** Threads and comment boxes to draw under lines of each file. */
@@ -338,6 +394,8 @@ export default function PatchView({
   collapsible = true,
   loadFiles,
   renderActions,
+  banner,
+  collapsedFor,
   label,
   notesFor,
   onLineComment,
@@ -356,6 +414,8 @@ export default function PatchView({
           collapsible={collapsible}
           loadFiles={loadFiles}
           renderActions={renderActions}
+          banner={banner}
+          collapsedFor={collapsedFor}
           label={label}
           notesFor={notesFor}
           onLineComment={onLineComment}

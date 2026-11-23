@@ -11,10 +11,11 @@ import {
 } from 'react-icons/fa';
 
 import { PatchView } from '@/components/diff/lazy-patch-view';
+import { Segmented } from '@/components/global/segmented';
 import { Button } from '@/components/ui/button';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { addedLines, codeAround, miniPatch, windowRows } from '@/lib/diff-context';
-import { formatAge } from '@/lib/format';
+import { formatAge, shortenHashes } from '@/lib/format';
 import { commands, type Discussion, type DraftNote, type Note } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
 import {
@@ -154,7 +155,6 @@ type ThreadProps = {
 /** A thread as a card: the file and line on top when it is on the diff, then the notes, then a reply. */
 export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
   const actions = useReviewActions(context.instanceId, context.projectId, context.iid);
-  const [replying, setReplying] = useState(false);
   const first = discussion.notes[0];
   const path = pathOf(first?.position);
   const line = lineOf(first?.position);
@@ -165,13 +165,35 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
         discussion.resolved && 'opacity-75'
       )}
     >
-      {path && (
-        <header className='flex h-[38px] items-center gap-2 bg-inset px-4 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
-          <FaRegFileAlt size={11} className='shrink-0 text-foreground-subtle' />
-          <span className='min-w-0 flex-1 truncate font-mono text-xs'>{path}</span>
-          {line && <span className='text-xs text-foreground-subtle'>Line {line}</span>}
-        </header>
-      )}
+      <header className='flex h-[38px] items-center gap-2 bg-inset px-4 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+        {path ? (
+          <>
+            <FaRegFileAlt size={11} className='shrink-0 text-foreground-subtle' />
+            <span className='min-w-0 flex-1 truncate font-mono text-xs'>{path}</span>
+            {line && <span className='text-xs text-foreground-subtle'>Line {line}</span>}
+          </>
+        ) : (
+          <span className='min-w-0 flex-1 text-xs text-foreground-subtle'>
+            {discussion.resolved ? copy.resolvedThread : copy.thread}
+          </span>
+        )}
+        {discussion.resolvable && (
+          <Button
+            variant='ghost'
+            size='sm'
+            className='h-7'
+            disabled={actions.resolve.isPending}
+            onClick={() =>
+              actions.resolve.mutate({
+                discussionId: discussion.id,
+                resolved: !discussion.resolved
+              })
+            }
+          >
+            {discussion.resolved ? copy.unresolve : copy.resolve}
+          </Button>
+        )}
+      </header>
       {showCode && first?.position && <CodeContext position={first.position} context={context} />}
       <div className='divide-y divide-white/6'>
         {discussion.notes.map((note) => (
@@ -187,48 +209,20 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
         ))}
       </div>
       <footer className='border-t border-white/6 p-2.5'>
-        {replying ? (
-          <CommentComposer
-            instanceId={context.instanceId}
-            projectId={context.projectId}
-            projectPath={context.projectPath}
-            pending={actions.comment.isPending || actions.draft.isPending}
-            placeholder={copy.replyPlaceholder}
-            onCancel={() => setReplying(false)}
-            labels={{ draft: copy.addToReview, now: copy.reply }}
-            onSubmit={(body, mode) => {
-              const input = { body, replyTo: discussion.id };
-              if (mode === 'draft') actions.draft.mutate(input);
-              else actions.comment.mutate(input);
-              setReplying(false);
-            }}
-          />
-        ) : (
-          <div className='flex items-center gap-2'>
-            <button
-              type='button'
-              onClick={() => setReplying(true)}
-              className='h-8 flex-1 rounded-lg bg-inset px-3 text-left text-[13px] text-foreground-subtle ring-1 ring-white/7 transition-colors hover:text-foreground-muted'
-            >
-              {copy.replyPlaceholder}
-            </button>
-            {discussion.resolvable && (
-              <Button
-                variant='secondary'
-                size='sm'
-                disabled={actions.resolve.isPending}
-                onClick={() =>
-                  actions.resolve.mutate({
-                    discussionId: discussion.id,
-                    resolved: !discussion.resolved
-                  })
-                }
-              >
-                {discussion.resolved ? copy.unresolve : copy.resolve}
-              </Button>
-            )}
-          </div>
-        )}
+        <CommentComposer
+          reply
+          instanceId={context.instanceId}
+          projectId={context.projectId}
+          projectPath={context.projectPath}
+          pending={actions.comment.isPending || actions.draft.isPending}
+          placeholder={copy.replyPlaceholder}
+          labels={{ draft: copy.addToReview, now: copy.reply }}
+          onSubmit={(body, mode) => {
+            const input = { body, replyTo: discussion.id };
+            if (mode === 'draft') actions.draft.mutate(input);
+            else actions.comment.mutate(input);
+          }}
+        />
       </footer>
     </article>
   );
@@ -250,10 +244,12 @@ function eventIcon(body: string): { icon: ReactNode; tone: string } {
 
 /** GitLab sometimes adds an HTML list to a system note. Keep the first line, as plain text. */
 function eventText(body: string) {
-  return body
-    .split('\n')[0]
-    .replace(/<[^>]*>/g, '')
-    .trim();
+  return shortenHashes(
+    body
+      .split('\n')[0]
+      .replace(/<[^>]*>/g, '')
+      .trim()
+  );
 }
 
 /** One line on the timeline: an icon in a ring, then "Name did something · 2 d". */
@@ -296,25 +292,17 @@ function FilterSeg({
     { value: 'open', label: copy.filters.openThreads }
   ];
   return (
-    <div className='inline-flex gap-0.5 rounded-[10px] bg-well p-[3px] ring-1 ring-white/7'>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type='button'
-          onClick={() => onChange(option.value)}
-          className={cn(
-            'inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium text-foreground-muted transition-colors hover:text-foreground',
-            value === option.value &&
-              'bg-secondary text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent),inset_0_1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
-          )}
-        >
-          {option.label}
-          {option.value === 'open' && openCount > 0 && (
+    <Segmented
+      value={value}
+      onChange={onChange}
+      options={options.map((option) => ({
+        ...option,
+        badge:
+          option.value === 'open' && openCount > 0 ? (
             <span className='text-warning tabular-nums'>{openCount}</span>
-          )}
-        </button>
-      ))}
-    </div>
+          ) : undefined
+      }))}
+    />
   );
 }
 

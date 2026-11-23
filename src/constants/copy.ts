@@ -181,11 +181,15 @@ export const COPY = {
       copyLink: 'Copy link',
       copyTitle: 'Copy title'
     },
-    snooze: 'Snooze for a day',
+    snooze: 'Snooze until morning',
+    noFlags: 'None',
+    flaggedFiles: (count: number) => `${count} flagged`,
+    filesChanged: (count: number) => `${count} ${count === 1 ? 'file' : 'files'} changed`,
+    snoozedFooter: (count: number) => `${count} snoozed until morning`,
+    showSnoozed: 'Show',
     unsnooze: 'Bring back',
     days: ['Today', 'Yesterday', 'This week', 'Earlier'],
     newestFirst: 'newest first',
-    layouts: { table: 'Table', split: 'Split' },
     views: { open: 'Open', merged: 'Merged', closed: 'Closed' },
     providers: { all: 'All providers', gitlab: 'GitLab', github: 'GitHub' },
     filterBy: 'Filter by',
@@ -200,10 +204,11 @@ export const COPY = {
       repository: 'Repository',
       title: 'Title',
       ci: 'CI',
+      flags: 'Flags',
+      size: 'Size',
       approvals: 'Appr.',
       waiting: 'Waiting'
     },
-    nothingSelected: 'Pick a merge request to see it here.',
     startReview: 'Review changes',
     overview: 'Open overview',
     previewStatus: (status: string, approvalsLeft: number) =>
@@ -217,11 +222,74 @@ export const COPY = {
     staleHint: 'Showing the last saved list.'
   },
   mr: {
-    back: 'Review requests',
+    guide: {
+      allSteps: 'All steps',
+      none: 'This merge request has no commits to step through.',
+      fromCommits: 'These steps are the commits, in the order they were made.',
+      draftedBy: (model: string) => `Drafted by ${model || 'your model'}`,
+      draft: 'Draft steps with AI',
+      redraft: 'Draft again',
+      update: 'Update for the new push',
+      stale:
+        'This guide is from an earlier push. Updating sends only what changed, so it costs far less than drafting again.',
+      drafting: 'Drafting…',
+      aiHint:
+        'Turn on AI in Settings to group the changes into steps with a short explanation of each.',
+      unreadable: 'The model did not send steps Kensa could read. Try again.',
+      restTitle: 'Everything else',
+      restSummary: 'Files the draft did not place in a step.',
+      reviewed: 'Reviewed',
+      next: (title: string) => `Next: ${title}`,
+      finish: 'Mark the last step reviewed'
+    },
+    overview: {
+      summary: 'Summary',
+      summarise: 'Summarise with AI',
+      summarising: 'Reading the change…',
+      writtenBy: (model: string) => `Written by ${model || 'your model'}`,
+      flagged: 'Flagged for review',
+      severity: { review: 'review closely', block: 'blocking', 'heads-up': 'heads-up' },
+      matches: (patterns: string) => `matches ${patterns}`,
+      overLines: (count: number) => `more than ${count} lines changed`,
+      openChanges: 'Open changes',
+      lines: 'lines',
+      totalNote: (total: number, real: number) =>
+        `${total} lines in total. Only the ${real} lines of real changes are shown by default; lockfiles are summarised and generated files hidden.`,
+      failedJobs: (count: number) => `${count} failed`,
+      on: 'on',
+      flaggedCount: (count: number) => `${count} ${count === 1 ? 'rule' : 'rules'} matched`,
+      whatChanged: 'What changed',
+      filesAndLines: (files: number, lines: number) =>
+        `${files} ${files === 1 ? 'file' : 'files'}, ${lines} lines`,
+      lineKinds: {
+        changes: 'Changes',
+        tests: 'Tests',
+        dependencies: 'Dependencies',
+        generated: 'Generated',
+        binaries: 'Binaries'
+      },
+      commits: 'Commits',
+      allCommits: (count: number) => `See all ${count} commits`,
+      pipeline: 'Pipeline',
+      jobs: (count: number) => `${count} ${count === 1 ? 'job' : 'jobs'}`,
+      openPipeline: 'Open the pipeline'
+    },
+    back: 'Back to review requests',
+    linkCopied: 'Link copied',
+    dismiss: 'Dismiss',
+    openOnGithub: 'Open on GitHub',
     openInGitlab: 'Open on the web',
-    tabs: { overview: 'Overview', changes: 'Changes', commits: 'Commits', pipeline: 'Pipeline' },
+    tabs: {
+      overview: 'Overview',
+      guide: 'Guide',
+      changes: 'Changes',
+      commits: 'Commits',
+      pipeline: 'Pipeline'
+    },
     description: 'Description',
     noDescription: 'No description.',
+    openedAgo: (age: string, commits: number | undefined) =>
+      `opened ${age ? `${age} ago` : 'recently'}${commits ? ` · ${commits} ${commits === 1 ? 'commit' : 'commits'}` : ''}`,
     edit: 'Edit',
     save: 'Save',
     saving: 'Saving…',
@@ -257,11 +325,61 @@ export const COPY = {
     pipelinePage: {
       title: 'Pipeline',
       none: 'This merge request has no pipeline yet.',
-      open: 'Open in GitLab'
+      open: 'Open in GitLab',
+      retryFailed: 'Retry failed jobs',
+      retryJob: 'Retry',
+      explain: 'Explain with AI',
+      explaining: 'Reading the log…',
+      explainedBy: (model: string) => `Explained by ${model || 'your model'}`,
+      findings: (count: number) =>
+        `${count} ${count === 1 ? 'finding' : 'findings'} from security jobs`,
+      showInDiff: 'Show in diff',
+      start: 'Start',
+      loadingLog: 'Loading the log…',
+      logFailed: 'Could not read the log.',
+      emptyLog: 'This job has no log yet.'
+    },
+    fileView: { flat: 'Flat list', tree: 'Folder tree' },
+    filesTitle: 'Files',
+    toolbarSummary: (files: number, lines: number) =>
+      `${files} ${files === 1 ? 'file' : 'files'} · ${lines} lines to review`,
+    whitespaceHidden: 'Whitespace hidden',
+    whitespace: 'Ignore whitespace',
+    whitespaceHint: 'Hide lines that changed only in spaces or indentation',
+    fileMenu: {
+      placeholder: 'Filter files',
+      clear: 'Clear the search',
+      quick: 'Quick filters',
+      categories: 'Categories in this repo',
+      newCategory: 'New category from a path pattern…',
+      files: (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`,
+      quickNames: {
+        dependencies: 'Only lockfiles and manifests',
+        unviewed: "Hide files I've viewed",
+        threads: 'Only files with threads',
+        flagged: 'Only flagged'
+      }
+    },
+    filesShow: 'Show the file list',
+    filesHide: 'Hide the file list',
+    hideFile: 'Hide from this review',
+    hiddenCount: (count: number) => `${count} hidden`,
+    hiddenByRules: (count: number) => `${count} hidden by your category rules`,
+    showHidden: 'Show',
+    fileFilters: {
+      all: 'All',
+      flagged: 'Flagged',
+      unviewed: 'Not viewed',
+      threads: 'With threads',
+      tests: 'Tests',
+      dependencies: 'Dependencies',
+      generated: 'Generated',
+      binaries: 'Binaries'
     },
     viewed: {
       mark: 'Viewed',
       unmark: 'Mark as not viewed',
+      label: 'Viewed',
       progress: (done: number, total: number) => `${done} of ${total} viewed`,
       changed: 'Changed since you viewed it'
     },
@@ -288,6 +406,8 @@ export const COPY = {
       commentsOff: 'Switch to All changes to leave a comment'
     },
     approvals: {
+      codeOwners: (name: string) => `Code owners · ${name}`,
+      ofTotal: (done: number, total: number) => `${done} of ${total}`,
       title: 'Approvals',
       approve: 'Approve',
       unapprove: 'Remove approval',
@@ -298,6 +418,7 @@ export const COPY = {
       approvedBy: 'Approved by'
     },
     merge: {
+      notReady: 'Not ready to merge',
       title: 'Merge',
       ready: 'Ready to merge',
       checking: 'GitLab is checking…',
@@ -342,10 +463,44 @@ export const COPY = {
     }
   },
   review: {
+    thread: 'Thread',
+    resolvedThread: 'Resolved thread',
+    suggestion: {
+      title: 'Suggested change',
+      apply: 'Apply suggestion',
+      applying: 'Applying…',
+      applied: 'Applied',
+      failed: 'Could not apply the suggestion',
+      message: (path: string) => `Apply suggestion to ${path}`,
+      tool: 'Suggest a change'
+    },
     activity: 'Activity',
     filters: { everything: 'Everything', comments: 'Comments', openThreads: 'Open threads' },
-    placeholder: 'Leave a comment…',
+    placeholder: 'Leave a comment… (Enter to send)',
     replyPlaceholder: 'Reply… (Enter to send)',
+    autoMerge: 'Auto-merge',
+    autoMergeHint:
+      "Uses GitLab's auto-merge: it merges once the pipeline succeeds and the rules pass.",
+    autoMergeUnavailable: 'Auto-merge needs a pipeline that is still running.',
+    autoMergeFailed: 'Could not change auto-merge',
+    showComment: 'Show it in the diff',
+    sentAs: (host: string, count: number, summary: boolean) => {
+      const parts = [
+        count > 0 ? `${count} draft ${count === 1 ? 'note' : 'notes'}` : '',
+        summary ? 'a summary' : ''
+      ].filter(Boolean);
+      return parts.length > 0
+        ? `Sent to ${host} as one review: ${parts.join(' and ')}`
+        : `Sent to ${host} as one review`;
+    },
+    approveNow: 'Approve',
+    approved: 'Approved',
+    takeBackApproval: 'Take back your approval',
+    cannotApprove: 'You cannot approve this one. It may be yours, or you lack the role for it.',
+    pendingCount: (count: number) => `${count} pending`,
+    pendingTitle: (count: number) => `${count} pending ${count === 1 ? 'comment' : 'comments'}`,
+    discardAll: 'Discard all',
+    general: 'General',
     addToReview: 'Add to review',
     commentNow: 'Comment now',
     reply: 'Reply now',
@@ -398,6 +553,7 @@ export const COPY = {
     numberedList: 'Numbered list',
     quote: 'Quote',
     attach: 'Attach a file',
+    mention: 'Mention someone',
     uploading: 'Uploading…',
     uploadFailed: 'Could not upload the file',
     imageUnavailable: 'Image unavailable',
@@ -421,6 +577,9 @@ export const COPY = {
     names: { code: 'VS Code', cursor: 'Cursor', zed: 'Zed', custom: 'your editor' },
     openIn: (name: string) => `Open in ${name}`,
     openFolder: 'Open folder',
+    openOnGithub: 'Open on GitHub',
+    openOnGitlab: 'Open on GitLab',
+    openOnRemote: 'Open on the remote',
     copyPath: 'Copy path',
     openFile: (name: string) => `Open file in ${name}`
   },
@@ -432,6 +591,25 @@ export const COPY = {
     slider: 'Drag to compare before and after',
     fade: 'Fade between before and after',
     modes: { swipe: 'Swipe', side: 'Side by side', fade: 'Fade' }
+  },
+  focus: {
+    all: 'All accounts',
+    hint: 'Focus one account to leave the others out of your lists and counts. They stay connected and keep syncing.',
+    focusOn: (name: string) => `Focus on ${name}`
+  },
+  tray: {
+    popover: {
+      title: 'Waiting on you',
+      empty: 'Nothing is waiting on you.',
+      open: 'Open Kensa',
+      snooze: 'Snooze all until morning',
+      pause: 'Pause notifications for 1 hour'
+    },
+    closeTitle: 'Keep running in the tray when I close the window',
+    closeHint:
+      'Closing hides Kensa instead of quitting, so notifications keep coming. Quit from the tray icon.',
+    minimizedTitle: 'Start hidden in the tray',
+    minimizedHint: 'When Kensa starts at sign-in, it waits in the tray until you open it.'
   },
   autostart: {
     title: 'Start when I sign in',
@@ -562,6 +740,8 @@ export const COPY = {
     host: 'Host',
     search: 'Search your repositories',
     searching: 'Searching…',
+    owner: 'Account or organisation',
+    allOwners: (count: number) => `All ${count} organisations`,
     none: 'No repositories found.',
     address: 'Address',
     folder: 'Clone into',
@@ -662,11 +842,17 @@ export const COPY = {
       }
     },
     commit: {
+      stagesAll: (count: number) =>
+        `Nothing is staged, so this commits all ${count} ${count === 1 ? 'change' : 'changes'}.`,
       summary: 'Summary (required)',
       description: 'Description',
       coAuthors: 'Co-authors',
       addCoAuthor: 'Add co-author',
-      findPerson: 'Find a person…',
+      findPerson: 'Name, username or email…',
+      searching: 'Searching your hosts…',
+      inRepo: 'In this repo',
+      onHosts: 'On your hosts',
+      addTyped: (person: string) => `Add ${person}`,
       noPeople: 'No one matches.',
       removeCoAuthor: 'Remove co-author',
       button: (branch: string) => `Commit to ${branch}`,
@@ -743,13 +929,105 @@ export const COPY = {
       diff: 'Diff and review',
       flagRules: 'Flag rules',
       fileCategories: 'File categories',
+      ai: 'AI',
       desktop: 'Desktop',
       editor: 'Editor and local repos',
       providers: 'Providers',
       connections: 'Connections',
       general: 'General'
     },
+    ai: {
+      title: 'AI',
+      description: 'Bring your own model. Kensa asks it only when you press a button for it.',
+      enable: 'Use AI in reviews',
+      enableHint: 'Off until you turn it on. Each feature below has its own switch.',
+      provider: 'Where the model runs',
+      providerHint: 'An API with your own key, or a coding agent you already use.',
+      providers: {
+        anthropic: 'Anthropic API',
+        openai: 'OpenAI-compatible API',
+        'claude-code': 'Claude Code',
+        codex: 'Codex'
+      },
+      agent: 'Agent on this computer',
+      agentFound: (version: string) =>
+        `Found${version ? ` · ${version}` : ''}. It runs read-only in an empty folder.`,
+      agentMissing: 'Not found on your PATH. Install it and sign in there, then come back.',
+      key: 'API key',
+      keySaved:
+        'Saved in your system keychain. It never leaves this computer except to the model service.',
+      keyNeeded: 'Paste a key. It goes in your system keychain.',
+      keyOptional: 'Optional for a local model. Paste one if your endpoint asks for it.',
+      saveKey: 'Save key',
+      removeKey: 'Remove',
+      baseUrl: 'Endpoint',
+      baseUrlHint:
+        'Any service that speaks the OpenAI chat API: OpenAI, OpenRouter, a local Ollama, your own gateway.',
+      model: 'Model',
+      modelHint: 'The name your service gives the model.',
+      modelAgentHint: "Leave empty to use the agent's own default.",
+      otherModel: 'Another model…',
+      modelPlaceholder: 'Model name',
+      modelDefault: 'Default',
+      test: 'Test it',
+      testHint: 'Sends one short question and shows the answer.',
+      testing: 'Asking…',
+      testOk: (reply: string) => `It answered: ${reply}`,
+      testButton: 'Send a test',
+      testSystem: 'You answer in as few words as you can.',
+      testPrompt: 'Reply with the single word OK.',
+      autoGuide: 'Draft guides automatically',
+      autoGuideHint:
+        'Writes the guide when a request arrives, and edits it when the request is pushed to. An edit sends only the new push, so it costs much less than a fresh draft. This uses your model, so it costs tokens.',
+      autoOptions: { off: 'Off', review: 'Requests I review', all: 'Every open request' },
+      features: {
+        guide: {
+          title: 'Guided review',
+          hint: 'Drafts review steps from the commits and the diff. Without AI, the steps are the commits.'
+        },
+        summary: {
+          title: 'Merge request summary',
+          hint: 'Two sentences on the overview: what changed and why.'
+        },
+        jobs: {
+          title: 'Explain a failed job',
+          hint: 'Reads the end of a failed job log and says what most likely broke.'
+        }
+      },
+      rules: [
+        {
+          title: 'Flags stay rules',
+          body: 'A model never decides what gets flagged. Flags come from your path and pattern rules.'
+        },
+        {
+          title: 'It never posts',
+          body: 'Everything it writes is a draft or a note on screen. Posting is always your click, as you.'
+        },
+        {
+          title: 'It is labelled',
+          body: 'Anything a model wrote carries a spark and the model name, and you can dismiss it.'
+        },
+        {
+          title: 'What is sent',
+          body: 'The merge request title, description, commit messages and diff, cut to a size limit. Never your host tokens.'
+        }
+      ]
+    },
     flags: {
+      import: 'Import .kensa.yml',
+      export: 'Export',
+      importMode: 'When importing',
+      importAdd: 'Add to my rules',
+      importReplace: 'Replace my rules',
+      importFailed: 'Could not read that file',
+      hits: (count: number) =>
+        count === 0
+          ? 'no matches in 30 days'
+          : `${count} ${count === 1 ? 'request' : 'requests'} in 30 days`,
+      columns: { rule: 'Rule', severity: 'Severity', hits: 'Hits' },
+      hitsShort: (count: number) => `${count} in 30 d`,
+      footnote:
+        'Rules can live in your repo as .kensa.yml, so they are reviewed like code. Hits count the merge requests a rule matched in the last 30 days.',
       title: 'Flag rules',
       description:
         'A flag marks a review request that touches code needing extra care, and names the rule that matched. Rules run on the requests you are asked to review.',
@@ -774,6 +1052,8 @@ export const COPY = {
       save: 'Save rule'
     },
     categories: {
+      behavior: 'What the review does with these files',
+      behaviors: { show: 'Show as normal', collapse: 'Start folded', hide: 'Hide until asked' },
       title: 'File categories',
       description:
         'Groups files so large-change rules can skip tests, lockfiles and generated code. The changes list labels them.',
@@ -788,7 +1068,26 @@ export const COPY = {
       title: 'Profile',
       description: 'Who Kensa acts as on each connected host.',
       empty: 'Connect a GitLab to see your account here.',
-      user: (username: string) => `@${username}`
+      user: (username: string) => `@${username}`,
+      you: 'You',
+      youHint:
+        'The name and picture Kensa shows for you. Leave the name empty to use your host account.',
+      name: 'Display name',
+      namePlaceholder: 'Your name',
+      picture: 'Picture',
+      pictureHint: 'Stays on this computer. It is cropped to a square and shrunk.',
+      choosePicture: 'Choose a picture…',
+      useHostPicture: 'Use my host picture',
+      pictureFailed: 'Could not use that picture',
+      pictureFailedBody: 'Try a PNG or JPEG file.',
+      device: 'This device',
+      deviceHint: (system: string, version: string) =>
+        `${system} · Kensa ${version}. Settings, the local repo list and cached diffs live in the app data folder.`,
+      openData: 'Open data folder',
+      signOut: 'Sign out of every host',
+      signOutHint: 'Removes your tokens from this computer. Your local repos and settings stay.',
+      signOutButton: 'Sign out',
+      confirmSignOut: 'Click again to sign out'
     },
     notifications: {
       title: 'Notifications',
@@ -797,14 +1096,50 @@ export const COPY = {
       reviewRequests: 'Review requests',
       reviewRequestsHint: 'Someone asks you to review a merge request.',
       reReviews: 'Re-reviews',
-      reReviewsHint: 'New commits land on a merge request you already reviewed.',
+      reReviewsHint: 'New commits land on a merge request you are reviewing.',
       replies: 'Replies',
       repliesHint: 'Someone replies in a thread you started or joined.',
-      approvals: 'Approvals',
-      approvalsHint: 'Your merge request gets an approval.'
+      channels: { desktop: 'Pop-up', dot: 'Red dot', sound: 'Sound' },
+      events: {
+        review: { title: 'Review requests', hint: 'Someone asks you to review a merge request.' },
+        rereview: {
+          title: 'Re-reviews',
+          hint: 'New commits land on a merge request you are reviewing.'
+        },
+        mention: { title: 'Mentions and replies', hint: 'Someone mentions you.' },
+        comments: {
+          title: 'New comments',
+          hint: 'Someone comments on a request you wrote or are reviewing.'
+        }
+      },
+      soundName: 'Sound',
+      soundNameHint:
+        'Played with an event that has its Sound switch on. Quiet hours and pause mute it.',
+      sounds: { soft: 'Soft chime', bell: 'Bell', pop: 'Pop' },
+      playSound: 'Play',
+      snoozeHour: 'Snooze until',
+      snoozeHourHint: 'A snoozed merge request comes back at this time, today or tomorrow.',
+      quiet: 'Quiet hours',
+      quietHint: 'No pop-ups at these times. The red dots still show.',
+      quietBetween: 'Quiet between',
+      quietBetweenHint: 'The end can be earlier than the start, so 22:00 to 08:00 runs overnight.',
+      quietTo: 'and'
     },
     keyboard: {
       title: 'Keyboard',
+      preset: 'Key set',
+      presetHint:
+        'Start from a set of keys, then change single shortcuts below. Your own choices win.',
+      presets: { default: 'Kensa', vim: 'Vim-like', gitlab: 'GitLab' },
+      search: 'Find a shortcut',
+      resetAll: 'Reset all',
+      reset: 'Reset',
+      change: 'Click, then press the new keys',
+      pressKeys: 'Press the new keys. Escape cancels.',
+      recording: 'Press keys…',
+      taken: (name: string) => `Already used for: ${name}`,
+      defaultsNote: (palette: string) =>
+        `Click a shortcut to change it. The command menu is ${palette} by default.`,
       description: 'Every shortcut in Kensa. The command menu searches the same list.',
       toggleSidebar: 'Show or hide the sidebar',
       back: 'Go back',
@@ -818,6 +1153,55 @@ export const COPY = {
       layout: 'Layout',
       theme: 'Theme',
       themeHint: 'System follows your operating system.',
+      preview: 'Preview',
+      autoSplit: 'Side by side on wide windows',
+      autoSplitHint:
+        'Use the split layout when the window is at least 1280 px wide, whatever the default above says.',
+      flaggedFirst: 'Flagged files first',
+      flaggedFirstHint: 'List the files that tripped a flag rule above the rest.',
+      collapseLong: 'Fold long files',
+      collapseLongHint:
+        'Files with more changed lines than this start folded. You can open them with a click.',
+      never: 'Never',
+      overLines: (count: number) => `Over ${count} lines`,
+      ignoreSpace: 'Ignore whitespace changes',
+      ignoreSpaceHint:
+        'Lines that differ only in spaces or indentation show as unchanged. Press W in a review to switch.',
+      viewedScroll: 'Mark files as viewed when I scroll past',
+      viewedScrollHint:
+        'A file is marked once it has scrolled out of view. Jumping with the file list marks nothing.',
+      viewedPolicy: 'When a viewed file changes',
+      viewedPolicyHint:
+        'A push that touches a file you marked as viewed can unmark it, or leave the mark.',
+      viewedUnmark: 'Unmark it',
+      viewedKeep: 'Keep the mark',
+      openSince: 'Open re-reviews on what changed',
+      openSinceHint:
+        'When you have reviewed a request before, start on the pushes since your last comment.',
+      lineNumbers: 'Line numbers',
+      lineNumbersHint: 'Show the old and new line number beside each line.',
+      indicators: 'Change markers',
+      indicatorsHint: 'How added and removed lines are marked.',
+      indicatorOptions: { bars: 'Coloured bars', classic: 'Plus and minus', none: 'None' },
+      highlight: 'Highlight inside a line',
+      highlightHint: 'Mark the words or characters that changed within a changed line.',
+      highlightOptions: {
+        'word-alt': 'Words',
+        word: 'Words and spaces',
+        char: 'Characters',
+        none: 'Off'
+      },
+      fontSize: 'Code size',
+      fontSizeHint: 'In pixels. Lines are spaced to match.',
+      tabSize: 'Tab width',
+      tabSizeHint: 'Spaces a tab takes in the diff.',
+      codeThemeDark: 'Code colours in dark mode',
+      codeThemeHint: 'The colours used for code in diffs. Changes show on the next diff you open.',
+      codeThemeLight: 'Code colours in light mode',
+      themeBackground: 'Diff background',
+      themeBackgroundHint: 'Match the app, or use the background the code theme was made with.',
+      backgroundApp: 'Match the app',
+      backgroundTheme: 'From the code theme',
       themes: { system: 'System', dark: 'Dark', light: 'Light' },
       wrap: 'Wrap long lines',
       wrapHint: 'Long lines break onto the next row instead of scrolling sideways.',
@@ -827,6 +1211,41 @@ export const COPY = {
     },
     editor: {
       title: 'Editor and local repos',
+      customHint: 'Any command line that takes a file and a line',
+      detected: (version: string) => (version ? `Detected · ${version}` : 'Detected'),
+      notInstalled: 'Not installed',
+      columns: { project: 'Project', path: 'Local path', status: 'Status' },
+      found: 'Found',
+      notCloned: 'Not cloned',
+      locate: 'Locate…',
+      mismatch: "Remote doesn't match",
+      fixRemote: 'Fix remote',
+      unlink: 'Unlink',
+      clone: 'Clone',
+      checkout: 'Checking out',
+      checkoutHint: 'What Kensa does when you check out a merge request from the command menu.',
+      checkoutWith: 'Check out with',
+      switchBranch: 'Switch branch',
+      newWorktree: 'New worktree',
+      worktreeHint: 'A worktree keeps your current branch as it is.',
+      worktreeFolder: 'Worktree folder',
+      worktreeFolderHint: 'Each branch gets its own folder inside this one.',
+      worktreePlaceholder: 'C:/Users/you/code/.worktrees',
+      stashFirst: 'Stash uncommitted changes first',
+      stashFirstHint:
+        'When switching branches, set your changes aside so the switch cannot fail on them.',
+      git: 'Git',
+      gitMissing: 'Git was not found on your PATH.',
+      atLine: 'Open at the line',
+      atLineHint: 'When you open a file from a comment or a diff, jump to its line.',
+      cloneFolder: 'Clone into',
+      cloneFolderHint: 'New clones go in a folder named after the project, inside this one.',
+      cloneFolderPlaceholder: 'C:\\Users\\you\\code',
+      browse: 'Browse…',
+      missing: 'Folder not found',
+      detached: 'detached',
+      clean: 'clean',
+      changes: (count: number) => `${count} ${count === 1 ? 'change' : 'changes'}`,
       description:
         'Open repos in your editor and clone new ones. Kensa never commits or pushes unless you ask.',
       openIn: 'Open files in',
@@ -854,6 +1273,12 @@ export const COPY = {
       fileCategories: 'File categories arrive in milestone 3.'
     },
     connections: {
+      expires: (days: number) =>
+        days < 0
+          ? 'This token has expired'
+          : days === 0
+            ? 'This token expires today'
+            : `This token expires in ${days} ${days === 1 ? 'day' : 'days'}`,
       title: 'Connections',
       description:
         'The hosts Kensa reads from. It only writes, such as a comment or an approval, when you click.',
@@ -911,6 +1336,40 @@ export const COPY = {
     placeholder: 'Search or jump to…',
     empty: 'Nothing matches.',
     goTo: 'Go to',
+    mergeRequests: 'Merge requests',
+    stashMessage: (branch: string) => `Kensa: before checking out ${branch}`,
+    checkOut: (branch: string) => `Check out ${branch}`,
+    checkOutHint: 'Fetches, then switches your clone to it',
+    noClone: 'No local clone of this project is added yet.',
+    checkedOut: (branch: string) => `Switched to ${branch}`,
+    cherryPick: (sha: string) => `Cherry-pick ${sha} onto your current branch`,
+    cherryPicked: (sha: string) => `Applied ${sha}`,
+    cherryFailed: 'The cherry-pick did not apply, so nothing was changed.',
+    openIn: 'Open in',
+    shortcutsHint: 'Press ? for every shortcut',
+    shortcutSheet: 'Keyboard shortcuts',
+    shortcutNames: {
+      commandMenu: 'Search and run commands',
+      toggleSidebar: 'Show or hide the sidebar',
+      filesPanel: 'Show or hide the file list',
+      back: 'Go back',
+      forward: 'Go forward',
+      openWeb: 'Open this merge request on the web',
+      checkOut: 'Check out this merge request',
+      approve: 'Approve this merge request',
+      nextFile: 'Next file in the review',
+      prevFile: 'Previous file in the review',
+      toggleViewed: 'Mark the file in view as viewed',
+      toggleWhitespace: 'Ignore whitespace changes',
+      shortcutSheet: 'Show this list',
+      devToolbar: 'Show or hide the dev toolbar'
+    },
+    onThis: (iid: number) => `On !${iid}`,
+    openPipeline: 'Open the pipeline',
+    openWeb: (iid: number) => `Open !${iid} on the web`,
+    move: 'Move',
+    run: 'Run',
+    close: 'Close',
     repositories: 'Local repositories',
     actions: 'Actions',
     toggleSidebar: 'Toggle sidebar',

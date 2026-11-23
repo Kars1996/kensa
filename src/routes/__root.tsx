@@ -16,11 +16,13 @@ import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { UpdatePrompt, useAutoUpdate } from '@/components/global/update-prompt';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useAttention } from '@/hooks/use-attention';
+import { useAutoGuides } from '@/hooks/use-auto-guides';
 import { useInboxSync } from '@/hooks/use-inbox-sync';
 import { useNativeMenuBlock } from '@/hooks/use-native-menu-block';
 import { useOnboardingWindow } from '@/hooks/use-onboarding-window';
 import { useShellShortcuts } from '@/hooks/use-shell-shortcuts';
 import { useApplyTheme } from '@/hooks/use-theme';
+import { useWarmRepos } from '@/hooks/use-warm-repos';
 import { isMac } from '@/lib/platform';
 import { instancesQuery, settingsQuery } from '@/lib/queries';
 import { ShellProvider, useShell } from '@/lib/shell-context';
@@ -31,7 +33,7 @@ import { WIN_TITLE_BAR_HEIGHT } from '@/constants';
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   // First run: with no connection and onboarding never finished, start there.
   beforeLoad: async ({ context, location }) => {
-    if (location.pathname.startsWith('/onboarding')) return;
+    if (location.pathname.startsWith('/onboarding') || location.pathname === '/tray') return;
     const [settings, instances] = await Promise.all([
       context.queryClient.ensureQueryData(settingsQuery),
       context.queryClient.ensureQueryData(instancesQuery)
@@ -45,6 +47,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootLayout() {
+  // The tray popover is a window of its own and draws only its page.
+  const popover = useLocation({ select: (location) => location.pathname === '/tray' });
+  if (popover) return <Outlet />;
   return (
     <ShellProvider>
       <LightboxProvider>
@@ -86,6 +91,8 @@ function Shell() {
     return () => window.clearTimeout(timer);
   }, [onboarding]);
   useInboxSync();
+  useWarmRepos();
+  useAutoGuides();
   return (
     <div className='flex h-screen flex-col bg-background'>
       {!onboarding && !isMac && <TitleBarWin />}

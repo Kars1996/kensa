@@ -3,5 +3,21 @@ export const SHORTCUTS = {
   back: { keys: 'mod+[', mac: '⌘[', other: 'Ctrl [' },
   forward: { keys: 'mod+]', mac: '⌘]', other: 'Ctrl ]' },
   devToolbar: { keys: 'mod+alt+d', mac: '⌘⌥D', other: 'Ctrl Alt D' },
+  openWeb: { keys: 'mod+shift+o', mac: '⌘⇧O', other: 'Ctrl Shift O' },
+  checkOut: { keys: 'shift+c', mac: '⇧C', other: 'Shift C' },
+  filesPanel: { keys: 'mod+b', mac: '⌘B', other: 'Ctrl B' },
+  approve: { keys: 'shift+a', mac: '⇧A', other: 'Shift A' },
+  nextFile: { keys: ']', mac: ']', other: ']' },
+  prevFile: { keys: '[', mac: '[', other: '[' },
+  toggleViewed: { keys: 'v', mac: 'V', other: 'V' },
+  toggleWhitespace: { keys: 'w', mac: 'W', other: 'W' },
+  shortcutSheet: { keys: 'shift+slash', mac: '?', other: '?' },
   commandMenu: { keys: 'mod+k', mac: '⌘K', other: 'Ctrl K' }
 } as const;
+
+/** Sets of keys that replace the defaults. A user's own choices go on top of the chosen set. */
+export const SHORTCUT_PRESETS: Record<'default' | 'vim' | 'gitlab', Record<string, string>> = {
+  default: {},
+  vim: { nextFile: 'j', prevFile: 'k', back: 'ctrl+o', filesPanel: 'mod+b' },
+  gitlab: { nextFile: 'j', prevFile: 'k', filesPanel: 'f', toggleViewed: 'v' }
+};

@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { SelectField } from '@/components/ui/select';
+import { useFocus } from '@/hooks/use-focus';
 import { useSetting } from '@/hooks/use-setting';
 import { commands, describeError, type RemoteRepo } from '@/lib/ipc';
 import { instancesQuery } from '@/lib/queries';
@@ -38,10 +39,13 @@ function useDebounced(value: string, delay = 300) {
 /** Pick a repository from a connected host, or paste an address, and clone it to a folder. */
 export function CloneDialog({
   open,
-  onOpenChange
+  onOpenChange,
+  initialUrl
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** An address to start with, for a project that is known already. */
+  initialUrl?: string;
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -49,13 +53,29 @@ export function CloneDialog({
   const [folder, setFolder] = useSetting('cloneDirectory');
   const [hostId, setHostId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
-  const [url, setUrl] = useState('');
+  const [owner, setOwner] = useState('');
+  // What the user typed wins. Until then the address the dialog was opened with is shown.
+  const [typedUrl, setUrl] = useState<string | null>(null);
+  const url = typedUrl ?? initialUrl ?? '';
   const search = useDebounced(query);
-  const host = instances.find((instance) => instance.id === hostId) ?? instances[0] ?? null;
+  // The account in focus is the one the list starts on.
+  const { focus } = useFocus();
+  const host =
+    instances.find((instance) => instance.id === hostId) ??
+    instances.find((instance) => instance.id === focus) ??
+    instances[0] ??
+    null;
 
+  // For GitHub, the accounts and organisations the user has repositories in, with how many.
+  const { data: owners = [] } = useQuery({
+    queryKey: ['remote-owners', host?.id],
+    queryFn: () => commands.listRemoteOwners(host?.id ?? 0),
+    enabled: open && host !== null,
+    staleTime: 60_000
+  });
   const { data: repos = [], isFetching } = useQuery({
-    queryKey: ['remote-repos', host?.id, search],
-    queryFn: () => commands.listRemoteRepos(host?.id ?? 0, search),
+    queryKey: ['remote-repos', host?.id, search, owner],
+    queryFn: () => commands.listRemoteRepos(host?.id ?? 0, search, owner || null),
     enabled: open && host !== null,
     staleTime: 60_000
   });
@@ -75,6 +95,12 @@ export function CloneDialog({
     if (typeof picked === 'string') setFolder(picked);
   };
 
+  const submitOnEnter = (event: React.KeyboardEvent) => {
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+    if (clone.isPending || !url.trim() || !folder.trim()) return;
+    event.preventDefault();
+    clone.mutate();
+  };
   return (
     <Dialog
       open={open}
@@ -94,7 +120,10 @@ export function CloneDialog({
               aria-label={copy.host}
               className='h-9'
               value={host?.id ?? 0}
-              onValueChange={setHostId}
+              onValueChange={(id) => {
+                setHostId(id);
+                setOwner('');
+              }}
               options={instances.map((instance) => ({
                 value: instance.id,
                 label:
@@ -103,6 +132,21 @@ export function CloneDialog({
                     : instance.baseUrl.replace(/^https?:\/\//, '')
               }))}
             />
+            {owners.length > 1 && (
+              <SelectField
+                aria-label={copy.owner}
+                className='h-9'
+                value={owner}
+                onValueChange={setOwner}
+                options={[
+                  { value: '', label: copy.allOwners(owners.length) },
+                  ...owners.map((item) => ({
+                    value: item.name,
+                    label: `${item.name} (${item.count})`
+                  }))
+                ]}
+              />
+            )}
             <Input
               autoFocus
               value={query}
@@ -146,6 +190,7 @@ export function CloneDialog({
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             placeholder='https://…'
+            onKeyDown={submitOnEnter}
             className='font-mono'
           />
         </label>
@@ -156,6 +201,7 @@ export function CloneDialog({
               value={folder}
               onChange={(event) => setFolder(event.target.value)}
               placeholder={copy.folderPlaceholder}
+              onKeyDown={submitOnEnter}
               className='flex-1 font-mono'
             />
             <Button type='button' variant='secondary' onClick={() => void browse()}>

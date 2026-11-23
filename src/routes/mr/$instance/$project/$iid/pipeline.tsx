@@ -1,9 +1,18 @@
-import { useQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { useState } from 'react';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
+import { Markdown } from '@/components/global/markdown';
 import { RowMenu } from '@/components/global/row-menu';
-import { mergeRequestPipelineQuery } from '@/lib/queries';
+import { SparkLabel } from '@/components/global/spark-label';
+import { Button } from '@/components/ui/button';
+import { useAi } from '@/lib/ai';
+import { commands, describeError } from '@/lib/ipc';
+import { instancesQuery, mergeRequestPipelineQuery } from '@/lib/queries';
+import { queryKeys } from '@/lib/query-keys';
+import { useShellActions } from '@/lib/shell-context';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -34,12 +43,127 @@ function seconds(value: number | null) {
     : `${Math.round(value)} s`;
 }
 
+/** The log of one job, read when the job is opened. */
+const JOB_SYSTEM = `You read the end of a failed CI job log for a code reviewer.
+Say in at most five sentences of plain text what most likely broke, naming the failing test, command or file when the log shows one. If the log does not say, say so. Do not suggest approving or merging.`;
+
+function JobLog({
+  instanceId,
+  projectId,
+  jobId,
+  jobName,
+  failed
+}: {
+  instanceId: number;
+  projectId: number;
+  jobId: number;
+  jobName: string;
+  failed: boolean;
+}) {
+  const ai = useAi();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const explainKey = `job:${instanceId}:${projectId}:${jobId}`;
+  const { data, isPending, isError } = useQuery({
+    queryKey: ['job-log', instanceId, projectId, jobId],
+    queryFn: () => commands.getJobLog(instanceId, projectId, jobId),
+    staleTime: 10_000
+  });
+  const explained = ai.cached(explainKey);
+  const explain = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      // The end of a log is where a failure is, so only the last part is sent.
+      const tail = (data ?? '').slice(-8000);
+      ai.remember(
+        explainKey,
+        await ai.complete(JOB_SYSTEM, `Job: ${jobName}\n\nLog end:\n${tail}`)
+      );
+    } catch (failure) {
+      setProblem(describeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div>
+      {failed && ai.on('jobs') && (
+        <div className='flex flex-col gap-2 bg-inset px-4 py-3 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)]'>
+          {explained ? (
+            <>
+              <SparkLabel onDismiss={() => ai.forget(explainKey)}>
+                {copy.explainedBy(ai.model)}
+              </SparkLabel>
+              <Markdown
+                source={explained}
+                instanceId={instanceId}
+                projectId={projectId}
+                projectPath=''
+                className='text-[13.5px] leading-5 text-[#D9D7D1]'
+              />
+            </>
+          ) : (
+            <div className='flex items-center gap-3'>
+              <Button
+                variant='secondary'
+                size='sm'
+                disabled={busy || data === undefined}
+                onClick={() => void explain()}
+              >
+                {busy ? copy.explaining : copy.explain}
+              </Button>
+              {problem && <span className='text-xs text-negative'>{problem}</span>}
+            </div>
+          )}
+        </div>
+      )}
+      <pre className='max-h-[420px] overflow-auto bg-inset px-4 py-3 font-mono text-[11.5px] leading-[18px] whitespace-pre-wrap text-foreground-muted'>
+        {isPending ? copy.loadingLog : isError ? copy.logFailed : data || copy.emptyLog}
+      </pre>
+    </div>
+  );
+}
+
 /** The latest pipeline: its status, then the jobs grouped by stage. */
 function PipelinePage() {
   const params = Route.useParams();
+  const queryClient = useQueryClient();
+  const { showError } = useShellActions();
+  const [openJob, setOpenJob] = useState<number | null>(null);
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const github = instances.find((item) => item.id === Number(params.instance))?.kind === 'github';
+  const instanceId = Number(params.instance);
+  const projectId = Number(params.project);
+  const refresh = () =>
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.mergeRequestPipeline(instanceId, projectId, Number(params.iid))
+    });
+  const retryAll = useMutation({
+    mutationFn: (pipelineId: number) => commands.retryPipeline(instanceId, projectId, pipelineId),
+    onSuccess: refresh,
+    onError: (error) => showError(copy.retryFailed, describeError(error))
+  });
+  const retryOne = useMutation({
+    mutationFn: ({ jobId, manual }: { jobId: number; manual: boolean }) =>
+      commands.retryJob(instanceId, projectId, jobId, manual),
+    onSuccess: refresh,
+    onError: (error) => showError(copy.retryFailed, describeError(error))
+  });
   const { data: pipeline, isPending } = useQuery(
     mergeRequestPipelineQuery(Number(params.instance), Number(params.project), Number(params.iid))
   );
+  const { data: findings = [] } = useQuery({
+    queryKey: ['pipeline-findings', Number(params.instance), Number(params.project), pipeline?.id],
+    queryFn: () =>
+      commands.getPipelineFindings(
+        Number(params.instance),
+        Number(params.project),
+        pipeline?.id ?? 0
+      ),
+    enabled: Boolean(pipeline) && !github,
+    staleTime: 60_000
+  });
   if (isPending) return <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.loading}</p>;
   if (!pipeline) return <p className='p-6 text-[13px] text-foreground-subtle'>{copy.none}</p>;
 
@@ -60,6 +184,16 @@ function PipelinePage() {
           </h2>
           <span className='text-sm text-foreground-muted'>{pipeline.status}</span>
           <span className='flex-1' />
+          {!github && pipeline.jobs.some((job) => job.status === 'failed') && (
+            <Button
+              variant='secondary'
+              size='sm'
+              disabled={retryAll.isPending}
+              onClick={() => retryAll.mutate(pipeline.id)}
+            >
+              {copy.retryFailed}
+            </Button>
+          )}
           <button
             type='button'
             onClick={() => void openUrl(pipeline.webUrl)}
@@ -68,6 +202,57 @@ function PipelinePage() {
             {copy.open}
           </button>
         </div>
+        {findings.length > 0 && (
+          <section>
+            <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>
+              {copy.findings(findings.length)}
+            </h3>
+            <ul className='overflow-hidden rounded-xl bg-well ring-1 ring-white/7'>
+              {findings.map((finding, index) => (
+                <li
+                  key={`${finding.job}:${finding.file}:${finding.line}:${index}`}
+                  className='flex items-center gap-3 border-b border-white/6 px-3 py-2 last:border-b-0'
+                >
+                  <span
+                    className={cn(
+                      'shrink-0 rounded-md px-1.5 py-px text-[11px]',
+                      finding.severity === 'critical' || finding.severity === 'high'
+                        ? 'bg-negative/14 text-negative'
+                        : finding.severity === 'medium'
+                          ? 'bg-warning/14 text-warning'
+                          : 'bg-white/8 text-foreground-muted'
+                    )}
+                  >
+                    {finding.severity}
+                  </span>
+                  <span className='min-w-0 flex-1'>
+                    <span className='block truncate text-[13px]'>{finding.title}</span>
+                    {finding.file && (
+                      <span className='block truncate font-mono text-xs text-foreground-subtle'>
+                        {finding.file}
+                        {finding.line ? `:${finding.line}` : ''}
+                      </span>
+                    )}
+                  </span>
+                  {finding.file && (
+                    <Link
+                      to='/mr/$instance/$project/$iid/changes'
+                      params={{
+                        instance: params.instance,
+                        project: params.project,
+                        iid: params.iid
+                      }}
+                      search={{ file: finding.file }}
+                      className='shrink-0 text-xs text-foreground-muted hover:text-foreground'
+                    >
+                      {copy.showInDiff}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {stages.map((stage) => (
           <section key={stage.name}>
             <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>{stage.name}</h3>
@@ -88,18 +273,47 @@ function PipelinePage() {
                   ]}
                 >
                   <li className='border-b border-white/6 last:border-b-0'>
-                    <button
-                      type='button'
-                      onClick={() => void openUrl(job.webUrl)}
-                      className='flex h-9 w-full items-center gap-3 px-3 text-left transition-colors hover:bg-white/3'
-                    >
-                      <span className={cn('size-2 rounded-full', dot(job.status))} />
-                      <span className='min-w-0 flex-1 truncate text-[13px]'>{job.name}</span>
-                      <span className='text-xs text-foreground-subtle'>{job.status}</span>
-                      <span className='w-16 text-right text-xs text-foreground-subtle tabular-nums'>
-                        {seconds(job.durationSecs)}
-                      </span>
-                    </button>
+                    <div className='flex items-center transition-colors hover:bg-white/3'>
+                      <button
+                        type='button'
+                        onClick={() =>
+                          github
+                            ? void openUrl(job.webUrl)
+                            : setOpenJob(openJob === job.id ? null : job.id)
+                        }
+                        aria-expanded={openJob === job.id}
+                        className='flex h-9 min-w-0 flex-1 items-center gap-3 px-3 text-left'
+                      >
+                        <span className={cn('size-2 rounded-full', dot(job.status))} />
+                        <span className='min-w-0 flex-1 truncate text-[13px]'>{job.name}</span>
+                        <span className='text-xs text-foreground-subtle'>{job.status}</span>
+                        <span className='w-16 text-right text-xs text-foreground-subtle tabular-nums'>
+                          {seconds(job.durationSecs)}
+                        </span>
+                      </button>
+                      {!github &&
+                        ['failed', 'canceled', 'success', 'manual'].includes(job.status) && (
+                          <button
+                            type='button'
+                            disabled={retryOne.isPending}
+                            onClick={() =>
+                              retryOne.mutate({ jobId: job.id, manual: job.status === 'manual' })
+                            }
+                            className='mr-2 h-6 rounded-md px-2 text-xs text-foreground-muted hover:bg-white/8 hover:text-foreground'
+                          >
+                            {job.status === 'manual' ? copy.start : copy.retryJob}
+                          </button>
+                        )}
+                    </div>
+                    {openJob === job.id && (
+                      <JobLog
+                        instanceId={instanceId}
+                        projectId={projectId}
+                        jobId={job.id}
+                        jobName={job.name}
+                        failed={job.status === 'failed'}
+                      />
+                    )}
                   </li>
                 </RowMenu>
               ))}

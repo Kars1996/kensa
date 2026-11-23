@@ -1,0 +1,423 @@
+import { useMemo, useState } from 'react';
+
+import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { FaCheck, FaExclamation, FaRegFlag } from 'react-icons/fa';
+
+import { Card } from '@/components/global/card';
+import { Markdown } from '@/components/global/markdown';
+import { SparkLabel } from '@/components/global/spark-label';
+import { Button } from '@/components/ui/button';
+import { useRecordFlagHits } from '@/hooks/use-flag-hits';
+import { useSetting } from '@/hooks/use-setting';
+import { useAi } from '@/lib/ai';
+import { categoryOf, evaluateFlags, summarizePatch } from '@/lib/flags';
+import { formatAge } from '@/lib/format';
+import { describeError } from '@/lib/ipc';
+import {
+  mergeRequestCommitsQuery,
+  mergeRequestPatchQuery,
+  mergeRequestPipelineQuery,
+  mergeRequestQuery
+} from '@/lib/queries';
+import { cn } from '@/lib/utils';
+
+import { COPY } from '@/constants';
+import type { FlagSeverity } from '@/constants/flags';
+
+type Ids = { instanceId: number; projectId: number; iid: number; headSha: string };
+
+const copy = COPY.mr.overview;
+
+const SEVERITY: Record<FlagSeverity, { color: string; label: string }> = {
+  review: { color: '#FF8156', label: copy.severity.review },
+  block: { color: '#F28B9B', label: copy.severity.block },
+  'heads-up': { color: '#F2B46B', label: copy.severity['heads-up'] }
+};
+
+/** The patch is read once per head commit, so this shares the request with the Changes tab. */
+export function usePatchSummary({ instanceId, projectId, iid, headSha }: Ids) {
+  const { data: patch } = useQuery({
+    ...mergeRequestPatchQuery(instanceId, projectId, iid, headSha),
+    enabled: headSha !== ''
+  });
+  const [flagRules] = useSetting('flagRules');
+  const [categories] = useSetting('fileCategories');
+  const summary = useMemo(() => {
+    if (patch === undefined) return null;
+    const files = summarizePatch(patch);
+    const flags = evaluateFlags(flagRules, categories, files);
+    const lines = { changes: 0, tests: 0, dependencies: 0, generated: 0, binaries: 0 };
+    for (const file of files) {
+      const id = categoryOf(categories, file.path)?.id;
+      const key =
+        id === 'tests' || id === 'dependencies' || id === 'generated' || id === 'binaries'
+          ? id
+          : 'changes';
+      lines[key] += file.added + file.removed;
+    }
+    return {
+      flags,
+      lines,
+      files: files.length,
+      added: files.reduce((sum, file) => sum + file.added, 0),
+      removed: files.reduce((sum, file) => sum + file.removed, 0)
+    };
+  }, [patch, flagRules, categories]);
+  useRecordFlagHits(
+    `${instanceId}:${projectId}:${iid}`,
+    summary ? summary.flags.map((flag) => flag.rule.id) : null
+  );
+  return summary;
+}
+
+/** The lines added and removed, for the header. It shares the patch request with the other panels. */
+export function PatchTotals(props: Ids) {
+  const summary = usePatchSummary(props);
+  if (!summary) return null;
+  return (
+    <span
+      className='shrink-0 cursor-default font-mono text-[12.5px]'
+      data-tip={LINE_ROWS.filter((row) => summary.lines[row.key] > 0)
+        .map((row) => `${summary.lines[row.key]} ${copy.lineKinds[row.key].toLowerCase()}`)
+        .join(' · ')}
+    >
+      <span className='text-positive'>+{summary.added}</span>
+      <span className='ml-1.5 text-negative'>−{summary.removed}</span>
+    </span>
+  );
+}
+
+function SeverityPill({ severity, count }: { severity: FlagSeverity; count: number }) {
+  const { color, label } = SEVERITY[severity];
+  return (
+    <span
+      style={{ background: `${color}1A`, color }}
+      className='inline-flex h-[22px] items-center gap-1.5 rounded-[7px] px-2 text-xs'
+    >
+      <FaRegFlag size={10} />
+      {count} {label}
+    </span>
+  );
+}
+
+const SUMMARY_SYSTEM = `You summarise a merge request for the person asked to review it.
+Write exactly two sentences of plain text: what changed, then why, using the title, description, commits and diff. No lists, no praise, no advice to approve or reject.`;
+
+/** Two sentences on what the merge request does, written by the user's model when they ask for it. */
+export function SummaryPanel({ instanceId, projectId, iid, headSha }: Ids) {
+  const ai = useAi();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
+  const { data: commits = [] } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
+  const { data: patch } = useQuery({
+    ...mergeRequestPatchQuery(instanceId, projectId, iid, headSha),
+    enabled: headSha !== '' && ai.on('summary')
+  });
+  if (!ai.on('summary')) return null;
+  const key = `summary:${instanceId}:${projectId}:${iid}:${headSha}`;
+  const text = ai.cached(key);
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const answer = await ai.complete(
+        SUMMARY_SYSTEM,
+        [
+          `Title: ${detail?.row.title ?? ''}`,
+          `Description:\n${detail?.description || '(none)'}`,
+          `Commits:\n${commits.map((commit) => commit.title).join('\n')}`,
+          `Diff:\n${patch ?? ''}`
+        ].join('\n\n')
+      );
+      ai.remember(key, answer);
+    } catch (failure) {
+      setError(describeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card
+      variant='plain'
+      title={copy.summary}
+      action={
+        text ? (
+          <SparkLabel onDismiss={() => ai.forget(key)}>{copy.writtenBy(ai.model)}</SparkLabel>
+        ) : undefined
+      }
+    >
+      {text ? (
+        <Markdown
+          source={text}
+          instanceId={instanceId}
+          projectId={projectId}
+          projectPath={detail?.row.projectPath ?? ''}
+          className='text-[14.5px] leading-6 text-[#D9D7D1]'
+        />
+      ) : (
+        <div className='flex items-center gap-3'>
+          <Button
+            variant='secondary'
+            size='sm'
+            disabled={busy || !patch}
+            onClick={() => void run()}
+          >
+            {busy ? copy.summarising : copy.summarise}
+          </Button>
+          {error && <span className='text-xs text-negative'>{error}</span>}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** The rules this change trips, each with what matched and the files that tripped it. */
+export function FlaggedPanel(props: Ids) {
+  const summary = usePatchSummary(props);
+  if (!summary || summary.flags.length === 0) return null;
+  const bySeverity = (severity: FlagSeverity) =>
+    summary.flags.filter((flag) => flag.rule.severity === severity).length;
+  return (
+    <Card
+      title={copy.flagged}
+      bodyClassName='px-4'
+      action={
+        <>
+          {(['review', 'block', 'heads-up'] as const)
+            .filter((severity) => bySeverity(severity) > 0)
+            .map((severity) => (
+              <SeverityPill key={severity} severity={severity} count={bySeverity(severity)} />
+            ))}
+        </>
+      }
+    >
+      {summary.flags.map((flag) => {
+        const { color } = SEVERITY[flag.rule.severity];
+        const detail =
+          flag.rule.kind === 'paths'
+            ? copy.matches(flag.rule.patterns.join(', '))
+            : copy.overLines(flag.rule.threshold);
+        return (
+          <div
+            key={flag.rule.id}
+            className='grid min-h-[42px] grid-cols-[22px_170px_minmax(0,1fr)_auto] items-center gap-3 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)] last:shadow-none'
+          >
+            <span style={{ color }} className='grid'>
+              <FaRegFlag size={13} />
+            </span>
+            <span className='truncate font-medium'>{flag.rule.name}</span>
+            <span className='truncate font-mono text-xs text-foreground-muted'>{detail}</span>
+            <span className='max-w-[260px] truncate font-mono text-xs text-foreground-subtle'>
+              {flag.files.map((path) => path.split('/').pop()).join(', ')}
+            </span>
+          </div>
+        );
+      })}
+    </Card>
+  );
+}
+
+const LINE_ROWS = [
+  { key: 'changes', color: '#F2F1EE' },
+  { key: 'tests', color: '#5CC98A' },
+  { key: 'dependencies', color: '#6EA8F7' },
+  { key: 'generated', color: '#B16CEA' },
+  { key: 'binaries', color: '#85837D' }
+] as const;
+
+/** How many lines are real changes, and how many are tests, lockfiles and generated files. */
+export function WhatChangedPanel(props: Ids) {
+  const summary = usePatchSummary(props);
+  if (!summary) return null;
+  const rows = LINE_ROWS.filter((row) => summary.lines[row.key] > 0);
+  const total = rows.reduce((sum, row) => sum + summary.lines[row.key], 0);
+  if (total === 0) return null;
+  const params = {
+    instance: String(props.instanceId),
+    project: String(props.projectId),
+    iid: String(props.iid)
+  };
+  return (
+    <Card
+      title={copy.whatChanged}
+      action={
+        <Button
+          variant='ghost'
+          size='sm'
+          render={<Link to='/mr/$instance/$project/$iid/changes' params={params} />}
+        >
+          {copy.openChanges}
+        </Button>
+      }
+    >
+      <div className='flex h-2 gap-[3px]'>
+        {rows.map((row) => (
+          <i
+            key={row.key}
+            style={{
+              flex: summary.lines[row.key],
+              background: row.key === 'changes' ? row.color : `${row.color}88`
+            }}
+            className='rounded-[3px]'
+          />
+        ))}
+      </div>
+      <div className='mt-3.5 grid grid-cols-4 gap-3'>
+        {rows.slice(0, 4).map((row) => (
+          <div key={row.key}>
+            <div className='flex items-center gap-1.5 text-xs text-foreground-muted'>
+              <span style={{ background: row.color }} className='size-1.5 rounded-full' />
+              {copy.lineKinds[row.key]}
+            </div>
+            <div className='mt-1 text-lg font-semibold tabular-nums'>
+              {summary.lines[row.key]}
+              <span className='text-xs font-normal text-foreground-subtle'> {copy.lines}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className='mt-3.5 text-xs text-foreground-muted'>
+        {copy.totalNote(total, summary.lines.changes)}
+      </p>
+    </Card>
+  );
+}
+
+/** The commits of the merge request, with a link to the full tab. */
+export function CommitsPanel({
+  instanceId,
+  projectId,
+  iid,
+  branch
+}: Ids & { branch: string | undefined }) {
+  const { data: commits = [] } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
+  if (commits.length === 0) return null;
+  const params = {
+    instance: String(instanceId),
+    project: String(projectId),
+    iid: String(iid)
+  };
+  return (
+    <Card
+      title={copy.commits}
+      meta={String(commits.length)}
+      bodyClassName='px-4 py-1'
+      action={<span className='font-mono text-xs text-foreground-subtle'>{branch}</span>}
+    >
+      {commits.slice(0, 6).map((commit) => (
+        <div key={commit.sha} className='flex min-h-[38px] items-center gap-3'>
+          <span className='size-1.5 shrink-0 rounded-full bg-foreground-subtle' />
+          <span className='min-w-0 flex-1 truncate'>{commit.title}</span>
+          <span className='font-mono text-xs text-foreground-subtle'>{commit.shortSha}</span>
+          <span className='w-[50px] text-right text-xs text-foreground-muted'>
+            {formatAge(Math.floor(Date.parse(commit.committedAt) / 1000))}
+          </span>
+        </div>
+      ))}
+      {commits.length > 6 && (
+        <Link
+          to='/mr/$instance/$project/$iid/commits'
+          params={params}
+          className='block py-2 text-xs text-foreground-muted hover:text-foreground'
+        >
+          {copy.allCommits(commits.length)}
+        </Link>
+      )}
+    </Card>
+  );
+}
+
+const STAGE_TONE: Record<string, string> = {
+  success: '#5CC98A',
+  failed: '#F28B9B',
+  running: '#6EA8F7',
+  pending: '#F2B46B',
+  manual: '#F2B46B'
+};
+
+function seconds(total: number) {
+  return total >= 60
+    ? `${Math.floor(total / 60)} min ${Math.round(total % 60)} s`
+    : `${Math.round(total)} s`;
+}
+
+/** The pipeline as a row of stages joined by a line, each coloured by the worst job in it. */
+export function PipelinePanel({ instanceId, projectId, iid, headSha }: Ids) {
+  const { data: pipeline } = useQuery(mergeRequestPipelineQuery(instanceId, projectId, iid));
+  if (!pipeline) return null;
+  const stages: Array<{ name: string; jobs: string[] }> = [];
+  for (const job of pipeline.jobs) {
+    const stage = stages.find((item) => item.name === job.stage);
+    if (stage) stage.jobs.push(job.status);
+    else stages.push({ name: job.stage, jobs: [job.status] });
+  }
+  const worst = (jobs: string[]) =>
+    ['failed', 'running', 'pending', 'manual', 'success'].find((status) => jobs.includes(status)) ??
+    'success';
+  const total = pipeline.jobs.reduce((sum, job) => sum + (job.durationSecs ?? 0), 0);
+  return (
+    <Card title={copy.pipeline} bodyClassName='px-4 pt-[18px] pb-3.5'>
+      <div className='flex items-center'>
+        {stages.map((stage, index) => {
+          const status = worst(stage.jobs);
+          const color = STAGE_TONE[status] ?? '#85837D';
+          const bad = stage.jobs.filter((job) => job === 'failed').length;
+          return (
+            <div key={stage.name} className='flex flex-1 flex-col items-center gap-2'>
+              <div className='flex w-full items-center'>
+                <span
+                  className={cn('h-0.5 flex-1', index === 0 ? 'bg-transparent' : 'bg-[#2E2E2B]')}
+                />
+                <span
+                  style={{ background: color }}
+                  className='grid size-[22px] place-items-center rounded-full text-[#0c0c0b]'
+                >
+                  {status === 'success' ? <FaCheck size={10} /> : <FaExclamation size={10} />}
+                </span>
+                <span
+                  className={cn(
+                    'h-0.5 flex-1',
+                    index === stages.length - 1 ? 'bg-transparent' : 'bg-[#2E2E2B]'
+                  )}
+                />
+              </div>
+              <span className='text-[13px]'>{stage.name}</span>
+              <span className='text-xs text-foreground-muted'>
+                {bad > 0 ? copy.failedJobs(bad) : copy.jobs(stage.jobs.length)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className='mt-3.5 flex items-center gap-2 pt-3 text-xs text-foreground-muted shadow-[inset_0_1px_0_rgba(255,255,255,.06)]'>
+        <span className='font-mono'>#{pipeline.id}</span>
+        {total > 0 && <span>· {seconds(total)}</span>}
+        {headSha && (
+          <span>
+            · {copy.on} <span className='font-mono'>{headSha.slice(0, 6)}</span>
+          </span>
+        )}
+        <span className='flex-1' />
+        <Button
+          variant='ghost'
+          size='sm'
+          className='h-[26px]'
+          render={
+            <Link
+              to='/mr/$instance/$project/$iid/pipeline'
+              params={{
+                instance: String(instanceId),
+                project: String(projectId),
+                iid: String(iid)
+              }}
+            />
+          }
+        >
+          {copy.openPipeline}
+        </Button>
+      </div>
+    </Card>
+  );
+}

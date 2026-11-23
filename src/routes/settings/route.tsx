@@ -55,6 +55,9 @@ function SettingsLayout() {
         <Link to='/settings/categories' activeProps={{ className: 'active' }} className={NAV_ITEM}>
           {nav.fileCategories}
         </Link>
+        <Link to='/settings/ai' activeProps={{ className: 'active' }} className={NAV_ITEM}>
+          {nav.ai}
+        </Link>
         <Heading>{nav.desktop}</Heading>
         <Link to='/settings/editor' activeProps={{ className: 'active' }} className={NAV_ITEM}>
           {nav.editor}

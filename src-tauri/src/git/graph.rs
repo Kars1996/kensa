@@ -193,7 +193,7 @@ fn layout(commits: Vec<Raw>, remotes: &[String]) -> Vec<GraphRow> {
         }
         let lane_count = before.len().max(lanes.len()).max(lane + 1);
         rows.push(GraphRow {
-            short_sha: commit.sha.chars().take(7).collect(),
+            short_sha: commit.sha.chars().take(6).collect(),
             refs: parse_refs(&commit.decoration, remotes),
             sha: commit.sha,
             parents: commit.parents,
