@@ -29,6 +29,14 @@ export const COPY = {
     resize: 'Resize sidebar'
   },
   devToolbar: {
+    selectHint: 'Ctrl or Shift click to pick requests',
+    selectAll: 'Pick all',
+    selectFailed: (count: number) => `Pick ${count} failed`,
+    selected: (count: number) => `${count} picked`,
+    copySummary: 'Copy',
+    copyWithBodies: 'Copy with bodies',
+    copied: 'Copied',
+    clearSelection: 'Clear',
     flagsPanel: {
       notify: 'Notifications',
       notifyHint: 'Sends a real system notification and adds a dot, as a sync would.',
