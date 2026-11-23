@@ -956,6 +956,7 @@ export const COPY = {
       model: 'Model',
       modelHint: 'The name your service gives the model.',
       modelAgentHint: "Leave empty to use the agent's own default.",
+      otherModel: 'Another model…',
       modelPlaceholder: 'Model name',
       modelDefault: 'Default',
       test: 'Test it',

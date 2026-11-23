@@ -19,10 +19,21 @@ export const Route = createFileRoute('/settings/ai')({ component: AiPage });
 
 const copy = COPY.settings.ai;
 
-const SUGGESTED: Record<string, string[]> = {
-  anthropic: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'],
+const CUSTOM = '__custom';
+
+const SUGGESTED: Record<string, Array<{ id: string; label: string }>> = {
+  anthropic: [
+    { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5' },
+    { id: 'claude-opus-5-5', label: 'Claude Opus 5.5' },
+    { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5' }
+  ],
   openai: [],
-  'claude-code': ['sonnet', 'opus', 'haiku'],
+  'claude-code': [
+    { id: '', label: "Claude Code's default" },
+    { id: 'sonnet', label: 'Sonnet' },
+    { id: 'opus', label: 'Opus' },
+    { id: 'haiku', label: 'Haiku' }
+  ],
   codex: []
 };
 
@@ -54,6 +65,9 @@ function AiPage() {
   const clearKey = useMutation({ mutationFn: () => commands.aiClearKey(), onSuccess: refreshKey });
   const test = useMutation({ mutationFn: () => ai.complete(copy.testSystem, copy.testPrompt) });
   const usesKey = provider === 'anthropic' || provider === 'openai';
+  const listed = SUGGESTED[provider] ?? [];
+  const inList = listed.some((item) => item.id === model);
+  const [customModel, setCustomModel] = useState(false);
   const agent = agents.find((item) => item.id === provider);
   return (
     <SettingsPage title={copy.title} description={copy.description}>
@@ -69,7 +83,8 @@ function AiPage() {
             value={provider}
             onValueChange={(value) => {
               setProvider(value);
-              setModel(SUGGESTED[value]?.[0] ?? '');
+              setCustomModel(false);
+              setModel(SUGGESTED[value]?.[0]?.id ?? '');
             }}
             options={(['anthropic', 'openai', 'claude-code', 'codex'] as const).map((id) => ({
               value: id,
@@ -124,18 +139,33 @@ function AiPage() {
           </SettingsRow>
         )}
         <SettingsRow title={copy.model} hint={usesKey ? copy.modelHint : copy.modelAgentHint}>
-          <Input
-            list='ai-models'
-            value={model}
-            onChange={(event) => setModel(event.target.value)}
-            placeholder={usesKey ? copy.modelPlaceholder : copy.modelDefault}
-            className='w-64 font-mono'
-          />
-          <datalist id='ai-models'>
-            {(SUGGESTED[provider] ?? []).map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
+          {listed.length > 0 && (
+            <SelectField
+              aria-label={copy.model}
+              value={customModel ? CUSTOM : inList ? model : CUSTOM}
+              onValueChange={(value) => {
+                if (value === CUSTOM) {
+                  setCustomModel(true);
+                  return;
+                }
+                setCustomModel(false);
+                setModel(value);
+              }}
+              options={[
+                ...listed.map((item) => ({ value: item.id, label: item.label })),
+                { value: CUSTOM, label: copy.otherModel }
+              ]}
+            />
+          )}
+          {(listed.length === 0 || customModel || !inList) && (
+            <Input
+              value={model}
+              onChange={(event) => setModel(event.target.value)}
+              placeholder={usesKey ? copy.modelPlaceholder : copy.modelDefault}
+              className='w-52 font-mono'
+              aria-label={copy.model}
+            />
+          )}
         </SettingsRow>
         <SettingsRow
           title={copy.test}

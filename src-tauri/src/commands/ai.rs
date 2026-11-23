@@ -72,6 +72,66 @@ pub struct AgentInfo {
     pub version: Option<String>,
 }
 
+/// The folders an agent may live in, joined as a PATH. A program started from the desktop gets the
+/// PATH its launcher had, which can be old: a tool installed after sign-in is missing from it. So
+/// the saved user and machine PATH are read again, and the usual install folders are added.
+fn agent_path() -> String {
+    let separator = if cfg!(windows) { ';' } else { ':' };
+    let mut parts: Vec<String> = std::env::var("PATH")
+        .unwrap_or_default()
+        .split(separator)
+        .map(str::to_owned)
+        .collect();
+    let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let expand = |text: &str| {
+            let mut out = text.to_owned();
+            for (name, value) in std::env::vars() {
+                out = out.replace(&format!("%{name}%"), &value).replace(&format!("%{}%", name.to_uppercase()), &value);
+            }
+            out
+        };
+        for key in [
+            r"HKCU\Environment",
+            r"HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment",
+        ] {
+            let output = std::process::Command::new("reg")
+                .args(["query", key, "/v", "Path"])
+                .creation_flags(0x0800_0000)
+                .output();
+            if let Ok(output) = output {
+                let text = String::from_utf8_lossy(&output.stdout);
+                if let Some(line) = text.lines().find(|line| line.contains("REG_")) {
+                    if let Some((_, value)) = line.split_once("REG_EXPAND_SZ").or_else(|| line.split_once("REG_SZ")) {
+                        parts.extend(expand(value.trim()).split(';').map(str::to_owned));
+                    }
+                }
+            }
+        }
+        let app_data = std::env::var("APPDATA").unwrap_or_default();
+        parts.push(format!(r"{home}\.local\bin"));
+        parts.push(format!(r"{home}\.claude\local"));
+        parts.push(format!(r"{app_data}\npm"));
+    }
+    #[cfg(not(windows))]
+    {
+        for folder in [
+            format!("{home}/.local/bin"),
+            format!("{home}/.claude/local"),
+            format!("{home}/.npm-global/bin"),
+            "/opt/homebrew/bin".to_owned(),
+            "/usr/local/bin".to_owned(),
+        ] {
+            parts.push(folder);
+        }
+    }
+    let mut seen = std::collections::HashSet::new();
+    parts.retain(|part| !part.is_empty() && seen.insert(part.to_lowercase()));
+    parts.join(&separator.to_string())
+}
+
 fn agent_command(program: &str) -> Command {
     // On Windows an agent is a .cmd script, which only a shell can start.
     #[cfg(windows)]
@@ -79,11 +139,14 @@ fn agent_command(program: &str) -> Command {
         let mut command = Command::new("cmd");
         command.args(["/C", program]);
         command.creation_flags(0x0800_0000);
+        command.env("PATH", agent_path());
         command
     }
     #[cfg(not(windows))]
     {
-        Command::new(program)
+        let mut command = Command::new(program);
+        command.env("PATH", agent_path());
+        command
     }
 }
 
@@ -216,9 +279,55 @@ async fn read_reply(
 }
 
 /// Ask the chosen model one question and return its answer as text. Nothing is posted anywhere.
+/// The call shows in the dev toolbar: an API request in the network log, an agent run in the logs.
 #[tauri::command]
 #[specta::specta]
 pub async fn ai_complete(config: AiConfig, system: String, prompt: String) -> CommandResult<String> {
+    let started_at = crate::devtools::now_ms();
+    let timer = std::time::Instant::now();
+    let result = complete(&config, &system, &prompt).await;
+    let elapsed = timer.elapsed().as_secs_f64() * 1000.0;
+    let error = result.as_ref().err().map(ToString::to_string);
+    match config.provider.as_str() {
+        "anthropic" | "openai" => {
+            let url = if config.provider == "anthropic" {
+                "https://api.anthropic.com/v1/messages".to_owned()
+            } else if config.base_url.trim().is_empty() {
+                "https://api.openai.com/v1/chat/completions".to_owned()
+            } else {
+                format!("{}/chat/completions", config.base_url.trim().trim_end_matches('/'))
+            };
+            let (host, path) = url
+                .split_once("://")
+                .and_then(|(_, rest)| rest.split_once('/'))
+                .map_or((url.as_str(), ""), |(host, path)| (host, path));
+            crate::devtools::record_http(
+                "POST",
+                host,
+                &url,
+                &format!("/{path}"),
+                if error.is_some() { 0 } else { 200 },
+                started_at,
+                elapsed,
+                result.as_ref().map_or(0, String::len),
+                Vec::new(),
+                error.as_deref(),
+            );
+        }
+        other => crate::devtools::record(
+            "ai",
+            format!("{other} · {} · {} chars in", config.model, prompt.len()),
+            started_at,
+            elapsed,
+            error.as_deref(),
+        ),
+    }
+    result
+}
+
+async fn complete(config: &AiConfig, system: &str, prompt: &str) -> CommandResult<String> {
+    let (system, prompt) = (system.to_owned(), prompt.to_owned());
+    let config = config.clone();
     let prompt: String = prompt.chars().take(MAX_PROMPT_CHARS).collect();
     match config.provider.as_str() {
         "anthropic" => ask_anthropic(&config, &system, &prompt).await,

@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { openPath } from '@tauri-apps/plugin-opener';
 import { FaCheck, FaChevronDown, FaCodeBranch, FaEllipsisH, FaPlus, FaTrash } from 'react-icons/fa';
 
+import { EditorIcon } from '@/components/global/editor-icon';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -331,6 +332,7 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>
           <DropdownMenuItem onClick={() => void openInEditor()}>
+            <EditorIcon editor={editor === 'code' ? 'vscode' : editor} size={14} />
             {COPY.editorOpen.openIn(
               editor === 'custom' ? COPY.editorOpen.names.custom : COPY.editorOpen.names[editor]
             )}

@@ -6,6 +6,7 @@ import { open as pickFolder } from '@tauri-apps/plugin-dialog';
 import { FaCheck } from 'react-icons/fa';
 
 import { CloneDialog } from '@/components/global/clone-dialog';
+import { EditorIcon } from '@/components/global/editor-icon';
 import { Segmented } from '@/components/global/segmented';
 import { Toggle } from '@/components/global/toggle';
 import { Button } from '@/components/ui/button';
@@ -320,7 +321,8 @@ function EditorPage() {
                 )}
               >
                 <span className='grid size-8 place-items-center rounded-lg bg-white/6 text-xs font-semibold text-foreground-muted'>
-                  {row.initials}
+                  <EditorIcon editor={row.id === 'code' ? 'vscode' : row.id} size={18} />
+                  {row.id === 'custom' && row.initials}
                 </span>
                 <span className='min-w-0 flex-1'>
                   <span className='block text-[13.5px] font-medium'>

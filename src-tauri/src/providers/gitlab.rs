@@ -271,6 +271,14 @@ impl Api {
         } else {
             return Ok(None);
         };
+        // A host with a trailing slash in its address hands out pictures at `https://host//uploads/…`,
+        // which GitLab answers with 401. Collapse the slashes after the host.
+        let full = match full.split_once("://").and_then(|(scheme, rest)| {
+            rest.split_once('/').map(|(host, path)| (scheme, host, path))
+        }) {
+            Some((scheme, host, path)) => format!("{scheme}://{host}/{}", path.trim_start_matches('/')),
+            None => full,
+        };
         let started_at = devtools::now_ms();
         let timer = Instant::now();
         // The token is for the API. GitLab answers 401 when a token comes with a request for a
