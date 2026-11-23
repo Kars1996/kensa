@@ -1,7 +1,11 @@
 import { useState } from 'react';
 
+import { FaArrowUp } from 'react-icons/fa';
+
+import { Avatar } from '@/components/global/avatar';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';
+import { useProfile } from '@/hooks/use-profile';
 
 import { COPY } from '@/constants';
 
@@ -11,7 +15,7 @@ type Props = {
   projectPath: string;
   pending: boolean;
   placeholder?: string;
-  /** Show a cancel button. Used by replies, which open and close. */
+  /** Marks a reply: one line, a send arrow, and Escape closes it. */
   onCancel?: () => void;
   /** `draft` joins the pending review. `now` posts at once. */
   onSubmit: (body: string, mode: 'draft' | 'now') => void;
@@ -33,6 +37,7 @@ export function CommentComposer({
   const [body, setBody] = useState('');
   // A new key empties the editor after a send.
   const [version, setVersion] = useState(0);
+  const profile = useProfile();
   const copy = COPY.review;
   const send = (mode: 'draft' | 'now') => {
     if (!body.trim()) return;
@@ -40,39 +45,66 @@ export function CommentComposer({
     setBody('');
     setVersion((value) => value + 1);
   };
+  const reply = onCancel !== undefined;
   return (
-    <div className='flex flex-col gap-2'>
-      <MarkdownEditor
-        key={version}
-        value=''
-        onChange={setBody}
-        instanceId={instanceId}
-        projectId={projectId}
-        projectPath={projectPath}
-        placeholder={placeholder ?? copy.placeholder}
-        // Enter posts, Shift+Enter starts a new line.
-        onSubmit={() => !pending && send('now')}
-        actions={
+    <MarkdownEditor
+      key={version}
+      variant={reply ? 'reply' : 'composer'}
+      avatar={
+        <Avatar
+          name={profile.name || '?'}
+          instanceId={profile.instanceId}
+          src={profile.avatar}
+          size={reply ? 28 : 36}
+        />
+      }
+      value=''
+      onChange={setBody}
+      instanceId={instanceId}
+      projectId={projectId}
+      projectPath={projectPath}
+      placeholder={placeholder ?? (reply ? copy.replyPlaceholder : copy.placeholder)}
+      // Enter posts, Shift+Enter starts a new line, Escape closes a reply.
+      onSubmit={() => !pending && send('now')}
+      onEscape={onCancel}
+      actions={
+        reply ? (
+          <button
+            type='button'
+            aria-label={labels?.now ?? copy.reply}
+            data-tip={labels?.now ?? copy.reply}
+            disabled={pending || !body.trim()}
+            onClick={() => send('now')}
+            className='grid size-9 place-items-center rounded-xl bg-white/8 text-foreground transition-colors hover:bg-white/14 disabled:opacity-40'
+          >
+            <FaArrowUp size={13} />
+          </button>
+        ) : (
           <>
-            {onCancel && (
-              <Button variant='ghost' size='sm' onClick={onCancel}>
-                {COPY.mr.cancel}
-              </Button>
-            )}
             <Button
-              variant='secondary'
+              variant='ghost'
               size='sm'
+              className='h-8 text-foreground-muted'
               disabled={pending || !body.trim()}
               onClick={() => send('draft')}
             >
               {labels?.draft ?? copy.addToReview}
             </Button>
-            <Button size='sm' disabled={pending || !body.trim()} onClick={() => send('now')}>
+            <Button
+              variant='secondary'
+              size='sm'
+              className='h-8'
+              disabled={pending || !body.trim()}
+              onClick={() => send('now')}
+            >
               {labels?.now ?? copy.commentNow}
+              <kbd className='ml-1 rounded bg-white/8 px-1 font-sans text-[11px] text-foreground-muted'>
+                ↵
+              </kbd>
             </Button>
           </>
-        }
-      />
-    </div>
+        )
+      }
+    />
   );
 }

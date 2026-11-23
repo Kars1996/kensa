@@ -71,7 +71,12 @@ export function PatchTotals(props: Ids) {
   const summary = usePatchSummary(props);
   if (!summary) return null;
   return (
-    <span className='shrink-0 font-mono text-[12.5px]'>
+    <span
+      className='shrink-0 cursor-default font-mono text-[12.5px]'
+      data-tip={LINE_ROWS.filter((row) => summary.lines[row.key] > 0)
+        .map((row) => `${summary.lines[row.key]} ${copy.lineKinds[row.key].toLowerCase()}`)
+        .join(' · ')}
+    >
       <span className='text-positive'>+{summary.added}</span>
       <span className='ml-1.5 text-negative'>−{summary.removed}</span>
     </span>

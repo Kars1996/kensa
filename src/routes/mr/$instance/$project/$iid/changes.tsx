@@ -20,6 +20,7 @@ import {
 } from '@/components/diff/patch-stats';
 import type { LineNote } from '@/components/diff/patch-view';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
+import { Checkbox } from '@/components/global/checkbox';
 import { FlagBadge } from '@/components/global/flag-badge';
 import { FlagBanner } from '@/components/global/flag-banner';
 import { RowMenu } from '@/components/global/row-menu';
@@ -47,6 +48,7 @@ import type { FlagSeverity } from '@/constants/flags';
 
 import { type Context, DraftView, Thread } from './-components/activity';
 import { CommentComposer } from './-components/comment-composer';
+import { FileFilterMenu, type FileFilter } from './-components/file-filter';
 import { ScopeBar, type Scope } from './-components/scope-bar';
 import { SubmitReview } from './-components/submit-review';
 
@@ -58,9 +60,6 @@ export const Route = createFileRoute('/mr/$instance/$project/$iid/changes')({
 });
 
 const GROUP = 'mr';
-
-type FileFilter = 'all' | 'flagged' | 'tests' | 'dependencies' | 'generated' | 'binaries';
-const FILTERS: FileFilter[] = ['all', 'flagged', 'tests', 'dependencies', 'generated', 'binaries'];
 
 function ChangesPage() {
   const params = Route.useParams();
@@ -178,17 +177,34 @@ function ChangesPage() {
     setHiddenAll({ ...hiddenAll, [mrKey]: [...next] });
   };
   const [filter, setFilter] = useState<FileFilter>('all');
-  const inFilter = (path: string) =>
+  const [query, setQuery] = useState('');
+  // The files that have a thread on them, for the "only files with threads" filter.
+  const threadFiles = new Set(
+    discussions.flatMap((discussion) => {
+      const position = discussion.notes[0]?.position;
+      const path = position?.newPath || position?.oldPath;
+      return path ? [path] : [];
+    })
+  );
+  const matchesFilter = (path: string) =>
     filter === 'all'
       ? behaviorOf(path) !== 'hide'
       : filter === 'flagged'
         ? flagsByFile.has(path)
-        : categoryOf(categories, path)?.id === filter;
+        : filter === 'unviewed'
+          ? !isViewed(path)
+          : filter === 'threads'
+            ? threadFiles.has(path)
+            : categoryOf(categories, path)?.id === filter;
+  const inFilter = (path: string) =>
+    matchesFilter(path) && path.toLowerCase().includes(query.trim().toLowerCase());
   const countIn = (id: string) =>
     files.filter((file) => categoryOf(categories, file.name)?.id === id).length;
   const counts: Record<FileFilter, number> = {
     all: files.length,
     flagged: files.filter((file) => flagsByFile.has(file.name)).length,
+    unviewed: files.filter((file) => !isViewed(file.name)).length,
+    threads: files.filter((file) => threadFiles.has(file.name)).length,
     tests: countIn('tests'),
     dependencies: countIn('dependencies'),
     generated: countIn('generated'),
@@ -213,12 +229,12 @@ function ChangesPage() {
   const shownPatch = useMemo(() => {
     if (patch === undefined) return patch;
     const filtered =
-      hidden.size === 0 && filter === 'all' && autoHidden === 0
+      hidden.size === 0 && filter === 'all' && autoHidden === 0 && query.trim() === ''
         ? patch
         : filterPatch(patch, (path) => !hidden.has(path) && inFilter(path));
     return ignoreSpace ? ignoreWhitespaceChanges(filtered) : filtered;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patch, hidden, filter, flagsByFile, categories, ignoreSpace]);
+  }, [patch, hidden, filter, query, flagsByFile, categories, ignoreSpace]);
 
   // The latest values, for the scroll handler and the key shortcuts, which are set up once.
   const live = useRef({ listFiles, isViewed, markViewed, toggleViewed });
@@ -560,25 +576,16 @@ function ChangesPage() {
               />
             </div>
           </div>
-          <div className='no-scrollbar flex shrink-0 gap-1 overflow-x-auto px-3 pb-2.5'>
-            {FILTERS.filter((id) => id === 'all' || counts[id] > 0).map((id) => (
-              <button
-                key={id}
-                type='button'
-                aria-pressed={filter === id}
-                onClick={() => setFilter(id)}
-                className={cn(
-                  'h-6 shrink-0 rounded-md px-2 text-[11.5px] whitespace-nowrap transition-colors',
-                  filter === id
-                    ? 'bg-white/10 text-foreground'
-                    : 'text-foreground-subtle hover:bg-white/5 hover:text-foreground'
-                )}
-              >
-                {COPY.mr.fileFilters[id]}
-                {id !== 'all' && <span className='ml-1 tabular-nums'>{counts[id]}</span>}
-              </button>
-            ))}
-          </div>
+          <FileFilterMenu
+            query={query}
+            onQuery={setQuery}
+            filter={filter}
+            onFilter={setFilter}
+            counts={counts}
+            patterns={Object.fromEntries(
+              categories.map((category) => [category.id, category.patterns])
+            )}
+          />
           {fileView === 'tree' ? (
             <div className='min-h-0 flex-1 px-1 pb-3'>
               <FileTreeView
@@ -729,18 +736,13 @@ function ChangesPage() {
               renderActions={
                 whole
                   ? (file) => (
-                      <button
-                        type='button'
-                        onClick={() => toggleViewed(file.name)}
-                        data-tip={isViewed(file.name) ? COPY.mr.viewed.unmark : undefined}
-                        className={cn(
-                          'inline-flex h-6 items-center gap-1.5 rounded-md px-2 text-xs transition-colors hover:bg-white/6',
-                          isViewed(file.name) ? 'text-positive' : 'text-foreground-muted'
-                        )}
-                      >
-                        <FaCheck size={9} />
-                        {COPY.mr.viewed.mark}
-                      </button>
+                      <Checkbox
+                        checked={isViewed(file.name)}
+                        onChange={() => toggleViewed(file.name)}
+                        label={COPY.mr.viewed.label}
+                        tip={isViewed(file.name) ? COPY.mr.viewed.unmark : COPY.mr.viewed.mark}
+                        className='px-2'
+                      />
                     )
                   : undefined
               }

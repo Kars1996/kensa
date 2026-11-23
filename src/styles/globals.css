@@ -122,6 +122,10 @@
   line-height: 1.5rem;
   color: var(--foreground);
 }
+/* A one-line editor for the comment box and replies. It grows as the text does. */
+.kensa-editor-line .ProseMirror {
+  min-height: 1.5rem;
+}
 .kensa-editor .ProseMirror > * + * {
   margin-top: 0.5rem;
 }

@@ -313,6 +313,20 @@ export const COPY = {
     whitespaceHidden: 'Whitespace hidden',
     whitespace: 'Ignore whitespace',
     whitespaceHint: 'Hide lines that changed only in spaces or indentation',
+    fileMenu: {
+      placeholder: 'Filter files',
+      clear: 'Clear the search',
+      quick: 'Quick filters',
+      categories: 'Categories in this repo',
+      newCategory: 'New category from a path pattern…',
+      files: (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`,
+      quickNames: {
+        dependencies: 'Only lockfiles and manifests',
+        unviewed: "Hide files I've viewed",
+        threads: 'Only files with threads',
+        flagged: 'Only flagged'
+      }
+    },
     filesShow: 'Show the file list',
     filesHide: 'Hide the file list',
     hideFile: 'Hide from this review',
@@ -322,6 +336,8 @@ export const COPY = {
     fileFilters: {
       all: 'All',
       flagged: 'Flagged',
+      unviewed: 'Not viewed',
+      threads: 'With threads',
       tests: 'Tests',
       dependencies: 'Dependencies',
       generated: 'Generated',
@@ -330,6 +346,7 @@ export const COPY = {
     viewed: {
       mark: 'Viewed',
       unmark: 'Mark as not viewed',
+      label: 'Viewed',
       progress: (done: number, total: number) => `${done} of ${total} viewed`,
       changed: 'Changed since you viewed it'
     },
@@ -492,6 +509,7 @@ export const COPY = {
     numberedList: 'Numbered list',
     quote: 'Quote',
     attach: 'Attach a file',
+    mention: 'Mention someone',
     uploading: 'Uploading…',
     uploadFailed: 'Could not upload the file',
     imageUnavailable: 'Image unavailable',
