@@ -31,6 +31,7 @@ export const SETTING_DEFAULTS = {
   editor: 'code' as 'code' | 'cursor' | 'zed' | 'custom',
   editorCommand: '',
   diffWrap: false,
+  fileListView: 'flat' as 'flat' | 'tree',
   viewedFiles: {} as Record<string, Record<string, string>>,
   snoozed: {} as Record<string, number>,
   flagRules: DEFAULT_FLAG_RULES as FlagRule[],

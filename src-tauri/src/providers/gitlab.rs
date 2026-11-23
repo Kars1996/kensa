@@ -259,8 +259,8 @@ impl Api {
     /// Any other host gives `None`, so a hostile comment cannot make Kensa call it.
     pub async fn get_image(&self, url: &str) -> AppResult<Option<(String, Vec<u8>)>> {
         const MAX_BYTES: usize = 10 * 1024 * 1024;
-        let (full, send_token) = if let Some(path) = url.strip_prefix('/') {
-            (format!("{}/{path}", self.base_url), true)
+        let (full, send_token) = if url.starts_with('/') {
+            (format!("{}/{}", self.base_url, url.trim_start_matches('/')), true)
         } else if url.starts_with(&self.base_url) {
             (url.to_owned(), true)
         } else if url.starts_with("https://secure.gravatar.com/")
