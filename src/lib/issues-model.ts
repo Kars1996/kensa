@@ -104,3 +104,42 @@ export function ageSeconds(iso: string) {
 export function firstStateOf(states: IssueState[], category: StatusCategory) {
   return states.find((state) => state.category === category) ?? null;
 }
+
+/** The scheme of a link that opens an issue in Kensa. The text after it is the issue number. */
+export const ISSUE_LINK_SCHEME = 'kensa-issue:';
+
+/** Parts of a line that must stay as they are: code, links, pictures, autolinks and addresses. */
+const PROTECTED = /(`[^`]*`|!?\[[^\]]*\]\([^)]*\)|<[^>]+>|https?:\/\/\S+)/;
+
+/** `#12` or `AB#12` after a space or a bracket, and not the start of a longer word. */
+const MENTION = /(^|[\s([,;:"'])((?:AB)?#(\d{1,9}))(?!\w)/gi;
+
+/**
+ * Turn `#123` and `AB#123` in markdown into links that open the issue in Kensa. Code, fenced code,
+ * existing links and addresses are left alone, and so are headings such as `# Title`.
+ */
+export function linkIssueMentions(source: string): string {
+  let fenced = false;
+  return source
+    .split('\n')
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) {
+        fenced = !fenced;
+        return line;
+      }
+      if (fenced) return line;
+      return line
+        .split(PROTECTED)
+        .map((part, index) =>
+          index % 2 === 1
+            ? part
+            : part.replace(
+                MENTION,
+                (_match, before: string, text: string, number: string) =>
+                  `${before}[${text}](${ISSUE_LINK_SCHEME}${Number(number)})`
+              )
+        )
+        .join('');
+    })
+    .join('\n');
+}
