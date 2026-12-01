@@ -315,11 +315,38 @@ function build(): Fixture[] {
 const rows = () => (store ??= build());
 
 /** The made-up pull requests the sample issues link to. 311 and 330 are finished. 400 is in the inbox. */
-const SAMPLE_REQUESTS: Record<number, Pick<LinkedRequest, 'title' | 'repo' | 'state' | 'author' | 'draft'>> = {
-  311: { title: 'Fix the login retry', repo: 'Platform/api', state: 'merged', author: 'Ana Okafor', draft: false },
-  330: { title: 'Try a new cache', repo: 'Platform/api', state: 'closed', author: 'Li Wei', draft: false },
-  400: { title: 'Add retry to the sync worker', repo: 'Shop/web', state: 'open', author: 'Sam Rivera', draft: false },
-  401: { title: 'Drop the old export', repo: 'Shop/web', state: 'closed', author: 'Mia Johansson', draft: true }
+const SAMPLE_REQUESTS: Record<
+  number,
+  Pick<LinkedRequest, 'title' | 'repo' | 'state' | 'author' | 'draft'>
+> = {
+  311: {
+    title: 'Fix the login retry',
+    repo: 'Platform/api',
+    state: 'merged',
+    author: 'Ana Okafor',
+    draft: false
+  },
+  330: {
+    title: 'Try a new cache',
+    repo: 'Platform/api',
+    state: 'closed',
+    author: 'Li Wei',
+    draft: false
+  },
+  400: {
+    title: 'Add retry to the sync worker',
+    repo: 'Shop/web',
+    state: 'open',
+    author: 'Sam Rivera',
+    draft: false
+  },
+  401: {
+    title: 'Drop the old export',
+    repo: 'Shop/web',
+    state: 'closed',
+    author: 'Mia Johansson',
+    draft: true
+  }
 };
 
 const requestIdsFor = (id: number) => [
@@ -815,5 +842,4 @@ export function fixtureRestore(id: number) {
 export const fixtureListDeleted = () => wait(clone(bin.map((item) => item.meta)), 200);
 
 /** The status of some pull requests, as the host would answer. */
-export const fixtureLoadRequests = (ids: number[]) =>
-  wait(clone(ids.map(sampleRequest)), 500);
+export const fixtureLoadRequests = (ids: number[]) => wait(clone(ids.map(sampleRequest)), 500);

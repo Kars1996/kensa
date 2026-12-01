@@ -1,11 +1,26 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { FaCheck, FaChevronRight, FaExternalLinkAlt, FaRegCopy, FaSyncAlt } from 'react-icons/fa';
+import {
+  FaCheck,
+  FaChevronRight,
+  FaEllipsisH,
+  FaExternalLinkAlt,
+  FaRegCopy,
+  FaRegTrashAlt,
+  FaSyncAlt
+} from 'react-icons/fa';
 
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { openCreateIssue } from '@/hooks/use-create-issue';
@@ -23,6 +38,7 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { useDeleteFlow } from '../-components/issue-delete';
 import { SyncSlot } from '../-components/issue-list-status';
 import { Breadcrumb } from '../-components/issue-parents';
 import type { FieldPickerKind } from '../-components/issue-picker';
@@ -42,7 +58,7 @@ function IssuePage() {
   const id = Number(params.id);
   const copy = COPY.issues.detail;
   const navigate = useNavigate();
-  const { keys } = useShortcuts();
+  const { keys, label } = useShortcuts();
   const { instances } = useIssueInstances();
   const {
     data: detail,
@@ -62,7 +78,9 @@ function IssuePage() {
   const issue = detail?.issue;
   const ancestors = useAncestors(detail?.parent);
   const host = hostOf(instances.find((instance) => instance.id === instanceId));
-  const idle = picker === null && !renaming;
+  const goBack = useCallback(() => void navigate({ to: '/issues' }), [navigate]);
+  const deletion = useDeleteFlow(goBack);
+  const idle = picker === null && !renaming && !deletion.open;
   const whenIdle = { enabled: Boolean(issue) && idle, preventDefault: true };
   const back = () => void navigate({ to: '/issues' });
   const open = (kind: FieldPickerKind) => () => setPicker(kind);
@@ -79,6 +97,11 @@ function IssuePage() {
   useHotkeys(keys('issueEdit'), startRename, whenIdle);
   useHotkeys(keys('issueCreate'), () => openCreateIssue({ instanceId }), whenIdle);
   useHotkeys(keys('issueRefresh'), () => void refresh(), whenIdle);
+  useHotkeys(
+    `${keys('issueDelete')},backspace`,
+    () => issue && deletion.ask([issue], detail?.children ?? []),
+    whenIdle
+  );
 
   const copyText = (text: string, what: 'link' | 'key') => {
     void navigator.clipboard.writeText(text);
@@ -117,6 +140,7 @@ function IssuePage() {
 
   return (
     <div className='flex min-h-0 flex-1 flex-col motion-reduce:**:transition-none motion-reduce:**:animate-none'>
+      {deletion.dialog}
       <header className='flex h-[52px] shrink-0 items-center gap-2.5 px-5 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
         <span className='inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-[7px] bg-[#1F1F1D] px-2 text-xs text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'>
           <span className={cn('size-1.5 rounded-full', host.dot)} />
@@ -222,6 +246,33 @@ function IssuePage() {
             >
               <FaExternalLinkAlt size={12} />
             </button>
+            <DropdownMenu>
+              <DropdownMenuTrigger aria-label={copy.more} className={ICON_BUTTON}>
+                <FaEllipsisH size={12} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-52'>
+                <DropdownMenuItem onClick={() => copyText(issue.webUrl, 'link')}>
+                  {COPY.issues.row.copyLink}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void navigator.clipboard.writeText(issue.title)}>
+                  {COPY.issues.row.copyTitle}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant='destructive'
+                  className='justify-between'
+                  onClick={() => deletion.ask([issue], detail?.children ?? [])}
+                >
+                  <span className='flex items-center gap-2'>
+                    <FaRegTrashAlt size={11} />
+                    {COPY.issues.row.delete}
+                  </span>
+                  <kbd className='rounded bg-surface-3 px-1 font-sans text-[11px] text-foreground-muted'>
+                    {label('issueDelete')}
+                  </kbd>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         )}
       </header>

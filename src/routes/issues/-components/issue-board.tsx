@@ -27,6 +27,7 @@ import { PriorityIcon, StatusIcon } from './issue-icons';
 import { ParentChip, useParents } from './issue-parents';
 import type { PickerKind } from './issue-picker';
 import { rowId } from './issue-row';
+import { RequestChip } from './request-chip';
 import { useIssueDrag, useStatusDrag, useStatusDrop } from './status-drag';
 
 /** A first guess for the height of a card. The real height is measured once it is on screen. */
@@ -183,6 +184,7 @@ function CardFace({
           </span>
         )}
         <span className='flex-1' />
+        <RequestChip issue={issue} />
         {shows('comments') && issue.commentCount > 0 && (
           <span
             data-tip={COPY.issues.row.comments(issue.commentCount)}

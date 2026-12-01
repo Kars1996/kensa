@@ -1396,12 +1396,15 @@ export const COPY = {
       title: 'Issues',
       description: 'How the Issues page opens, and what deleting an issue asks.',
       confirmDelete: 'Ask before deleting an issue',
-      confirmDeleteHint: 'Deleting moves an issue to the recycle bin, so you can turn the question off.',
+      noConfirmDelete: 'Deletes without asking',
+      confirmDeleteHint:
+        'Deleting moves an issue to the recycle bin, so you can turn the question off.',
       allowDestroy: 'Allow permanent delete',
       allowDestroyHint:
         'Adds Delete permanently to Recently deleted. It cannot be undone, and the host may refuse it.',
       openAs: 'Open Issues as',
-      openAsHint: 'The layout the page uses when Kensa starts. Last used keeps the way you left it.',
+      openAsHint:
+        'The layout the page uses when Kensa starts. Last used keeps the way you left it.',
       openAsOptions: { last: 'Last used', list: 'List', board: 'Board', tree: 'Parent tree' },
       openScope: 'Start with',
       openScopeHint: 'Which issues the page starts from when Kensa starts.',
@@ -2361,6 +2364,7 @@ export const COPY = {
       noAzureResults: 'Azure DevOps has no pull request for that.',
       unlinkRequest: 'Unlink pull request',
       commits: 'Commits',
+      more: 'More actions',
       openOnWeb: 'Open on the web',
       copyLink: 'Copy link',
       copyKey: 'Copy number',
@@ -2465,8 +2469,7 @@ export const COPY = {
         count === 1
           ? 'This issue has 1 sub-issue. It stays and loses its parent.'
           : `This issue has ${count} sub-issues. They stay and lose their parent.`,
-      childrenMany: (count: number) =>
-        `${count} sub-issues stay and lose their parent.`,
+      childrenMany: (count: number) => `${count} sub-issues stay and lose their parent.`,
       confirm: 'Delete',
       cancel: 'Cancel',
       done: (single: string) => `Deleted ${single}`,
@@ -2486,16 +2489,24 @@ export const COPY = {
       deletedBy: (name: string, age: string) => `Deleted by ${name}, ${age} ago`,
       deletedAgo: (age: string) => `Deleted ${age} ago`,
       loadFailed: 'Could not read the recycle bin. Check your connection and try again.',
-      permissionHint: 'Permanent delete needs a permission on the host that most people do not have.',
+      permissionHint:
+        'Permanent delete needs a permission on the host that most people do not have.',
       menuHint: 'Delete'
     },
     requests: {
       none: 'No pull request',
       count: (count: number) => (count === 1 ? '1 pull request' : `${count} pull requests`),
-      state: { none: 'None', unknown: 'Not loaded', open: 'Open', merged: 'Merged', closed: 'Closed' },
+      state: {
+        none: 'None',
+        unknown: 'Not loaded',
+        open: 'Open',
+        merged: 'Merged',
+        closed: 'Closed'
+      },
       stateLabel: (state: string) =>
-        ({ unknown: 'Status not loaded', open: 'Open', merged: 'Merged', closed: 'Closed' })[state] ??
-        state,
+        ({ unknown: 'Status not loaded', open: 'Open', merged: 'Merged', closed: 'Closed' })[
+          state
+        ] ?? state,
       draft: 'Draft',
       by: (name: string) => `by ${name}`,
       notLoaded: (id: number) => `!${id} · status not loaded`,
@@ -2512,7 +2523,8 @@ export const COPY = {
         return parts.length > 0 ? parts.join(', ') : 'No review yet';
       },
       create: 'Create pull request',
-      createHint: 'Open the pull request dialog for a clone of this project, with this issue linked',
+      createHint:
+        'Open the pull request dialog for a clone of this project, with this issue linked',
       noClone: 'No local clone of this project is known.',
       locate: 'Locate a clone…',
       clone: 'Clone it…',

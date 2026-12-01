@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
 import { motion, useReducedMotion } from 'motion/react';
-import { FaExternalLinkAlt, FaTimes } from 'react-icons/fa';
+import { FaExternalLinkAlt, FaRegTrashAlt, FaTimes } from 'react-icons/fa';
 
 import { Markdown } from '@/components/global/markdown';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import { eventText } from '../$instance/-components/issue-activity';
 import { ageOf } from '../$instance/-components/issue-comment';
 import { LabelPill, PersonAvatar } from './issue-chips';
 import { PriorityIcon, StatusIcon } from './issue-icons';
+import { RequestChip, StatePill } from './request-chip';
 
 /** How many of the newest comments and changes the preview shows. */
 const LATEST = 4;
@@ -36,11 +37,13 @@ function Property({ label, children }: { label: string; children: React.ReactNod
 export function IssuePeek({
   issue,
   onClose,
-  onOpen
+  onOpen,
+  onDelete
 }: {
   issue: Issue;
   onClose: () => void;
   onOpen: () => void;
+  onDelete: () => void;
 }) {
   const copy = COPY.issues.peek;
   const detail = COPY.issues.detail;
@@ -83,6 +86,15 @@ export function IssuePeek({
           {copy.open}
           <kbd className='ml-1 rounded bg-white/8 px-1 font-sans text-[11px]'>↵</kbd>
         </Button>
+        <button
+          type='button'
+          aria-label={COPY.issues.row.delete}
+          data-tip={COPY.issues.row.delete}
+          onClick={onDelete}
+          className='grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-white/8 hover:text-negative motion-reduce:transition-none'
+        >
+          <FaRegTrashAlt size={12} />
+        </button>
         <button
           type='button'
           aria-label={copy.close}
@@ -130,6 +142,14 @@ export function IssuePeek({
             )}
           </Property>
           <Property label={detail.project}>{issue.project}</Property>
+          {issue.linkedRequests > 0 && (
+            <Property label={detail.requests}>
+              <RequestChip issue={issue} requests={data?.requests} />
+              {data && issue.requestState !== 'none' && issue.requestState !== 'unknown' && (
+                <StatePill state={issue.requestState} />
+              )}
+            </Property>
+          )}
         </div>
         <section aria-label={copy.description}>
           <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>{copy.description}</h3>

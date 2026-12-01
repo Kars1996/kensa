@@ -10,6 +10,7 @@ import {
   type UseQueryResult
 } from '@tanstack/react-query';
 
+import { toast } from '@/components/global/toaster';
 import { useSetting } from '@/hooks/use-setting';
 import type {
   DeletedIssue,
@@ -24,7 +25,6 @@ import type {
   LinkedRequest,
   NewIssue
 } from '@/lib/bindings.gen';
-import { toast } from '@/components/global/toaster';
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { issuesFrom } from '@/lib/issue-cache';
@@ -1040,11 +1040,16 @@ function dropRows(client: QueryClient, issues: Issue[]) {
     const kept = old.issues
       .filter((row) => !gone.has(issueKey(row)))
       .map((row) =>
-        row.parentId !== null && gone.has(issueKey({ instanceId: row.instanceId, id: row.parentId }))
+        row.parentId !== null &&
+        gone.has(issueKey({ instanceId: row.instanceId, id: row.parentId }))
           ? { ...row, parentId: null }
           : row
       );
-    return { ...old, issues: kept, total: Math.max(0, old.total - (old.issues.length - kept.length)) };
+    return {
+      ...old,
+      issues: kept,
+      total: Math.max(0, old.total - (old.issues.length - kept.length))
+    };
   });
 }
 
@@ -1058,7 +1063,10 @@ export function useIssueDeletion() {
   const { showError } = useShellActions();
 
   const restoreRows = useCallback(
-    async (items: Array<Pick<Issue, 'instanceId' | 'project' | 'id' | 'key'>>, snapshot: ListSnapshot) => {
+    async (
+      items: Array<Pick<Issue, 'instanceId' | 'project' | 'id' | 'key'>>,
+      snapshot: ListSnapshot
+    ) => {
       // The rows are back on screen first. The host brings them back after.
       for (const [key, data] of snapshot) client.setQueryData(key, data);
       const settled = await Promise.allSettled(
@@ -1067,7 +1075,10 @@ export function useIssueDeletion() {
       const failed = items.filter((_item, index) => settled[index].status === 'rejected');
       if (failed.length > 0) {
         const first = settled.find((result) => result.status === 'rejected');
-        showError(COPY.issues.errors.restore, describeError(first?.status === 'rejected' ? first.reason : ''));
+        showError(
+          COPY.issues.errors.restore,
+          describeError(first?.status === 'rejected' ? first.reason : '')
+        );
       }
       void client.invalidateQueries({ queryKey: [...queryKeys.issues] });
       return failed.length;
@@ -1083,7 +1094,9 @@ export function useIssueDeletion() {
       });
       dropRows(client, issues);
       const settled = await Promise.allSettled(
-        issues.map((issue) => api(fixtures).remove(issue.instanceId, issue.project, issue.id, false))
+        issues.map((issue) =>
+          api(fixtures).remove(issue.instanceId, issue.project, issue.id, false)
+        )
       );
       const done = issues.filter((_issue, index) => settled[index].status === 'fulfilled');
       const failed = issues.filter((_issue, index) => settled[index].status === 'rejected');
@@ -1092,7 +1105,10 @@ export function useIssueDeletion() {
         for (const [key, data] of snapshot) client.setQueryData(key, data);
         dropRows(client, done);
         const first = settled.find((result) => result.status === 'rejected');
-        showError(COPY.issues.errors.delete, describeError(first?.status === 'rejected' ? first.reason : ''));
+        showError(
+          COPY.issues.errors.delete,
+          describeError(first?.status === 'rejected' ? first.reason : '')
+        );
       }
       for (const issue of done) {
         client.removeQueries({
@@ -1231,7 +1247,8 @@ export function useIssueRequests(issues: Issue[]) {
   const load = useCallback(
     async (rows: Issue[]) => {
       const byHost = new Map<number, Issue[]>();
-      for (const row of rows) byHost.set(row.instanceId, [...(byHost.get(row.instanceId) ?? []), row]);
+      for (const row of rows)
+        byHost.set(row.instanceId, [...(byHost.get(row.instanceId) ?? []), row]);
       setLoading(true);
       try {
         for (const [instanceId, group] of byHost) {

@@ -13,7 +13,15 @@ import { IssuePickerContent } from './issue-picker';
 const KINDS = ['status', 'assignee', 'priority', 'labels'] as const;
 
 /** The bar that rises from the bottom while issues are selected: one change for all of them. */
-export function SelectionBar({ issues, onClear }: { issues: Issue[]; onClear: () => void }) {
+export function SelectionBar({
+  issues,
+  onClear,
+  onDelete
+}: {
+  issues: Issue[];
+  onClear: () => void;
+  onDelete: () => void;
+}) {
   const reduce = useReducedMotion();
   const [open, setOpen] = useState<(typeof KINDS)[number] | null>(null);
   return (
@@ -45,6 +53,13 @@ export function SelectionBar({ issues, onClear }: { issues: Issue[]; onClear: ()
               </PopoverContent>
             </Popover>
           ))}
+          <button
+            type='button'
+            onClick={onDelete}
+            className='inline-flex h-8 items-center rounded-lg px-2.5 text-[13px] text-negative transition-colors outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-ring/60'
+          >
+            {COPY.issues.row.delete.replace('…', '')}
+          </button>
           <button
             type='button'
             aria-label={COPY.issues.clearSelection}

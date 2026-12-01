@@ -31,6 +31,8 @@ import { COPY } from '@/constants';
 
 import { PersonAvatar } from '../../-components/issue-chips';
 import { StatusIcon } from '../../-components/issue-icons';
+import { StatePill } from '../../-components/request-chip';
+import { CreatePrButton } from './issue-create-pr';
 
 const ROW =
   'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-[13.5px] transition-colors hover:bg-white/5';
@@ -210,13 +212,7 @@ function RequestPicker({
 }
 
 /** Pull requests linked to the issue. One Kensa knows opens its own review page. */
-export function LinkedRequests({
-  issue,
-  requests
-}: {
-  issue: Pick<Issue, 'instanceId' | 'id'>;
-  requests: LinkedRequest[];
-}) {
+export function LinkedRequests({ issue, requests }: { issue: Issue; requests: LinkedRequest[] }) {
   const copy = COPY.issues.detail;
   const navigate = useNavigate();
   const { instances } = useIssueInstances();
@@ -267,18 +263,21 @@ export function LinkedRequests({
       meta={requests.length > 0 ? String(requests.length) : undefined}
       bodyClassName='p-1.5'
       action={
-        <Popover open={picking} onOpenChange={setPicking}>
-          <PopoverTrigger
-            aria-label={copy.linkRequest}
-            data-tip={copy.linkRequest}
-            className='grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors outline-none hover:bg-white/8 hover:text-foreground'
-          >
-            <FaPlus size={10} />
-          </PopoverTrigger>
-          <PopoverContent align='end' className='w-[380px] gap-0 p-0'>
-            <RequestPicker instanceId={issue.instanceId} linked={requests} onPick={pick} />
-          </PopoverContent>
-        </Popover>
+        <span className='flex items-center gap-1'>
+          <CreatePrButton issue={issue} />
+          <Popover open={picking} onOpenChange={setPicking}>
+            <PopoverTrigger
+              aria-label={copy.linkRequest}
+              data-tip={copy.linkRequest}
+              className='grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors outline-none hover:bg-white/8 hover:text-foreground'
+            >
+              <FaPlus size={10} />
+            </PopoverTrigger>
+            <PopoverContent align='end' className='w-[380px] gap-0 p-0'>
+              <RequestPicker instanceId={issue.instanceId} linked={requests} onPick={pick} />
+            </PopoverContent>
+          </Popover>
+        </span>
       }
     >
       {requests.length === 0 ? (
@@ -301,6 +300,30 @@ export function LinkedRequests({
                   {request.iid}
                 </span>
                 <span className='min-w-0 flex-1 truncate'>{request.title}</span>
+                {(request.reviewers.approved > 0 ||
+                  request.reviewers.rejected > 0 ||
+                  request.reviewers.waiting > 0) && (
+                  <span
+                    data-tip={COPY.issues.requests.reviewers(
+                      request.reviewers.approved,
+                      request.reviewers.rejected,
+                      request.reviewers.waiting
+                    )}
+                    className='hidden shrink-0 text-xs text-foreground-subtle @xl:inline'
+                  >
+                    {COPY.issues.requests.reviewers(
+                      request.reviewers.approved,
+                      request.reviewers.rejected,
+                      request.reviewers.waiting
+                    )}
+                  </span>
+                )}
+                {request.repo && (
+                  <span className='hidden max-w-32 shrink-0 truncate text-xs text-foreground-subtle @2xl:inline'>
+                    {request.repo}
+                  </span>
+                )}
+                <StatePill state={request.state} draft={request.draft} />
               </button>
               <button
                 type='button'

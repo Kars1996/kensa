@@ -56,6 +56,8 @@ function useHighlights(): Record<SettingsPageId, string[]> {
   const [scale] = useSetting('uiScale');
   const [density] = useSetting('density');
   const [dateFormat] = useSetting('dateFormat');
+  const [confirmDelete] = useSetting('issuesConfirmDelete');
+  const [openAs] = useSetting('issuesOpenAs');
 
   const accounts = copy.accounts(instances.length);
   const name = profileName || instances[0]?.name || instances[0]?.username || '';
@@ -85,6 +87,10 @@ function useHighlights(): Record<SettingsPageId, string[]> {
     pullRequests: [
       PR_COPY.settings.targetOptions[prStrategy],
       prDraft ? PR_COPY.settings.draftsOn : PR_COPY.settings.draftsOff
+    ],
+    issues: [
+      settings.issues.openAsOptions[openAs],
+      confirmDelete ? settings.issues.confirmDelete : settings.issues.noConfirmDelete
     ],
     editor: [
       copy.editorIs(editor === 'custom' ? settings.editor.custom : COPY.editorOpen.names[editor]),

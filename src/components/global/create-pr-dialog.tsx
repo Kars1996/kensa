@@ -67,13 +67,27 @@ export function CreatePrDialog() {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && closeCreatePr()}>
       <DialogContent className='max-h-[calc(100vh-4rem)] gap-3 overflow-y-auto sm:max-w-3xl'>
-        {open && request && <PrLoader repoId={request.repoId} source={request.source} />}
+        {open && request && (
+          <PrLoader
+            repoId={request.repoId}
+            source={request.source}
+            workItemId={request.workItemId}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function PrLoader({ repoId, source }: { repoId: number; source?: string }) {
+function PrLoader({
+  repoId,
+  source,
+  workItemId
+}: {
+  repoId: number;
+  source?: string;
+  workItemId?: number;
+}) {
   const context = useQuery(prContextQuery(repoId));
   const { data: status } = useQuery(statusQuery(repoId));
   if (context.isError) {
@@ -114,6 +128,7 @@ function PrLoader({ repoId, source }: { repoId: number; source?: string }) {
       repoId={repoId}
       ctx={context.data}
       source={head}
+      workItemId={workItemId}
       pushed={pushed}
       ahead={ahead}
     />
@@ -124,13 +139,14 @@ type FormProps = {
   repoId: number;
   ctx: PrContext;
   source: string;
+  workItemId?: number;
   pushed: boolean;
   ahead: number;
 };
 
 type AiState = { model: string; before: { title: string; description: string } | null };
 
-function PrForm({ repoId, ctx, source, pushed, ahead }: FormProps) {
+function PrForm({ repoId, ctx, source, workItemId, pushed, ahead }: FormProps) {
   const host = HOSTS[ctx.kind as HostKind];
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -193,7 +209,9 @@ function PrForm({ repoId, ctx, source, pushed, ahead }: FormProps) {
   );
 
   // The work item a branch such as feat/1242-rate-limit names. Azure DevOps only.
-  const branchItem = host.create.workItems && linkWork ? workItemFromBranch(source) : null;
+  const branchItem = host.create.workItems
+    ? (workItemId ?? (linkWork ? workItemFromBranch(source) : null))
+    : null;
   const found = useIssueSearch(ctx.instanceId, String(branchItem ?? ''), branchItem !== null);
   const linkedFromBranch = useRef(false);
   useEffect(() => {

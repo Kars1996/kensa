@@ -16,6 +16,7 @@ import { LabelPill, PersonAvatar } from './issue-chips';
 import { PriorityIcon, StatusIcon } from './issue-icons';
 import { ParentChip, useParents } from './issue-parents';
 import type { PickerKind } from './issue-picker';
+import { RequestChip } from './request-chip';
 
 /** The height of one issue row, by the density setting. */
 export const rowHeight = () => listRowHeight();
@@ -287,6 +288,7 @@ export function IssueRow({
                 {issue.commentCount}
               </span>
             )}
+            <RequestChip issue={issue} />
             <span className='flex shrink-0 items-center gap-1.5'>
               {shows('labels') &&
                 shownLabels.map((label) => (
