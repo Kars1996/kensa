@@ -10,6 +10,7 @@ import type { MergeRequestRow } from '@/lib/ipc';
 import { settingsQuery } from '@/lib/queries';
 import { playSound } from '@/lib/sound';
 
+import { COPY } from '@/constants';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
 export const rowKey = (row: Pick<MergeRequestRow, 'instanceId' | 'projectId' | 'iid'>) =>
@@ -187,11 +188,23 @@ export async function announce(queryClient: QueryClient, rawEvents: Event[], for
   // Paused from the tray or in quiet hours: the dot still shows, the pop-up and the sound wait.
   if (quiet) return;
 
+  // A system notification cannot blur. With privacy on, it says only that something is waiting.
+  const covered = read(queryClient, 'privacyMode') !== 'off';
   try {
     let granted = await isPermissionGranted();
     if (!granted) granted = (await requestPermission()) === 'granted';
     if (!granted) return;
     // Many at once become one notification, so a first sync does not flood the screen.
+    if (covered) {
+      sendNotification({
+        title: COPY.privacy.notification.title,
+        body:
+          wanted.length > 1
+            ? COPY.privacy.notificationMany(wanted.length)
+            : COPY.privacy.notification.body
+      });
+      return;
+    }
     if (wanted.length > 3) {
       sendNotification({
         title: 'Kensa',

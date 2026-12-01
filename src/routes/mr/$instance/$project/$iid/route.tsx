@@ -11,6 +11,7 @@ import {
   FaRegCopy
 } from 'react-icons/fa';
 
+import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { Input } from '@/components/ui/input';
 import { useGuideOnOpen } from '@/hooks/use-guide-on-open';
@@ -101,7 +102,9 @@ function MergeRequestLayout() {
           data-tip={COPY.mr.back}
           className='shrink-0 text-[13px] text-foreground-subtle transition-colors hover:text-foreground'
         >
-          {namespace ? `${namespace} / ${projectName}` : projectName || '…'}
+          <Private kind='path'>
+            {namespace ? `${namespace} / ${projectName}` : projectName || '…'}
+          </Private>
         </Link>
         <FaChevronRight size={9} className='shrink-0 text-foreground-subtle' />
         <RowMenu
@@ -144,7 +147,7 @@ function MergeRequestLayout() {
               data-tip={row ? COPY.mr.editTitleHint : undefined}
               className='truncate text-[14.5px] font-semibold'
             >
-              {row?.title ?? COPY.mr.loading}
+              {row ? <Private kind='title'>{row.title}</Private> : COPY.mr.loading}
             </h1>
           )}
         </RowMenu>
@@ -164,9 +167,9 @@ function MergeRequestLayout() {
             </span>
             <span className='inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-[7px] bg-[#1C1C1A] px-2 font-mono text-xs text-[#C9C7C1] shadow-[inset_0_0_0_1px_rgba(255,255,255,.07)]'>
               <FaCodeBranch size={10} />
-              {row.sourceBranch}
+              <Private kind='branch'>{row.sourceBranch}</Private>
               <span className='text-foreground-subtle'>→</span>
-              {row.targetBranch}
+              <Private kind='branch'>{row.targetBranch}</Private>
             </span>
             <button
               type='button'

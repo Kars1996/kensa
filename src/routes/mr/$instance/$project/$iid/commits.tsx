@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 
+import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { formatAge } from '@/lib/format';
 import { toUnixSeconds } from '@/lib/people';
@@ -40,8 +41,12 @@ function CommitsPage() {
               <span className='w-6 text-right text-xs text-foreground-subtle tabular-nums'>
                 {index + 1}
               </span>
-              <span className='min-w-0 flex-1 truncate text-[13.5px]'>{commit.title}</span>
-              <span className='text-xs text-foreground-subtle'>{commit.authorName}</span>
+              <span className='min-w-0 flex-1 truncate text-[13.5px]'>
+                <Private kind='branch'>{commit.title}</Private>
+              </span>
+              <span className='text-xs text-foreground-subtle'>
+                <Private kind='name'>{commit.authorName}</Private>
+              </span>
               <span className='w-12 text-right text-xs text-foreground-subtle tabular-nums'>
                 {formatAge(toUnixSeconds(commit.committedAt))}
               </span>

@@ -4,11 +4,12 @@ import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Outlet, redirect, useLocation } from '@tanstack/react-router';
 import { AnimatePresence, motion } from 'motion/react';
 
-import { DevToolbar } from '@/components/dev/dev-toolbar';
+import { DevBadge, DevToolbar } from '@/components/dev/dev-toolbar';
 import { CommandMenu } from '@/components/global/command-menu';
 import { CreateIssueDialog } from '@/components/global/create-issue-dialog';
 import { ErrorDialog } from '@/components/global/error-dialog';
 import { LightboxProvider } from '@/components/global/lightbox';
+import { PrivacyIndicator, PrivacyProvider, usePrivacyShortcut } from '@/components/global/private';
 import { Sidebar } from '@/components/global/sidebar';
 import { CollapsedToolbarMac } from '@/components/global/title-bar-mac';
 import { OnboardingControls } from '@/components/global/title-bar-onboarding';
@@ -50,13 +51,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootLayout() {
   // The tray popover is a window of its own and draws only its page.
   const popover = useLocation({ select: (location) => location.pathname === '/tray' });
-  if (popover) return <Outlet />;
+  if (popover) {
+    return (
+      <PrivacyProvider>
+        <Outlet />
+      </PrivacyProvider>
+    );
+  }
   return (
-    <ShellProvider>
-      <LightboxProvider>
-        <Shell />
-      </LightboxProvider>
-    </ShellProvider>
+    <PrivacyProvider>
+      <ShellProvider>
+        <LightboxProvider>
+          <Shell />
+        </LightboxProvider>
+      </ShellProvider>
+    </PrivacyProvider>
   );
 }
 
@@ -69,6 +78,7 @@ function Shell() {
     devToolbarVisible
   } = useShell();
   useShellShortcuts();
+  usePrivacyShortcut();
   useApplyTheme();
   useAttention();
   useAutoUpdate();
@@ -143,9 +153,11 @@ function Shell() {
       <ErrorDialog />
       <UpdatePrompt />
       <TooltipLayer />
+      <PrivacyIndicator className={isMac ? 'top-1.5 right-3' : 'top-[10px] right-[150px]'} />
       <AnimatePresence initial={false}>
         {import.meta.env.DEV && devToolbarVisible && <DevToolbar key='dev' />}
       </AnimatePresence>
+      {import.meta.env.DEV && <DevBadge />}
     </div>
   );
 }

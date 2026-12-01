@@ -412,6 +412,30 @@ body {
   }
 }
 
+/* Privacy mode. The provider sets data-privacy on the root. Blurred details show again on hover or focus. */
+.kensa-private {
+  filter: blur(5px);
+  transition: filter 160ms ease;
+}
+.kensa-private:hover,
+.kensa-private:focus-within {
+  filter: none;
+}
+.kensa-private-hidden {
+  color: var(--subtle-foreground);
+  user-select: none;
+  letter-spacing: 0.04em;
+}
+html[data-privacy-away] body {
+  filter: blur(18px);
+  transition: filter 120ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kensa-private {
+    transition: none;
+  }
+}
+
 :root {
   --color-white: #ffffff;
   --color-black: #000000;

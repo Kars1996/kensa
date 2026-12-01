@@ -6,6 +6,7 @@ import { openPath } from '@tauri-apps/plugin-opener';
 import { FaCheck, FaChevronDown, FaCodeBranch, FaEllipsisH, FaPlus, FaTrash } from 'react-icons/fa';
 
 import { EditorIcon } from '@/components/global/editor-icon';
+import { Private } from '@/components/global/private';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -101,7 +102,9 @@ function BranchRow({
       <span className='grid w-3 shrink-0 place-items-center text-foreground'>
         {branch.current && <FaCheck size={10} />}
       </span>
-      <span className='min-w-0 flex-1 truncate'>{branch.name}</span>
+      <span className='min-w-0 flex-1 truncate'>
+        <Private kind='branch'>{branch.name}</Private>
+      </span>
       {onDelete && (
         <button
           type='button'
@@ -151,7 +154,9 @@ function BranchPicker({ repoId }: { repoId: number }) {
           aria-label={COPY.localRepo.toolbar.currentBranch}
         >
           <FaCodeBranch size={12} className='text-foreground-subtle' />
-          <span className='max-w-[220px] truncate font-medium'>{label}</span>
+          <span className='max-w-[220px] truncate font-medium'>
+            <Private kind='branch'>{label}</Private>
+          </span>
           <FaChevronDown size={9} className='text-foreground-subtle' />
         </PopoverTrigger>
         <PopoverContent align='start' className='w-80 p-0'>

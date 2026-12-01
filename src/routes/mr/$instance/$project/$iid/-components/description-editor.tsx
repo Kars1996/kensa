@@ -4,6 +4,7 @@ import { Avatar } from '@/components/global/avatar';
 import { Card } from '@/components/global/card';
 import { Markdown } from '@/components/global/markdown';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
+import { Private } from '@/components/global/private';
 import { Button } from '@/components/ui/button';
 import { formatAge } from '@/lib/format';
 import type { Person } from '@/lib/ipc';
@@ -63,7 +64,9 @@ export function DescriptionEditor({
     >
       <div className='flex items-center gap-2.5'>
         <Avatar name={author.name} instanceId={instanceId} src={author.avatarUrl} size={26} />
-        <span className='font-medium'>{author.name}</span>
+        <span className='font-medium'>
+          <Private kind='name'>{author.name}</Private>
+        </span>
         <span className='text-xs text-foreground-muted'>{copy.openedAgo(opened, commitCount)}</span>
         <span className='flex-1' />
         {labels.map((label) => (

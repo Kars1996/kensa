@@ -88,6 +88,9 @@ function SettingsLayout() {
             {nav.ai}
           </Link>
           <Heading>{nav.desktop}</Heading>
+          <Link to='/settings/privacy' activeProps={{ className: 'active' }} className={NAV_ITEM}>
+            {nav.privacy}
+          </Link>
           <Link to='/settings/editor' activeProps={{ className: 'active' }} className={NAV_ITEM}>
             {nav.editor}
           </Link>

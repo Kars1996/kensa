@@ -297,8 +297,10 @@ export const commands = {
 	setCloseToTray: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_close_to_tray", { enabled }, options),
 	/**  Bring the main window forward. The popover calls this and then closes itself. */
 	showMainWindow: (options?: InvokeOptions) => __TAURI_INVOKE<void>("show_main_window", undefined, options),
-	/**  Close the popover without bringing the main window forward. */
+	/**  Close the popover and the menu without bringing the main window forward. */
 	hideTray: (options?: InvokeOptions) => __TAURI_INVOKE<void>("hide_tray", undefined, options),
+	/**  Quit Kensa. The tray menu calls this. */
+	quitApp: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit_app", undefined, options),
 	/**  Whether a key is saved in the keychain. */
 	aiKeySaved: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("ai_key_saved", undefined, options),
 	/**  Save the key in the OS keychain. It never goes in the database, the logs or the webview again. */

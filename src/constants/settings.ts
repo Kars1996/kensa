@@ -31,6 +31,31 @@ export const DEFAULT_ISSUES_VIEW: IssuesView = {
 
 export type SavedIssuesView = { id: string; name: string; view: IssuesView };
 
+/** What privacy mode can cover. Each kind has a switch on the Privacy page. */
+export const PRIVATE_KINDS = [
+  'name',
+  'avatar',
+  'email',
+  'path',
+  'title',
+  'body',
+  'branch',
+  'secret'
+] as const;
+export type PrivateKind = (typeof PRIVATE_KINDS)[number];
+export type PrivacyMode = 'off' | 'blur' | 'hide';
+
+export const DEFAULT_PRIVACY_SCOPE: Record<PrivateKind, boolean> = {
+  name: true,
+  avatar: true,
+  email: true,
+  path: true,
+  title: true,
+  body: true,
+  branch: true,
+  secret: true
+};
+
 /** Every saved setting with its default. The value is stored as JSON. */
 export const SETTING_DEFAULTS = {
   sidebarWidth: SIDEBAR_WIDTH,
@@ -118,7 +143,9 @@ export const SETTING_DEFAULTS = {
   /** Board columns the user folded (true) or unfolded (false). An empty column is folded until unfolded. */
   issuesBoardFolded: {} as Record<string, boolean>,
   issuesFixtures: false,
-  privacyMode: 'off' as 'off' | 'blur' | 'hide'
+  privacyMode: 'off' as 'off' | 'blur' | 'hide',
+  privacyScope: DEFAULT_PRIVACY_SCOPE,
+  privacyBlurOnBlur: false
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 
 import { IssueMention } from '@/components/global/issue-mention';
 import { useLightbox, type LightboxImage } from '@/components/global/lightbox';
+import { hiddenText, usePrivate } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { VideoPlayer } from '@/components/global/video-player';
 import { useAsset } from '@/hooks/use-asset';
@@ -130,6 +131,7 @@ type Props = {
 
 /** Read-only markdown with GitHub-style tables and task lists. No raw HTML is rendered. */
 export function Markdown({ source, instanceId, projectId, projectPath, className }: Props) {
+  const privacy = usePrivate('body');
   const { data: instances = [] } = useQuery(instancesQuery);
   const instance = instances.find((item) => item.id === instanceId);
   const baseUrl = instance?.baseUrl ?? '';
@@ -232,8 +234,23 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
     td: ({ children }) => <td className='border-b border-white/6 px-2 py-1'>{children}</td>,
     hr: () => <hr className='my-4 border-white/10' />
   };
+  if (privacy === 'hide') {
+    return (
+      <div className={cn('text-[13.5px] leading-6', className)}>
+        <span aria-hidden className='kensa-private-hidden'>
+          {hiddenText('body')}
+        </span>
+      </div>
+    );
+  }
   return (
-    <div className={cn('text-[13.5px] leading-6 text-foreground-muted', className)}>
+    <div
+      className={cn(
+        'text-[13.5px] leading-6 text-foreground-muted',
+        privacy === 'blur' && 'kensa-private',
+        className
+      )}
+    >
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={components}

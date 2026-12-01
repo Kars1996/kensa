@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
+import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { Button } from '@/components/ui/button';
 import {
@@ -174,7 +175,9 @@ function Row({
         {flat ? <span className='w-3 shrink-0' /> : <GraphCell row={row} width={graphWidth} />}
         <span className='flex min-w-0 flex-1 flex-col justify-center gap-px'>
           <span className='flex min-w-0 items-center gap-1.5'>
-            <span className='truncate text-[13px] font-medium'>{row.summary}</span>
+            <span className='truncate text-[13px] font-medium'>
+              <Private kind='branch'>{row.summary}</Private>
+            </span>
             {mentions.map((id) => (
               <span
                 key={id}

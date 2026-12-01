@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { Private } from '@/components/global/private';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -148,9 +149,12 @@ export function ConnectionCard({ instance }: { instance: Instance }) {
       <header className='flex items-start gap-3'>
         <span className='mt-1.5 size-2 shrink-0 rounded-full bg-positive' aria-hidden />
         <div className='min-w-0 flex-1'>
-          <h2 className='truncate text-[14px] font-medium'>{host}</h2>
+          <h2 className='truncate text-[14px] font-medium'>
+            <Private kind='path'>{host}</Private>
+          </h2>
           <p className='mt-0.5 text-xs text-foreground-subtle'>
-            {copy.connected} · {copy.selfManaged(instance.version)} · @{instance.username}
+            {copy.connected} · {copy.selfManaged(instance.version)} ·{' '}
+            <Private kind='name'>@{instance.username}</Private>
           </p>
           {daysLeft !== null && (
             <p
@@ -158,7 +162,7 @@ export function ConnectionCard({ instance }: { instance: Instance }) {
                 daysLeft <= 14 ? 'mt-1 text-xs text-warning' : 'mt-1 text-xs text-foreground-subtle'
               }
             >
-              {copy.expires(daysLeft)}
+              <Private kind='secret'>{copy.expires(daysLeft)}</Private>
             </p>
           )}
           {checkError && <p className='mt-2 text-xs text-negative'>{checkError}</p>}

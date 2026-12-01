@@ -6,6 +6,7 @@ import { FaRegSmile, FaRegThumbsUp, FaThumbsUp } from 'react-icons/fa';
 import { Avatar } from '@/components/global/avatar';
 import { EmojiPicker } from '@/components/global/emoji-picker';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
+import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { Button } from '@/components/ui/button';
 import {
@@ -278,7 +279,9 @@ export function NoteView({ note, discussionId, context }: Props) {
           />
           <div className='min-w-0 flex-1'>
             <div className='flex items-baseline gap-2'>
-              <span className='font-semibold'>{note.author.name}</span>
+              <span className='font-semibold'>
+                <Private kind='name'>{note.author.name}</Private>
+              </span>
               {role && (
                 <span className='rounded bg-white/8 px-1.5 py-px text-[10.5px] text-foreground-muted'>
                   {role}

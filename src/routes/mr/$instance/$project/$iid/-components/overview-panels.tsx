@@ -6,6 +6,7 @@ import { FaCheck, FaExclamation, FaRegFlag } from 'react-icons/fa';
 
 import { Card } from '@/components/global/card';
 import { Markdown } from '@/components/global/markdown';
+import { Private } from '@/components/global/private';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useRecordFlagHits } from '@/hooks/use-flag-hits';
@@ -313,12 +314,18 @@ export function CommitsPanel({
       title={copy.commits}
       meta={String(commits.length)}
       bodyClassName='px-4 py-1'
-      action={<span className='font-mono text-xs text-foreground-subtle'>{branch}</span>}
+      action={
+        <span className='font-mono text-xs text-foreground-subtle'>
+          <Private kind='branch'>{branch}</Private>
+        </span>
+      }
     >
       {commits.slice(0, 6).map((commit) => (
         <div key={commit.sha} className='flex min-h-[38px] items-center gap-3'>
           <span className='size-1.5 shrink-0 rounded-full bg-foreground-subtle' />
-          <span className='min-w-0 flex-1 truncate'>{commit.title}</span>
+          <span className='min-w-0 flex-1 truncate'>
+            <Private kind='branch'>{commit.title}</Private>
+          </span>
           <span className='font-mono text-xs text-foreground-subtle'>{commit.shortSha}</span>
           <span className='w-[50px] text-right text-xs text-foreground-muted'>
             {formatAge(Math.floor(Date.parse(commit.committedAt) / 1000))}
