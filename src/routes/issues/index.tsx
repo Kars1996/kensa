@@ -48,6 +48,7 @@ import { BoardMoveKeys, BoardOverlay, BoardSkeleton, IssueBoard } from './-compo
 import { FilterChips, FilterMenu } from './-components/issue-filter-menu';
 import {
   ClosedToggle,
+  DisplayMenu,
   GroupingMenu,
   ScopeSwitch,
   ViewsMenu,
@@ -731,6 +732,7 @@ function IssuesPage() {
                   onCollapseAll={collapseAll}
                 />
               )}
+              <DisplayMenu />
               <ViewSwitch value={layout} shortcut={label('issueView')} onChange={setLayout} />
             </div>
           </div>

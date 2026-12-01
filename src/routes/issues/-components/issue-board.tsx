@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Issue, IssuePerson } from '@/lib/bindings.gen';
 import { BOARD_ORDER, type BoardColumn } from '@/lib/issues-board';
+import { useIssueDisplay } from '@/lib/issues-display';
 import { isMe, issueKey, selectModeOf, type SelectMode } from '@/lib/issues-model';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
@@ -54,6 +55,7 @@ function CardFace({
   onRename?: (title: string | null) => void;
 }) {
   const [draft, setDraft] = useState(issue.title);
+  const { shows } = useIssueDisplay();
   const chain = useParents(issue);
   const shownLabels = issue.labels.slice(0, 2);
   const hiddenLabels = issue.labels.length - shownLabels.length;
@@ -71,15 +73,17 @@ function CardFace({
       <div className='flex items-center gap-2'>
         <span className='grid size-5 place-items-center' onClick={stop}>
           <span className={cn('group-hover/card:hidden', (selecting || selected) && 'hidden')}>
-            <button
-              type='button'
-              tabIndex={-1}
-              aria-label={COPY.issues.pickers.priority}
-              onClick={pick('priority')}
-              className='grid size-5 place-items-center rounded-md hover:bg-white/8'
-            >
-              <PriorityIcon priority={issue.priority} />
-            </button>
+            {shows('priority') && (
+              <button
+                type='button'
+                tabIndex={-1}
+                aria-label={COPY.issues.pickers.priority}
+                onClick={pick('priority')}
+                className='grid size-5 place-items-center rounded-md hover:bg-white/8'
+              >
+                <PriorityIcon priority={issue.priority} />
+              </button>
+            )}
           </span>
           <span className={cn('hidden group-hover/card:block', (selecting || selected) && 'block')}>
             <button
@@ -102,26 +106,37 @@ function CardFace({
             </button>
           </span>
         </span>
-        <span className='font-mono text-[11.5px] text-foreground-subtle'>{issue.key}</span>
+        {shows('id') && (
+          <span className='font-mono text-[11.5px] text-foreground-subtle'>{issue.key}</span>
+        )}
         <span className='flex-1' />
-        {issue.estimate !== null && (
+        {shows('estimate') && issue.estimate !== null && (
           <span className='text-[11.5px] text-foreground-subtle tabular-nums'>
             {issue.estimate}
           </span>
         )}
-        <button
-          type='button'
-          tabIndex={-1}
-          aria-label={`${COPY.issues.pickers.assignee}: ${issue.assignee?.name ?? COPY.issues.filters.unassigned}`}
-          onClick={pick('assignee')}
-          className={cn(
-            'grid size-[22px] place-items-center rounded-full hover:ring-2 hover:ring-white/10',
-            mine && 'ring-2 ring-info/70'
-          )}
-        >
-          <PersonAvatar person={issue.assignee} instanceId={issue.instanceId} size={20} />
-        </button>
+        {shows('assignee') && (
+          <button
+            type='button'
+            tabIndex={-1}
+            aria-label={`${COPY.issues.pickers.assignee}: ${issue.assignee?.name ?? COPY.issues.filters.unassigned}`}
+            onClick={pick('assignee')}
+            className={cn(
+              'grid size-[22px] place-items-center rounded-full hover:ring-2 hover:ring-white/10',
+              mine && 'ring-1 ring-line-strong'
+            )}
+          >
+            <PersonAvatar person={issue.assignee} instanceId={issue.instanceId} size={20} />
+          </button>
+        )}
       </div>
+      {shows('parent') && issue.parentId !== null && (
+        <ParentChip
+          issue={issue}
+          chain={chain}
+          className='mt-1.5 flex max-w-full bg-transparent px-0'
+        />
+      )}
       {editing ? (
         <Input
           autoFocus
@@ -140,30 +155,35 @@ function CardFace({
       ) : (
         <p className='mt-1.5 line-clamp-2 text-[13px] leading-[18px] break-words'>{issue.title}</p>
       )}
-      {issue.parentId !== null && (
-        <ParentChip issue={issue} chain={chain} className='mt-1.5 flex' />
-      )}
-      <div className='mt-2 flex min-h-5 items-center gap-1.5'>
-        <button
-          type='button'
-          tabIndex={-1}
-          data-tip={issue.state}
-          aria-label={`${COPY.issues.pickers.status}: ${issue.state}`}
-          onClick={pick('status')}
-          className='grid size-5 shrink-0 place-items-center rounded-md hover:bg-white/8'
-        >
-          <StatusIcon category={issue.category} />
-        </button>
-        {shownLabels.map((label) => (
-          <LabelPill key={label.name} label={label} className='min-w-0 truncate' />
-        ))}
-        {hiddenLabels > 0 && (
+      <div
+        className={cn(
+          'mt-2 flex min-h-5 items-center gap-1.5',
+          !shows('status') && !shows('labels') && !shows('comments') && 'hidden'
+        )}
+      >
+        {shows('status') && (
+          <button
+            type='button'
+            tabIndex={-1}
+            data-tip={issue.state}
+            aria-label={`${COPY.issues.pickers.status}: ${issue.state}`}
+            onClick={pick('status')}
+            className='grid size-5 shrink-0 place-items-center rounded-md hover:bg-white/8'
+          >
+            <StatusIcon category={issue.category} />
+          </button>
+        )}
+        {shows('labels') &&
+          shownLabels.map((label) => (
+            <LabelPill key={label.name} label={label} className='min-w-0 truncate' />
+          ))}
+        {shows('labels') && hiddenLabels > 0 && (
           <span className='text-[11.5px] text-foreground-subtle'>
             {COPY.issues.moreLabels(hiddenLabels)}
           </span>
         )}
         <span className='flex-1' />
-        {issue.commentCount > 0 && (
+        {shows('comments') && issue.commentCount > 0 && (
           <span
             data-tip={COPY.issues.row.comments(issue.commentCount)}
             aria-label={COPY.issues.row.comments(issue.commentCount)}
@@ -217,8 +237,8 @@ function BoardCard({ issue, focused, onOpen, onFocus, ...face }: CardProps) {
       onMouseMove={onFocus}
       className={cn(
         CARD_CLASS,
-        'group/card relative cursor-grab touch-none transition-[background-color,opacity,box-shadow] select-none hover:bg-[#222220] data-focused:bg-[#222220] data-focused:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-info)_55%,transparent)]',
-        face.selected && 'bg-info/[0.09] hover:bg-info/[0.12]',
+        'group/card relative cursor-grab touch-none transition-[background-color,opacity,box-shadow] select-none hover:bg-[#222220] data-focused:bg-[#222220] data-focused:shadow-[inset_0_0_0_1px_var(--selected-line)]',
+        face.selected && 'bg-selected hover:bg-selected',
         dragged && 'opacity-35'
       )}
     >
@@ -245,7 +265,7 @@ export function BoardOverlay({ moving }: { moving: Issue[] }) {
               'absolute inset-0 translate-x-1.5 translate-y-1.5 opacity-60'
             )}
           />
-          <span className='absolute -top-2 -right-2 z-10 grid min-w-5 place-items-center rounded-full bg-info px-1.5 text-[11px] font-semibold text-[#0c0c0b]'>
+          <span className='absolute -top-2 -right-2 z-10 grid min-w-5 place-items-center rounded-full bg-foreground px-1.5 text-[11px] font-semibold text-background'>
             {moving.length}
           </span>
         </>
@@ -284,8 +304,7 @@ function useZoneLook(column: BoardColumn) {
     className: cn(
       'transition-[opacity,box-shadow,background-color] duration-150',
       drop.holding && drop.state === 'ok' && 'bg-white/[0.03]',
-      drop.over &&
-        'bg-info/[0.08] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-info)_60%,transparent)]',
+      drop.over && 'bg-selected shadow-[inset_0_0_0_1.5px_var(--selected-line)]',
       drop.holding && drop.state === 'blocked' && 'opacity-45',
       (drop.refusing || drop.shaking) &&
         'cursor-not-allowed bg-negative/[0.07] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-negative)_55%,transparent)]'

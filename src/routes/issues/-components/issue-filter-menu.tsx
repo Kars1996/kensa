@@ -182,7 +182,9 @@ export function FilterMenu({
         <FaFilter size={11} className='text-foreground-subtle' />
         {copy.button}
         {count > 0 && (
-          <span className='rounded bg-info/15 px-1.5 text-xs text-info tabular-nums'>{count}</span>
+          <span className='rounded bg-surface-3 px-1.5 text-xs text-foreground-muted tabular-nums'>
+            {count}
+          </span>
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start' className='w-60 min-w-60'>
@@ -215,7 +217,7 @@ export function FilterMenu({
               </span>
               {copy.fields[field]}
               {valuesOf(view, field).length > 0 && (
-                <span className='rounded bg-info/15 px-1.5 text-xs text-info tabular-nums'>
+                <span className='rounded bg-surface-3 px-1.5 text-xs text-foreground-muted tabular-nums'>
                   {valuesOf(view, field).length}
                 </span>
               )}

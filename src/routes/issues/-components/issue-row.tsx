@@ -5,6 +5,7 @@ import { FaCheck, FaChevronRight, FaGripVertical, FaRegComment } from 'react-ico
 import { Input } from '@/components/ui/input';
 import type { Issue } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
+import { useIssueDisplay } from '@/lib/issues-display';
 import { ageSeconds, issueKey, selectModeOf, type SelectMode } from '@/lib/issues-model';
 import { cn } from '@/lib/utils';
 
@@ -101,7 +102,7 @@ function SubIssueProgress({ done, total }: { done: number; total: number }) {
         aria-hidden
         className='size-3 rounded-full'
         style={{
-          background: `conic-gradient(var(--color-info) ${(done / total) * 360}deg, rgba(255,255,255,.14) 0)`
+          background: `conic-gradient(var(--color-foreground-muted) ${(done / total) * 360}deg, rgba(255,255,255,.14) 0)`
         }}
       />
       {done}/{total}
@@ -126,6 +127,7 @@ export function IssueRow({
   onRename
 }: Props) {
   const [draft, setDraft] = useState(issue.title);
+  const { shows } = useIssueDisplay();
   const chain = useParents(issue);
   const shownLabels = issue.labels.slice(0, 2);
   const hiddenLabels = issue.labels.length - shownLabels.length;
@@ -156,7 +158,7 @@ export function IssueRow({
         'group/row relative h-9 cursor-default rounded-lg pr-3 text-[13.5px] transition-colors',
         tree ? 'pl-3' : 'px-3',
         'hover:bg-white/[0.04] data-focused:bg-white/[0.06]',
-        selected && 'bg-info/[0.09] hover:bg-info/[0.12] data-focused:bg-info/[0.14]',
+        selected && 'bg-selected hover:bg-selected data-focused:bg-selected',
         tree?.context && 'opacity-60'
       )}
       style={{
@@ -174,7 +176,7 @@ export function IssueRow({
           />
         ))}
       {focused && (
-        <span className='pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-info' />
+        <span className='pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-foreground/70' />
       )}
       <FaGripVertical
         size={9}
@@ -212,24 +214,28 @@ export function IssueRow({
       )}
       <span className='grid place-items-center' onClick={stop}>
         <span className={cn('group-hover/row:hidden', (selecting || selected) && 'hidden')}>
-          <button
-            type='button'
-            tabIndex={-1}
-            aria-label={COPY.issues.pickers.priority}
-            onClick={(event) => {
-              stop(event);
-              onPick('priority', event.currentTarget);
-            }}
-            className='grid size-5 place-items-center rounded-md hover:bg-white/8'
-          >
-            <PriorityIcon priority={issue.priority} />
-          </button>
+          {shows('priority') && (
+            <button
+              type='button'
+              tabIndex={-1}
+              aria-label={COPY.issues.pickers.priority}
+              onClick={(event) => {
+                stop(event);
+                onPick('priority', event.currentTarget);
+              }}
+              className='grid size-5 place-items-center rounded-md hover:bg-white/8'
+            >
+              <PriorityIcon priority={issue.priority} />
+            </button>
+          )}
         </span>
         <span className={cn('hidden group-hover/row:block', (selecting || selected) && 'block')}>
           <Tick selected={selected} onToggle={(event) => onSelect(selectModeOf(event))} />
         </span>
       </span>
-      <span className='font-mono text-[12px] text-foreground-subtle'>{issue.key}</span>
+      <span className='font-mono text-[12px] text-foreground-subtle'>
+        {shows('id') ? issue.key : ''}
+      </span>
       <button
         type='button'
         tabIndex={-1}
@@ -239,7 +245,10 @@ export function IssueRow({
           stop(event);
           onPick('status', event.currentTarget);
         }}
-        className='grid size-5 -translate-x-0.5 place-items-center rounded-md hover:bg-white/8'
+        className={cn(
+          'grid size-5 -translate-x-0.5 place-items-center rounded-md hover:bg-white/8',
+          !shows('status') && 'invisible'
+        )}
       >
         <StatusIcon category={issue.category} />
       </button>
@@ -263,10 +272,10 @@ export function IssueRow({
           <>
             <span className='truncate'>{issue.title}</span>
             {progress && <SubIssueProgress done={progress.done} total={progress.total} />}
-            {!tree && issue.parentId !== null && (
+            {shows('parent') && !tree && issue.parentId !== null && (
               <ParentChip issue={issue} chain={chain} className='hidden @2xl:inline-flex' />
             )}
-            {issue.commentCount > 0 && (
+            {shows('comments') && issue.commentCount > 0 && (
               <span
                 data-tip={COPY.issues.row.comments(issue.commentCount)}
                 aria-label={COPY.issues.row.comments(issue.commentCount)}
@@ -277,10 +286,11 @@ export function IssueRow({
               </span>
             )}
             <span className='flex shrink-0 items-center gap-1.5'>
-              {shownLabels.map((label) => (
-                <LabelPill key={label.name} label={label} className='hidden @xl:inline-flex' />
-              ))}
-              {hiddenLabels > 0 && (
+              {shows('labels') &&
+                shownLabels.map((label) => (
+                  <LabelPill key={label.name} label={label} className='hidden @xl:inline-flex' />
+                ))}
+              {shows('labels') && hiddenLabels > 0 && (
                 <span className='hidden text-[11.5px] text-foreground-subtle @xl:inline'>
                   {COPY.issues.moreLabels(hiddenLabels)}
                 </span>
@@ -290,10 +300,10 @@ export function IssueRow({
         )}
       </span>
       <span className='truncate text-right text-xs text-foreground-subtle' data-tip={issue.project}>
-        {chip}
+        {shows('iteration') ? chip : ''}
       </span>
       <span className='text-right text-xs text-foreground-subtle tabular-nums'>
-        {issue.estimate ?? ''}
+        {shows('estimate') ? (issue.estimate ?? '') : ''}
       </span>
       <button
         type='button'
@@ -305,8 +315,9 @@ export function IssueRow({
         }}
         className={cn(
           'grid size-[22px] place-items-center rounded-full hover:ring-2 hover:ring-white/10',
+          !shows('assignee') && 'invisible',
           // The person the list is "mine" for gets a quiet ring, so their work stands out.
-          mine && 'ring-2 ring-info/70'
+          mine && 'ring-1 ring-line-strong'
         )}
       >
         <PersonAvatar person={issue.assignee} instanceId={issue.instanceId} size={20} />

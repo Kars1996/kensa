@@ -17,11 +17,11 @@
   --card-foreground: #f2f1ee;
   --popover: #1c1c1a;
   --popover-foreground: #f2f1ee;
-  /* The one accent: the main action of a dialog or page, and nothing else. */
-  --primary: #7f6df0;
-  --primary-hover: #8f7ff3;
-  --primary-active: #6f5ce6;
-  --primary-foreground: #ffffff;
+  /* The main action of a dialog or page: the same near-white as before, with no extra accent colour. */
+  --primary: #f2f0eb;
+  --primary-hover: #ffffff;
+  --primary-active: #dcdad4;
+  --primary-foreground: #141413;
   --secondary: #262624;
   --secondary-hover: #2d2d2b;
   --secondary-foreground: #f2f1ee;
@@ -42,9 +42,9 @@
   /* Opaque control surface: filter chips, pickers, select triggers. */
   --control: #1a1a19;
   --control-hover: #1f1f1d;
-  /* Row states: the accent at low strength, so a selection is the same everywhere. */
-  --selected: color-mix(in srgb, var(--primary) 16%, transparent);
-  --selected-line: color-mix(in srgb, var(--primary) 45%, transparent);
+  /* Row states: a neutral lift, so a selection looks the same everywhere and adds no colour. */
+  --selected: color-mix(in srgb, var(--color-white) 8%, transparent);
+  --selected-line: color-mix(in srgb, var(--color-white) 26%, transparent);
   --color-white: #ffffff;
   --color-black: #000000;
   /* Washes and lines. They are written over the page with the overlay colour, so light flips them. */
@@ -57,7 +57,7 @@
   --radius: 0.625rem;
   --sidebar: #0c0c0b;
   --sidebar-foreground: #f2f1ee;
-  --sidebar-primary: #7f6df0;
+  --sidebar-primary: #f2f0eb;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #181817;
   --sidebar-active: #222220;
@@ -281,10 +281,10 @@
   --card-foreground: #141413;
   --popover: #ffffff;
   --popover-foreground: #141413;
-  --primary: #6a55e0;
-  --primary-hover: #5b45d4;
-  --primary-active: #4f3ac4;
-  --primary-foreground: #ffffff;
+  --primary: #141413;
+  --primary-hover: #2b2b29;
+  --primary-active: #000000;
+  --primary-foreground: #f7f6f3;
   --secondary: #eeede8;
   --secondary-hover: #e4e3dd;
   --secondary-foreground: #141413;
@@ -306,7 +306,7 @@
   --control-hover: #f4f3ef;
   --sidebar: #f2f1ed;
   --sidebar-foreground: #141413;
-  --sidebar-primary: #6a55e0;
+  --sidebar-primary: #141413;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #e9e8e3;
   --sidebar-active: #e2e1db;
@@ -328,10 +328,10 @@
     --card-foreground: #141413;
     --popover: #ffffff;
     --popover-foreground: #141413;
-    --primary: #6a55e0;
-    --primary-hover: #5b45d4;
-    --primary-active: #4f3ac4;
-    --primary-foreground: #ffffff;
+    --primary: #141413;
+    --primary-hover: #2b2b29;
+    --primary-active: #000000;
+    --primary-foreground: #f7f6f3;
     --secondary: #eeede8;
     --secondary-hover: #e4e3dd;
     --secondary-foreground: #141413;
@@ -353,7 +353,7 @@
     --control-hover: #f4f3ef;
     --sidebar: #f2f1ed;
     --sidebar-foreground: #141413;
-    --sidebar-primary: #6a55e0;
+    --sidebar-primary: #141413;
     --sidebar-primary-foreground: #ffffff;
     --sidebar-accent: #e9e8e3;
     --sidebar-active: #e2e1db;

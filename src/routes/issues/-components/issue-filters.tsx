@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { FaBookmark, FaChevronDown, FaLayerGroup, FaTimes } from 'react-icons/fa';
+import { FaBookmark, FaChevronDown, FaLayerGroup, FaSlidersH, FaTimes } from 'react-icons/fa';
 
 import { Segmented } from '@/components/global/segmented';
 import { Toggle } from '@/components/global/toggle';
@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -23,6 +24,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { DISPLAY_KEYS, useIssueDisplay } from '@/lib/issues-display';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -248,5 +250,36 @@ export function ViewsMenu({
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** Which properties issues show on rows and cards, like Linear's display options. */
+export function DisplayMenu() {
+  const copy = COPY.issues.display;
+  const { shows, set, reset } = useIssueDisplay();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={copy.button}
+        className='inline-flex h-8 items-center gap-2 rounded-[10px] bg-control px-2.5 text-[13.5px] text-foreground-muted ring-1 ring-line transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-popup-open:text-foreground'
+      >
+        <FaSlidersH size={11} className='text-foreground-subtle' />
+        <span>{copy.button}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-56'>
+        <DropdownMenuLabel>{copy.title}</DropdownMenuLabel>
+        {DISPLAY_KEYS.map((key) => (
+          <DropdownMenuCheckboxItem
+            key={key}
+            checked={shows(key)}
+            onCheckedChange={(value) => set(key, value)}
+          >
+            {copy[key]}
+          </DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={reset}>{copy.reset}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -46,7 +46,7 @@ export function UndoBar({
               request.run();
               onDismiss();
             }}
-            className='h-8 rounded-lg px-3 font-medium text-info transition-colors outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-ring/60'
+            className='h-8 rounded-lg px-3 font-medium text-foreground transition-colors outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-ring/60'
           >
             {COPY.issues.tree.undo}
           </button>

@@ -172,6 +172,8 @@ export const SETTING_DEFAULTS = {
   issuesHiddenPanel: true,
   /** The project and type the last new issue used, so the next one starts there. */
   issuesCreateLast: { instanceId: 0, project: '', kind: '' },
+  /** Which properties issues show on rows and cards. Missing ones use the defaults in `issues-display.ts`. */
+  issuesDisplay: {} as Record<string, boolean>,
   issuesFixtures: false,
   privacyMode: 'off' as 'off' | 'blur' | 'hide',
   privacyScope: DEFAULT_PRIVACY_SCOPE,
