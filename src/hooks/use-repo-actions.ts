@@ -1,13 +1,20 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { openUrl } from '@tauri-apps/plugin-opener';
 
+import { NO_FLAGS, latestDraft, skipsHooks, startRun, type RunFlags } from '@/lib/git-runs';
 import { commands, describeError } from '@/lib/ipc';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 
 import { COPY } from '@/constants';
 
-type CommitInput = { summary: string; description: string; coAuthors: string[] };
+type CommitInput = {
+  summary: string;
+  description: string;
+  coAuthors: string[];
+  /** The paths this commit will hold, to tell which files a hook changed. */
+  paths: string[];
+};
 type DiscardInput = { tracked: string[]; untracked: string[] };
 
 /** Git says this when a switch would overwrite uncommitted work. */
@@ -52,10 +59,21 @@ export function useRepoActions(repoId: number) {
       commands.ignorePaths(repoId, patterns, untrack),
     ...changesOptions
   });
+  // Commit, push and pull stream their output to the checks panel, and a failed hook is a result
+  // for the panel to show, not an error for a dialog.
   const commit = useMutation({
-    mutationFn: ({ summary, description, coAuthors }: CommitInput) =>
-      commands.commitChanges(repoId, summary, description, coAuthors),
-    ...everythingOptions
+    mutationFn: ({ summary, description, coAuthors, paths }: CommitInput) =>
+      startRun(queryClient, repoId, {
+        op: 'commit',
+        stagedBefore: paths,
+        flags: { ...NO_FLAGS, noVerify: skipsHooks(queryClient, repoId) },
+        refresh: refreshChanges,
+        exec: (opId, flags) => {
+          // A retry from the panel sends what is in the box now, not what was there at the first try.
+          const now = latestDraft(repoId) ?? { summary, description, coAuthors };
+          return commands.commitChanges(repoId, opId, { ...now, noVerify: flags.noVerify });
+        }
+      })
   });
   // The caller handles a failed switch, because uncommitted work can offer a stash.
   const switchBranch = useMutation({
@@ -82,8 +100,14 @@ export function useRepoActions(repoId: number) {
     ...everythingOptions
   });
   const pull = useMutation({
-    mutationFn: () => commands.pullBranch(repoId),
-    ...everythingOptions
+    mutationFn: (rebase: boolean) =>
+      startRun(queryClient, repoId, {
+        op: 'pull',
+        stagedBefore: [],
+        flags: { ...NO_FLAGS, rebase },
+        refresh: refreshChanges,
+        exec: (opId, flags) => commands.pullBranch(repoId, opId, flags.rebase)
+      })
   });
   const amendMessage = useMutation({
     mutationFn: (message: string) => commands.amendCommitMessage(repoId, message),
@@ -93,7 +117,21 @@ export function useRepoActions(repoId: number) {
     mutationFn: () => commands.undoLastCommit(repoId),
     ...everythingOptions
   });
-  const push = useMutation({ mutationFn: () => commands.pushBranch(repoId), ...everythingOptions });
+  const push = useMutation({
+    mutationFn: (flags: Partial<RunFlags> = {}) =>
+      startRun(queryClient, repoId, {
+        op: 'push',
+        stagedBefore: [],
+        flags: { ...NO_FLAGS, noVerify: skipsHooks(queryClient, repoId), ...flags },
+        refresh: refreshChanges,
+        exec: (opId, run) =>
+          commands.pushBranch(repoId, opId, {
+            forceWithLease: run.forceWithLease,
+            noVerify: run.noVerify,
+            setUpstream: run.setUpstream
+          })
+      })
+  });
   const openPullRequest = useMutation({
     mutationFn: async () => {
       const url = await commands.getPullRequestUrl(repoId);

@@ -26,6 +26,7 @@ import { SettingsPage } from './-components/settings-page';
 export const Route = createFileRoute('/settings/editor')({ component: EditorPage });
 
 const copy = COPY.settings.editor;
+const checks = COPY.gitChecks.settings;
 
 /** A titled block of the page: a heading, a line about it, then its content. */
 function Section({
@@ -225,6 +226,9 @@ function EditorPage() {
   const [method, setMethod] = useSetting('checkoutMethod');
   const [worktreeFolder, setWorktreeFolder] = useSetting('worktreeFolder');
   const [stashFirst, setStashFirst] = useSetting('stashFirst');
+  const [hookTimeout, setHookTimeout] = useSetting('gitHookTimeoutSecs');
+  const [skipHooks, setSkipHooks] = useSetting('gitNoVerifyDefault');
+  const [checksPanel, setChecksPanel] = useSetting('gitChecksPanel');
   const remove = useMutation({
     mutationFn: (id: number) => commands.removeLocalRepo(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.localRepos })
@@ -356,6 +360,36 @@ function EditorPage() {
           )}
           <Row settingId='editor-at-line' title={copy.atLine} hint={copy.atLineHint}>
             <Toggle checked={atLine} onChange={setAtLine} label={copy.atLine} />
+          </Row>
+        </Frame>
+      </Section>
+
+      <Section title={checks.title} hint={checks.hint}>
+        <Frame>
+          <Row title={checks.timeout} hint={checks.timeoutHint}>
+            <Input
+              type='number'
+              min={0}
+              value={Math.round(hookTimeout / 60)}
+              onChange={(event) =>
+                setHookTimeout(Math.max(0, Math.round(Number(event.target.value) || 0)) * 60)
+              }
+              className='w-20 text-right'
+            />
+            <span className='text-xs text-foreground-subtle'>{checks.minutes}</span>
+          </Row>
+          <Row title={checks.panel} hint={checks.panelHint}>
+            <Segmented
+              value={checksPanel}
+              onChange={setChecksPanel}
+              options={[
+                { value: 'always', label: checks.always },
+                { value: 'failure', label: checks.failure }
+              ]}
+            />
+          </Row>
+          <Row title={checks.noVerify} hint={checks.noVerifyHint}>
+            <Toggle checked={skipHooks} onChange={setSkipHooks} label={checks.noVerify} />
           </Row>
         </Frame>
       </Section>

@@ -28,6 +28,14 @@ const overviewQuery = (repoId: number) =>
 
 export const prefetchOverview = overviewQuery;
 
+/** The hooks and checks a repo runs on commit and push. They change rarely. */
+export const hooksQuery = (repoId: number) =>
+  queryOptions({
+    queryKey: ['repo', repoId, 'hooks'] as const,
+    queryFn: () => commands.getRepoHooks(repoId),
+    staleTime: 30_000
+  });
+
 export const statusQuery = (repoId: number) =>
   queryOptions({ ...overviewQuery(repoId), select: (overview) => overview.status });
 
