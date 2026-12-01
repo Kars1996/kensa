@@ -178,7 +178,7 @@ mod tests {
 }
 
 /// GitHub has no project number a row can use, so the repository name makes a stable one.
-fn project_key(full_name: &str) -> i32 {
+pub(crate) fn project_key(full_name: &str) -> i32 {
     let mut hash: u32 = 2_166_136_261;
     for byte in full_name.bytes() {
         hash ^= u32::from(byte);

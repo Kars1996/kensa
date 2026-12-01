@@ -50,7 +50,7 @@ pub(crate) async fn github_target(
 }
 
 /// The user's GUID on an Azure organisation. A host added before Kensa saved it has none, so ask once.
-async fn azure_user_id(
+pub(crate) async fn azure_user_id(
     db: &sqlx::SqlitePool,
     instance: &instances::Instance,
     token: &str,

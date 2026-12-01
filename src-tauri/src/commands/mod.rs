@@ -9,6 +9,7 @@ pub mod instances;
 pub mod git_ops;
 pub mod local;
 pub mod notes;
+pub mod pull_requests;
 pub mod settings;
 pub mod watch;
 pub mod remote;

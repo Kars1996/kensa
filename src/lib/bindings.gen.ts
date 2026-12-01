@@ -345,6 +345,26 @@ export const commands = {
 	 *  its work items. It is `None` for any other host, and for an organisation that is not connected.
 	 */
 	getRepoWorkItems: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<WorkItemTarget | null>("get_repo_work_items", { repoId }, options),
+	getPrContext: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<PrContext>("get_pr_context", { repoId }, options),
+	/**
+	 *  The branches of the repository on its host, narrowed by a search. This is a call to the host, so
+	 *  the dialog uses it only when the user types in the branch picker.
+	 */
+	listRemoteBranches: (repoId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("list_remote_branches", { repoId, query }, options),
+	/**  The pull request templates the repository keeps, for the host it is on. */
+	getPrTemplates: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<PrTemplate[]>("get_pr_templates", { repoId }, options),
+	getBranchRange: (repoId: number, base: string, head: string, options?: InvokeOptions) => __TAURI_INVOKE<BranchRange>("get_branch_range", { repoId, base, head }, options),
+	/**
+	 *  Find reviewers and assignees. GitLab searches the project's members, GitHub searches accounts,
+	 *  and Azure DevOps filters the people on the project's teams.
+	 */
+	searchRequestPeople: (instanceId: number, project: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RequestPerson[]>("search_request_people", { instanceId, project, query }, options),
+	/**  The labels of a repository, for GitLab and GitHub. Azure DevOps has none that a request takes. */
+	listRequestLabels: (instanceId: number, project: string, options?: InvokeOptions) => __TAURI_INVOKE<LabelInfo[]>("list_request_labels", { instanceId, project }, options),
+	/**  Create the request, remember where it lives so its page opens, and return it. */
+	createMergeRequest: (instanceId: number, project: string, params: NewRequest, options?: InvokeOptions) => __TAURI_INVOKE<CreatedRequest>("create_merge_request", { instanceId, project, params }, options),
+	/**  The open request for a branch, if there is one. The dialog asks this after a host says one exists. */
+	findExistingRequest: (instanceId: number, project: string, sourceBranch: string, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestRow | null>("find_existing_request", { instanceId, project, sourceBranch }, options),
 	/**  What the security jobs of the latest pipeline found. GitHub has no such reports here. */
 	getPipelineFindings: (instanceId: number, projectId: number, pipelineId: number, options?: InvokeOptions) => __TAURI_INVOKE<Finding[]>("get_pipeline_findings", { instanceId, projectId, pipelineId }, options),
 	/**
@@ -442,6 +462,16 @@ export type Branch = {
 	current: boolean,
 	/**  `true` for a branch that exists only on a remote. */
 	remoteOnly: boolean,
+};
+
+/**  The commits and changes a request from `head` into `base` would hold. */
+export type BranchRange = {
+	/**  The ref the range was read against, for example `origin/main`. `None` when the base is not known. */
+	base: string | null,
+	commits: CommitInfo[],
+	files: RangeFile[],
+	patch: string,
+	truncated: boolean,
 };
 
 export type CacheBreakdown = {
@@ -550,6 +580,13 @@ export type ConnectionReport = {
 export type Contributor = {
 	name: string,
 	email: string,
+};
+
+/**  A request that now exists, and what could not be set on it. */
+export type CreatedRequest = {
+	row: MergeRequestRow,
+	/**  Things the host refused after the request was made, such as a reviewer who cannot review. */
+	warnings: string[],
 };
 
 export type Discussion = {
@@ -1103,6 +1140,25 @@ export type NewIssue = {
 	parentId: number | null,
 };
 
+/**  What the create dialog sends. A field a host cannot use is left out of its request. */
+export type NewRequest = {
+	sourceBranch: string,
+	targetBranch: string,
+	title: string,
+	description: string,
+	draft: boolean,
+	/**  GitLab user ids, GitHub logins or Azure identity ids, as text. */
+	reviewers: string[],
+	/**  A GitLab user id or a GitHub login. Azure has no assignee. */
+	assignee: string | null,
+	labels: string[],
+	/**  Join the commits into one when the request is merged. GitLab and Azure take this at creation. */
+	squash: boolean,
+	deleteSourceBranch: boolean,
+	/**  Azure work items to link. GitHub and GitLab link by a `Closes #n` line in the description. */
+	workItemIds: number[],
+};
+
 export type Note = {
 	id: number,
 	/**  The id the host knows the note by, as text. GitHub comment ids are too big for `id`. */
@@ -1214,6 +1270,14 @@ export type PushRequest = {
 	setUpstream: boolean,
 };
 
+/**  One file a request would change. */
+export type RangeFile = {
+	path: string,
+	added: number,
+	removed: number,
+	binary: boolean,
+};
+
 export type RangeKind = 
 /**  The branch has an upstream: `@{upstream}..HEAD`. */
 "upstream" | 
@@ -1284,6 +1348,16 @@ export type RepoStatus = {
 	staged: ChangeEntry[],
 	/**  Unstaged changes and untracked files. */
 	unstaged: ChangeEntry[],
+};
+
+/**
+ *  A person a request can name as a reviewer or assignee. `id` is what `create_merge_request` takes:
+ *  a GitLab user id, a GitHub login or an Azure identity id.
+ */
+export type RequestPerson = {
+	id: string,
+	name: string,
+	username: string,
 };
 
 /**  What the reviewer decides when sending a review. */

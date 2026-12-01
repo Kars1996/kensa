@@ -37,7 +37,7 @@ pub(crate) async fn send_json(
     let message = (!status.is_success()).then(|| {
         serde_json::from_slice::<serde_json::Value>(&bytes)
             .ok()
-            .and_then(|value| value.get("message").and_then(|m| m.as_str()).map(str::to_owned))
+            .and_then(|value| error_text(&value))
             .unwrap_or_else(|| format!("GitHub answered with {}.", status.as_u16()))
     });
     devtools::record_http_detail(
@@ -61,6 +61,27 @@ pub(crate) async fn send_json(
         return Err(AppError::Network(message));
     }
     Ok(serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null))
+}
+
+/// What GitHub says went wrong: its `message`, and the `errors` that explain a 422, since
+/// "Validation Failed" alone does not say what to fix.
+pub(crate) fn error_text(value: &serde_json::Value) -> Option<String> {
+    let message = value.get("message")?.as_str()?.to_owned();
+    let details: Vec<String> = value
+        .get("errors")
+        .and_then(|errors| errors.as_array())
+        .map(|errors| {
+            errors
+                .iter()
+                .filter_map(|error| {
+                    error.get("message").and_then(|text| text.as_str()).map(str::to_owned).or_else(|| {
+                        error.as_str().map(str::to_owned)
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(if details.is_empty() { message } else { format!("{message}: {}", details.join(" ")) })
 }
 
 #[derive(Deserialize)]

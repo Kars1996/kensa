@@ -8,5 +8,6 @@ pub mod hooks;
 pub mod repo;
 pub mod scan;
 pub mod stream;
+pub mod templates;
 pub mod unpushed;
 pub mod editor;

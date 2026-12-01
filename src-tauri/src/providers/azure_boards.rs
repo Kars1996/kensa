@@ -655,6 +655,12 @@ async fn project_people(org: &Org, project: &str, teams: &[(String, String)]) ->
     people
 }
 
+/// The people of a project's teams, for a pull request reviewer picker.
+pub async fn project_members(org: &Org, project: &str) -> Vec<IssuePerson> {
+    let teams = project_teams(org, project).await;
+    project_people(org, project, &teams).await
+}
+
 async fn project_labels(org: &Org, project: &str) -> Vec<IssueLabel> {
     let path = format!("{}/_apis/wit/tags?api-version={API_VERSION}", encode(project));
     let answer = get(org, &path).await.unwrap_or_default();
