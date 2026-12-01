@@ -30,7 +30,7 @@ import {
 } from '@/hooks/use-create-issue';
 import { useSetting } from '@/hooks/use-setting';
 import type { Issue } from '@/lib/bindings.gen';
-import { hostOf, hostTitle } from '@/lib/hosts';
+import { canUpload, hostOf, hostTitle } from '@/lib/hosts';
 import { suggestKind } from '@/lib/issue-kind';
 import { firstStateOf, statesOfKind } from '@/lib/issues-model';
 import {
@@ -573,7 +573,7 @@ function CreateForm({
       </div>
 
       <footer className='flex items-center gap-3 px-4 pt-1 pb-4'>
-        {host.uploads && (
+        {canUpload(host) && (
           <button
             type='button'
             aria-label={copy.attach}

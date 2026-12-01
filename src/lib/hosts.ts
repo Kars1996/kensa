@@ -45,8 +45,6 @@ export type HostInfo = {
   repoOwners: boolean;
   /** Issues or work items can be read. */
   issues: boolean;
-  /** A file can be uploaded and attached to an issue. */
-  uploads: boolean;
   /**
    * Written before an issue number in text, when it can be told from a request: `#12` for an Azure
    * work item. `null` where `#12` already names a request, as on GitHub, or issues are not read.
