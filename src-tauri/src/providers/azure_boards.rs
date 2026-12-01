@@ -15,14 +15,15 @@ use crate::error::{AppError, AppResult};
 use crate::providers::azure::{self, API_VERSION, key};
 use crate::providers::azure_links;
 use crate::providers::azure_boards_model::{
-    LIST_FIELDS, PullRequestLink, attachment_markdown, build_wiql, closed_names, comment_from,
-    create_operations, description_of, events_from, issue_from, me_from_connection, page_of,
-    parse_relations, patch_needs_item, patch_operations, person_from, states_from, type_and_project,
-    wiql_ids,
+    LIST_FIELDS, PullRequestLink, assignee_value, attachment_markdown, build_wiql, closed_names,
+    comment_from, create_operations, description_of, events_from, is_identity_id,
+    issue_from, iteration_paths_from, me_from_connection, order_ids_wiql, page_of, parse_relations,
+    patch_needs_item, patch_operations, person_from, states_from, team_wiql_path, teams_from,
+    type_and_project, union_ids, wiql_ids,
 };
 use crate::providers::gitlab::{UploadedFile, percent_encode as encode};
 use crate::providers::issues::{
-    Issue, IssueComment, IssueDetail, IssueFilter, IssueLabel, IssueOptions, IssuePatch, IssuePerson,
+    Field, Issue, IssueComment, IssueDetail, IssueFilter, IssueLabel, IssueOptions, IssuePatch, IssuePerson,
     IssueScope, IssueState, KindStates, LinkedRequest, NewIssue, StatusCategory,
 };
 
@@ -37,6 +38,10 @@ const CLOSED_PROJECT_CAP: usize = 25;
 const COMMENTS_VERSION: &str = "7.1-preview.4";
 /// Listing teams, and reading what the user belongs to, is a preview in 7.1 too.
 const TEAMS_VERSION: &str = "7.1-preview.3";
+/// The most teams a sprint is read for.
+const MAX_SPRINT_TEAMS: usize = 20;
+/// The longest list of ids that is put in order again with one query.
+const ORDER_CAP: usize = 1000;
 const PATCH_TYPE: &str = "application/json-patch+json";
 
 /// One connected organisation and the token to call it with.
@@ -221,59 +226,106 @@ async fn run_wiql(org: &Org, project: Option<&str>, query: &str) -> AppResult<Ve
     Ok(wiql_ids(&send(org, Method::POST, &path, &json!({ "query": query })).await?))
 }
 
-/// The iterations that are running now for the teams the user is in, as paths WIQL understands.
-/// `@CurrentIteration` needs a team, and an organisation-wide list has none.
-async fn current_iteration_paths(org: &Org, project: Option<&str>) -> Vec<String> {
-    let teams_path = format!("_apis/teams?$mine=true&$top=100&api-version={TEAMS_VERSION}");
-    let Ok(teams) = get(org, &teams_path).await else {
-        return Vec::new();
-    };
-    let wanted: Vec<&Value> = teams["value"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|team| {
-            project.is_none_or(|project| {
-                team["projectName"].as_str().is_some_and(|name| name.eq_ignore_ascii_case(project))
-            })
-        })
-        .take(20)
-        .collect();
-    let answers = join_all(wanted.iter().map(|team| {
+/// The same query run for one team. Only a team gives `@CurrentIteration` a meaning.
+async fn run_team_wiql(org: &Org, project: &str, team: &str, query: &str) -> AppResult<Vec<i32>> {
+    let path = team_wiql_path(project, team, ID_CAP);
+    Ok(wiql_ids(&send(org, Method::POST, &path, &json!({ "query": query })).await?))
+}
+
+/// The teams to read a sprint for: the ones the user is in, or the default team of the chosen
+/// project when Azure names none.
+async fn sprint_teams(org: &Org, project: Option<&str>) -> Vec<(String, String)> {
+    let path = format!("_apis/teams?$mine=true&$top=100&api-version={TEAMS_VERSION}");
+    let mut teams = get(org, &path).await.map(|answer| teams_from(&answer, project)).unwrap_or_default();
+    if teams.is_empty() {
+        if let Some(project) = project {
+            let known = project_teams(org, project).await;
+            let default_name = format!("{project} Team").to_lowercase();
+            let chosen = known.iter().find(|(_, name)| name.to_lowercase() == default_name).or(known.first());
+            teams.extend(chosen.map(|(_, name)| (project.to_owned(), name.clone())));
+        }
+    }
+    teams.truncate(MAX_SPRINT_TEAMS);
+    teams
+}
+
+/// The iterations that are running now for these teams, as paths WIQL understands.
+async fn current_iteration_paths(org: &Org, teams: &[(String, String)]) -> Vec<String> {
+    let answers = join_all(teams.iter().map(|(project, team)| {
         let path = format!(
             "{}/{}/_apis/work/teamsettings/iterations?$timeframe=current&api-version={API_VERSION}",
-            team["projectId"].as_str().unwrap_or_default(),
-            team["id"].as_str().unwrap_or_default()
+            encode(project),
+            encode(team)
         );
         async move { get(org, &path).await }
     }))
     .await;
     let mut paths: Vec<String> = Vec::new();
     for answer in answers.into_iter().flatten() {
-        for iteration in answer["value"].as_array().into_iter().flatten() {
-            if let Some(path) = iteration["path"].as_str().filter(|path| !paths.iter().any(|p| p == path)) {
-                paths.push(path.to_owned());
+        for path in iteration_paths_from(&answer) {
+            if !paths.contains(&path) {
+                paths.push(path);
             }
         }
     }
     paths
 }
 
-async fn list_ids(org: &Org, filter: &IssueFilter, closed: &[String]) -> AppResult<Vec<i32>> {
+/// What the user reads when the sprint cannot be found. The host's own words stay out of it.
+fn sprint_unreadable() -> AppError {
+    AppError::Network("Could not read your sprint. Pick another scope or retry.".to_owned())
+}
+
+/// The ids of the current sprint. The query runs once for each team of the user and the answers are
+/// united. When no team can answer, the current iteration of each team is read and the query asks
+/// for those paths, which needs no team. Any failure is one friendly error; a rejected token is not.
+async fn sprint_ids(org: &Org, filter: &IssueFilter, closed: &[String]) -> AppResult<Vec<i32>> {
     let project = filter.project.as_deref().filter(|project| !project.is_empty());
-    if filter.scope != IssueScope::Sprint {
-        return run_wiql(org, project, &build_wiql(filter, closed, None)).await;
+    let teams = sprint_teams(org, project).await;
+    if teams.is_empty() {
+        return Err(sprint_unreadable());
     }
-    match run_wiql(org, project, &build_wiql(filter, closed, None)).await {
-        Err(error @ AppError::Unauthorized(_)) => return Err(error),
-        Ok(ids) => return Ok(ids),
-        Err(_) => {}
+    let macro_query = build_wiql(filter, closed, None);
+    let answers =
+        join_all(teams.iter().map(|(project, team)| run_team_wiql(org, project, team, &macro_query))).await;
+    let mut lists: Vec<Vec<i32>> = Vec::new();
+    for answer in answers {
+        match answer {
+            Ok(ids) => lists.push(ids),
+            Err(error @ AppError::Unauthorized(_)) => return Err(error),
+            Err(_) => {}
+        }
     }
-    let paths = current_iteration_paths(org, project).await;
-    if paths.is_empty() {
-        return Ok(Vec::new());
+    if lists.is_empty() {
+        let paths = current_iteration_paths(org, &teams).await;
+        if paths.is_empty() {
+            return Err(sprint_unreadable());
+        }
+        return match run_wiql(org, project, &build_wiql(filter, closed, Some(&paths))).await {
+            Err(error @ AppError::Unauthorized(_)) => Err(error),
+            Err(_) => Err(sprint_unreadable()),
+            Ok(ids) => Ok(ids),
+        };
     }
-    run_wiql(org, project, &build_wiql(filter, closed, Some(&paths))).await
+    let mut ids = union_ids(&lists);
+    // Several teams give several recency orders. One query orders the united list, when it is short
+    // enough for a query. A failure keeps the turn-by-turn order.
+    if lists.iter().filter(|list| !list.is_empty()).count() > 1 && ids.len() <= ORDER_CAP {
+        if let Ok(ordered) = run_wiql(org, None, &order_ids_wiql(&ids)).await {
+            if ordered.len() == ids.len() {
+                ids = ordered;
+            }
+        }
+    }
+    Ok(ids)
+}
+
+async fn list_ids(org: &Org, filter: &IssueFilter, closed: &[String]) -> AppResult<Vec<i32>> {
+    if filter.scope == IssueScope::Sprint {
+        return sprint_ids(org, filter, closed).await;
+    }
+    let project = filter.project.as_deref().filter(|project| !project.is_empty());
+    run_wiql(org, project, &build_wiql(filter, closed, None)).await
 }
 
 /// One page of a list, and how many issues match in all. The query names the ids and the page is cut
@@ -400,12 +452,27 @@ pub async fn update_issue(org: &Org, id: i32, patch: &IssuePatch) -> AppResult<I
     } else {
         None
     };
-    let ops = patch_operations(patch, &org.url, current.as_ref());
+    let mut patch = patch.clone();
+    if let Field::Set(person) = &patch.assignee_id {
+        if is_identity_id(person) {
+            let project = project_of(org, id).await?;
+            patch.assignee_id = Field::Set(resolved_assignee(org, &project, person).await);
+        }
+    }
+    let ops = patch_operations(&patch, &org.url, current.as_ref());
     if !ops.is_empty() {
         let path = format!("_apis/wit/workitems/{id}?api-version={API_VERSION}");
         send_patch(org, Method::PATCH, &path, &ops).await?;
     }
     get_issue(org, id).await
+}
+
+/// The text Azure takes for an assignee given as an identity id: the sign-in name of the person,
+/// found among the people of the project's teams.
+async fn resolved_assignee(org: &Org, project: &str, raw: &str) -> String {
+    let teams = project_teams(org, project).await;
+    let people = project_people(org, project, &teams).await;
+    assignee_value(raw, &people)
 }
 
 /// The project of a work item. The comments route needs it in the path.
@@ -522,7 +589,11 @@ pub async fn create_issue(org: &Org, issue: &NewIssue) -> AppResult<Issue> {
         encode(&issue.project),
         encode(&issue.kind)
     );
-    let item = send_patch(org, Method::POST, &path, &create_operations(issue, &org.url)).await?;
+    let mut issue = issue.clone();
+    if let Some(person) = issue.assignee_id.as_deref().filter(|person| is_identity_id(person)) {
+        issue.assignee_id = Some(resolved_assignee(org, &issue.project, person).await);
+    }
+    let item = send_patch(org, Method::POST, &path, &create_operations(&issue, &org.url)).await?;
     issues_from_items(org, &[item])
         .await
         .into_iter()
