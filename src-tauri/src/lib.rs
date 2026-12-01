@@ -137,6 +137,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         crate::tray::set_close_to_tray,
         crate::tray::show_main_window,
         crate::tray::hide_tray,
+        crate::tray::quit_app,
         commands::ai::ai_key_saved,
         commands::ai::ai_set_key,
         commands::ai::ai_clear_key,
@@ -177,6 +178,15 @@ pub fn run() {
     }
 
     let builder = tauri::Builder::default()
+        // Must come first. A second start does not open a second app. It shows the running window.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            // A second start by the sign-in entry stays quiet. Any other start brings the window forward.
+            if args.iter().any(|arg| arg == "--minimized") {
+                return;
+            }
+            tray::hide_popovers(app);
+            tray::show_main(app);
+        }))
         // Remembers the window's size, position, monitor and maximised state between launches.
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
@@ -201,6 +211,12 @@ pub fn run() {
             let data_dir = app.path().app_data_dir()?;
             app.manage(AppState::new(data_dir));
             app.manage(tray::CloseToTray::default());
+            app.manage(tray::TrayClicks::default());
+            // Debug builds say so in the window title, so a dev build is never taken for a release.
+            #[cfg(debug_assertions)]
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.set_title("Kensa (dev)");
+            }
             tray::build(app.handle())?;
             // Started by the sign-in entry: stay in the tray until the user opens the window.
             if std::env::args().any(|arg| arg == "--minimized") {
