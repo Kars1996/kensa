@@ -21,6 +21,7 @@ import {
 } from './-components/overview-panels';
 import { LabelsPicker, MilestonePicker, PeoplePicker } from './-components/pickers';
 import { ReviewPanel } from './-components/review-panel';
+import { useWorkItemsAvailable, WorkItemsPanel } from './-components/work-items-panel';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid/')({
   component: OverviewPage
@@ -36,6 +37,7 @@ function OverviewPage() {
   const { data, isError } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
   const { data: commits } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
   const { data: instances = [] } = useQuery(instancesQuery);
+  const workItems = useWorkItemsAvailable(instanceId);
   const { update, rerequest, approve, merge, rebase } = useMergeRequestActions(
     instanceId,
     projectId,
@@ -117,6 +119,7 @@ function OverviewPage() {
           pending={approve.isPending}
           onApprove={(value) => approve.mutate(value)}
         />
+        {workItems && <WorkItemsPanel instanceId={instanceId} projectId={projectId} iid={iid} />}
         {host.projectPickers && (
           <>
             <PeoplePicker

@@ -13,6 +13,10 @@ export const queryKeys = {
     ['issues', 'detail', fixtures, instanceId, id] as const,
   issueOptions: (fixtures: boolean, instanceId: number, project: string | null) =>
     ['issues', 'options', fixtures, instanceId, project] as const,
+  requestIssues: (fixtures: boolean, instanceId: number, projectId: number, iid: number) =>
+    ['issues', 'request', fixtures, instanceId, projectId, iid] as const,
+  requestSuggestions: (fixtures: boolean, instanceId: number, projectId: number, iid: number) =>
+    ['issues', 'suggestions', fixtures, instanceId, projectId, iid] as const,
   asset: (instanceId: number, projectId: number, url: string) =>
     ['asset', instanceId, projectId, url] as const,
   discussions: (instanceId: number, projectId: number, iid: number) =>

@@ -16,6 +16,7 @@ import type {
   IssueDetail,
   IssueFilter,
   IssuePatch,
+  LinkedRequest,
   NewIssue
 } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
@@ -24,8 +25,12 @@ import {
   fixtureComment,
   fixtureCreate,
   fixtureGet,
+  fixtureLinkRequest,
   fixtureList,
   fixtureOptions,
+  fixtureRequestIssues,
+  fixtureSuggestions,
+  fixtureUnlinkRequest,
   fixtureUpdate,
   FIXTURE_INSTANCE_ID
 } from '@/lib/issues-fixtures';
@@ -78,7 +83,15 @@ function api(fixtures: boolean) {
       update: (_instanceId: number, id: number, patch: IssuePatch) => fixtureUpdate(id, patch),
       comment: (_instanceId: number, id: number, body: string) => fixtureComment(id, body),
       create: (_instanceId: number, issue: NewIssue) => fixtureCreate(issue),
-      options: () => fixtureOptions()
+      options: () => fixtureOptions(),
+      requestIssues: (_instanceId: number, projectId: number, iid: number) =>
+        fixtureRequestIssues(projectId, iid),
+      suggestions: (_instanceId: number, projectId: number, iid: number) =>
+        fixtureSuggestions(projectId, iid),
+      link: (_instanceId: number, projectId: number, iid: number, issueId: number) =>
+        fixtureLinkRequest(projectId, iid, issueId),
+      unlink: (_instanceId: number, projectId: number, iid: number, issueId: number) =>
+        fixtureUnlinkRequest(projectId, iid, issueId)
     };
   }
   return {
@@ -87,7 +100,11 @@ function api(fixtures: boolean) {
     update: commands.updateIssue,
     comment: commands.addIssueComment,
     create: commands.createIssue,
-    options: commands.listIssueOptions
+    options: commands.listIssueOptions,
+    requestIssues: commands.listRequestIssues,
+    suggestions: commands.suggestRequestIssues,
+    link: commands.linkIssueToRequest,
+    unlink: commands.unlinkIssueFromRequest
   };
 }
 
@@ -256,4 +273,196 @@ export function useIssueActions() {
   });
 
   return { update, comment, create };
+}
+
+// ---- links between requests and issues ----
+
+export const requestIssuesQuery = (
+  fixtures: boolean,
+  instanceId: number,
+  projectId: number,
+  iid: number
+) =>
+  queryOptions({
+    queryKey: queryKeys.requestIssues(fixtures, instanceId, projectId, iid),
+    queryFn: () => api(fixtures).requestIssues(instanceId, projectId, iid),
+    staleTime: LIST_STALE_MS
+  });
+
+export const requestSuggestionsQuery = (
+  fixtures: boolean,
+  instanceId: number,
+  projectId: number,
+  iid: number
+) =>
+  queryOptions({
+    queryKey: queryKeys.requestSuggestions(fixtures, instanceId, projectId, iid),
+    queryFn: () => api(fixtures).suggestions(instanceId, projectId, iid),
+    staleTime: LIST_STALE_MS
+  });
+
+/** The issues linked to a request. `enabled` is off for a host that has no issues. */
+export function useRequestIssues(
+  instanceId: number,
+  projectId: number,
+  iid: number,
+  enabled: boolean
+) {
+  const fixtures = useIssueFixtures();
+  return useQuery({ ...requestIssuesQuery(fixtures, instanceId, projectId, iid), enabled });
+}
+
+/** The issues a request names in its text but is not linked to yet. */
+export function useRequestSuggestions(
+  instanceId: number,
+  projectId: number,
+  iid: number,
+  enabled: boolean
+) {
+  const fixtures = useIssueFixtures();
+  return useQuery({ ...requestSuggestionsQuery(fixtures, instanceId, projectId, iid), enabled });
+}
+
+type LinkVariables = {
+  instanceId: number;
+  projectId: number;
+  iid: number;
+  issueId: number;
+  /** The row to show at once on the request. Without it the request list waits for the host. */
+  issue?: Issue;
+  /** The request to show at once on the issue. Without it the issue page waits for the host. */
+  request?: LinkedRequest;
+};
+
+type LinkContext = {
+  requestKey: ReturnType<typeof queryKeys.requestIssues>;
+  suggestionKey: ReturnType<typeof queryKeys.requestSuggestions>;
+  detailKey: ReturnType<typeof queryKeys.issueDetail>;
+  issues: Issue[] | undefined;
+  suggestions: Issue[] | undefined;
+  detail: IssueDetail | undefined;
+};
+
+const sameRequest = (a: Pick<LinkedRequest, 'projectId' | 'iid'>, b: LinkVariables) =>
+  a.projectId === b.projectId && a.iid === b.iid;
+
+/**
+ * Link or unlink an issue and a request from either side. The change shows on the request card and
+ * on the issue page at once, and is taken back with an error when the host refuses it.
+ */
+export function useRequestLinks() {
+  const client = useQueryClient();
+  const fixtures = useIssueFixtures();
+  const { showError } = useShellActions();
+
+  const options = (linking: boolean) => ({
+    mutationFn: (vars: LinkVariables) =>
+      (linking ? api(fixtures).link : api(fixtures).unlink)(
+        vars.instanceId,
+        vars.projectId,
+        vars.iid,
+        vars.issueId
+      ),
+    onMutate: async (vars: LinkVariables): Promise<LinkContext> => {
+      const requestKey = queryKeys.requestIssues(
+        fixtures,
+        vars.instanceId,
+        vars.projectId,
+        vars.iid
+      );
+      const suggestionKey = queryKeys.requestSuggestions(
+        fixtures,
+        vars.instanceId,
+        vars.projectId,
+        vars.iid
+      );
+      const detailKey = queryKeys.issueDetail(fixtures, vars.instanceId, vars.issueId);
+      await client.cancelQueries({ queryKey: [...queryKeys.issues, 'request'] });
+      const before: LinkContext = {
+        requestKey,
+        suggestionKey,
+        detailKey,
+        issues: client.getQueryData<Issue[]>(requestKey),
+        suggestions: client.getQueryData<Issue[]>(suggestionKey),
+        detail: client.getQueryData<IssueDetail>(detailKey)
+      };
+      const { issue, request } = vars;
+      if (issue) {
+        client.setQueryData<Issue[]>(requestKey, (old) => {
+          if (!old) return old;
+          const rest = old.filter((row) => row.id !== vars.issueId);
+          return linking ? [...rest, issue] : rest;
+        });
+      }
+      if (linking) {
+        client.setQueryData<Issue[]>(suggestionKey, (old) =>
+          old?.filter((row) => row.id !== vars.issueId)
+        );
+      }
+      if (request) {
+        client.setQueryData<IssueDetail>(detailKey, (old) => {
+          if (!old) return old;
+          const rest = old.requests.filter((item) => !sameRequest(item, vars));
+          return { ...old, requests: linking ? [...rest, request] : rest };
+        });
+      }
+      return before;
+    },
+    onError: (error: unknown, _vars: LinkVariables, before: LinkContext | undefined) => {
+      if (before) {
+        client.setQueryData(before.requestKey, before.issues);
+        client.setQueryData(before.suggestionKey, before.suggestions);
+        client.setQueryData(before.detailKey, before.detail);
+      }
+      showError(
+        linking ? COPY.issues.errors.link : COPY.issues.errors.unlink,
+        describeError(error)
+      );
+    },
+    onSettled: (_data: unknown, _error: unknown, vars: LinkVariables) => {
+      void client.invalidateQueries({ queryKey: [...queryKeys.issues, 'request'] });
+      void client.invalidateQueries({ queryKey: [...queryKeys.issues, 'suggestions'] });
+      void client.invalidateQueries({
+        queryKey: queryKeys.issueDetail(fixtures, vars.instanceId, vars.issueId)
+      });
+    }
+  });
+
+  const link = useMutation(options(true));
+  const unlink = useMutation(options(false));
+  return { link, unlink };
+}
+
+/** The ways to find an issue to link: mine, recent, a search, or an exact number. */
+export function useIssueSearch(instanceId: number, query: string, enabled: boolean) {
+  const fixtures = useIssueFixtures();
+  const text = query.trim();
+  const number = /^(?:ab)?#?(\d{1,9})$/i.exec(text);
+  const base: IssueFilter = { scope: 'all', query: null, project: null, includeClosed: false };
+  const mine = useQuery({
+    ...issueListQuery(fixtures, instanceId, { ...base, scope: 'assigned' }),
+    enabled
+  });
+  const recent = useQuery({
+    ...issueListQuery(fixtures, instanceId, { ...base, scope: 'recent' }),
+    enabled
+  });
+  const searching = text !== '' && number === null;
+  const found = useQuery({
+    ...issueListQuery(fixtures, instanceId, { ...base, query: text }),
+    enabled: enabled && searching
+  });
+  const exact = useQuery({
+    ...issueDetailQuery(fixtures, instanceId, Number(number?.[1] ?? 0)),
+    enabled: enabled && number !== null,
+    retry: false
+  });
+  return {
+    mine: mine.data ?? [],
+    recent: recent.data ?? [],
+    found: found.data ?? [],
+    exact: exact.data?.issue ?? null,
+    searching: text !== '',
+    pending: searching ? found.isPending : number ? exact.isPending : mine.isPending
+  };
 }

@@ -2,6 +2,7 @@ pub mod azure;
 pub mod azure_pulls;
 pub mod azure_boards;
 pub mod azure_boards_model;
+pub mod azure_links;
 pub mod azure_markup;
 pub mod github;
 pub mod github_pulls;

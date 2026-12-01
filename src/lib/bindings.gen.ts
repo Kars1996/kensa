@@ -204,6 +204,18 @@ export const commands = {
 	createIssue: (instanceId: number, issue: NewIssue, options?: InvokeOptions) => __TAURI_INVOKE<Issue>("create_issue", { instanceId, issue }, options),
 	/**  What the pickers can offer: projects, kinds, states, people, labels and sprints. */
 	listIssueOptions: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IssueOptions>("list_issue_options", { instanceId, project }, options),
+	/**  The issues linked to a request. */
+	listRequestIssues: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<Issue[]>("list_request_issues", { instanceId, projectId, iid }, options),
+	/**  The issues a request names in its title or description but is not linked to. */
+	suggestRequestIssues: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<Issue[]>("suggest_request_issues", { instanceId, projectId, iid }, options),
+	/**  Link an issue to a request. Linking twice changes nothing. */
+	linkIssueToRequest: (instanceId: number, projectId: number, iid: number, issueId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("link_issue_to_request", { instanceId, projectId, iid, issueId }, options),
+	/**  Remove the link between an issue and a request. */
+	unlinkIssueFromRequest: (instanceId: number, projectId: number, iid: number, issueId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("unlink_issue_from_request", { instanceId, projectId, iid, issueId }, options),
+	/**  Link an issue to a commit of a repository, named `project` and `repo` as the host names them. */
+	linkCommitToIssue: (instanceId: number, project: string, repo: string, sha: string, issueId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("link_commit_to_issue", { instanceId, project, repo, sha, issueId }, options),
+	/**  The issues linked to a commit. */
+	listIssuesForCommit: (instanceId: number, project: string, repo: string, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<Issue[]>("list_issues_for_commit", { instanceId, project, repo, sha }, options),
 	/**  Check a connected host and its token, and report what was found. */
 	getConnectionReport: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionReport>("get_connection_report", { id }, options),
 	/**
@@ -603,6 +615,7 @@ export type IssueDetail = {
 	comments: IssueComment[],
 	events: IssueEvent[],
 	requests: LinkedRequest[],
+	commits: LinkedCommit[],
 	children: Issue[],
 	parent: Issue | null,
 	/**  The states this issue can move to now. */
@@ -677,6 +690,14 @@ export type IssueState = {
 export type LabelInfo = {
 	name: string,
 	color: string,
+};
+
+/**  A commit that is linked to an issue. */
+export type LinkedCommit = {
+	sha: string,
+	/**  The first line of the message. */
+	title: string,
+	webUrl: string,
 };
 
 /**  A pull request that is linked to an issue. */

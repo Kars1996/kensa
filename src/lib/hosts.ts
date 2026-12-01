@@ -35,6 +35,11 @@ export type HostInfo = {
   repoOwners: boolean;
   /** Issues or work items can be read. */
   issues: boolean;
+  /**
+   * Written before an issue number in text, when it can be told from a request: `#12` for an Azure
+   * work item. `null` where `#12` already names a request, as on GitHub, or issues are not read.
+   */
+  issueMark: '#' | null;
 };
 
 export const HOSTS: Record<HostKind, HostInfo> = {
@@ -52,7 +57,8 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     extraVotes: false,
     reactions: 'gitlab',
     repoOwners: false,
-    issues: false
+    issues: false,
+    issueMark: null
   },
   github: {
     kind: 'github',
@@ -68,7 +74,8 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     extraVotes: false,
     reactions: 'github',
     repoOwners: true,
-    issues: false
+    issues: false,
+    issueMark: null
   },
   azure: {
     kind: 'azure',
@@ -84,7 +91,8 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     extraVotes: true,
     reactions: 'none',
     repoOwners: false,
-    issues: true
+    issues: true,
+    issueMark: '#'
   }
 };
 

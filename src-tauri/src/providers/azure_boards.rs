@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::error::{AppError, AppResult};
 use crate::providers::azure::{self, API_VERSION, key};
+use crate::providers::azure_links;
 use crate::providers::azure_boards_model::{
     DEFAULT_CLOSED_STATES, LIST_FIELDS, PullRequestLink, build_wiql, comment_from,
     create_operations, description_of, events_from, issue_from, parse_relations, patch_operations,
@@ -43,15 +44,15 @@ pub struct Org {
 
 // ---- calls ----
 
-async fn get(org: &Org, path: &str) -> AppResult<Value> {
+pub(crate) async fn get(org: &Org, path: &str) -> AppResult<Value> {
     azure::get(&org.url, &org.token, path).await
 }
 
-async fn send(org: &Org, method: Method, path: &str, body: &Value) -> AppResult<Value> {
+pub(crate) async fn send(org: &Org, method: Method, path: &str, body: &Value) -> AppResult<Value> {
     azure::request(method, &org.url, &org.token, path, Some(body)).await
 }
 
-async fn send_patch(org: &Org, method: Method, path: &str, ops: &[Value]) -> AppResult<Value> {
+pub(crate) async fn send_patch(org: &Org, method: Method, path: &str, ops: &[Value]) -> AppResult<Value> {
     let body = Value::Array(ops.to_vec());
     azure::request_with_type(method, &org.url, &org.token, path, Some(&body), PATCH_TYPE).await
 }
@@ -146,7 +147,7 @@ async fn issues_from_items(org: &Org, items: &[Value]) -> Vec<Issue> {
         .collect()
 }
 
-async fn rows_for(org: &Org, ids: &[i32]) -> Vec<Issue> {
+pub(crate) async fn rows_for(org: &Org, ids: &[i32]) -> Vec<Issue> {
     if ids.is_empty() {
         return Vec::new();
     }
@@ -300,11 +301,12 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
         .ok_or_else(|| AppError::NotFound(format!("work item {id}")))?;
     let parent_id = relations.parent.or(issue.parent_id);
     let related_ids: Vec<i32> = parent_id.into_iter().chain(relations.children.iter().copied()).collect();
-    let (comments, events, related, requests) = tokio::join!(
+    let (comments, events, related, requests, commits) = tokio::join!(
         comments_of(org, &project, id),
         history_of(org, id),
         rows_for(org, &related_ids),
         linked_requests(org, &relations.pull_requests),
+        azure_links::linked_commits(org, &relations.commits),
     );
     let (parents, children): (Vec<Issue>, Vec<Issue>) =
         related.into_iter().partition(|row| Some(row.id) == parent_id);
@@ -313,6 +315,7 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
         comments: comments?,
         events: events?,
         requests,
+        commits,
         children,
         parent: parents.into_iter().next(),
         states,

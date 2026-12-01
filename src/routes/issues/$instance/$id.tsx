@@ -20,7 +20,7 @@ import { COPY } from '@/constants';
 import type { PickerKind } from '../-components/issue-picker';
 import { IssueActivity } from './-components/issue-activity';
 import { IssueDescription } from './-components/issue-description';
-import { LinkedRequests, SubIssues } from './-components/issue-links';
+import { LinkedCommits, LinkedRequests, SubIssues } from './-components/issue-links';
 import { IssueProperties } from './-components/issue-properties';
 
 export const Route = createFileRoute('/issues/$instance/$id')({ component: IssuePage });
@@ -194,7 +194,8 @@ function IssuePage() {
                   }
                 />
                 <SubIssues>{detail.children}</SubIssues>
-                <LinkedRequests requests={detail.requests} />
+                <LinkedRequests issue={issue} requests={detail.requests} />
+                <LinkedCommits commits={detail.commits} />
                 <IssueActivity
                   detail={detail}
                   pending={comment.isPending}

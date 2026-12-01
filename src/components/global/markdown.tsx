@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import ReactMarkdown, { type Components } from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import { useLightbox, type LightboxImage } from '@/components/global/lightbox';
@@ -8,6 +9,8 @@ import { RowMenu } from '@/components/global/row-menu';
 import { VideoPlayer } from '@/components/global/video-player';
 import { useAsset } from '@/hooks/use-asset';
 import { isVideo, useMediaSrc } from '@/hooks/use-media';
+import { hostOf } from '@/lib/hosts';
+import { ISSUE_LINK_SCHEME, linkIssueMentions } from '@/lib/issues-model';
 import { instancesQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -128,8 +131,12 @@ type Props = {
 /** Read-only markdown with GitHub-style tables and task lists. No raw HTML is rendered. */
 export function Markdown({ source, instanceId, projectId, projectPath, className }: Props) {
   const { data: instances = [] } = useQuery(instancesQuery);
-  const baseUrl = instances.find((instance) => instance.id === instanceId)?.baseUrl ?? '';
-  const text = stripImageAttributes(source);
+  const navigate = useNavigate();
+  const instance = instances.find((item) => item.id === instanceId);
+  const baseUrl = instance?.baseUrl ?? '';
+  // Only hosts whose `#12` cannot be a request get it turned into a link to the issue.
+  const stripped = stripImageAttributes(source);
+  const text = hostOf(instance).issueMark ? linkIssueMentions(stripped) : stripped;
   const gallery = [...text.matchAll(/!\[([^\]]*)\]\(([^)\s]+)/g)].map((match) => ({
     resolved: resolveGitlabPath(match[2], projectPath),
     alt: match[1]
@@ -146,7 +153,23 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
       />
     ),
     a: ({ href, children }) =>
-      // A link to a video file plays it, as GitLab does.
+      href?.startsWith(ISSUE_LINK_SCHEME) ? (
+        <button
+          type='button'
+          onClick={() =>
+            void navigate({
+              to: '/issues/$instance/$id',
+              params: {
+                instance: String(instanceId),
+                id: href.slice(ISSUE_LINK_SCHEME.length)
+              }
+            })
+          }
+          className='rounded bg-secondary px-1 py-0.5 font-mono text-[12.5px] text-info transition-colors hover:bg-white/10'
+        >
+          {children}
+        </button>
+      ) : // A link to a video file plays it, as GitLab does.
       href && isVideo(href) ? (
         <MarkdownImage
           src={href}
@@ -224,7 +247,11 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
   };
   return (
     <div className={cn('text-[13.5px] leading-6 text-foreground-muted', className)}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={components}
+        urlTransform={(url) => (url.startsWith(ISSUE_LINK_SCHEME) ? url : defaultUrlTransform(url))}
+      >
         {text}
       </ReactMarkdown>
     </div>
