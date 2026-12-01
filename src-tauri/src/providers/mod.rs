@@ -1,4 +1,5 @@
 pub mod azure;
+pub mod azure_pulls;
 pub mod github;
 pub mod github_pulls;
 pub mod gitlab;

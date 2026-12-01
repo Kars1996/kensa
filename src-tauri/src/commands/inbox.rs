@@ -5,7 +5,7 @@ use tauri::State;
 
 use crate::error::AppError;
 use crate::providers::host::HostKind;
-use crate::providers::{github, github_pulls};
+use crate::providers::{azure, azure_pulls, github, github_pulls};
 use crate::providers::gitlab::{
     self, Api, CommentPosition, Discussion, DraftNote, LabelInfo, Member, MergeOptions,
     MergeRequestDetail, MergeRequestRow, MergeRequestUpdate, Milestone, UploadedFile,
@@ -21,6 +21,10 @@ pub(crate) async fn api_for(state: &State<'_, AppState>, instance_id: i32) -> Co
     let instance = instances::find(db, instance_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("instance {instance_id}")))?;
+    // A call that falls through to here is a GitLab call. Azure has its own paths before this.
+    if HostKind::of(&instance.kind) == HostKind::Azure {
+        return Err(HostKind::Azure.unsupported());
+    }
     let token = secrets::read_token(instance_id)?;
     Api::new(&instance.base_url, &token, instance.ca_path.as_deref())
 }
@@ -45,9 +49,54 @@ pub(crate) async fn github_target(
     Ok(Some((secrets::read_token(instance_id)?, instance.username, full_name)))
 }
 
+/// The user's GUID on an Azure organisation. A host added before Kensa saved it has none, so ask once.
+async fn azure_user_id(
+    db: &sqlx::SqlitePool,
+    instance: &instances::Instance,
+    token: &str,
+) -> CommandResult<String> {
+    let saved = instances::remote_id(db, instance.id).await?;
+    if !saved.is_empty() {
+        return Ok(saved);
+    }
+    let found = azure::connect(&instance.base_url, token).await?;
+    instances::set_remote_id(db, instance.id, &found.remote_id).await?;
+    Ok(found.remote_id)
+}
+
+/// For an Azure DevOps host, everything a call about one repository needs. `None` for any other
+/// host.
+pub(crate) async fn azure_target(
+    state: &State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+) -> CommandResult<Option<azure_pulls::Target>> {
+    let db = state.db().await?;
+    let Some(instance) = instances::find(db, instance_id).await? else {
+        return Ok(None);
+    };
+    if HostKind::of(&instance.kind) != HostKind::Azure {
+        return Ok(None);
+    }
+    let path = merge_requests::project_path(db, instance_id, project_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound("that repository. Refresh the inbox.".to_owned()))?;
+    let (project, repo) = azure_pulls::split_path(&path)
+        .ok_or_else(|| AppError::NotFound("that repository. Refresh the inbox.".to_owned()))?;
+    let token = secrets::read_token(instance_id)?;
+    let user_id = azure_user_id(db, &instance, &token).await?;
+    Ok(Some(azure_pulls::Target {
+        org_url: instance.base_url,
+        token,
+        user_id,
+        project: project.to_owned(),
+        repo: repo.to_owned(),
+    }))
+}
+
 /// The kind of a connected host. Calls only GitLab understands check it first, so they answer
 /// without asking another host a question it does not know.
-async fn host_of(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<HostKind> {
+pub(crate) async fn host_of(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<HostKind> {
     Ok(instances::find(state.db().await?, instance_id)
         .await?
         .map_or(HostKind::Gitlab, |item| HostKind::of(&item.kind)))
@@ -88,6 +137,10 @@ pub enum ReviewDecision {
     Comment,
     Approve,
     RequestChanges,
+    /// Azure DevOps only: approve and say there is something to improve.
+    ApproveWithSuggestions,
+    /// Azure DevOps only: a stronger no than waiting for the author.
+    Reject,
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -107,8 +160,9 @@ pub async fn refresh_inbox(state: State<'_, AppState>) -> CommandResult<InboxRef
     for instance in instances::list(db).await? {
         let outcome: CommandResult<Vec<MergeRequestRow>> = async {
             if HostKind::of(&instance.kind) == HostKind::Azure {
-                // Azure pull requests arrive with the Azure provider.
-                Ok(Vec::new())
+                let token = secrets::read_token(instance.id)?;
+                let me = azure_user_id(db, &instance, &token).await?;
+                azure_pulls::inbox(&instance.base_url, &token, instance.id, &me).await
             } else if instance.kind == "github" {
                 let token = secrets::read_token(instance.id)?;
                 github::inbox(&token, instance.id, &instance.username).await
@@ -147,6 +201,9 @@ pub async fn get_merge_request(
     if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
     }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        return azure_pulls::pull_detail(&target, instance_id, iid).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::merge_request(&api, instance_id, project_id, iid).await
 }
@@ -172,6 +229,8 @@ pub async fn get_merge_request_patch(
     }
     let patch = if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         github_pulls::pull_patch(&token, &name, iid).await?
+    } else if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        azure_pulls::pull_patch(&target, iid).await?
     } else {
         let api = api_for(&state, instance_id).await?;
         gitlab::merge_request_patch(&api, project_id, iid).await?
@@ -194,6 +253,9 @@ pub async fn get_merge_request_pipeline(
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::pull_checks(&token, &name, iid).await;
     }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        return azure_pulls::pull_checks(&target, iid).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::merge_request_pipeline(&api, project_id, iid).await
 }
@@ -207,7 +269,7 @@ pub async fn get_pipeline_findings(
     project_id: i32,
     pipeline_id: i32,
 ) -> CommandResult<Vec<gitlab::Finding>> {
-    if github_target(&state, instance_id, project_id).await?.is_some() {
+    if host_of(&state, instance_id).await? != HostKind::Gitlab {
         return Ok(Vec::new());
     }
     let api = api_for(&state, instance_id).await?;
@@ -266,6 +328,9 @@ pub async fn get_merge_request_commits(
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::pull_commits(&token, &name, iid).await;
     }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        return azure_pulls::pull_commits(&target, iid).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::merge_request_commits(&api, project_id, iid).await
 }
@@ -279,6 +344,9 @@ pub async fn get_merge_request_versions(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<Vec<gitlab::MrVersion>> {
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        return azure_pulls::pull_versions(&target, iid).await;
+    }
     if github_target(&state, instance_id, project_id).await?.is_some() {
         return Ok(Vec::new());
     }
@@ -308,6 +376,12 @@ pub async fn get_range_patch(
             github_pulls::commit_patch(&token, &name, &to_sha).await?
         } else {
             github_pulls::range_patch(&token, &name, &from_sha, &to_sha).await?
+        }
+    } else if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        if from_sha.is_empty() {
+            azure_pulls::commit_patch(&target, &to_sha).await?
+        } else {
+            azure_pulls::range_patch(&target, &from_sha, &to_sha).await?
         }
     } else {
         let api = api_for(&state, instance_id).await?;
@@ -339,6 +413,8 @@ pub async fn get_merge_request_file(
     }
     let text = if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         github_pulls::file_text(&token, &name, &git_ref, &path).await?
+    } else if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        azure_pulls::file_text(&target, &git_ref, &path).await?
     } else {
         let api = api_for(&state, instance_id).await?;
         gitlab::repository_file(&api, project_id, &git_ref, &path).await?
@@ -367,6 +443,8 @@ pub async fn get_merge_request_image(
     }
     let bytes = if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         github_pulls::file_bytes(&token, &name, &git_ref, &path).await
+    } else if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        azure_pulls::file_bytes(&target, &git_ref, &path).await
     } else {
         let api = api_for(&state, instance_id).await?;
         gitlab::repository_file_bytes(&api, project_id, &git_ref, &path).await
@@ -394,7 +472,9 @@ pub async fn get_past_merge_requests(
         // A host that fails only leaves its own requests out of the list.
         let one: CommandResult<Vec<MergeRequestRow>> = async {
             if HostKind::of(&instance.kind) == HostKind::Azure {
-                Ok(Vec::new())
+                let token = secrets::read_token(instance.id)?;
+                let me = azure_user_id(db, &instance, &token).await?;
+                azure_pulls::past(&instance.base_url, &token, instance.id, &me, &mr_state).await
             } else if instance.kind == "github" {
                 let token = secrets::read_token(instance.id)?;
                 github::past(&token, instance.id, &instance.username, &mr_state).await
@@ -443,6 +523,40 @@ pub async fn update_merge_request(
         .await?;
         return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
     }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        if update.reviewer_ids.is_some()
+            || update.assignee_ids.is_some()
+            || update.labels.is_some()
+            || update.milestone_id.is_some()
+        {
+            return Err(HostKind::Azure.unsupported());
+        }
+        // Azure keeps a draft in a field. Kensa's pages mark one with a title prefix, so the prefix
+        // sets the field, and a title that is unchanged while the request is a draft takes it off.
+        let current = azure_pulls::pull_detail(&target, instance_id, iid).await?;
+        let (title, draft) = match update.title.as_deref() {
+            Some(text) => {
+                let (plain, prefixed) = azure_pulls::split_draft_title(text);
+                let lifts = !prefixed && current.row.draft && plain == current.row.title;
+                (Some(plain.to_owned()), if prefixed { Some(true) } else if lifts { Some(false) } else { None })
+            }
+            None => (None, None),
+        };
+        let status = update.state_event.as_deref().map(|event| match event {
+            "close" => "abandoned",
+            _ => "active",
+        });
+        azure_pulls::update_pull(
+            &target,
+            iid,
+            title.as_deref().filter(|text| *text != current.row.title),
+            update.description.as_deref(),
+            status,
+            draft,
+        )
+        .await?;
+        return azure_pulls::pull_detail(&target, instance_id, iid).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::update_merge_request(&api, project_id, iid, &update).await?;
     gitlab::merge_request(&api, instance_id, project_id, iid).await
@@ -482,6 +596,11 @@ pub async fn approve_merge_request(
         github_pulls::submit_review(&token, &name, iid, "", "APPROVE").await?;
         return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
     }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        let vote = if approve { azure_pulls::Vote::Approved } else { azure_pulls::Vote::NoVote };
+        azure_pulls::vote(&target, iid, vote).await?;
+        return azure_pulls::pull_detail(&target, instance_id, iid).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::approve(&api, project_id, iid, approve).await?;
     gitlab::merge_request(&api, instance_id, project_id, iid).await
@@ -500,6 +619,21 @@ pub async fn merge_merge_request(
     if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
         github_pulls::merge(&token, &name, iid, options.squash, &options.sha).await?;
         return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
+    }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        let strategy = if options.squash {
+            azure_pulls::MergeStrategy::Squash
+        } else {
+            azure_pulls::MergeStrategy::NoFastForward
+        };
+        if options.when_pipeline_succeeds {
+            azure_pulls::set_auto_complete(&target, iid, true, strategy, options.remove_source_branch)
+                .await?;
+        } else {
+            azure_pulls::complete(&target, iid, &options.sha, strategy, options.remove_source_branch)
+                .await?;
+        }
+        return azure_pulls::pull_detail(&target, instance_id, iid).await;
     }
     let api = api_for(&state, instance_id).await?;
     gitlab::merge(&api, project_id, iid, &options).await?;
@@ -536,6 +670,11 @@ pub async fn cancel_auto_merge(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<MergeRequestDetail> {
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        azure_pulls::set_auto_complete(&target, iid, false, azure_pulls::MergeStrategy::NoFastForward, false)
+            .await?;
+        return azure_pulls::pull_detail(&target, instance_id, iid).await;
+    }
     if github_target(&state, instance_id, project_id).await?.is_some() {
         return Err(unsupported());
     }
@@ -606,6 +745,28 @@ pub async fn list_milestones(
     gitlab::milestones(&api, project_id).await
 }
 
+/// A picture behind an Azure DevOps sign-in, such as an avatar, as a data URL. `None` when the
+/// host is not Azure or the picture is not inside the organisation.
+async fn azure_image(
+    state: &State<'_, AppState>,
+    instance_id: i32,
+    url: &str,
+) -> CommandResult<Option<String>> {
+    let Some(instance) = instances::find(state.db().await?, instance_id).await? else {
+        return Ok(None);
+    };
+    if HostKind::of(&instance.kind) != HostKind::Azure || !url.starts_with(&instance.base_url) {
+        return Ok(None);
+    }
+    let token = secrets::read_token(instance_id)?;
+    let Ok(bytes) = azure::get_bytes(&instance.base_url, &token, url).await else {
+        return Ok(None);
+    };
+    Ok(azure::sniff_image(&bytes).map(|mime| {
+        format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes))
+    }))
+}
+
 /// An image behind GitLab's login, as a data URL. Saved after the first load.
 async fn image_data_url(
     state: &State<'_, AppState>,
@@ -618,6 +779,10 @@ async fn image_data_url(
     let key = format!("asset:{url}");
     if let Some(data_url) = cache::get(db, namespace, &key).await? {
         return Ok(Some(data_url));
+    }
+    if let Some(found) = azure_image(state, instance_id, url).await? {
+        cache::put(db, namespace, &key, &found).await?;
+        return Ok(Some(found));
     }
     let api = api_for(state, instance_id).await?;
     // A project upload loads through the API, which accepts the token. Other pictures use the web address.
@@ -778,6 +943,9 @@ pub async fn get_discussions(
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::discussions(&token, &name, iid).await;
     }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        return azure_pulls::discussions(&target, iid).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::discussions(&api, project_id, iid).await
 }
@@ -795,6 +963,9 @@ pub async fn post_comment(
 ) -> CommandResult<()> {
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::post_comment(&token, &name, iid, &body, reply_to.as_deref()).await;
+    }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        return azure_pulls::post_comment(&target, iid, &body, reply_to.as_deref()).await;
     }
     let api = api_for(&state, instance_id).await?;
     gitlab::post_note(&api, project_id, iid, &body, reply_to.as_deref()).await
@@ -814,6 +985,9 @@ pub async fn post_diff_comment(
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::post_diff_comment(&token, &name, iid, &body, &position).await;
     }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        return azure_pulls::post_diff_comment(&target, iid, &body, &position).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::post_diff_note(&api, project_id, iid, &body, &position).await
 }
@@ -828,6 +1002,9 @@ pub async fn resolve_thread(
     discussion_id: String,
     resolved: bool,
 ) -> CommandResult<()> {
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        return azure_pulls::resolve_thread(&target, iid, &discussion_id, resolved).await;
+    }
     let host = host_of(&state, instance_id).await?;
     if !host.project_pickers() {
         return Err(host.unsupported());
@@ -844,7 +1021,7 @@ pub async fn get_draft_notes(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<Vec<DraftNote>> {
-    if github_target(&state, instance_id, project_id).await?.is_some() {
+    if host_of(&state, instance_id).await? != HostKind::Gitlab {
         return Ok(Vec::new());
     }
     let api = api_for(&state, instance_id).await?;
@@ -901,14 +1078,41 @@ pub async fn submit_review(
     summary: String,
     decision: ReviewDecision,
 ) -> CommandResult<MergeRequestDetail> {
+    let azure = azure_target(&state, instance_id, project_id).await?;
+    if azure.is_none()
+        && matches!(decision, ReviewDecision::ApproveWithSuggestions | ReviewDecision::Reject)
+    {
+        return Err(host_of(&state, instance_id).await?.unsupported());
+    }
     if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
         let event = match decision {
             ReviewDecision::Comment => "COMMENT",
             ReviewDecision::Approve => "APPROVE",
             ReviewDecision::RequestChanges => "REQUEST_CHANGES",
+            ReviewDecision::ApproveWithSuggestions | ReviewDecision::Reject => {
+                return Err(HostKind::Github.unsupported());
+            }
         };
         github_pulls::submit_review(&token, &name, iid, summary.trim(), event).await?;
         return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
+    }
+    if let Some(target) = azure {
+        // Azure has no pending review, so the summary goes out as a comment and then the vote.
+        if !summary.trim().is_empty() {
+            azure_pulls::post_comment(&target, iid, summary.trim(), None).await?;
+        }
+        let vote = match decision {
+            ReviewDecision::Comment => None,
+            ReviewDecision::Approve => Some(azure_pulls::Vote::Approved),
+            // The nearest Azure word to "request changes" is "wait for author". "Reject" is harsher.
+            ReviewDecision::RequestChanges => Some(azure_pulls::Vote::WaitingForAuthor),
+            ReviewDecision::ApproveWithSuggestions => Some(azure_pulls::Vote::ApprovedWithSuggestions),
+            ReviewDecision::Reject => Some(azure_pulls::Vote::Rejected),
+        };
+        if let Some(vote) = vote {
+            azure_pulls::vote(&target, iid, vote).await?;
+        }
+        return azure_pulls::pull_detail(&target, instance_id, iid).await;
     }
     let api = api_for(&state, instance_id).await?;
     let summary = summary.trim();
@@ -930,7 +1134,9 @@ pub async fn submit_review(
         ReviewDecision::RequestChanges => {
             let _ = gitlab::approve(&api, project_id, iid, false).await;
         }
-        ReviewDecision::Comment => {}
+        ReviewDecision::Comment
+        | ReviewDecision::ApproveWithSuggestions
+        | ReviewDecision::Reject => {}
     }
     gitlab::merge_request(&api, instance_id, project_id, iid).await
 }

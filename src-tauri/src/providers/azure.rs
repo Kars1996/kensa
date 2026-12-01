@@ -10,6 +10,7 @@ use serde_json::Value;
 use crate::devtools;
 use crate::error::{AppError, AppResult};
 use crate::providers::gitlab::Connection;
+use crate::providers::remote::RemoteRepo;
 
 pub const HOST: &str = "dev.azure.com";
 /// The API version every call asks for.
@@ -62,6 +63,15 @@ pub fn organisation_url(input: &str) -> AppResult<String> {
     ))
 }
 
+/// The path and query of a call, with the API version added. `query` may be empty.
+pub(crate) fn api(path: &str, query: &str) -> String {
+    if query.is_empty() {
+        format!("{path}?api-version={API_VERSION}")
+    } else {
+        format!("{path}?{query}&api-version={API_VERSION}")
+    }
+}
+
 /// One call to Azure DevOps. `path_and_query` is relative to the organisation, for example
 /// `_apis/projects?api-version=7.1`. A body is sent as JSON. The answer is read as `T`.
 pub(crate) async fn request<T: serde::de::DeserializeOwned>(
@@ -71,13 +81,29 @@ pub(crate) async fn request<T: serde::de::DeserializeOwned>(
     path_and_query: &str,
     body: Option<&Value>,
 ) -> AppResult<T> {
+    let bytes = send(method, org_url, token, path_and_query, body, "application/json").await?;
+    // A delete answers with nothing, which reads as `null`.
+    let bytes = if bytes.is_empty() { b"null".to_vec() } else { bytes };
+    serde_json::from_slice(&bytes)
+        .map_err(|_| AppError::Network("Azure DevOps sent an answer Kensa could not read.".to_owned()))
+}
+
+/// The raw bytes of a call, for file contents and pictures. `accept` is the type asked for.
+pub(crate) async fn send(
+    method: Method,
+    org_url: &str,
+    token: &str,
+    path_and_query: &str,
+    body: Option<&Value>,
+    accept: &str,
+) -> AppResult<Vec<u8>> {
     let url = format!("{org_url}/{path_and_query}");
     let started_at = devtools::now_ms();
     let timer = Instant::now();
     let mut request = client()?
         .request(method.clone(), &url)
         .basic_auth("", Some(token))
-        .header("Accept", "application/json");
+        .header("Accept", accept);
     if let Some(body) = body {
         request = request.json(body);
     }
@@ -120,7 +146,8 @@ pub(crate) async fn request<T: serde::de::DeserializeOwned>(
         }
         404 => "Azure DevOps did not find that.".to_owned(),
         other if signed_out => format!("Azure DevOps answered with a sign-in page ({other})."),
-        other => format!("Azure DevOps answered with {other}."),
+        // Azure explains a refusal in its own words, such as which policy blocks a merge.
+        other => message_of(&bytes).unwrap_or_else(|| format!("Azure DevOps answered with {other}.")),
     });
     devtools::record_http_detail(
         method.as_str(),
@@ -148,8 +175,7 @@ pub(crate) async fn request<T: serde::de::DeserializeOwned>(
             AppError::Network(message)
         });
     }
-    serde_json::from_slice(&bytes)
-        .map_err(|_| AppError::Network("Azure DevOps sent an answer Kensa could not read.".to_owned()))
+    Ok(bytes)
 }
 
 pub(crate) async fn get<T: serde::de::DeserializeOwned>(
@@ -158,6 +184,36 @@ pub(crate) async fn get<T: serde::de::DeserializeOwned>(
     path_and_query: &str,
 ) -> AppResult<T> {
     request(Method::GET, org_url, token, path_and_query, None).await
+}
+
+/// The `message` of an Azure error body.
+fn message_of(bytes: &[u8]) -> Option<String> {
+    let value: Value = serde_json::from_slice(bytes).ok()?;
+    value.get("message")?.as_str().map(|text| text.trim().to_owned()).filter(|text| !text.is_empty())
+}
+
+/// The file or picture at an address on Azure DevOps, signed in with the token. `url` may be a full
+/// address, which is only sent the token when it is inside the organisation.
+pub(crate) async fn get_bytes(org_url: &str, token: &str, url: &str) -> AppResult<Vec<u8>> {
+    let relative = url.strip_prefix(&format!("{org_url}/")).unwrap_or(url);
+    send(Method::GET, org_url, token, relative, None, "*/*").await
+}
+
+/// The kind of picture in some bytes, from how it starts. Avatars come with no file name.
+pub(crate) fn sniff_image(bytes: &[u8]) -> Option<&'static str> {
+    match bytes {
+        [0x89, b'P', b'N', b'G', ..] => Some("image/png"),
+        [0xFF, 0xD8, 0xFF, ..] => Some("image/jpeg"),
+        [b'G', b'I', b'F', b'8', ..] => Some("image/gif"),
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => Some("image/webp"),
+        _ if bytes.starts_with(b"<svg") || bytes.starts_with(b"<?xml") => Some("image/svg+xml"),
+        _ => None,
+    }
+}
+
+/// Text made safe for one part of a path, such as a project name with a space in it.
+pub(crate) fn segment(text: &str) -> String {
+    crate::providers::gitlab::percent_encode(text)
 }
 
 /// A connected organisation and the user the token belongs to.
@@ -217,9 +273,76 @@ pub async fn connect(org_url: &str, token: &str) -> AppResult<AzureConnection> {
     })
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RepoList {
+    #[serde(default)]
+    value: Vec<RepoBody>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RepoBody {
+    name: String,
+    project: RepoProject,
+    #[serde(default)]
+    ssh_url: String,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+#[derive(Deserialize)]
+struct RepoProject {
+    name: String,
+}
+
+/// The address a clone uses, with the project and repository names made safe for a path.
+pub fn clone_url(org_url: &str, project: &str, repo: &str) -> String {
+    format!("{org_url}/{}/_git/{}", segment(project), segment(repo))
+}
+
+/// Every repository of the organisation that the token can see, as `Project/repo`. One request
+/// lists them across all projects.
+pub async fn all_repos(org_url: &str, token: &str) -> AppResult<Vec<RemoteRepo>> {
+    let list: RepoList = get(org_url, token, &api("_apis/git/repositories", "")).await?;
+    let mut repos: Vec<RemoteRepo> = list
+        .value
+        .into_iter()
+        .filter(|repo| !repo.is_disabled)
+        .map(|repo| RemoteRepo {
+            full_name: format!("{}/{}", repo.project.name, repo.name),
+            description: String::new(),
+            http_url: clone_url(org_url, &repo.project.name, &repo.name),
+            ssh_url: repo.ssh_url,
+        })
+        .collect();
+    repos.sort_by(|a, b| a.full_name.to_lowercase().cmp(&b.full_name.to_lowercase()));
+    Ok(repos)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_repository_list() {
+        let list: RepoList = serde_json::from_str(
+            r#"{"value":[{"name":"web app","project":{"name":"Shop Front"},"sshUrl":"git@ssh.dev.azure.com:v3/contoso/Shop%20Front/web%20app"},
+            {"name":"old","project":{"name":"Shop Front"},"isDisabled":true}]}"#,
+        )
+        .unwrap();
+        assert_eq!(list.value.len(), 2);
+        assert_eq!(
+            clone_url("https://dev.azure.com/contoso", "Shop Front", "web app"),
+            "https://dev.azure.com/contoso/Shop%20Front/_git/web%20app"
+        );
+    }
+
+    #[test]
+    fn recognises_pictures() {
+        assert_eq!(sniff_image(&[0x89, b'P', b'N', b'G', 1]), Some("image/png"));
+        assert_eq!(sniff_image(b"hello"), None);
+    }
 
     #[test]
     fn reads_an_organisation_from_what_people_type() {

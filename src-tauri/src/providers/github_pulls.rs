@@ -414,7 +414,7 @@ struct GhApp {
 }
 
 /// Seconds since 1970 for a GitHub time such as `2026-11-23T12:34:56Z`.
-fn epoch_secs(text: &str) -> Option<i64> {
+pub(crate) fn epoch_secs(text: &str) -> Option<i64> {
     let (date, time) = text.trim_end_matches('Z').split_once('T')?;
     let mut d = date.split('-').map(|part| part.parse::<i64>().ok());
     let (year, month, day) = (d.next()??, d.next()??, d.next()??);
