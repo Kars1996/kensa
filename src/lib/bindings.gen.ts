@@ -1256,6 +1256,35 @@ export type PipelineJob = {
 /**  What a new comment is attached to: one line of the diff, or the whole file. */
 export type PositionKind = "line" | "file";
 
+/**
+ *  What the create dialog needs to open: where the repository lives, its default branch, and the
+ *  branches known locally. The host is asked for the default branch; a failure falls back to what
+ *  the clone knows, so the dialog opens offline.
+ */
+export type PrContext = {
+	instanceId: number,
+	kind: string,
+	/**  `group/project`, `owner/name` or `Project/repo`. */
+	projectPath: string,
+	defaultBranch: string,
+	sourceBranch: string | null,
+	branches: string[],
+	/**  The host answered, so the default branch is its own word. */
+	online: boolean,
+	/**  The sign-in name of the connected account. */
+	me: string,
+};
+
+export type PrTemplate = {
+	/**  The name to show: the file name without its extension. */
+	name: string,
+	/**  The path inside the repository, with forward slashes. */
+	path: string,
+	body: string,
+	/**  The single default template of the host. A folder of templates has none. */
+	isDefault: boolean,
+};
+
 export type ProjectRole = {
 	userId: number,
 	role: string,

@@ -184,7 +184,7 @@ export const SETTING_DEFAULTS = {
   /** GitHub has no API for attachments. When on, Kensa commits an uploaded file to the repository. */
   uploadsGithubRepo: false,
   /** The branch that holds those files. Rust makes it from the default branch when it is missing. */
-  uploadsGithubBranch: 'kensa-uploads'
+  uploadsGithubBranch: 'kensa-uploads',
   /** Pull requests: which branch the dialog aims at, and what it fills in. */
   prTargetStrategy: 'default' as 'default' | 'last',
   /** The target branch last used, by `instance:project`. */
