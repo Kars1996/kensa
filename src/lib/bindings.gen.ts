@@ -963,7 +963,11 @@ export type RepoStatus = {
 };
 
 /**  What the reviewer decides when sending a review. */
-export type ReviewDecision = "comment" | "approve" | "requestChanges";
+export type ReviewDecision = "comment" | "approve" | "requestChanges" | 
+/**  Azure DevOps only: approve and say there is something to improve. */
+"approveWithSuggestions" | 
+/**  Azure DevOps only: a stronger no than waiting for the author. */
+"reject";
 
 /**
  *  Where an issue sits in its life, in the host-independent words the screens group by. A host's own

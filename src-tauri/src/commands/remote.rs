@@ -2,10 +2,10 @@ use std::path::PathBuf;
 
 use tauri::State;
 
-use crate::error::AppError;
+use crate::error::{AppError, AppResult};
 use crate::git::repo;
 use crate::providers::remote::{self, RemoteRepo};
-use crate::providers::{github, gitlab};
+use crate::providers::{azure, github, gitlab};
 use crate::secrets;
 use crate::state::AppState;
 use crate::providers::host::HostKind;
@@ -45,18 +45,43 @@ async fn github_repos(
     instance_id: i32,
     force: bool,
 ) -> CommandResult<Vec<RemoteRepo>> {
+    let token = secrets::read_token(instance_id)?;
+    saved_repos(state, instance_id, force, None, github::all_repos(&token)).await
+}
+
+/// The repositories of an Azure DevOps organisation. Nothing refreshes this list in the background,
+/// so a saved list is used for ten minutes and then read again.
+async fn azure_repos(
+    state: &State<'_, AppState>,
+    instance: &instances::Instance,
+) -> CommandResult<Vec<RemoteRepo>> {
+    const MAX_AGE_MS: i64 = 10 * 60 * 1000;
+    let token = secrets::read_token(instance.id)?;
+    let org_url = azure::organisation_url(&instance.base_url)?;
+    saved_repos(state, instance.id, false, Some(MAX_AGE_MS), azure::all_repos(&org_url, &token)).await
+}
+
+/// A repository list kept in the cache. `max_age_ms` is how long a saved list counts as fresh, or
+/// `None` to use it for good. A failed read keeps the last list, so the clone dialog works offline.
+async fn saved_repos(
+    state: &State<'_, AppState>,
+    instance_id: i32,
+    force: bool,
+    max_age_ms: Option<i64>,
+    read: impl std::future::Future<Output = AppResult<Vec<RemoteRepo>>>,
+) -> CommandResult<Vec<RemoteRepo>> {
     let db = state.db().await?;
     let namespace = repo_list_namespace(instance_id);
     let saved = cache::get(db, namespace, "repos")
         .await?
         .and_then(|text| serde_json::from_str::<SavedRepos>(&text).ok());
     if let Some(saved) = &saved {
-        if !force {
+        let fresh = max_age_ms.is_none_or(|age| now_ms() - saved.at < age);
+        if !force && fresh {
             return Ok(saved.repos.clone());
         }
     }
-    let token = secrets::read_token(instance_id)?;
-    match github::all_repos(&token).await {
+    match read.await {
         Ok(repos) => {
             let text = serde_json::to_string(&SavedRepos { at: now_ms(), repos: repos.clone() })
                 .map_err(|error| AppError::Io(error.to_string()))?;
@@ -87,8 +112,12 @@ pub async fn list_remote_repos(
     let owner = owner.filter(|owner| !owner.is_empty());
     let needle = query.trim().to_lowercase();
     if HostKind::of(&instance.kind) == HostKind::Azure {
-        // The Azure repository list arrives with the Azure provider.
-        return Ok(Vec::new());
+        return Ok(azure_repos(&state, &instance)
+            .await?
+            .into_iter()
+            .filter(|repo| needle.is_empty() || repo.full_name.to_lowercase().contains(&needle))
+            .take(80)
+            .collect());
     }
     if instance.kind == "github" {
         let all = github_repos(&state, instance_id, false).await?;
@@ -213,7 +242,12 @@ pub async fn clone_repo(
     let mut login: Option<(String, String)> = None;
     if let Some(id) = instance_id {
         let instance = find_instance(&state, id).await?;
+        // An Azure clone address can carry the organisation as a user name, `https://org@dev.azure.com/org/...`.
+        let on_azure = HostKind::of(&instance.kind) == HostKind::Azure
+            && azure::organisation_url(&url)
+                .is_ok_and(|org_url| org_url.eq_ignore_ascii_case(&instance.base_url));
         let on_host = url.starts_with(&instance.base_url)
+            || on_azure
             || (instance.kind == "github" && url.starts_with("https://github.com/"));
         if on_host {
             let user = HostKind::of(&instance.kind).clone_user();

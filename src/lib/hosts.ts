@@ -27,6 +27,8 @@ export type HostInfo = {
   projectPickers: boolean;
   /** Jobs can be opened for their log, retried and explained. */
   jobControls: boolean;
+  /** A review can also approve with suggestions or reject, as Azure DevOps votes allow. */
+  extraVotes: boolean;
   /** The emoji reactions the host offers on a comment. */
   reactions: 'gitlab' | 'github' | 'none';
   /** The repository list is saved and can be grouped by owner. */
@@ -47,6 +49,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     draftNotes: true,
     projectPickers: true,
     jobControls: true,
+    extraVotes: false,
     reactions: 'gitlab',
     repoOwners: false,
     issues: false
@@ -62,6 +65,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     draftNotes: false,
     projectPickers: false,
     jobControls: false,
+    extraVotes: false,
     reactions: 'github',
     repoOwners: true,
     issues: false
@@ -77,6 +81,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     draftNotes: false,
     projectPickers: false,
     jobControls: false,
+    extraVotes: true,
     reactions: 'none',
     repoOwners: false,
     issues: true

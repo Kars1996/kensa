@@ -2149,7 +2149,7 @@ pub async fn publish_drafts(api: &Api, project_id: i32, iid: i32) -> AppResult<(
     .await
 }
 
-fn percent_encode(value: &str) -> String {
+pub(crate) fn percent_encode(value: &str) -> String {
     value
         .bytes()
         .map(|byte| match byte {

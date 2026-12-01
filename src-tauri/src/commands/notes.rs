@@ -2,9 +2,11 @@ use serde::Serialize;
 use specta::Type;
 use tauri::State;
 
-use crate::commands::inbox::{api_for, github_target, user_id_for};
+use crate::commands::inbox::{api_for, azure_target, github_target, host_of, user_id_for};
 use crate::error::AppError;
 use crate::providers::github_pulls;
+use crate::providers::host::HostKind;
+use crate::providers::azure_pulls;
 use crate::providers::gitlab;
 use crate::state::AppState;
 use crate::store::instances;
@@ -64,6 +66,9 @@ pub async fn edit_note(
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::edit_comment(&token, &name, &discussion_id, &note_id, &body).await;
     }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        return azure_pulls::edit_comment(&target, iid, &discussion_id, &note_id, &body).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::update_note(&api, project_id, iid, gitlab_note(&note_id)?, &body).await
 }
@@ -82,6 +87,9 @@ pub async fn delete_note(
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::delete_comment(&token, &name, &discussion_id, &note_id).await;
     }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        return azure_pulls::delete_comment(&target, iid, &discussion_id, &note_id).await;
+    }
     let api = api_for(&state, instance_id).await?;
     gitlab::delete_note(&api, project_id, iid, gitlab_note(&note_id)?).await
 }
@@ -97,6 +105,10 @@ pub async fn get_reactions(
     note_id: String,
     discussion_id: String,
 ) -> CommandResult<Vec<Reaction>> {
+    // Azure has no reactions in Kensa yet, so there is nothing to read.
+    if host_of(&state, instance_id).await? == HostKind::Azure {
+        return Ok(Vec::new());
+    }
     let db = state.db().await?;
     let instance = instances::find(db, instance_id)
         .await?
@@ -145,6 +157,9 @@ pub async fn toggle_reaction(
     name: String,
     mine: Option<String>,
 ) -> CommandResult<()> {
+    if azure_target(&state, instance_id, project_id).await?.is_some() {
+        return Err(HostKind::Azure.unsupported());
+    }
     if let Some((token, _, full_name)) = github_target(&state, instance_id, project_id).await? {
         let Some(github) = github_name(&name) else {
             return Err(AppError::InvalidInput("GitHub only has eight reactions.".to_owned()));
@@ -179,7 +194,7 @@ pub async fn get_latest_commenter(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<Option<String>> {
-    if github_target(&state, instance_id, project_id).await?.is_some() {
+    if host_of(&state, instance_id).await? != HostKind::Gitlab {
         return Ok(None);
     }
     let api = api_for(&state, instance_id).await?;
@@ -195,7 +210,7 @@ pub async fn get_project_roles(
     instance_id: i32,
     project_id: i32,
 ) -> CommandResult<Vec<ProjectRole>> {
-    if github_target(&state, instance_id, project_id).await?.is_some() {
+    if host_of(&state, instance_id).await? != HostKind::Gitlab {
         return Ok(Vec::new());
     }
     let api = api_for(&state, instance_id).await?;
@@ -222,7 +237,7 @@ pub async fn get_member_role(
     project_id: i32,
     user_id: i32,
 ) -> CommandResult<Option<String>> {
-    if github_target(&state, instance_id, project_id).await?.is_some() {
+    if host_of(&state, instance_id).await? != HostKind::Gitlab {
         return Ok(None);
     }
     let api = api_for(&state, instance_id).await?;

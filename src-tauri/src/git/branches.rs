@@ -199,8 +199,36 @@ fn encode(value: &str) -> String {
         .collect()
 }
 
+/// The organisation, project and repository of an Azure DevOps remote, in either of its forms:
+/// `https://org@dev.azure.com/org/Project/_git/repo` and `git@ssh.dev.azure.com:v3/org/Project/repo`.
+fn azure_remote(url: &str) -> Option<(String, String, String)> {
+    let url = url.trim().trim_end_matches('/');
+    let parts: Vec<&str> = if let Some(rest) = url.split_once("ssh.dev.azure.com:").map(|(_, rest)| rest) {
+        rest.strip_prefix("v3/")?.split('/').collect()
+    } else {
+        let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+        let rest = rest.split_once('@').map_or(rest, |(_, after)| after);
+        let path = rest.strip_prefix("dev.azure.com/")?;
+        let mut parts: Vec<&str> = path.split('/').collect();
+        // Drop the `_git` between the project and the repository.
+        if parts.len() == 4 && parts[2] == "_git" {
+            parts.remove(2);
+        }
+        parts
+    };
+    let [org, project, repo] = parts[..] else {
+        return None;
+    };
+    let decode = |text: &str| text.replace("%20", " ");
+    Some((decode(org), decode(project), decode(repo)))
+}
+
 /// Split a remote URL into host and project path. Handles `https://`, `ssh://` and `git@host:path`.
+/// An Azure DevOps remote gives `dev.azure.com` and `Project/repo`, the way Kensa names its repos.
 fn split_remote(url: &str) -> Option<(String, String)> {
+    if let Some((_, project, repo)) = azure_remote(url) {
+        return Some(("dev.azure.com".to_owned(), format!("{project}/{repo}")));
+    }
     let url = url.trim().trim_end_matches('/').trim_end_matches(".git");
     let (host, path) = if let Some(rest) = url.split_once("://").map(|(_, rest)| rest) {
         let rest = rest.split_once('@').map_or(rest, |(_, after)| after);
@@ -217,6 +245,15 @@ fn split_remote(url: &str) -> Option<(String, String)> {
 /// The web page that starts a pull or merge request for `branch`.
 pub async fn pull_request_url(repo: &Path, branch: &str) -> AppResult<Option<String>> {
     let remote = git(repo, &["remote", "get-url", "origin"], &[]).await.unwrap_or_default();
+    if let Some((org, project, repo)) = azure_remote(&remote) {
+        return Ok(Some(format!(
+            "https://dev.azure.com/{}/{}/_git/{}/pullrequestcreate?sourceRef={}",
+            encode(&org),
+            encode(&project),
+            encode(&repo),
+            encode(branch)
+        )));
+    }
     let Some((host, path)) = split_remote(&remote) else {
         return Ok(None);
     };
@@ -241,5 +278,17 @@ mod tests {
         assert_eq!(split_remote("git@github.com:Kars1996/kensa.git"), expected);
         assert_eq!(split_remote("https://github.com/Kars1996/kensa.git"), expected);
         assert_eq!(split_remote("ssh://git@github.com:22/Kars1996/kensa.git"), expected);
+    }
+
+    #[test]
+    fn splits_azure_remotes() {
+        let expected = Some(("dev.azure.com".to_owned(), "Shop Front/web".to_owned()));
+        assert_eq!(split_remote("https://contoso@dev.azure.com/contoso/Shop%20Front/_git/web"), expected);
+        assert_eq!(split_remote("git@ssh.dev.azure.com:v3/contoso/Shop%20Front/web"), expected);
+        assert_eq!(
+            azure_remote("https://dev.azure.com/contoso/Shop/_git/web"),
+            Some(("contoso".to_owned(), "Shop".to_owned(), "web".to_owned()))
+        );
+        assert_eq!(azure_remote("https://github.com/a/b"), None);
     }
 }

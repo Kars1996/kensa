@@ -67,6 +67,8 @@ fn provider_of(url: &str) -> &'static str {
     let lower = url.to_lowercase();
     if lower.contains("github.com") {
         "github"
+    } else if lower.contains("dev.azure.com") {
+        "azure"
     } else if lower.contains("gitlab") {
         "gitlab"
     } else {
