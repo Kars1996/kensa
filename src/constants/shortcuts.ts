@@ -12,7 +12,17 @@ export const SHORTCUTS = {
   toggleViewed: { keys: 'v', mac: 'V', other: 'V' },
   toggleWhitespace: { keys: 'w', mac: 'W', other: 'W' },
   shortcutSheet: { keys: 'shift+slash', mac: '?', other: '?' },
-  commandMenu: { keys: 'mod+k', mac: '⌘K', other: 'Ctrl K' }
+  commandMenu: { keys: 'mod+k', mac: '⌘K', other: 'Ctrl K' },
+  issueNext: { keys: 'j', mac: 'J', other: 'J' },
+  issuePrev: { keys: 'k', mac: 'K', other: 'K' },
+  issueSelect: { keys: 'x', mac: 'X', other: 'X' },
+  issueCreate: { keys: 'c', mac: 'C', other: 'C' },
+  issueStatus: { keys: 's', mac: 'S', other: 'S' },
+  issueAssign: { keys: 'a', mac: 'A', other: 'A' },
+  issuePriority: { keys: 'p', mac: 'P', other: 'P' },
+  issueLabels: { keys: 'l', mac: 'L', other: 'L' },
+  issueEdit: { keys: 'e', mac: 'E', other: 'E' },
+  issueSearch: { keys: '/', mac: '/', other: '/' }
 } as const;
 
 /** Sets of keys that replace the defaults. A user's own choices go on top of the chosen set. */

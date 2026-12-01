@@ -6,6 +6,13 @@ export const queryKeys = {
   networkLog: ['network-log'] as const,
   cacheSize: ['cache-size'] as const,
   inbox: ['inbox'] as const,
+  issues: ['issues'] as const,
+  issueList: (fixtures: boolean, instanceId: number, filter: unknown) =>
+    ['issues', 'list', fixtures, instanceId, filter] as const,
+  issueDetail: (fixtures: boolean, instanceId: number, id: number) =>
+    ['issues', 'detail', fixtures, instanceId, id] as const,
+  issueOptions: (fixtures: boolean, instanceId: number, project: string | null) =>
+    ['issues', 'options', fixtures, instanceId, project] as const,
   asset: (instanceId: number, projectId: number, url: string) =>
     ['asset', instanceId, projectId, url] as const,
   discussions: (instanceId: number, projectId: number, iid: number) =>

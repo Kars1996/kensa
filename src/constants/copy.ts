@@ -3,6 +3,7 @@ export const COPY = {
   sidebar: {
     label: 'Kensa',
     reviewRequests: 'Review requests',
+    issues: 'Issues',
     unread: 'Something here is waiting for you',
     removeRepo: 'Remove from sidebar',
     customize: {
@@ -1434,7 +1435,17 @@ export const COPY = {
       toggleViewed: 'Mark the file in view as viewed',
       toggleWhitespace: 'Ignore whitespace changes',
       shortcutSheet: 'Show this list',
-      devToolbar: 'Show or hide the dev toolbar'
+      devToolbar: 'Show or hide the dev toolbar',
+      issueNext: 'Issues: next issue',
+      issuePrev: 'Issues: previous issue',
+      issueSelect: 'Issues: select the issue',
+      issueCreate: 'Issues: create an issue',
+      issueStatus: 'Issues: set status',
+      issueAssign: 'Issues: assign',
+      issuePriority: 'Issues: set priority',
+      issueLabels: 'Issues: set labels',
+      issueEdit: 'Issues: rename the issue',
+      issueSearch: 'Issues: search the list'
     },
     onThis: (iid: number) => `On !${iid}`,
     openPipeline: 'Open the pipeline',
@@ -1446,6 +1457,233 @@ export const COPY = {
     actions: 'Actions',
     toggleSidebar: 'Toggle sidebar',
     toggleDevToolbar: 'Show or hide dev toolbar'
+  },
+  issues: {
+    title: 'Issues',
+    nav: 'Issues',
+    back: 'Back to issues',
+    scopes: {
+      assigned: 'Assigned to me',
+      sprint: 'Sprint',
+      recent: 'Recent',
+      created: 'Created by me',
+      all: 'All'
+    },
+    scopeLabel: 'Which issues',
+    groups: {
+      started: 'In progress',
+      todo: 'Todo',
+      backlog: 'Backlog',
+      done: 'Done',
+      canceled: 'Canceled'
+    },
+    priorities: ['No priority', 'Urgent', 'High', 'Medium', 'Low'],
+    priorityShort: ['None', 'Urgent', 'High', 'Medium', 'Low'],
+    filters: {
+      status: 'Status',
+      priority: 'Priority',
+      assignee: 'Assignee',
+      label: 'Label',
+      project: 'Project',
+      unassigned: 'Unassigned'
+    },
+    search: 'Search issues',
+    searchHint: 'Search by title, number or label',
+    showClosed: 'Show closed',
+    view: { list: 'List', board: 'Board' },
+    views: {
+      menu: 'Views',
+      saved: 'Saved views',
+      none: 'No saved views yet',
+      save: 'Save current view…',
+      name: 'View name',
+      namePlaceholder: 'For example: My bugs',
+      create: 'Save view',
+      delete: 'Delete view',
+      reset: 'Reset filters'
+    },
+    count: (shown: number, total: number) =>
+      shown === total ? String(total) : `${shown} of ${total}`,
+    selected: (count: number) => `${count} selected`,
+    clearSelection: 'Clear selection',
+    bulk: { status: 'Status', assignee: 'Assignee', priority: 'Priority', labels: 'Labels' },
+    addIn: (group: string) => `New issue in ${group}`,
+    expand: (group: string) => `Expand ${group}`,
+    collapse: (group: string) => `Collapse ${group}`,
+    columns: {
+      priority: 'Priority',
+      key: 'Number',
+      status: 'Status',
+      title: 'Title',
+      project: 'Project',
+      estimate: 'Estimate',
+      assignee: 'Assignee',
+      updated: 'Updated'
+    },
+    estimate: (points: number) => `${points} pt${points === 1 ? '' : 's'}`,
+    moreLabels: (count: number) => `+${count}`,
+    updatedAgo: (age: string) => `Updated ${age} ago`,
+    ago: (age: string) => `${age} ago`,
+    list: 'Issues',
+    row: {
+      open: 'Open',
+      status: 'Set status…',
+      assignee: 'Assign…',
+      priority: 'Set priority…',
+      labels: 'Set labels…',
+      edit: 'Rename',
+      select: 'Select',
+      unselect: 'Unselect',
+      web: 'Open on the web',
+      copyLink: 'Copy link',
+      copyKey: 'Copy number',
+      copyTitle: 'Copy title'
+    },
+    pickers: {
+      status: 'Set status',
+      assignee: 'Assign to',
+      priority: 'Set priority',
+      labels: 'Set labels',
+      iteration: 'Set iteration',
+      filter: (label: string) => `Filter by ${label.toLowerCase()}…`,
+      none: 'Nothing matches',
+      unassigned: 'Unassigned',
+      noIteration: 'No iteration',
+      loading: 'Loading…',
+      applyTo: (count: number) => `${count} issues`
+    },
+    states: {
+      loading: 'Loading issues',
+      emptyAssignedTitle: 'Nothing assigned to you',
+      emptyAssignedBody: 'When an issue is assigned to you it shows up here.',
+      emptyTitle: 'No issues here yet',
+      emptyBody: 'Create one, or change which issues the list shows.',
+      noMatchTitle: 'No issues match these filters',
+      clearFilters: 'Clear filters',
+      create: 'Create issue',
+      noHostTitle: 'Issues need an Azure DevOps account',
+      noHostBody:
+        'Connect an Azure DevOps organisation to read and edit its work items here. GitLab and GitHub issues are not supported yet.',
+      connect: 'Connect an account',
+      errorTitle: 'Could not load the issues',
+      unsupported: (host: string) => `${host} does not support issues in Kensa yet.`,
+      retry: 'Retry',
+      cached: 'Showing the last saved list',
+      cachedFailed: (host: string) => `${host} did not answer. Showing the last saved list.`,
+      partial: (host: string) => `Could not reach ${host}. Its issues are missing from the list.`,
+      useFixtures: 'Use sample issues',
+      fixturesOn: 'Showing sample issues',
+      fixturesOff: 'Use the real list'
+    },
+    detail: {
+      loading: 'Loading…',
+      notFound: 'This issue could not be found',
+      notFoundBody: 'It may have been deleted, or you may no longer have access to it.',
+      editTitle: 'Rename issue',
+      titleHint: 'Double-click to rename',
+      description: 'Description',
+      noDescription: 'No description yet. Add one to give the issue some context.',
+      addDescription: 'Add a description',
+      edit: 'Edit',
+      save: 'Save',
+      saving: 'Saving…',
+      cancel: 'Cancel',
+      properties: 'Properties',
+      status: 'Status',
+      priority: 'Priority',
+      assignee: 'Assignee',
+      labels: 'Labels',
+      iteration: 'Iteration',
+      project: 'Project',
+      kind: 'Type',
+      estimate: 'Estimate',
+      parent: 'Parent',
+      created: 'Created',
+      updated: 'Updated',
+      noLabels: 'No labels',
+      noEstimate: 'No estimate',
+      noIteration: 'No iteration',
+      noParent: 'No parent',
+      unassigned: 'Unassigned',
+      subIssues: 'Sub-issues',
+      subIssuesDone: (done: number, total: number) => `${done} of ${total} done`,
+      requests: 'Pull requests',
+      noRequests: 'No pull requests are linked',
+      openOnWeb: 'Open on the web',
+      copyLink: 'Copy link',
+      copyKey: 'Copy number',
+      copied: 'Copied',
+      activity: 'Activity',
+      comment: 'Comment',
+      commentPlaceholder: 'Leave a comment',
+      commentSend: 'Comment',
+      commenting: 'Sending…',
+      edited: 'edited',
+      openedBy: (name: string, age: string) => `${name} opened this ${age} ago`,
+      event: {
+        state: (actor: string, from: string | null, to: string | null) =>
+          from
+            ? `${actor} moved this from ${from} to ${to ?? 'nothing'}`
+            : `${actor} set the state to ${to ?? 'nothing'}`,
+        assignee: (actor: string, from: string | null, to: string | null) =>
+          to
+            ? from
+              ? `${actor} reassigned this from ${from} to ${to}`
+              : `${actor} assigned this to ${to}`
+            : `${actor} removed the assignee ${from ?? ''}`.trim(),
+        priority: (actor: string, from: string | null, to: string | null) =>
+          `${actor} changed the priority from ${from ?? 'none'} to ${to ?? 'none'}`,
+        title: (actor: string, from: string | null, to: string | null) =>
+          from ? `${actor} renamed this from “${from}” to “${to ?? ''}”` : `${actor} renamed this`,
+        iteration: (actor: string, from: string | null, to: string | null) =>
+          to
+            ? `${actor} moved this to ${to}`
+            : `${actor} removed this from ${from ?? 'its iteration'}`,
+        labels: (actor: string, from: string | null, to: string | null) =>
+          `${actor} changed the labels${to ? ` to ${to}` : ''}${from && !to ? ` (was ${from})` : ''}`,
+        other: (actor: string, from: string | null, to: string | null) =>
+          `${actor} changed this${to ? ` to ${to}` : ''}${from && !to ? ` (was ${from})` : ''}`
+      },
+      noActivity: 'Nothing has happened yet.',
+      loadFailed: 'Could not load this issue',
+      requestTitle: (title: string) => title
+    },
+    create: {
+      title: 'New issue',
+      project: 'Project',
+      kind: 'Type',
+      titleField: 'Title',
+      titlePlaceholder: 'Issue title',
+      description: 'Description',
+      descriptionPlaceholder: 'Add a description…',
+      assignee: 'Assignee',
+      priority: 'Priority',
+      labels: 'Labels',
+      createMore: 'Create more',
+      submit: 'Create issue',
+      creating: 'Creating…',
+      created: (key: string) => `Created ${key}`,
+      open: 'Open',
+      failed: 'Could not create the issue',
+      noProject: 'Choose a project',
+      cancel: 'Cancel',
+      account: 'Account',
+      noPeople: 'Nobody to assign'
+    },
+    errors: {
+      update: 'Could not update the issue',
+      comment: 'Could not post the comment'
+    },
+    command: {
+      goTo: 'Go to Issues',
+      create: 'Create issue',
+      group: 'Issues'
+    },
+    hints: { navigate: 'Move', open: 'Open', select: 'Select', back: 'Back' },
+    fixtures: {
+      label: 'Sample issues',
+      hint: 'Show made-up issues instead of asking the host. Development builds only.'
+    }
   },
   errors: {
     unknown: 'Something went wrong.',

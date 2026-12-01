@@ -20,6 +20,8 @@ type Action = {
   hidden?: boolean;
   /** Draws a tick, for the chosen one of a few. */
   checked?: boolean;
+  /** A key hint at the right, such as `S`. */
+  shortcut?: string;
 };
 
 export type MenuEntry =
@@ -62,6 +64,11 @@ function ActionItem({ entry }: { entry: Action }) {
       className='justify-between gap-6'
     >
       {entry.label}
+      {entry.shortcut && (
+        <kbd className='ml-auto rounded bg-white/8 px-1 font-sans text-[11px] text-foreground-muted'>
+          {entry.shortcut}
+        </kbd>
+      )}
       {entry.checked && <FaCheck size={10} className='size-2.5 shrink-0 text-foreground-muted' />}
     </ContextMenuItem>
   );

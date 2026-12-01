@@ -16,6 +16,12 @@ import './styles/globals.css';
 
 // Data comes from the Rust core and its own cache, so keep it fresh for a while and keep it long.
 // Volatile git state overrides this per query. Updates from a user action invalidate by key.
+// A browser tab has no Tauri core, so `?fixtures` answers the few commands the shell needs.
+if (import.meta.env.DEV && new URLSearchParams(location.search).has('fixtures')) {
+  const { installBrowserMock } = await import('@/lib/dev-mock');
+  installBrowserMock();
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
