@@ -7,7 +7,7 @@ import { FaChevronRight, FaPlus } from 'react-icons/fa';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Issue, IssuePerson, StatusCategory } from '@/lib/bindings.gen';
 import { categoryTarget } from '@/lib/issues-board';
-import { isMe, issueKey, type IssueGroup } from '@/lib/issues-model';
+import { isMe, issueKey, type IssueGroup, type SelectMode } from '@/lib/issues-model';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -133,7 +133,7 @@ type Props = {
   onToggleGroup: (category: StatusCategory) => void;
   onCreateIn: (category: StatusCategory) => void;
   onOpen: (issue: Issue) => void;
-  onSelect: (issue: Issue, range: boolean) => void;
+  onSelect: (issue: Issue, mode: SelectMode) => void;
   onFocus: (issue: Issue) => void;
   onPick: (issue: Issue, kind: PickerKind, anchor: HTMLElement) => void;
   onRename: (issue: Issue, title: string | null) => void;
@@ -282,7 +282,7 @@ export function IssueList({
                     mine={isMe(item.issue.assignee, me)}
                     progress={progress.get(issueKey(item.issue))}
                     onOpen={() => onOpen(item.issue)}
-                    onSelect={(range) => onSelect(item.issue, range)}
+                    onSelect={(mode) => onSelect(item.issue, mode)}
                     onFocus={() => onFocus(item.issue)}
                     onPick={(kind, anchor) => onPick(item.issue, kind, anchor)}
                     onRename={(title) => onRename(item.issue, title)}

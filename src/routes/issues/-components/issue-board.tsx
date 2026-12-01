@@ -3,13 +3,19 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 import { motion, useReducedMotion } from 'motion/react';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { FaCheck, FaChevronDown, FaChevronRight, FaPlus, FaRegComment } from 'react-icons/fa';
+import { FaCheck, FaChevronDown, FaEllipsisH, FaPlus, FaRegComment } from 'react-icons/fa';
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Issue, IssuePerson } from '@/lib/bindings.gen';
 import { BOARD_ORDER, type BoardColumn } from '@/lib/issues-board';
-import { isMe, issueKey } from '@/lib/issues-model';
+import { isMe, issueKey, selectModeOf, type SelectMode } from '@/lib/issues-model';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
@@ -42,7 +48,7 @@ function CardFace({
   selecting: boolean;
   mine: boolean;
   editing: boolean;
-  onSelect?: (range: boolean) => void;
+  onSelect?: (mode: SelectMode) => void;
   onPick?: (kind: PickerKind, anchor: HTMLElement) => void;
   onRename?: (title: string | null) => void;
 }) {
@@ -82,7 +88,7 @@ function CardFace({
               tabIndex={-1}
               onClick={(event) => {
                 stop(event);
-                onSelect?.(event.shiftKey);
+                onSelect?.(selectModeOf(event));
               }}
               className={cn(
                 'grid size-4 place-items-center rounded-[5px] text-[#141413] transition-colors',
@@ -178,7 +184,7 @@ type CardProps = {
   editing: boolean;
   mine: boolean;
   onOpen: () => void;
-  onSelect: (range: boolean) => void;
+  onSelect: (mode: SelectMode) => void;
   onFocus: () => void;
   onPick: (kind: PickerKind, anchor: HTMLElement) => void;
   onRename: (title: string | null) => void;
@@ -186,6 +192,12 @@ type CardProps = {
 
 /** One issue on the board. The whole card is the handle: pull it to another column to move it. */
 function BoardCard({ issue, focused, onOpen, onFocus, ...face }: CardProps) {
+  // Shift extends a range from the last pick, Ctrl or Cmd toggles one card. A plain click opens.
+  const click = (event: MouseEvent) => {
+    const mode = selectModeOf(event);
+    if (mode === 'range' || event.ctrlKey || event.metaKey) face.onSelect(mode);
+    else onOpen();
+  };
   const { setNode, handle, dragged } = useIssueDrag(issue, face.editing);
   return (
     <div
@@ -196,7 +208,7 @@ function BoardCard({ issue, focused, onOpen, onFocus, ...face }: CardProps) {
       aria-selected={face.selected}
       aria-label={`${issue.key} ${issue.title}`}
       data-focused={focused || undefined}
-      onClick={onOpen}
+      onClick={click}
       onMouseMove={onFocus}
       className={cn(
         CARD_CLASS,
@@ -242,16 +254,15 @@ export function BoardOverlay({ moving }: { moving: Issue[] }) {
 
 type ColumnProps = {
   column: BoardColumn;
-  folded: boolean;
   focusedKey: string | null;
   selected: Set<string>;
   editingKey: string | null;
   me: IssuePerson | null;
   hideClosedNote: boolean;
-  onToggleFold: () => void;
+  onHide: () => void;
   onCreate: () => void;
   onOpen: (issue: Issue) => void;
-  onSelect: (issue: Issue, range: boolean) => void;
+  onSelect: (issue: Issue, mode: SelectMode) => void;
   onFocus: (issue: Issue) => void;
   onPick: (issue: Issue, kind: PickerKind, anchor: HTMLElement) => void;
   onRename: (issue: Issue, title: string | null) => void;
@@ -281,13 +292,12 @@ function useZoneLook(column: BoardColumn) {
 /** A column with its header and its cards. Only the cards in view are in the page. */
 function Column({
   column,
-  folded,
   focusedKey,
   selected,
   editingKey,
   me,
   hideClosedNote,
-  onToggleFold,
+  onHide,
   onCreate,
   onOpen,
   onSelect,
@@ -328,36 +338,6 @@ function Column({
   const name = column.name;
   const shake = look.shaking && !look.reduce ? { x: [0, -7, 7, -5, 5, -2, 0] } : { x: 0 };
 
-  if (folded) {
-    return (
-      <motion.section
-        ref={setZone}
-        animate={shake}
-        transition={{ duration: 0.4 }}
-        data-column={column.id}
-        aria-label={COPY.issues.board.column(name, items.length)}
-        className={cn(
-          'flex h-full w-11 shrink-0 flex-col items-center rounded-xl bg-white/[0.025] py-2',
-          look.className
-        )}
-      >
-        <button
-          type='button'
-          aria-expanded={false}
-          aria-label={COPY.issues.board.unfold(name)}
-          data-tip={COPY.issues.board.unfold(name)}
-          onClick={onToggleFold}
-          className='flex flex-1 flex-col items-center gap-3 rounded-lg px-2 py-1 outline-none hover:bg-white/5 focus-visible:bg-white/5'
-        >
-          <FaChevronRight size={9} className='text-foreground-subtle' />
-          <StatusIcon category={column.category} />
-          <span className='text-xs text-foreground-subtle tabular-nums'>{items.length}</span>
-          <span className='text-[13px] font-medium [writing-mode:vertical-rl]'>{name}</span>
-        </button>
-      </motion.section>
-    );
-  }
-
   return (
     <motion.section
       ref={setZone}
@@ -372,19 +352,22 @@ function Column({
       )}
     >
       <header className='group/header flex h-9 shrink-0 items-center gap-2 pr-2 pl-2.5'>
-        <button
-          type='button'
-          aria-expanded
-          aria-label={COPY.issues.board.fold(name)}
-          data-tip={COPY.issues.board.fold(name)}
-          onClick={onToggleFold}
-          className='flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none focus-visible:text-foreground'
-        >
-          <FaChevronDown size={9} className='shrink-0 text-foreground-subtle' />
+        <span className='flex min-w-0 flex-1 items-center gap-2'>
           <StatusIcon category={column.category} />
           <span className='truncate text-[13px] font-medium'>{name}</span>
           <span className='text-xs text-foreground-subtle tabular-nums'>{items.length}</span>
-        </button>
+        </span>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label={COPY.issues.board.columnMenu(name)}
+            className='grid size-6 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/header:opacity-100 group-hover/header:opacity-100 hover:bg-white/8 hover:text-foreground data-popup-open:opacity-100'
+          >
+            <FaEllipsisH size={11} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end' className='w-44'>
+            <DropdownMenuItem onClick={onHide}>{COPY.issues.board.hideColumn}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <button
           type='button'
           data-tip={COPY.issues.addIn(name)}
@@ -435,7 +418,7 @@ function Column({
                       editing={editingKey === key}
                       mine={isMe(issue.assignee, me)}
                       onOpen={() => onOpen(issue)}
-                      onSelect={(range) => onSelect(issue, range)}
+                      onSelect={(mode) => onSelect(issue, mode)}
                       onFocus={() => onFocus(issue)}
                       onPick={(kind, anchor) => onPick(issue, kind, anchor)}
                       onRename={(title) => onRename(issue, title)}
@@ -452,30 +435,116 @@ function Column({
 }
 
 type BoardProps = {
+  /** The columns that are on the board. Hidden ones are in the panel. */
   columns: BoardColumn[];
-  /** Whether a column is folded. The page decides, as it also steers the keys with it. */
-  isFolded: (column: BoardColumn) => boolean;
+  hiddenColumns: BoardColumn[];
+  panelOpen: boolean;
   focusedKey: string | null;
   selected: Set<string>;
   editingKey: string | null;
   me: IssuePerson | null;
   showClosed: boolean;
-  onToggleFold: (column: BoardColumn) => void;
+  onHide: (column: BoardColumn) => void;
+  onShow: (column: BoardColumn) => void;
+  onTogglePanel: () => void;
   onCreateIn: (column: BoardColumn) => void;
   onOpen: (issue: Issue) => void;
-  onSelect: (issue: Issue, range: boolean) => void;
+  onSelect: (issue: Issue, mode: SelectMode) => void;
   onFocus: (issue: Issue) => void;
   onPick: (issue: Issue, kind: PickerKind, anchor: HTMLElement) => void;
   onRename: (issue: Issue, title: string | null) => void;
   renderMenu: (issue: Issue, children: React.ReactNode) => React.ReactNode;
 };
 
-/** The board: one column for each status, side by side, each with its own scroll. */
+/** One row of the Hidden columns panel. It shows its column on click and takes a card dropped on it. */
+function HiddenRow({ column, onShow }: { column: BoardColumn; onShow: () => void }) {
+  const [setZone, look] = useZoneLook(column);
+  const shake = look.shaking && !look.reduce ? { x: [0, -5, 5, -3, 3, 0] } : { x: 0 };
+  return (
+    <motion.li
+      ref={setZone}
+      animate={shake}
+      transition={{ duration: 0.4 }}
+      data-column={column.id}
+      className={cn('rounded-lg', look.className)}
+    >
+      <button
+        type='button'
+        aria-label={COPY.issues.board.showColumn(column.name)}
+        data-tip={COPY.issues.board.showColumn(column.name)}
+        onClick={onShow}
+        className='flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] outline-none hover:bg-white/5 focus-visible:bg-white/5'
+      >
+        <StatusIcon category={column.category} />
+        <span className='min-w-0 flex-1 truncate'>{column.name}</span>
+        <span className='text-xs text-foreground-subtle tabular-nums'>{column.issues.length}</span>
+      </button>
+    </motion.li>
+  );
+}
+
+/**
+ * The columns that are not on the board, as in Linear: an empty column leaves the board and waits
+ * here. A card dropped on a row moves to that status, which is also how a card gets into an empty one.
+ */
+function HiddenColumns({
+  columns,
+  open,
+  onToggle,
+  onShow
+}: {
+  columns: BoardColumn[];
+  open: boolean;
+  onToggle: () => void;
+  onShow: (column: BoardColumn) => void;
+}) {
+  const { moving } = useStatusDrag();
+  // While a card is in hand the rows must be in sight, as they are drop targets.
+  const shown = open || moving.length > 0;
+  if (columns.length === 0) return null;
+  return (
+    <aside
+      aria-label={COPY.issues.board.hiddenColumns}
+      className='flex h-full w-56 shrink-0 flex-col rounded-xl bg-white/[0.025] p-1.5'
+    >
+      <button
+        type='button'
+        aria-expanded={shown}
+        onClick={onToggle}
+        className='flex h-8 items-center gap-2 rounded-lg px-2 text-left text-[13px] font-medium outline-none hover:bg-white/5 focus-visible:bg-white/5'
+      >
+        <FaChevronDown
+          size={9}
+          className={cn(
+            'shrink-0 text-foreground-subtle transition-transform duration-200 motion-reduce:transition-none',
+            !shown && '-rotate-90'
+          )}
+        />
+        <span className='flex-1'>{COPY.issues.board.hiddenColumns}</span>
+        <span className='text-xs font-normal text-foreground-subtle tabular-nums'>
+          {columns.length}
+        </span>
+      </button>
+      {shown && (
+        <ul className='mt-1 flex min-h-0 flex-col gap-0.5 overflow-y-auto'>
+          {columns.map((column) => (
+            <HiddenRow key={column.id} column={column} onShow={() => onShow(column)} />
+          ))}
+        </ul>
+      )}
+    </aside>
+  );
+}
+
+/** The board: one column for each status that has cards, side by side, with the rest at the edge. */
 export function IssueBoard({
   columns,
-  isFolded,
+  hiddenColumns,
+  panelOpen,
   showClosed,
-  onToggleFold,
+  onHide,
+  onShow,
+  onTogglePanel,
   onCreateIn,
   ...rest
 }: BoardProps) {
@@ -493,23 +562,30 @@ export function IssueBoard({
     node?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }, [focusedKey, columns]);
   return (
-    <div
-      ref={scroller}
-      role='group'
-      aria-label={COPY.issues.board.label}
-      className='flex min-h-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden pb-2'
-    >
-      {columns.map((column) => (
-        <Column
-          key={column.id}
-          column={column}
-          folded={isFolded(column)}
-          hideClosedNote={!showClosed && BOARD_ORDER.indexOf(column.category) >= 3}
-          onToggleFold={() => onToggleFold(column)}
-          onCreate={() => onCreateIn(column)}
-          {...rest}
-        />
-      ))}
+    <div className='flex min-h-0 flex-1 gap-3 pb-2'>
+      <div
+        ref={scroller}
+        role='group'
+        aria-label={COPY.issues.board.label}
+        className='flex min-h-0 min-w-0 flex-1 gap-3 overflow-x-auto overflow-y-hidden'
+      >
+        {columns.map((column) => (
+          <Column
+            key={column.id}
+            column={column}
+            hideClosedNote={!showClosed && BOARD_ORDER.indexOf(column.category) >= 3}
+            onHide={() => onHide(column)}
+            onCreate={() => onCreateIn(column)}
+            {...rest}
+          />
+        ))}
+      </div>
+      <HiddenColumns
+        columns={hiddenColumns}
+        open={panelOpen}
+        onToggle={onTogglePanel}
+        onShow={onShow}
+      />
     </div>
   );
 }

@@ -1824,8 +1824,11 @@ export const COPY = {
     board: {
       label: 'Board',
       column: (name: string, count: number) => `${name}, ${count} issues`,
-      fold: (name: string) => `Fold ${name}`,
-      unfold: (name: string) => `Unfold ${name}`,
+      hideColumn: 'Hide column',
+      showColumn: (name: string) => `Show ${name} on the board`,
+      hiddenColumns: 'Hidden columns',
+      hiddenColumnsHint: 'Drop a card on a column to move it there',
+      columnMenu: (name: string) => `${name} options`,
       empty: 'No issues',
       dropHere: 'Drop here',
       cannotMove: 'This kind of issue cannot be in this state',
@@ -1859,6 +1862,14 @@ export const COPY = {
     refresh: 'Refresh',
     refreshing: 'Refreshing…',
     savedAt: (age: string) => `Showing the last saved list · updated ${age} ago`,
+    sync: {
+      fresh: 'Up to date',
+      refreshing: 'Refreshing…',
+      saved: (age: string) => `Saved ${age} ago`,
+      failed: (age: string) => `Offline · saved ${age} ago`,
+      failedTip: 'Could not refresh. Showing the last saved list.',
+      partial: 'A host did not answer'
+    },
     justNow: 'moments',
     you: 'You',
     selected: (count: number) => `${count} selected`,

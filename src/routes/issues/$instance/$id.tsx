@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { SyncSlot } from '../-components/issue-list-status';
 import type { PickerKind } from '../-components/issue-picker';
 import { IssueActivity } from './-components/issue-activity';
 import { IssueDescription } from './-components/issue-description';
@@ -130,10 +131,26 @@ function IssuePage() {
           <Skeleton className='h-3 w-24 bg-white/6' />
         )}
         <span className='flex-1' />
-        {issue && savedAge !== null && (
-          <span role='status' className='truncate text-xs text-foreground-subtle'>
-            {refreshError ? copy.refreshFailed : copy.savedAt(savedAge)}
-          </span>
+        {issue && (
+          <SyncSlot
+            warn={Boolean(refreshError)}
+            text={
+              refreshing
+                ? COPY.issues.sync.refreshing
+                : refreshError
+                  ? COPY.issues.sync.failed(savedAge ?? COPY.issues.justNow)
+                  : savedAge !== null
+                    ? COPY.issues.sync.saved(savedAge)
+                    : COPY.issues.sync.fresh
+            }
+            tip={
+              refreshError
+                ? copy.refreshFailed
+                : savedAge !== null
+                  ? copy.savedAt(savedAge)
+                  : undefined
+            }
+          />
         )}
         {issue && (
           <>

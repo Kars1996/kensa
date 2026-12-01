@@ -143,8 +143,10 @@ export const SETTING_DEFAULTS = {
   issuesSavedViews: [] as SavedIssuesView[],
   issuesCollapsed: ['done', 'canceled'] as string[],
   issuesLayout: 'list' as 'list' | 'board',
-  /** Board columns the user folded (true) or unfolded (false). An empty column is folded until unfolded. */
-  issuesBoardFolded: {} as Record<string, boolean>,
+  /** Board columns the user pinned: true hides one, false shows one. A column not listed hides while it is empty. */
+  issuesBoardHidden: {} as Record<string, boolean>,
+  /** Whether the Hidden columns panel at the right edge of the board is open. */
+  issuesHiddenPanel: true,
   issuesFixtures: false,
   privacyMode: 'off' as 'off' | 'blur' | 'hide',
   privacyScope: DEFAULT_PRIVACY_SCOPE,

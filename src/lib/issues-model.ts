@@ -19,6 +19,13 @@ export const CLOSED_CATEGORIES: StatusCategory[] = ['done', 'canceled'];
 
 export const PRIORITIES = [1, 2, 3, 4, 0] as const;
 
+/** How a click on a row or card changes the selection: one more or fewer, or everything up to it. */
+export type SelectMode = 'toggle' | 'range';
+
+/** Shift extends a range from the last pick. Anything else toggles the one issue. */
+export const selectModeOf = (event: { shiftKey: boolean }): SelectMode =>
+  event.shiftKey ? 'range' : 'toggle';
+
 /** An issue is told apart by its host and its number, as ids repeat between hosts. */
 export const issueKey = (issue: Pick<Issue, 'instanceId' | 'id'>) =>
   `${issue.instanceId}:${issue.id}`;

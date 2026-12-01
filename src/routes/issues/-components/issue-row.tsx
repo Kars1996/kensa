@@ -5,7 +5,7 @@ import { FaCheck, FaGripVertical, FaRegComment } from 'react-icons/fa';
 import { Input } from '@/components/ui/input';
 import type { Issue } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
-import { ageSeconds, issueKey } from '@/lib/issues-model';
+import { ageSeconds, issueKey, selectModeOf, type SelectMode } from '@/lib/issues-model';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -37,7 +37,7 @@ type Props = {
   /** Sub-issues among the loaded rows, as done over all. `undefined` when there are none. */
   progress?: { done: number; total: number };
   onOpen: () => void;
-  onSelect: (range: boolean) => void;
+  onSelect: (mode: SelectMode) => void;
   onFocus: () => void;
   onPick: (kind: PickerKind, anchor: HTMLElement) => void;
   onRename: (title: string | null) => void;
@@ -111,6 +111,12 @@ export function IssueRow({
   const age = ageSeconds(issue.updatedAt);
   const chip = issue.iteration ?? issue.project;
   const stop = (event: MouseEvent) => event.stopPropagation();
+  // Shift extends a range from the last pick, Ctrl or Cmd toggles one row. A plain click opens.
+  const click = (event: MouseEvent) => {
+    const mode = selectModeOf(event);
+    if (mode === 'range' || event.ctrlKey || event.metaKey) onSelect(mode);
+    else onOpen();
+  };
   const finish = () => {
     const next = draft.trim();
     onRename(next && next !== issue.title ? next : null);
@@ -122,7 +128,7 @@ export function IssueRow({
       role='option'
       aria-selected={selected}
       data-focused={focused || undefined}
-      onClick={onOpen}
+      onClick={click}
       onMouseMove={onFocus}
       className={cn(
         ROW_GRID,
@@ -156,7 +162,7 @@ export function IssueRow({
           </button>
         </span>
         <span className={cn('hidden group-hover/row:block', (selecting || selected) && 'block')}>
-          <Tick selected={selected} onToggle={(event) => onSelect(event.shiftKey)} />
+          <Tick selected={selected} onToggle={(event) => onSelect(selectModeOf(event))} />
         </span>
       </span>
       <span className='font-mono text-[12px] text-foreground-subtle'>{issue.key}</span>

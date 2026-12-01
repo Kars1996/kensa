@@ -16,7 +16,7 @@ import { useSetting } from '@/hooks/use-setting';
 import type { Issue, StatusCategory } from '@/lib/bindings.gen';
 import { hostOf, hostTitle } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
-import { boardColumns, sharedProject, type BoardColumn } from '@/lib/issues-board';
+import { boardColumns, isColumnHidden, pinColumn, sharedProject } from '@/lib/issues-board';
 import {
   childProgress,
   CLOSED_CATEGORIES,
@@ -24,7 +24,8 @@ import {
   issueKey,
   matchesQuery,
   matchesView,
-  viewIsFiltered
+  viewIsFiltered,
+  type SelectMode
 } from '@/lib/issues-model';
 import {
   isUnsupported,
@@ -55,7 +56,7 @@ import {
   listMemory,
   ListOverlay
 } from './-components/issue-list';
-import { ListStatus, LoadMore, RefreshButton } from './-components/issue-list-status';
+import { ListSync, LoadMore, RefreshButton } from './-components/issue-list-status';
 import { IssuePeek } from './-components/issue-peek';
 import { AnchoredPicker, type PickerKind, type PickerRequest } from './-components/issue-picker';
 import { rowId } from './-components/issue-row';
@@ -100,7 +101,8 @@ function IssuesPage() {
   const [view, setView] = useSetting('issuesView');
   const [collapsed, setCollapsed] = useSetting('issuesCollapsed');
   const [layout, setLayout] = useSetting('issuesLayout');
-  const [folded, setFolded] = useSetting('issuesBoardFolded');
+  const [pins, setPins] = useSetting('issuesBoardHidden');
+  const [panelOpen, setPanelOpen] = useSetting('issuesHiddenPanel');
   const [saved, setSaved] = useSetting('issuesSavedViews');
   const [storedFocus, setStoredFocus] = useSetting('focusInstance');
   const { update } = useIssueActions();
@@ -147,18 +149,23 @@ function IssuesPage() {
     () => boardColumns(visible, COPY.issues.groups, project ? projectOptions.data : undefined),
     [visible, project, projectOptions.data]
   );
-  // An empty column is folded until it is unfolded by hand.
-  const isFolded = (column: BoardColumn) => folded[column.id] ?? column.issues.length === 0;
+  // An empty column waits in the Hidden columns panel until it is shown by hand or gets a card.
+  const onBoard = useMemo(
+    () => columns.filter((column) => !isColumnHidden(column, pins)),
+    [columns, pins]
+  );
+  const offBoard = useMemo(
+    () => columns.filter((column) => isColumnHidden(column, pins)),
+    [columns, pins]
+  );
   const progress = useMemo(() => childProgress(list.issues), [list.issues]);
   // The keys walk the cards in the order they are on screen: column by column, or group by group.
   const order = useMemo(
     () =>
       board
-        ? columns
-            .filter((column) => !(folded[column.id] ?? column.issues.length === 0))
-            .flatMap((column) => column.issues)
+        ? onBoard.flatMap((column) => column.issues)
         : items.flatMap((item) => (item.type === 'issue' ? [item.issue] : [])),
-    [board, columns, folded, items]
+    [board, onBoard, items]
   );
   const byKey = useMemo(
     () => new Map(list.issues.map((issue) => [issueKey(issue), issue])),
@@ -206,7 +213,7 @@ function IssuesPage() {
   // Sideways on the board: the next column that shows cards, on the same row or the last one.
   const moveColumn = (direction: -1 | 1) => {
     if (!effectiveFocus) return;
-    const shown = columns.filter((column) => !isFolded(column) && column.issues.length > 0);
+    const shown = onBoard.filter((column) => column.issues.length > 0);
     const from = shown.findIndex((column) =>
       column.issues.some((issue) => issueKey(issue) === effectiveFocus)
     );
@@ -215,13 +222,11 @@ function IssuesPage() {
     const row = shown[from].issues.findIndex((issue) => issueKey(issue) === effectiveFocus);
     setFocusedKey(issueKey(target.issues[Math.min(row, target.issues.length - 1)]));
   };
-  const toggleFold = (column: BoardColumn) =>
-    setFolded({ ...folded, [column.id]: !isFolded(column) });
-  const toggleSelect = (issue: Issue, range: boolean) => {
+  const toggleSelect = (issue: Issue, mode: SelectMode) => {
     const key = issueKey(issue);
     setSelected((current) => {
       const next = new Set(current);
-      if (range && anchorKey.current) {
+      if (mode === 'range' && anchorKey.current) {
         const from = order.findIndex((item) => issueKey(item) === anchorKey.current);
         const to = order.findIndex((item) => issueKey(item) === key);
         if (from >= 0 && to >= 0) {
@@ -275,7 +280,7 @@ function IssuesPage() {
   );
   useHotkeys(
     keys('issueSelect'),
-    () => focusedIssue && toggleSelect(focusedIssue, false),
+    () => focusedIssue && toggleSelect(focusedIssue, 'toggle'),
     whenIdle
   );
   useHotkeys(
@@ -306,6 +311,10 @@ function IssuesPage() {
   );
   // Escape closes the preview first, and only then clears a selection.
   useHotkeys('esc', () => setPeeking(false), { enabled: idle && peeking });
+  useHotkeys('mod+a', () => setSelected(new Set(order.map(issueKey))), {
+    enabled: idle && order.length > 0,
+    preventDefault: true
+  });
   useHotkeys('esc', () => setSelected(new Set()), {
     enabled: idle && !peeking && selected.size > 0
   });
@@ -327,7 +336,7 @@ function IssuesPage() {
       {
         label: selected.has(key) ? copy.row.unselect : copy.row.select,
         shortcut: label('issueSelect'),
-        onSelect: () => toggleSelect(issue, false)
+        onSelect: () => toggleSelect(issue, 'toggle')
       },
       'separator',
       { label: copy.row.web, onSelect: () => void openUrl(issue.webUrl) },
@@ -389,14 +398,17 @@ function IssuesPage() {
     if (board) {
       return (
         <IssueBoard
-          columns={columns}
-          isFolded={isFolded}
+          columns={onBoard}
+          hiddenColumns={offBoard}
+          panelOpen={panelOpen}
           focusedKey={effectiveFocus}
           selected={selected}
           editingKey={editingKey}
           me={list.me}
           showClosed={view.showClosed}
-          onToggleFold={toggleFold}
+          onHide={(column) => setPins(pinColumn(pins, column, true))}
+          onShow={(column) => setPins(pinColumn(pins, column, false))}
+          onTogglePanel={() => setPanelOpen(!panelOpen)}
           onCreateIn={(column) =>
             openCreateIssue({
               category: column.category,
@@ -460,6 +472,16 @@ function IssuesPage() {
             {fixtures && <span className='text-xs text-warning'>{copy.states.fixturesOn}</span>}
             <span className='flex-1' />
             <HostSwitch instances={list.instances} value={focus} onChange={setStoredFocus} />
+            <ListSync
+              fetchedAt={list.fetchedAt}
+              refreshing={list.refreshing}
+              failed={list.refreshFailed.length > 0}
+              partial={
+                list.failures.length > 0 && list.answered > 0
+                  ? hostTitle(list.failures[0].instance)
+                  : null
+              }
+            />
             <RefreshButton
               refreshing={list.refreshing}
               shortcut={label('issueRefresh')}
@@ -510,16 +532,6 @@ function IssuesPage() {
             <ViewSwitch value={layout} shortcut={label('issueView')} onChange={setLayout} />
           </div>
         </div>
-        <ListStatus
-          fetchedAt={list.fetchedAt}
-          refreshing={list.refreshing}
-          failed={list.refreshFailed.length > 0}
-        />
-        {list.failures.length > 0 && list.answered > 0 && (
-          <p role='status' className='px-6 pb-2 text-xs text-warning'>
-            {copy.states.cachedFailed(hostTitle(list.failures[0].instance))}
-          </p>
-        )}
         <div
           ref={setScroller}
           className={cn(
@@ -552,7 +564,7 @@ function IssuesPage() {
         <AnchoredPicker request={picker} resolve={resolve} onClose={() => setPicker(null)} />
         <BoardMoveKeys
           enabled={idle && board}
-          columns={columns}
+          columns={onBoard}
           focused={focusedIssue}
           selected={selected}
           resolve={resolve}
