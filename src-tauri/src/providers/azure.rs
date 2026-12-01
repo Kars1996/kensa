@@ -81,7 +81,29 @@ pub(crate) async fn request<T: serde::de::DeserializeOwned>(
     path_and_query: &str,
     body: Option<&Value>,
 ) -> AppResult<T> {
-    let bytes = send(method, org_url, token, path_and_query, body, "application/json").await?;
+    request_with_type(method, org_url, token, path_and_query, body, "application/json").await
+}
+
+/// The same call with another content type for the body. Work item edits need
+/// `application/json-patch+json`.
+pub(crate) async fn request_with_type<T: serde::de::DeserializeOwned>(
+    method: Method,
+    org_url: &str,
+    token: &str,
+    path_and_query: &str,
+    body: Option<&Value>,
+    content_type: &str,
+) -> AppResult<T> {
+    let bytes = send_typed(
+        method,
+        org_url,
+        token,
+        path_and_query,
+        body,
+        "application/json",
+        content_type,
+    )
+    .await?;
     // A delete answers with nothing, which reads as `null`.
     let bytes = if bytes.is_empty() { b"null".to_vec() } else { bytes };
     serde_json::from_slice(&bytes)
@@ -97,6 +119,18 @@ pub(crate) async fn send(
     body: Option<&Value>,
     accept: &str,
 ) -> AppResult<Vec<u8>> {
+    send_typed(method, org_url, token, path_and_query, body, accept, "application/json").await
+}
+
+pub(crate) async fn send_typed(
+    method: Method,
+    org_url: &str,
+    token: &str,
+    path_and_query: &str,
+    body: Option<&Value>,
+    accept: &str,
+    content_type: &str,
+) -> AppResult<Vec<u8>> {
     let url = format!("{org_url}/{path_and_query}");
     let started_at = devtools::now_ms();
     let timer = Instant::now();
@@ -105,7 +139,7 @@ pub(crate) async fn send(
         .basic_auth("", Some(token))
         .header("Accept", accept);
     if let Some(body) = body {
-        request = request.json(body);
+        request = request.header("Content-Type", content_type).body(body.to_string());
     }
     let path = path_and_query.split('?').next().unwrap_or(path_and_query);
     let sent = request.send().await;
@@ -130,7 +164,7 @@ pub(crate) async fn send(
         }
     };
     let status = response.status();
-    let content_type = response
+    let response_type = response
         .headers()
         .get("content-type")
         .and_then(|value| value.to_str().ok())
@@ -138,7 +172,7 @@ pub(crate) async fn send(
         .to_owned();
     let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
     // Azure answers an expired or wrong token with a sign-in page and a 200 or a 203.
-    let signed_out = content_type.contains("text/html") || status.as_u16() == 203;
+    let signed_out = response_type.contains("text/html") || status.as_u16() == 203;
     let error = (!status.is_success() || signed_out).then(|| match status.as_u16() {
         401 | 403 | 203 => {
             "Azure DevOps rejected the token. Check that it is current and has the scopes Kensa needs."
@@ -163,7 +197,7 @@ pub(crate) async fn send(
         devtools::Exchange {
             request_headers: vec![("authorization".to_owned(), "[hidden]".to_owned())],
             request_body: body.map(|value| value.to_string()),
-            response_body: devtools::preview(&bytes, &content_type),
+            response_body: devtools::preview(&bytes, &response_type),
         },
     );
     if let Some(message) = error {

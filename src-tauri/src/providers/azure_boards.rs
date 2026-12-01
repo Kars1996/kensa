@@ -1,0 +1,503 @@
+//! Azure Boards: work items as Kensa issues. This file makes the calls. The mapping, WIQL and
+//! JSON Patch building live in `azure_boards_model`, the HTML and Markdown conversion in
+//! `azure_markup`.
+//!
+//! None of this has been run against a live organisation yet. It follows the 7.1 REST reference.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::{LazyLock, Mutex};
+
+use futures_util::future::{join_all, try_join_all};
+use reqwest::Method;
+use serde_json::{Value, json};
+
+use crate::error::{AppError, AppResult};
+use crate::providers::azure::{self, API_VERSION, key};
+use crate::providers::azure_boards_model::{
+    DEFAULT_CLOSED_STATES, LIST_FIELDS, PullRequestLink, build_wiql, comment_from,
+    create_operations, description_of, events_from, issue_from, parse_relations, patch_operations,
+    person_from, states_from, type_and_project, wiql_ids,
+};
+use crate::providers::gitlab::percent_encode as encode;
+use crate::providers::issues::{
+    Issue, IssueComment, IssueDetail, IssueFilter, IssueLabel, IssueOptions, IssuePatch,
+    IssuePerson, IssueState, LinkedRequest, NewIssue, StatusCategory,
+};
+
+/// Azure answers a batch of at most 200 work items.
+const BATCH_SIZE: usize = 200;
+/// The most rows a list shows.
+const LIST_CAP: usize = 200;
+/// The comments API is still a preview in 7.1.
+const COMMENTS_VERSION: &str = "7.1-preview.4";
+/// Listing teams, and reading what the user belongs to, is a preview in 7.1 too.
+const TEAMS_VERSION: &str = "7.1-preview.3";
+const PATCH_TYPE: &str = "application/json-patch+json";
+
+/// One connected organisation and the token to call it with.
+pub struct Org {
+    pub instance_id: i32,
+    pub url: String,
+    pub token: String,
+}
+
+// ---- calls ----
+
+async fn get(org: &Org, path: &str) -> AppResult<Value> {
+    azure::get(&org.url, &org.token, path).await
+}
+
+async fn send(org: &Org, method: Method, path: &str, body: &Value) -> AppResult<Value> {
+    azure::request(method, &org.url, &org.token, path, Some(body)).await
+}
+
+async fn send_patch(org: &Org, method: Method, path: &str, ops: &[Value]) -> AppResult<Value> {
+    let body = Value::Array(ops.to_vec());
+    azure::request_with_type(method, &org.url, &org.token, path, Some(&body), PATCH_TYPE).await
+}
+
+// ---- states, cached ----
+
+/// The states of each work item type, kept for the life of the app. They change only when an admin
+/// edits the process, and a list needs them for every row. The key is organisation, project, type.
+static STATES: LazyLock<Mutex<HashMap<String, Vec<IssueState>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn states_key(org_url: &str, project: &str, kind: &str) -> String {
+    format!("{org_url}\n{}\n{}", project.to_lowercase(), kind.to_lowercase())
+}
+
+/// The states of one type. When they cannot be read the answer is empty and is not kept, so a
+/// later call tries again and rows fall back to a guess from the state name.
+async fn type_states(org: &Org, project: &str, kind: &str) -> Vec<IssueState> {
+    let cache_key = states_key(&org.url, project, kind);
+    if let Some(found) = STATES.lock().ok().and_then(|cache| cache.get(&cache_key).cloned()) {
+        return found;
+    }
+    let path = format!(
+        "{}/_apis/wit/workitemtypes/{}/states?api-version={API_VERSION}",
+        encode(project),
+        encode(kind)
+    );
+    let Ok(answer) = get(org, &path).await else {
+        return Vec::new();
+    };
+    let states = states_from(&answer);
+    if let Ok(mut cache) = STATES.lock() {
+        cache.insert(cache_key, states.clone());
+    }
+    states
+}
+
+/// The names of finished states: the usual ones plus any the cache has seen in this organisation.
+fn closed_state_names(org: &Org) -> Vec<String> {
+    let mut names: Vec<String> = DEFAULT_CLOSED_STATES.iter().map(|name| (*name).to_owned()).collect();
+    let prefix = format!("{}\n", org.url);
+    if let Ok(cache) = STATES.lock() {
+        for (_, states) in cache.iter().filter(|(key, _)| key.starts_with(&prefix)) {
+            for state in states {
+                let closed = matches!(state.category, StatusCategory::Done | StatusCategory::Canceled);
+                if closed && !names.iter().any(|name| name.eq_ignore_ascii_case(&state.name)) {
+                    names.push(state.name.clone());
+                }
+            }
+        }
+    }
+    names
+}
+
+// ---- rows ----
+
+async fn fetch_items(org: &Org, ids: &[i32]) -> AppResult<Vec<Value>> {
+    let path = format!("_apis/wit/workitemsbatch?api-version={API_VERSION}");
+    let path = path.as_str();
+    let calls = ids.chunks(BATCH_SIZE).map(|chunk| async move {
+        let body = json!({ "ids": chunk, "fields": LIST_FIELDS });
+        send(org, Method::POST, path, &body).await
+    });
+    let answers = try_join_all(calls).await?;
+    let mut items: Vec<Value> = answers
+        .into_iter()
+        .flat_map(|answer| answer["value"].as_array().cloned().unwrap_or_default())
+        .collect();
+    // The batch answer is in no particular order. The query had the order the user sees.
+    let position: HashMap<i32, usize> = ids.iter().enumerate().map(|(at, id)| (*id, at)).collect();
+    items.sort_by_key(|item| {
+        let id = item["id"].as_i64().and_then(|id| i32::try_from(id).ok());
+        id.and_then(|id| position.get(&id).copied()).unwrap_or(usize::MAX)
+    });
+    Ok(items)
+}
+
+/// Rows for work items, with the category of each state from the states of its type.
+async fn issues_from_items(org: &Org, items: &[Value]) -> Vec<Issue> {
+    let kinds: HashSet<(String, String)> = items.iter().map(type_and_project).collect();
+    let loaded = join_all(kinds.iter().map(|(kind, project)| async move {
+        ((kind.clone(), project.clone()), type_states(org, project, kind).await)
+    }))
+    .await;
+    let states: HashMap<(String, String), Vec<IssueState>> = loaded.into_iter().collect();
+    items
+        .iter()
+        .filter_map(|item| {
+            let found = states.get(&type_and_project(item)).map(Vec::as_slice).unwrap_or_default();
+            issue_from(org.instance_id, &org.url, item, found)
+        })
+        .collect()
+}
+
+async fn rows_for(org: &Org, ids: &[i32]) -> Vec<Issue> {
+    if ids.is_empty() {
+        return Vec::new();
+    }
+    match fetch_items(org, ids).await {
+        Ok(items) => issues_from_items(org, &items).await,
+        Err(_) => Vec::new(),
+    }
+}
+
+// ---- list ----
+
+async fn run_wiql(org: &Org, project: Option<&str>, query: &str) -> AppResult<Vec<i32>> {
+    let scope = project.map(|project| format!("{}/", encode(project))).unwrap_or_default();
+    let path = format!("{scope}_apis/wit/wiql?$top={LIST_CAP}&api-version={API_VERSION}");
+    Ok(wiql_ids(&send(org, Method::POST, &path, &json!({ "query": query })).await?))
+}
+
+/// The iterations that are running now for the teams the user is in, as paths WIQL understands.
+/// `@CurrentIteration` needs a team, and an organisation-wide list has none.
+async fn current_iteration_paths(org: &Org, project: Option<&str>) -> Vec<String> {
+    let teams_path = format!("_apis/teams?$mine=true&$top=100&api-version={TEAMS_VERSION}");
+    let Ok(teams) = get(org, &teams_path).await else {
+        return Vec::new();
+    };
+    let wanted: Vec<&Value> = teams["value"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|team| {
+            project.is_none_or(|project| {
+                team["projectName"].as_str().is_some_and(|name| name.eq_ignore_ascii_case(project))
+            })
+        })
+        .take(20)
+        .collect();
+    let answers = join_all(wanted.iter().map(|team| {
+        let path = format!(
+            "{}/{}/_apis/work/teamsettings/iterations?$timeframe=current&api-version={API_VERSION}",
+            team["projectId"].as_str().unwrap_or_default(),
+            team["id"].as_str().unwrap_or_default()
+        );
+        async move { get(org, &path).await }
+    }))
+    .await;
+    let mut paths: Vec<String> = Vec::new();
+    for answer in answers.into_iter().flatten() {
+        for iteration in answer["value"].as_array().into_iter().flatten() {
+            if let Some(path) = iteration["path"].as_str().filter(|path| !paths.iter().any(|p| p == path)) {
+                paths.push(path.to_owned());
+            }
+        }
+    }
+    paths
+}
+
+async fn list_ids(org: &Org, filter: &IssueFilter, closed: &[String]) -> AppResult<Vec<i32>> {
+    let project = filter.project.as_deref().filter(|project| !project.is_empty());
+    if filter.scope != "sprint" {
+        return run_wiql(org, project, &build_wiql(filter, closed, None)?).await;
+    }
+    match run_wiql(org, project, &build_wiql(filter, closed, None)?).await {
+        Err(error @ AppError::Unauthorized(_)) => return Err(error),
+        Ok(ids) => return Ok(ids),
+        Err(_) => {}
+    }
+    let paths = current_iteration_paths(org, project).await;
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    run_wiql(org, project, &build_wiql(filter, closed, Some(&paths))?).await
+}
+
+pub async fn list_issues(org: &Org, filter: &IssueFilter) -> AppResult<Vec<Issue>> {
+    let closed = closed_state_names(org);
+    let ids = list_ids(org, filter, &closed).await?;
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let items = fetch_items(org, &ids).await?;
+    let mut issues = issues_from_items(org, &items).await;
+    if !filter.include_closed {
+        // The query only knew state names. The category is the real test.
+        issues.retain(|issue| !matches!(issue.category, StatusCategory::Done | StatusCategory::Canceled));
+    }
+    issues.truncate(LIST_CAP);
+    Ok(issues)
+}
+
+// ---- one issue ----
+
+async fn comments_of(org: &Org, project: &str, id: i32) -> AppResult<Vec<IssueComment>> {
+    let path = format!(
+        "{}/_apis/wit/workItems/{id}/comments?api-version={COMMENTS_VERSION}",
+        encode(project)
+    );
+    let answer = get(org, &path).await?;
+    let mut comments: Vec<IssueComment> = answer["comments"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|comment| !comment["isDeleted"].as_bool().unwrap_or(false))
+        .filter_map(comment_from)
+        .collect();
+    comments.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+    Ok(comments)
+}
+
+async fn history_of(org: &Org, id: i32) -> AppResult<Vec<crate::providers::issues::IssueEvent>> {
+    let path = format!("_apis/wit/workItems/{id}/updates?api-version={API_VERSION}");
+    Ok(events_from(&get(org, &path).await?))
+}
+
+/// A pull request linked to a work item, with its title. A request that cannot be read is left out.
+async fn linked_request(org: &Org, link: &PullRequestLink) -> Option<LinkedRequest> {
+    let path = format!("_apis/git/pullrequests/{}?api-version={API_VERSION}", link.id);
+    let pull = get(org, &path).await.ok()?;
+    let repo = pull["repository"]["name"].as_str()?;
+    let project = pull["repository"]["project"]["name"].as_str()?;
+    Some(LinkedRequest {
+        instance_id: org.instance_id,
+        project_id: key(&format!("{project}/{repo}")),
+        iid: link.id,
+        title: pull["title"].as_str().unwrap_or_default().to_owned(),
+        web_url: format!(
+            "{}/{}/_git/{}/pullrequest/{}",
+            org.url,
+            encode(project),
+            encode(repo),
+            link.id
+        ),
+    })
+}
+
+async fn linked_requests(org: &Org, links: &[PullRequestLink]) -> Vec<LinkedRequest> {
+    let mut seen = HashSet::new();
+    let unique: Vec<&PullRequestLink> = links.iter().filter(|link| seen.insert(link.id)).collect();
+    join_all(unique.into_iter().map(|link| linked_request(org, link)))
+        .await
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
+    let path = format!("_apis/wit/workitems/{id}?$expand=relations&api-version={API_VERSION}");
+    let item = get(org, &path).await?;
+    let (kind, project) = type_and_project(&item);
+    let relations = parse_relations(&item);
+    let states = type_states(org, &project, &kind).await;
+    let issue = issue_from(org.instance_id, &org.url, &item, &states)
+        .ok_or_else(|| AppError::NotFound(format!("work item {id}")))?;
+    let parent_id = relations.parent.or(issue.parent_id);
+    let related_ids: Vec<i32> = parent_id.into_iter().chain(relations.children.iter().copied()).collect();
+    let (comments, events, related, requests) = tokio::join!(
+        comments_of(org, &project, id),
+        history_of(org, id),
+        rows_for(org, &related_ids),
+        linked_requests(org, &relations.pull_requests),
+    );
+    let (parents, children): (Vec<Issue>, Vec<Issue>) =
+        related.into_iter().partition(|row| Some(row.id) == parent_id);
+    Ok(IssueDetail {
+        description: description_of(&item),
+        comments: comments?,
+        events: events?,
+        requests,
+        children,
+        parent: parents.into_iter().next(),
+        states,
+        issue,
+    })
+}
+
+// ---- writes ----
+
+pub async fn update_issue(org: &Org, id: i32, patch: &IssuePatch) -> AppResult<IssueDetail> {
+    let ops = patch_operations(patch);
+    if !ops.is_empty() {
+        let path = format!("_apis/wit/workitems/{id}?api-version={API_VERSION}");
+        send_patch(org, Method::PATCH, &path, &ops).await?;
+    }
+    get_issue(org, id).await
+}
+
+/// The project of a work item. The comments route needs it in the path.
+async fn project_of(org: &Org, id: i32) -> AppResult<String> {
+    let path = format!("_apis/wit/workitems/{id}?fields=System.TeamProject&api-version={API_VERSION}");
+    let item = get(org, &path).await?;
+    item["fields"]["System.TeamProject"]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| AppError::NotFound(format!("work item {id}")))
+}
+
+pub async fn add_comment(org: &Org, id: i32, body: &str) -> AppResult<IssueComment> {
+    let project = project_of(org, id).await?;
+    let path = format!(
+        "{}/_apis/wit/workItems/{id}/comments?api-version={COMMENTS_VERSION}",
+        encode(&project)
+    );
+    let html = crate::providers::azure_markup::markdown_to_html(body);
+    let answer = send(org, Method::POST, &path, &json!({ "text": html })).await?;
+    comment_from(&answer)
+        .ok_or_else(|| AppError::Network("Azure DevOps sent a comment Kensa could not read.".to_owned()))
+}
+
+pub async fn create_issue(org: &Org, issue: &NewIssue) -> AppResult<Issue> {
+    if issue.title.trim().is_empty() {
+        return Err(AppError::InvalidInput("Give the issue a title.".to_owned()));
+    }
+    let path = format!(
+        "{}/_apis/wit/workitems/${}?api-version={API_VERSION}",
+        encode(&issue.project),
+        encode(&issue.kind)
+    );
+    let item = send_patch(org, Method::POST, &path, &create_operations(issue)).await?;
+    issues_from_items(org, &[item])
+        .await
+        .into_iter()
+        .next()
+        .ok_or_else(|| AppError::Network("Azure DevOps sent a work item Kensa could not read.".to_owned()))
+}
+
+// ---- pickers ----
+
+fn names_of(answer: &Value, field: &str) -> Vec<String> {
+    answer["value"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|entry| !entry["isDisabled"].as_bool().unwrap_or(false))
+        .filter_map(|entry| entry[field].as_str().map(str::to_owned))
+        .collect()
+}
+
+async fn project_teams(org: &Org, project: &str) -> Vec<(String, String)> {
+    let path = format!("_apis/projects/{}/teams?$top=50&api-version={API_VERSION}", encode(project));
+    let Ok(answer) = get(org, &path).await else {
+        return Vec::new();
+    };
+    answer["value"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|team| Some((team["id"].as_str()?.to_owned(), team["name"].as_str()?.to_owned())))
+        .collect()
+}
+
+/// People on the first few teams of the project, once each. A token that cannot read teams gives
+/// an empty list and the picker simply offers nobody.
+async fn project_people(org: &Org, project: &str, teams: &[(String, String)]) -> Vec<IssuePerson> {
+    let answers = join_all(teams.iter().take(5).map(|(team_id, _)| {
+        let path = format!(
+            "_apis/projects/{}/teams/{team_id}/members?$top=200&api-version={API_VERSION}",
+            encode(project)
+        );
+        async move { get(org, &path).await }
+    }))
+    .await;
+    let mut seen = HashSet::new();
+    let mut people: Vec<IssuePerson> = answers
+        .into_iter()
+        .flatten()
+        .flat_map(|answer| answer["value"].as_array().cloned().unwrap_or_default())
+        .filter(|member| !member["identity"]["isContainer"].as_bool().unwrap_or(false))
+        .filter_map(|member| person_from(&member["identity"]))
+        .filter(|person| seen.insert(person.id.clone()))
+        .collect();
+    people.sort_by_key(|person| person.name.to_lowercase());
+    people
+}
+
+async fn project_labels(org: &Org, project: &str) -> Vec<IssueLabel> {
+    let path = format!("{}/_apis/wit/tags?api-version={API_VERSION}", encode(project));
+    let answer = get(org, &path).await.unwrap_or_default();
+    names_of(&answer, "name").into_iter().map(|name| IssueLabel { name, color: None }).collect()
+}
+
+/// The iterations of the project's default team, which is the one named after the project when
+/// there is one, else the first team.
+async fn project_iterations(org: &Org, project: &str, teams: &[(String, String)]) -> Vec<String> {
+    let default_name = format!("{project} Team").to_lowercase();
+    let Some((team_id, _)) =
+        teams.iter().find(|(_, name)| name.to_lowercase() == default_name).or_else(|| teams.first())
+    else {
+        return Vec::new();
+    };
+    let path = format!(
+        "{}/{team_id}/_apis/work/teamsettings/iterations?api-version={API_VERSION}",
+        encode(project)
+    );
+    let answer = get(org, &path).await.unwrap_or_default();
+    answer["value"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|iteration| iteration["path"].as_str().map(str::to_owned))
+        .collect()
+}
+
+pub async fn list_options(org: &Org, project: Option<&str>) -> AppResult<IssueOptions> {
+    let projects_path = format!("_apis/projects?$top=200&api-version={API_VERSION}");
+    let mut projects = names_of(&get(org, &projects_path).await?, "name");
+    projects.sort_by_key(|name| name.to_lowercase());
+    let mut options = IssueOptions {
+        projects,
+        kinds: Vec::new(),
+        states: Vec::new(),
+        people: Vec::new(),
+        labels: Vec::new(),
+        iterations: Vec::new(),
+    };
+    let Some(project) = project.filter(|project| !project.is_empty()) else {
+        return Ok(options);
+    };
+    let kinds_path = format!("{}/_apis/wit/workitemtypes?api-version={API_VERSION}", encode(project));
+    options.kinds = names_of(&get(org, &kinds_path).await?, "name");
+    let teams = project_teams(org, project).await;
+    let (states, people, labels, iterations) = tokio::join!(
+        join_all(options.kinds.iter().map(|kind| type_states(org, project, kind))),
+        project_people(org, project, &teams),
+        project_labels(org, project),
+        project_iterations(org, project, &teams),
+    );
+    // One state list for the picker: every state of every type, once, in first-seen order.
+    for state in states.into_iter().flatten() {
+        if !options.states.iter().any(|known| known.name.eq_ignore_ascii_case(&state.name)) {
+            options.states.push(state);
+        }
+    }
+    options.people = people;
+    options.labels = labels;
+    options.iterations = iterations;
+    Ok(options)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn state_cache_keys_ignore_case() {
+        assert_eq!(states_key("o", "Shop", "Bug"), states_key("o", "shop", "bug"));
+        assert_ne!(states_key("o", "Shop", "Bug"), states_key("p", "Shop", "Bug"));
+    }
+
+    #[test]
+    fn closed_names_start_with_the_defaults() {
+        let org = Org { instance_id: 1, url: "https://unused.test/none".to_owned(), token: String::new() };
+        let names = closed_state_names(&org);
+        assert!(names.iter().any(|name| name == "Closed"));
+        assert!(names.iter().any(|name| name == "Removed"));
+    }
+}
