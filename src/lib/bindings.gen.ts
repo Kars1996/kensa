@@ -189,6 +189,11 @@ export const commands = {
 	addGitlabInstance: (baseUrl: string, token: string, caPath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("add_gitlab_instance", { baseUrl, token, caPath }, options),
 	/**  Connect github.com with a personal access token. */
 	addGithubInstance: (token: string, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("add_github_instance", { token }, options),
+	/**
+	 *  Connect an Azure DevOps organisation with a personal access token. `organisation` is the name
+	 *  or any address inside it.
+	 */
+	addAzureInstance: (organisation: string, token: string, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("add_azure_instance", { organisation, token }, options),
 	/**  Check a connected host and its token, and report what was found. */
 	getConnectionReport: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionReport>("get_connection_report", { id }, options),
 	/**

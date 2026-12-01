@@ -7,6 +7,7 @@ import { Avatar } from '@/components/global/avatar';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';
 import { useProfile } from '@/hooks/use-profile';
+import { hostOf } from '@/lib/hosts';
 import { instancesQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
@@ -48,7 +49,7 @@ export function CommentComposer({
   const profile = useProfile();
   const { data: instances = [] } = useQuery(instancesQuery);
   // GitHub has no pending review in the API Kensa uses, so there is only Comment now.
-  const github = instances.find((item) => item.id === instanceId)?.kind === 'github';
+  const host = hostOf(instances.find((item) => item.id === instanceId));
   const copy = COPY.review;
   const send = (mode: 'draft' | 'now') => {
     if (!body.trim()) return;
@@ -117,7 +118,7 @@ export function CommentComposer({
                 {COPY.mr.cancel}
               </Button>
             )}
-            {!github && (
+            {host.draftNotes && (
               <Button
                 variant='ghost'
                 size='sm'

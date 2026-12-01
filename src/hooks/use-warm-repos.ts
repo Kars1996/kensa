@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 
+import { hostOf } from '@/lib/hosts';
 import { commands } from '@/lib/ipc';
 import { instancesQuery } from '@/lib/queries';
 
@@ -16,7 +17,7 @@ export function useWarmRepos() {
   const warmed = useRef(new Set<number>());
   useEffect(() => {
     for (const instance of instances) {
-      if (instance.kind !== 'github' || warmed.current.has(instance.id)) continue;
+      if (!hostOf(instance).repoOwners || warmed.current.has(instance.id)) continue;
       warmed.current.add(instance.id);
       void commands
         .warmRemoteRepos(instance.id)
@@ -28,7 +29,7 @@ export function useWarmRepos() {
     const timer = setInterval(
       () => {
         for (const instance of instances) {
-          if (instance.kind === 'github')
+          if (hostOf(instance).repoOwners)
             void commands.refreshRemoteRepos(instance.id).catch(() => {});
         }
       },

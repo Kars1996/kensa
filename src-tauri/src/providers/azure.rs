@@ -1,0 +1,244 @@
+//! Azure DevOps. This file holds what every Azure call shares: the address of the organisation,
+//! one request function that goes to the dev network log, and the connection check.
+
+use std::time::Instant;
+
+use reqwest::{Client, Method};
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::devtools;
+use crate::error::{AppError, AppResult};
+use crate::providers::gitlab::Connection;
+
+pub const HOST: &str = "dev.azure.com";
+/// The API version every call asks for.
+pub const API_VERSION: &str = "7.1";
+
+pub(crate) fn client() -> AppResult<Client> {
+    Client::builder()
+        .user_agent("Kensa")
+        .build()
+        .map_err(|_| AppError::Network("Could not start the network client.".to_owned()))
+}
+
+/// A stable number for an id that is text, such as a GUID. Rows and routes use numbers.
+pub fn key(text: &str) -> i32 {
+    let mut hash: u32 = 2_166_136_261;
+    for byte in text.to_lowercase().bytes() {
+        hash ^= u32::from(byte);
+        hash = hash.wrapping_mul(16_777_619);
+    }
+    ((hash & 0x7FFF_FFFF) as i32).max(1)
+}
+
+/// The address Kensa stores for an organisation, from whatever the user typed: `org`,
+/// `dev.azure.com/org`, `https://dev.azure.com/org/` or an older `https://org.visualstudio.com`.
+pub fn organisation_url(input: &str) -> AppResult<String> {
+    let text = input.trim().trim_end_matches('/');
+    if text.is_empty() {
+        return Err(AppError::InvalidInput(
+            "Enter the name of your Azure DevOps organisation.".to_owned(),
+        ));
+    }
+    let without_scheme = text.trim_start_matches("https://").trim_start_matches("http://");
+    // `https://org@dev.azure.com/org` is what a clone address looks like.
+    let without_user = without_scheme.split_once('@').map_or(without_scheme, |(_, rest)| rest);
+    if let Some(org) = without_user.strip_suffix(".visualstudio.com") {
+        return Ok(format!("https://{HOST}/{org}"));
+    }
+    if let Some(rest) = without_user.strip_prefix(&format!("{HOST}/")) {
+        let org = rest.split('/').next().unwrap_or_default();
+        if !org.is_empty() {
+            return Ok(format!("https://{HOST}/{org}"));
+        }
+    }
+    if !without_user.contains('/') && !without_user.contains('.') {
+        return Ok(format!("https://{HOST}/{without_user}"));
+    }
+    Err(AppError::InvalidInput(
+        "Kensa supports Azure DevOps Services at dev.azure.com. Enter the organisation name, for example `contoso`."
+            .to_owned(),
+    ))
+}
+
+/// One call to Azure DevOps. `path_and_query` is relative to the organisation, for example
+/// `_apis/projects?api-version=7.1`. A body is sent as JSON. The answer is read as `T`.
+pub(crate) async fn request<T: serde::de::DeserializeOwned>(
+    method: Method,
+    org_url: &str,
+    token: &str,
+    path_and_query: &str,
+    body: Option<&Value>,
+) -> AppResult<T> {
+    let url = format!("{org_url}/{path_and_query}");
+    let started_at = devtools::now_ms();
+    let timer = Instant::now();
+    let mut request = client()?
+        .request(method.clone(), &url)
+        .basic_auth("", Some(token))
+        .header("Accept", "application/json");
+    if let Some(body) = body {
+        request = request.json(body);
+    }
+    let path = path_and_query.split('?').next().unwrap_or(path_and_query);
+    let sent = request.send().await;
+    let elapsed = timer.elapsed().as_secs_f64() * 1000.0;
+    let response = match sent {
+        Ok(response) => response,
+        Err(_) => {
+            let message = "Could not reach Azure DevOps. Check your network.";
+            devtools::record_http(
+                method.as_str(),
+                HOST,
+                &url,
+                path,
+                0,
+                started_at,
+                elapsed,
+                0,
+                Vec::new(),
+                Some(message),
+            );
+            return Err(AppError::Network(message.to_owned()));
+        }
+    };
+    let status = response.status();
+    let content_type = response
+        .headers()
+        .get("content-type")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("application/json")
+        .to_owned();
+    let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
+    // Azure answers an expired or wrong token with a sign-in page and a 200 or a 203.
+    let signed_out = content_type.contains("text/html") || status.as_u16() == 203;
+    let error = (!status.is_success() || signed_out).then(|| match status.as_u16() {
+        401 | 403 | 203 => {
+            "Azure DevOps rejected the token. Check that it is current and has the scopes Kensa needs."
+                .to_owned()
+        }
+        404 => "Azure DevOps did not find that.".to_owned(),
+        other if signed_out => format!("Azure DevOps answered with a sign-in page ({other})."),
+        other => format!("Azure DevOps answered with {other}."),
+    });
+    devtools::record_http_detail(
+        method.as_str(),
+        HOST,
+        &url,
+        path,
+        u32::from(status.as_u16()),
+        started_at,
+        elapsed,
+        bytes.len(),
+        Vec::new(),
+        error.as_deref(),
+        devtools::Exchange {
+            request_headers: vec![("authorization".to_owned(), "[hidden]".to_owned())],
+            request_body: body.map(|value| value.to_string()),
+            response_body: devtools::preview(&bytes, &content_type),
+        },
+    );
+    if let Some(message) = error {
+        return Err(if matches!(status.as_u16(), 401 | 403 | 203) || signed_out {
+            AppError::Unauthorized(message)
+        } else if status.as_u16() == 404 {
+            AppError::NotFound(message)
+        } else {
+            AppError::Network(message)
+        });
+    }
+    serde_json::from_slice(&bytes)
+        .map_err(|_| AppError::Network("Azure DevOps sent an answer Kensa could not read.".to_owned()))
+}
+
+pub(crate) async fn get<T: serde::de::DeserializeOwned>(
+    org_url: &str,
+    token: &str,
+    path_and_query: &str,
+) -> AppResult<T> {
+    request(Method::GET, org_url, token, path_and_query, None).await
+}
+
+/// A connected organisation and the user the token belongs to.
+pub struct AzureConnection {
+    pub connection: Connection,
+    /// The user's GUID, which review votes and searches need.
+    pub remote_id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ConnectionData {
+    authenticated_user: AuthenticatedUser,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AuthenticatedUser {
+    id: String,
+    #[serde(default)]
+    provider_display_name: String,
+    #[serde(default)]
+    properties: Option<Value>,
+}
+
+/// Check a token against an organisation and read who it belongs to.
+pub async fn connect(org_url: &str, token: &str) -> AppResult<AzureConnection> {
+    let data: ConnectionData = get(
+        org_url,
+        token,
+        "_apis/connectionData?connectOptions=none&lastChangeId=-1&lastChangeId64=-1",
+    )
+    .await?;
+    let user = data.authenticated_user;
+    let account = user
+        .properties
+        .as_ref()
+        .and_then(|properties| properties.pointer("/Account/$value"))
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let name = if user.provider_display_name.is_empty() {
+        account.clone()
+    } else {
+        user.provider_display_name
+    };
+    Ok(AzureConnection {
+        connection: Connection {
+            base_url: org_url.to_owned(),
+            version: format!("REST {API_VERSION}"),
+            user_id: key(&user.id),
+            username: if account.is_empty() { name.clone() } else { account },
+            name,
+            avatar_url: None,
+        },
+        remote_id: user.id,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_an_organisation_from_what_people_type() {
+        for input in [
+            "contoso",
+            "dev.azure.com/contoso",
+            "https://dev.azure.com/contoso/",
+            "https://contoso@dev.azure.com/contoso/Project/_git/repo",
+            "https://contoso.visualstudio.com",
+        ] {
+            assert_eq!(organisation_url(input).unwrap(), "https://dev.azure.com/contoso", "{input}");
+        }
+        assert!(organisation_url("git.example.com/x").is_err());
+        assert!(organisation_url("  ").is_err());
+    }
+
+    #[test]
+    fn keys_are_stable_and_positive() {
+        assert_eq!(key("ABC"), key("abc"));
+        assert!(key("00000000-0000-0000-0000-000000000000") > 0);
+    }
+}

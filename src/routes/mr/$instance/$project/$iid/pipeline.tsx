@@ -9,6 +9,7 @@ import { RowMenu } from '@/components/global/row-menu';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useAi } from '@/lib/ai';
+import { hostOf } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { instancesQuery, mergeRequestPipelineQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
@@ -132,7 +133,8 @@ function PipelinePage() {
   const { showError } = useShellActions();
   const [openJob, setOpenJob] = useState<number | null>(null);
   const { data: instances = [] } = useQuery(instancesQuery);
-  const github = instances.find((item) => item.id === Number(params.instance))?.kind === 'github';
+  const host = hostOf(instances.find((item) => item.id === Number(params.instance)));
+  const github = !host.jobControls;
   const instanceId = Number(params.instance);
   const projectId = Number(params.project);
   const refresh = () =>

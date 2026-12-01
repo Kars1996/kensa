@@ -134,6 +134,25 @@ pub async fn user_id(db: &SqlitePool, id: i32) -> AppResult<Option<i32>> {
     Ok(row.and_then(|(user_id,)| user_id))
 }
 
+/// The id the host uses for the user when it is text, such as Azure's GUID.
+pub async fn set_remote_id(db: &SqlitePool, id: i32, remote_id: &str) -> AppResult<()> {
+    sqlx::query("UPDATE instances SET remote_id = ? WHERE id = ?")
+        .bind(remote_id)
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+#[allow(dead_code)] // read by the Azure provider
+pub async fn remote_id(db: &SqlitePool, id: i32) -> AppResult<String> {
+    let found: Option<(String,)> = sqlx::query_as("SELECT remote_id FROM instances WHERE id = ?")
+        .bind(id)
+        .fetch_optional(db)
+        .await?;
+    Ok(found.map(|row| row.0).unwrap_or_default())
+}
+
 pub async fn set_user_id(db: &SqlitePool, id: i32, user_id: i32) -> AppResult<()> {
     sqlx::query("UPDATE instances SET user_id = ? WHERE id = ?")
         .bind(user_id)

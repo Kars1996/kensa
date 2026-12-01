@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { Button } from '@/components/ui/button';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
+import { hostOf } from '@/lib/hosts';
 import { instancesQuery, mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
@@ -46,7 +47,7 @@ function OverviewPage() {
 
   const ids = { instanceId, projectId, iid, headSha: data.headSha };
   // GitHub has no pickers for people, labels or milestones that Kensa can drive yet.
-  const github = instances.find((item) => item.id === instanceId)?.kind === 'github';
+  const host = hostOf(instances.find((item) => item.id === instanceId));
   const open = data.state === 'opened';
   const draft = DRAFT_PREFIX.test(data.row.title) || data.row.draft;
   const toggleDraft = () =>
@@ -116,7 +117,7 @@ function OverviewPage() {
           pending={approve.isPending}
           onApprove={(value) => approve.mutate(value)}
         />
-        {!github && (
+        {host.projectPickers && (
           <>
             <PeoplePicker
               title={COPY.mr.reviewers}

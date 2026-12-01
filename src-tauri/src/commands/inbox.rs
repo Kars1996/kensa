@@ -4,6 +4,7 @@ use specta::Type;
 use tauri::State;
 
 use crate::error::AppError;
+use crate::providers::host::HostKind;
 use crate::providers::{github, github_pulls};
 use crate::providers::gitlab::{
     self, Api, CommentPosition, Discussion, DraftNote, LabelInfo, Member, MergeOptions,
@@ -35,7 +36,7 @@ pub(crate) async fn github_target(
     let Some(instance) = instances::find(db, instance_id).await? else {
         return Ok(None);
     };
-    if instance.kind != "github" {
+    if HostKind::of(&instance.kind) != HostKind::Github {
         return Ok(None);
     }
     let full_name = merge_requests::project_path(db, instance_id, project_id)
@@ -44,14 +45,17 @@ pub(crate) async fn github_target(
     Ok(Some((secrets::read_token(instance_id)?, instance.username, full_name)))
 }
 
-/// Whether a connected host is GitHub. The GitLab-only calls use it to answer without asking GitHub
-/// a question it does not understand.
-async fn on_github(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<bool> {
-    Ok(instances::find(state.db().await?, instance_id).await?.is_some_and(|item| item.kind == "github"))
+/// The kind of a connected host. Calls only GitLab understands check it first, so they answer
+/// without asking another host a question it does not know.
+async fn host_of(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<HostKind> {
+    Ok(instances::find(state.db().await?, instance_id)
+        .await?
+        .map_or(HostKind::Gitlab, |item| HostKind::of(&item.kind)))
 }
 
+/// The answer for a call the host of this request cannot do yet.
 fn unsupported() -> AppError {
-    AppError::InvalidInput("Kensa cannot do that on GitHub yet.".to_owned())
+    AppError::InvalidInput("Kensa cannot do that on this host yet.".to_owned())
 }
 
 /// The user's id on a host. A host added before Kensa stored the id has none, so ask once.
@@ -102,7 +106,10 @@ pub async fn refresh_inbox(state: State<'_, AppState>) -> CommandResult<InboxRef
     let mut errors = Vec::new();
     for instance in instances::list(db).await? {
         let outcome: CommandResult<Vec<MergeRequestRow>> = async {
-            if instance.kind == "github" {
+            if HostKind::of(&instance.kind) == HostKind::Azure {
+                // Azure pull requests arrive with the Azure provider.
+                Ok(Vec::new())
+            } else if instance.kind == "github" {
                 let token = secrets::read_token(instance.id)?;
                 github::inbox(&token, instance.id, &instance.username).await
             } else {
@@ -386,7 +393,9 @@ pub async fn get_past_merge_requests(
     for instance in instances::list(db).await? {
         // A host that fails only leaves its own requests out of the list.
         let one: CommandResult<Vec<MergeRequestRow>> = async {
-            if instance.kind == "github" {
+            if HostKind::of(&instance.kind) == HostKind::Azure {
+                Ok(Vec::new())
+            } else if instance.kind == "github" {
                 let token = secrets::read_token(instance.id)?;
                 github::past(&token, instance.id, &instance.username, &mr_state).await
             } else {
@@ -562,7 +571,7 @@ pub async fn search_members(
     project_id: i32,
     query: String,
 ) -> CommandResult<Vec<Member>> {
-    if on_github(&state, instance_id).await? {
+    if !host_of(&state, instance_id).await?.project_pickers() {
         return Ok(Vec::new());
     }
     let api = api_for(&state, instance_id).await?;
@@ -576,7 +585,7 @@ pub async fn list_labels(
     instance_id: i32,
     project_id: i32,
 ) -> CommandResult<Vec<LabelInfo>> {
-    if on_github(&state, instance_id).await? {
+    if !host_of(&state, instance_id).await?.project_pickers() {
         return Ok(Vec::new());
     }
     let api = api_for(&state, instance_id).await?;
@@ -590,7 +599,7 @@ pub async fn list_milestones(
     instance_id: i32,
     project_id: i32,
 ) -> CommandResult<Vec<Milestone>> {
-    if on_github(&state, instance_id).await? {
+    if !host_of(&state, instance_id).await?.project_pickers() {
         return Ok(Vec::new());
     }
     let api = api_for(&state, instance_id).await?;
@@ -750,8 +759,9 @@ pub async fn upload_file(
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.as_bytes())
         .map_err(|_| AppError::InvalidInput("The file could not be read.".to_owned()))?;
-    if on_github(&state, instance_id).await? {
-        return Err(unsupported());
+    let host = host_of(&state, instance_id).await?;
+    if !host.project_pickers() {
+        return Err(host.unsupported());
     }
     let api = api_for(&state, instance_id).await?;
     api.upload(project_id, &file_name, bytes).await
@@ -818,8 +828,9 @@ pub async fn resolve_thread(
     discussion_id: String,
     resolved: bool,
 ) -> CommandResult<()> {
-    if on_github(&state, instance_id).await? {
-        return Err(unsupported());
+    let host = host_of(&state, instance_id).await?;
+    if !host.project_pickers() {
+        return Err(host.unsupported());
     }
     let api = api_for(&state, instance_id).await?;
     gitlab::resolve_discussion(&api, project_id, iid, &discussion_id, resolved).await
@@ -853,8 +864,9 @@ pub async fn add_draft_note(
     position: Option<CommentPosition>,
     reply_to: Option<String>,
 ) -> CommandResult<()> {
-    if on_github(&state, instance_id).await? {
-        return Err(unsupported());
+    let host = host_of(&state, instance_id).await?;
+    if !host.draft_notes() {
+        return Err(host.unsupported());
     }
     let api = api_for(&state, instance_id).await?;
     gitlab::create_draft(&api, project_id, iid, &body, position.as_ref(), reply_to.as_deref()).await
@@ -869,8 +881,9 @@ pub async fn delete_draft_note(
     iid: i32,
     draft_id: i32,
 ) -> CommandResult<()> {
-    if on_github(&state, instance_id).await? {
-        return Err(unsupported());
+    let host = host_of(&state, instance_id).await?;
+    if !host.draft_notes() {
+        return Err(host.unsupported());
     }
     let api = api_for(&state, instance_id).await?;
     gitlab::delete_draft(&api, project_id, iid, draft_id).await

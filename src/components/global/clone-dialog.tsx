@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { SelectField } from '@/components/ui/select';
 import { useFocus } from '@/hooks/use-focus';
 import { useSetting } from '@/hooks/use-setting';
+import { hostTitle } from '@/lib/hosts';
 import { commands, describeError, type RemoteRepo } from '@/lib/ipc';
 import { instancesQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
@@ -126,10 +127,7 @@ export function CloneDialog({
               }}
               options={instances.map((instance) => ({
                 value: instance.id,
-                label:
-                  instance.kind === 'github'
-                    ? 'GitHub'
-                    : instance.baseUrl.replace(/^https?:\/\//, '')
+                label: hostTitle(instance)
               }))}
             />
             {owners.length > 1 && (

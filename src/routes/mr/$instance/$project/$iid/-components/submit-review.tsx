@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useReviewActions } from '@/hooks/use-review-actions';
+import { hostOf } from '@/lib/hosts';
 import { commands, describeError, type ReviewDecision } from '@/lib/ipc';
 import { draftsQuery, instancesQuery, mergeRequestQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
@@ -38,8 +39,8 @@ function AutoMerge({ instanceId, projectId, iid }: Props) {
       queryClient.setQueryData(queryKeys.mergeRequest(instanceId, projectId, iid), next),
     onError: (error) => showError(copy.autoMergeFailed, describeError(error))
   });
-  const github = instances.find((item) => item.id === instanceId)?.kind === 'github';
-  if (!detail || github || detail.state !== 'opened') return null;
+  const host = hostOf(instances.find((item) => item.id === instanceId));
+  if (!detail || !host.draftNotes || detail.state !== 'opened') return null;
   const waiting = detail.pipelineStatus === 'running' || detail.pipelineStatus === 'pending';
   const canTurnOn = waiting && !detail.row.hasConflicts;
   const busy = merge.isPending || off.isPending;
@@ -89,8 +90,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
   const { keys: shortcutKeys, label: shortcutLabelFor } = useShortcuts();
   const canApprove = detail?.approvals?.userCanApprove && !detail.approvals.userHasApproved;
   const isOpen = detail?.state === 'opened';
-  const host =
-    instances.find((item) => item.id === instanceId)?.kind === 'github' ? 'GitHub' : 'GitLab';
+  const host = hostOf(instances.find((item) => item.id === instanceId)).label;
   useHotkeys(shortcutKeys('approve'), () => canApprove && approve.mutate(true), {
     enabled: Boolean(isOpen && canApprove)
   });

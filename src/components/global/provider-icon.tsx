@@ -16,7 +16,7 @@ export function ProviderIcon({
   size = 16,
   className
 }: {
-  kind: 'github' | 'gitlab';
+  kind: 'github' | 'gitlab' | 'azure';
   size?: number;
   className?: string;
 }) {
