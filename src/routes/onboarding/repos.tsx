@@ -6,6 +6,7 @@ import { open as openFolderPicker } from '@tauri-apps/plugin-dialog';
 import { motion } from 'motion/react';
 import { FaCheck, FaPlus, FaTimes } from 'react-icons/fa';
 
+import { hostOf } from '@/lib/hosts';
 import { commands, type FoundRepo } from '@/lib/ipc';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
@@ -131,7 +132,7 @@ function ReposStep() {
                 </span>
               </span>
               <span className='font-mono text-[11px] text-foreground-muted'>
-                {repo.provider === 'github' ? 'GH' : repo.provider === 'gitlab' ? 'GL' : copy.local}
+                {repo.provider ? hostOf({ kind: repo.provider }).short : copy.local}
               </span>
             </motion.button>
           ))

@@ -582,7 +582,14 @@ export const COPY = {
       approveHint: 'Counts towards the approvals this merge request needs.',
       requestChanges: 'Request changes',
       requestChangesHint:
-        'Sets your reviewer state in GitLab and takes back an earlier approval. Needs a GitLab that supports it.'
+        'Sets your reviewer state in GitLab and takes back an earlier approval. Needs a GitLab that supports it.',
+      approveWithSuggestions: 'Approve with suggestions',
+      approveWithSuggestionsHint: 'Approves, and tells the author there is something to improve.',
+      waitForAuthor: 'Wait for author',
+      waitForAuthorHint:
+        'Sets your vote to waiting for the author and takes back an earlier approval.',
+      reject: 'Reject',
+      rejectHint: 'A stronger no than waiting. It stays until you change or reset your vote.'
     },
     submit: 'Submit',
     submitting: 'Submitting…'

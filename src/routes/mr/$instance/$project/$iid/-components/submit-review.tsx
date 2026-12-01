@@ -90,7 +90,8 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
   const { keys: shortcutKeys, label: shortcutLabelFor } = useShortcuts();
   const canApprove = detail?.approvals?.userCanApprove && !detail.approvals.userHasApproved;
   const isOpen = detail?.state === 'opened';
-  const host = hostOf(instances.find((item) => item.id === instanceId)).label;
+  const hostInfo = hostOf(instances.find((item) => item.id === instanceId));
+  const host = hostInfo.label;
   useHotkeys(shortcutKeys('approve'), () => canApprove && approve.mutate(true), {
     enabled: Boolean(isOpen && canApprove)
   });
@@ -110,16 +111,41 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
             title: copy.decisions.approve,
             hint: copy.decisions.approveHint,
             tone: 'ring-positive/50 bg-positive/8'
-          }
+          },
+          ...(hostInfo.extraVotes
+            ? [
+                {
+                  value: 'approveWithSuggestions' as const,
+                  title: copy.decisions.approveWithSuggestions,
+                  hint: copy.decisions.approveWithSuggestionsHint,
+                  tone: 'ring-positive/50 bg-positive/8'
+                }
+              ]
+            : [])
         ]
       : []),
     {
       value: 'requestChanges',
-      title: copy.decisions.requestChanges,
-      hint: copy.decisions.requestChangesHint,
+      title: hostInfo.extraVotes ? copy.decisions.waitForAuthor : copy.decisions.requestChanges,
+      hint: hostInfo.extraVotes
+        ? copy.decisions.waitForAuthorHint
+        : copy.decisions.requestChangesHint,
       tone: 'ring-negative/50 bg-negative/8'
-    }
+    },
+    ...(hostInfo.extraVotes
+      ? [
+          {
+            value: 'reject' as const,
+            title: copy.decisions.reject,
+            hint: copy.decisions.rejectHint,
+            tone: 'ring-negative/50 bg-negative/8'
+          }
+        ]
+      : [])
   ];
+  const against = (value: ReviewDecision) => value === 'requestChanges' || value === 'reject';
+  const approving = (value: ReviewDecision) =>
+    value === 'approve' || value === 'approveWithSuggestions';
   // A review that does nothing has nothing to send.
   const empty = decision === 'comment' && drafts.length === 0 && !summary.trim();
   const send = () =>
@@ -237,8 +263,8 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
                   <span
                     className={cn(
                       'mt-0.5 grid size-5 shrink-0 place-items-center rounded-full ring-1 ring-white/25',
-                      chosen && option.value === 'requestChanges' && 'bg-negative/90 ring-negative',
-                      chosen && option.value === 'approve' && 'bg-positive ring-positive',
+                      chosen && against(option.value) && 'bg-negative/90 ring-negative',
+                      chosen && approving(option.value) && 'bg-positive ring-positive',
                       chosen && option.value === 'comment' && 'bg-foreground ring-foreground'
                     )}
                   >
@@ -248,7 +274,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
                     <span
                       className={cn(
                         'block text-[14px] font-medium',
-                        chosen && option.value === 'requestChanges' && 'text-negative'
+                        chosen && against(option.value) && 'text-negative'
                       )}
                     >
                       {option.title}
