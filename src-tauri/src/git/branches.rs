@@ -153,27 +153,11 @@ pub async fn fetch(repo: &Path) -> AppResult<()> {
     Ok(())
 }
 
-/// Move the branch forward to its upstream. It never merges or rewrites.
-pub async fn pull(repo: &Path) -> AppResult<()> {
-    git(repo, &["pull", "--ff-only"], &[]).await?;
-    Ok(())
-}
-
 pub async fn create(repo: &Path, name: &str) -> AppResult<()> {
     if name.trim().is_empty() {
         return Err(AppError::InvalidInput("a branch needs a name".to_owned()));
     }
     git(repo, &["switch", "-c", name.trim()], &[]).await?;
-    Ok(())
-}
-
-/// Push the current branch. A branch with no upstream gets `-u origin`.
-pub async fn push(repo: &Path, has_upstream: bool, branch: &str) -> AppResult<()> {
-    if has_upstream {
-        git(repo, &["push"], &[]).await?;
-    } else {
-        git(repo, &["push", "-u", "origin", branch], &[]).await?;
-    }
     Ok(())
 }
 

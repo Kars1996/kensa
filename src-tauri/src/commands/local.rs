@@ -221,24 +221,6 @@ pub async fn discard_changes(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn commit_changes(
-    state: State<'_, AppState>,
-    repo_id: i32,
-    summary: String,
-    description: String,
-    co_authors: Vec<String>,
-) -> CommandResult<String> {
-    changes::commit(
-        &repo_path(&state, repo_id).await?,
-        &summary,
-        &description,
-        &co_authors,
-    )
-    .await
-}
-
-#[tauri::command]
-#[specta::specta]
 pub async fn list_branches(state: State<'_, AppState>, repo_id: i32) -> CommandResult<Vec<Branch>> {
     branches::list(&repo_path(&state, repo_id).await?).await
 }
@@ -385,18 +367,6 @@ pub async fn create_branch(
     branches::create(&repo_path(&state, repo_id).await?, &name).await
 }
 
-/// Push the current branch. This is a user action, never a background write.
-#[tauri::command]
-#[specta::specta]
-pub async fn push_branch(state: State<'_, AppState>, repo_id: i32) -> CommandResult<()> {
-    let path = repo_path(&state, repo_id).await?;
-    let status = changes::status(&path).await?;
-    let branch = status.branch.ok_or_else(|| {
-        AppError::InvalidInput("HEAD is detached. Switch to a branch first.".to_owned())
-    })?;
-    branches::push(&path, status.upstream.is_some(), &branch).await
-}
-
 /// The page that starts a pull or merge request for the current branch.
 #[tauri::command]
 #[specta::specta]
@@ -447,13 +417,6 @@ pub async fn delete_branch(
 #[specta::specta]
 pub async fn fetch_remote(state: State<'_, AppState>, repo_id: i32) -> CommandResult<()> {
     branches::fetch(&repo_path(&state, repo_id).await?).await
-}
-
-/// Fast-forward the current branch to its upstream.
-#[tauri::command]
-#[specta::specta]
-pub async fn pull_branch(state: State<'_, AppState>, repo_id: i32) -> CommandResult<()> {
-    branches::pull(&repo_path(&state, repo_id).await?).await
 }
 
 /// Everything the repo page needs to paint: status, unpushed commits and branches.

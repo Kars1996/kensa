@@ -37,12 +37,9 @@ export const commands = {
 	unstageFiles: (repoId: number, paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("unstage_files", { repoId, paths }, options),
 	/**  Throw away changes. The UI must ask the user first. */
 	discardChanges: (repoId: number, tracked: string[], untracked: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("discard_changes", { repoId, tracked, untracked }, options),
-	commitChanges: (repoId: number, summary: string, description: string, coAuthors: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("commit_changes", { repoId, summary, description, coAuthors }, options),
 	listBranches: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<Branch[]>("list_branches", { repoId }, options),
 	switchBranch: (repoId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("switch_branch", { repoId, name }, options),
 	createBranch: (repoId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("create_branch", { repoId, name }, options),
-	/**  Push the current branch. This is a user action, never a background write. */
-	pushBranch: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("push_branch", { repoId }, options),
 	/**  The page that starts a pull or merge request for the current branch. */
 	getPullRequestUrl: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_pull_request_url", { repoId }, options),
 	/**  Set uncommitted work aside before a branch switch. */
@@ -50,8 +47,6 @@ export const commands = {
 	deleteBranch: (repoId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_branch", { repoId, name }, options),
 	/**  Read new commits from the remote. This is a user action. */
 	fetchRemote: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("fetch_remote", { repoId }, options),
-	/**  Fast-forward the current branch to its upstream. */
-	pullBranch: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("pull_branch", { repoId }, options),
 	getRepoOverview: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<RepoOverview>("get_repo_overview", { repoId }, options),
 	/**  The commit graph of every branch, with the lanes and lines to draw it. */
 	getGraph: (repoId: number, limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<Graph>("get_graph", { repoId, limit }, options),
@@ -350,6 +345,29 @@ export const commands = {
 	retryJob: (instanceId: number, projectId: number, jobId: number, manual: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("retry_job", { instanceId, projectId, jobId, manual }, options),
 	/**  The log of a job, as plain text. */
 	getJobLog: (instanceId: number, projectId: number, jobId: number, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_job_log", { instanceId, projectId, jobId }, options),
+	/**  Commit what is staged. Hooks run and stream. A failed hook leaves no commit behind. */
+	commitChanges: (repoId: number, opId: string, request: CommitRequest, options?: InvokeOptions) => __TAURI_INVOKE<GitRun>("commit_changes", { repoId, opId, request }, options),
+	/**
+	 *  Push the current branch. A branch with no upstream is published and starts tracking. This is a
+	 *  user action, never a background write.
+	 */
+	pushBranch: (repoId: number, opId: string, request: PushRequest, options?: InvokeOptions) => __TAURI_INVOKE<GitRun>("push_branch", { repoId, opId, request }, options),
+	/**
+	 *  Bring the branch up to date with its upstream. Fast-forward only, unless `rebase` is set. A
+	 *  rebase that hits a conflict is stopped, so the repo is not left in the middle of one.
+	 */
+	pullBranch: (repoId: number, opId: string, rebase: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GitRun>("pull_branch", { repoId, opId, rebase }, options),
+	/**  Stop a running commit, push or pull, and everything its hooks started. */
+	cancelGitOp: (opId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_git_op", { opId }, options),
+	/**  The hooks and checks this repo runs. */
+	getRepoHooks: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<RepoHooks>("get_repo_hooks", { repoId }, options),
+	/**  Read hook output into steps and file locations. Pure text work, so it can run while output streams. */
+	parseGitOutput: (output: string, state: RunState, options?: InvokeOptions) => __TAURI_INVOKE<ParsedChecks>("parse_git_output", { output, state }, options),
+	/**
+	 *  A few numbered lines around a reported location, for explaining a failure. Only files inside the
+	 *  repo, never ones that look like they hold secrets, and never more than a small window.
+	 */
+	readContextLines: (repoId: number, path: string, line: number, radius: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("read_context_lines", { repoId, path, line, radius }, options),
 	/**  Dev log lines, oldest first. Release builds return none. */
 	getDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<LogEntry[]>("get_dev_logs", undefined, options),
 	clearDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<void>("clear_dev_logs", undefined, options),
@@ -439,6 +457,23 @@ export type ChangeEntry = {
 
 export type ChangeStatus = "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted";
 
+export type CheckLocation = {
+	path: string,
+	line: number | null,
+	column: number | null,
+	/**  `error` or `warning`. */
+	severity: string,
+	message: string,
+};
+
+export type CheckStep = {
+	name: string,
+	status: StepStatus,
+	/**  Where the step came from: `husky`, `lint-staged`, `pre-commit` or `script`. */
+	source: string,
+	detail: string | null,
+};
+
 /**  A position plus the commits it was made against, to send when creating a comment. */
 export type CommentPosition = {
 	oldPath: string,
@@ -464,6 +499,14 @@ export type CommitInfo = {
 	author: string,
 	/**  Commit time in Unix seconds. */
 	committedAt: number | null,
+};
+
+export type CommitRequest = {
+	summary: string,
+	description: string,
+	coAuthors: string[],
+	/**  Skip the `pre-commit` and `commit-msg` hooks. The UI asks the user first. */
+	noVerify: boolean,
 };
 
 /**  What a check of a connection found, for the onboarding checklist. */
@@ -516,6 +559,23 @@ export type EditorInfo = {
 	version: string | null,
 };
 
+/**  Why a commit, push or pull did not finish. The UI turns each into words and next steps. */
+export type FailureKind = 
+/**  A local hook (`pre-commit`, `commit-msg`, `pre-push`) exited with an error. */
+"hook" | 
+/**  The remote has commits this branch does not. */
+"rejected" | 
+/**  The branch has no upstream to push to. */
+"noUpstream" | "auth" | 
+/**  The remote refuses pushes to this branch, for example a protected branch. */
+"protected" | "conflict" | 
+/**  A pull that cannot fast-forward, because both sides have new commits. */
+"diverged" | "nothingToCommit" | 
+/**  Git does not know the name and email to put on the commit. */
+"identity" | 
+/**  Another git is running, or crashed and left `index.lock` behind. */
+"lock" | "network" | "other";
+
 /**
  *  One field of a change. It says outright whether to leave the value, clear it, or set it, so no
  *  text value has to stand in for "none".
@@ -547,6 +607,33 @@ export type GitInfo = {
 	version: string | null,
 };
 
+/**  The result of one commit, push or pull. A hook that fails is a normal result here, not an error. */
+export type GitRun = {
+	opId: string,
+	/**  `commit`, `push` or `pull`. */
+	op: string,
+	outcome: RunOutcome,
+	exitCode: number | null,
+	failure: FailureKind | null,
+	/**  The hook that failed, when it is known. */
+	hook: string | null,
+	/**  Everything git and the hooks printed, in order. */
+	output: string,
+	elapsedMs: number,
+	/**  The new commit, after a commit. */
+	sha: string | null,
+	/**  What `post-commit` hooks printed after a commit. */
+	postOutput: string | null,
+	/**  The branch and remote of a push. */
+	branch: string | null,
+	remote: string | null,
+	pushedCommits: number | null,
+	newBranch: boolean,
+	setUpstream: boolean,
+	/**  The page the host offered for opening a pull request, read from the push output. */
+	pullRequestUrl: string | null,
+};
+
 export type Graph = {
 	rows: GraphRow[],
 	/**  The widest row, in lanes. */
@@ -575,6 +662,19 @@ export type GraphRow = {
 	/**  How many lanes this row draws. Rows differ, so the UI takes the largest. */
 	laneCount: number,
 	edges: GraphEdge[],
+};
+
+export type HookInfo = {
+	/**  The git hook name, such as `pre-commit`. */
+	name: string,
+	/**  What runs it: `husky`, `pre-commit`, `.git/hooks` or a custom `core.hooksPath` folder. */
+	source: string,
+	/**  Path relative to the repo when inside it, otherwise absolute. */
+	path: string,
+	/**  The commands the script runs, comment lines and boilerplate left out. At most six. */
+	commands: string[],
+	/**  `false` when git would skip it on this system because it is not executable. */
+	executable: boolean,
 };
 
 export type HttpEntry = {
@@ -1027,6 +1127,15 @@ export type OwnerCount = {
 	count: number,
 };
 
+export type ParsedChecks = {
+	steps: CheckStep[],
+	locations: CheckLocation[],
+	/**  A program the hook could not find. This is nearly always a PATH problem. */
+	missingCommand: string | null,
+	errors: number,
+	warnings: number,
+};
+
 export type Person = {
 	/**  The GitLab user id. Older saved rows have none, so it defaults to 0. */
 	id?: number,
@@ -1064,6 +1173,15 @@ export type PipelineJob = {
 export type ProjectRole = {
 	userId: number,
 	role: string,
+};
+
+export type PushRequest = {
+	/**  Use `--force-with-lease`. The UI asks the user first. */
+	forceWithLease: boolean,
+	/**  Skip the `pre-push` hook. The UI asks the user first. */
+	noVerify: boolean,
+	/**  Publish the branch and track it, even when it already tracks something. */
+	setUpstream: boolean,
 };
 
 export type RangeKind = 
@@ -1107,6 +1225,16 @@ export type RemoteRepo = {
 	sshUrl: string,
 };
 
+export type RepoHooks = {
+	hooks: HookInfo[],
+	hooksPath: string | null,
+	husky: boolean,
+	lintStaged: boolean,
+	/**  The ids in `.pre-commit-config.yaml`, when the repo uses the pre-commit framework. */
+	preCommitHooks: string[],
+	hasPreCommitConfig: boolean,
+};
+
 /**
  *  Everything the repo page needs to paint: status, unpushed commits and branches.
  *  One call replaces three, and the three reads run at the same time.
@@ -1142,11 +1270,17 @@ export type ReviewerVote = {
 	required: boolean,
 };
 
+export type RunOutcome = "passed" | "failed" | "cancelled" | "timedOut";
+
+export type RunState = "running" | "passed" | "failed";
+
 /**
  *  Where an issue sits in its life, in the host-independent words the screens group by. A host's own
  *  state names (Azure's "Active", "Resolved") map onto one of these, and the host's name is kept too.
  */
 export type StatusCategory = "backlog" | "todo" | "started" | "done" | "canceled";
+
+export type StepStatus = "running" | "passed" | "failed" | "skipped";
 
 export type Unpushed = {
 	/**  `None` when HEAD is detached. */

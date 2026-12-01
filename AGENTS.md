@@ -181,7 +181,7 @@ Local review lets the user review their own unpushed commits with the same diff,
 
 - Read with `gix` (gitoxide): commits, trees, diffs, refs, status.
 - Write through the user's own `git` binary: rebase, push, worktrees, hooks. The user's config, credentials, signing and hooks then apply unchanged.
-- Every git command runs with a timeout and writes to the dev toolbar log in debug builds.
+- Every git command writes to the dev toolbar log in debug builds. Reads have a short timeout. Writes (`commit`, `push`, `pull`, `merge`, `rebase`, `cherry-pick`, `checkout`, `reset`) stream their output and stop only after a stretch of silence, because hooks can run for minutes. A cancel kills the whole process tree.
 
 ## Flags and file categories
 

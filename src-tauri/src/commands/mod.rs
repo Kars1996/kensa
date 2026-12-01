@@ -6,6 +6,7 @@ pub mod inbox;
 pub mod issue_links;
 pub mod issues;
 pub mod instances;
+pub mod git_ops;
 pub mod local;
 pub mod notes;
 pub mod settings;
