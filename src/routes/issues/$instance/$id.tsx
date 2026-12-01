@@ -1,0 +1,229 @@
+import { useState } from 'react';
+
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { openUrl } from '@tauri-apps/plugin-opener';
+import { useHotkeys } from 'react-hotkeys-hook';
+import { FaCheck, FaChevronRight, FaExternalLinkAlt, FaRegCopy } from 'react-icons/fa';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { openCreateIssue } from '@/hooks/use-create-issue';
+import { hostOf } from '@/lib/hosts';
+import { describeError } from '@/lib/ipc';
+import { useIssueActions, useIssueDetail, useIssueInstances } from '@/lib/issues-queries';
+import { useShortcuts } from '@/lib/shortcuts';
+import { cn } from '@/lib/utils';
+
+import { COPY } from '@/constants';
+
+import type { PickerKind } from '../-components/issue-picker';
+import { IssueActivity } from './-components/issue-activity';
+import { IssueDescription } from './-components/issue-description';
+import { LinkedRequests, SubIssues } from './-components/issue-links';
+import { IssueProperties } from './-components/issue-properties';
+
+export const Route = createFileRoute('/issues/$instance/$id')({ component: IssuePage });
+
+const ICON_BUTTON =
+  'grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground';
+
+function IssuePage() {
+  const params = Route.useParams();
+  const instanceId = Number(params.instance);
+  const id = Number(params.id);
+  const copy = COPY.issues.detail;
+  const navigate = useNavigate();
+  const { keys } = useShortcuts();
+  const { instances } = useIssueInstances();
+  const { data: detail, isPending, error, refetch } = useIssueDetail(instanceId, id);
+  const { update, comment } = useIssueActions();
+  const [picker, setPicker] = useState<PickerKind | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [copied, setCopied] = useState<'link' | 'key' | null>(null);
+
+  const issue = detail?.issue;
+  const host = hostOf(instances.find((instance) => instance.id === instanceId));
+  const idle = picker === null && !renaming;
+  const whenIdle = { enabled: Boolean(issue) && idle, preventDefault: true };
+  const back = () => void navigate({ to: '/issues' });
+  const open = (kind: PickerKind) => () => setPicker(kind);
+  const startRename = () => {
+    if (!issue) return;
+    setDraft(issue.title);
+    setRenaming(true);
+  };
+  useHotkeys('esc', back, { enabled: idle });
+  useHotkeys(keys('issueStatus'), open('status'), whenIdle);
+  useHotkeys(keys('issueAssign'), open('assignee'), whenIdle);
+  useHotkeys(keys('issuePriority'), open('priority'), whenIdle);
+  useHotkeys(keys('issueLabels'), open('labels'), whenIdle);
+  useHotkeys(keys('issueEdit'), startRename, whenIdle);
+  useHotkeys(keys('issueCreate'), () => openCreateIssue({ instanceId }), whenIdle);
+
+  const copyText = (text: string, what: 'link' | 'key') => {
+    void navigator.clipboard.writeText(text);
+    setCopied(what);
+    window.setTimeout(() => setCopied(null), 1500);
+  };
+  const finishRename = (keep: boolean) => {
+    setRenaming(false);
+    const next = draft.trim();
+    if (keep && issue && next && next !== issue.title) {
+      update.mutate({ issue, patch: { title: next }, change: { title: next } });
+    }
+  };
+
+  if (error && !detail) {
+    return (
+      <div className='flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-8 text-center'>
+        <h1 className='text-[17px] font-semibold tracking-tight'>{copy.loadFailed}</h1>
+        <p className='max-w-sm text-[13px] leading-5 text-foreground-muted'>
+          {describeError(error)}
+        </p>
+        <div className='flex gap-2'>
+          <Button variant='secondary' onClick={() => void refetch()}>
+            {COPY.issues.states.retry}
+          </Button>
+          <Button variant='ghost' render={<Link to='/issues' />}>
+            {COPY.issues.back}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className='flex min-h-0 flex-1 flex-col'>
+      <header className='flex h-[52px] shrink-0 items-center gap-2.5 px-5 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+        <span className='inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-[7px] bg-[#1F1F1D] px-2 text-xs text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'>
+          <span className={cn('size-1.5 rounded-full', host.dot)} />
+          {host.label}
+        </span>
+        <Link
+          to='/issues'
+          data-tip={`${COPY.issues.back} (Esc)`}
+          className='shrink-0 text-[13px] text-foreground-subtle transition-colors hover:text-foreground'
+        >
+          {COPY.issues.title}
+        </Link>
+        <FaChevronRight size={9} className='shrink-0 text-foreground-subtle' />
+        {issue ? (
+          <>
+            <span className='shrink-0 text-[13px] text-foreground-subtle'>{issue.project}</span>
+          </>
+        ) : (
+          <Skeleton className='h-3 w-24 bg-white/6' />
+        )}
+        <span className='flex-1' />
+        {issue && (
+          <>
+            <button
+              type='button'
+              onClick={() => copyText(issue.key, 'key')}
+              data-tip={copied === 'key' ? copy.copied : copy.copyKey}
+              aria-label={copy.copyKey}
+              className={cn(ICON_BUTTON, 'w-auto px-2 font-mono text-xs')}
+            >
+              {copied === 'key' ? <FaCheck size={12} className='text-positive' /> : issue.key}
+            </button>
+            <button
+              type='button'
+              onClick={() => copyText(issue.webUrl, 'link')}
+              data-tip={copied === 'link' ? copy.copied : copy.copyLink}
+              aria-label={copy.copyLink}
+              className={ICON_BUTTON}
+            >
+              {copied === 'link' ? (
+                <FaCheck size={12} className='text-positive' />
+              ) : (
+                <FaRegCopy size={13} />
+              )}
+            </button>
+            <button
+              type='button'
+              onClick={() => void openUrl(issue.webUrl)}
+              data-tip={COPY.mr.openOnHost(host.label)}
+              aria-label={copy.openOnWeb}
+              className={ICON_BUTTON}
+            >
+              <FaExternalLinkAlt size={12} />
+            </button>
+          </>
+        )}
+      </header>
+      <div className='flex min-h-0 flex-1'>
+        <main className='min-w-0 flex-1 overflow-y-auto'>
+          <div className='mx-auto flex max-w-[760px] flex-col gap-6 px-8 pt-7 pb-16'>
+            {!issue || !detail ? (
+              <DetailSkeleton pending={isPending} />
+            ) : (
+              <>
+                {renaming ? (
+                  <Input
+                    autoFocus
+                    aria-label={copy.editTitle}
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onFocus={(event) => event.currentTarget.select()}
+                    onKeyDown={(event) => {
+                      event.stopPropagation();
+                      if (event.key === 'Escape') finishRename(false);
+                      if (event.key === 'Enter') finishRename(true);
+                    }}
+                    onBlur={() => finishRename(true)}
+                    className='h-11 text-[22px] font-semibold tracking-[-0.015em] md:text-[22px]'
+                  />
+                ) : (
+                  <h1
+                    onClick={startRename}
+                    data-tip={copy.titleHint}
+                    className='-mx-2 cursor-text rounded-lg px-2 py-1 text-[22px] leading-8 font-semibold tracking-[-0.015em] transition-colors hover:bg-white/4'
+                  >
+                    {issue.title}
+                  </h1>
+                )}
+                <IssueDescription
+                  value={detail.description}
+                  instanceId={issue.instanceId}
+                  project={issue.project}
+                  saving={update.isPending}
+                  onSave={(description) =>
+                    update.mutate({ issue, patch: { description }, change: {} })
+                  }
+                />
+                <SubIssues>{detail.children}</SubIssues>
+                <LinkedRequests requests={detail.requests} />
+                <IssueActivity
+                  detail={detail}
+                  pending={comment.isPending}
+                  onComment={(body) => comment.mutate({ issue, body })}
+                />
+              </>
+            )}
+          </div>
+        </main>
+        {issue && detail ? (
+          <IssueProperties issue={issue} parent={detail.parent} open={picker} onOpen={setPicker} />
+        ) : (
+          <aside className='w-[280px] shrink-0 shadow-[inset_1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]' />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DetailSkeleton({ pending }: { pending: boolean }) {
+  return (
+    <div aria-busy={pending} className='flex flex-col gap-6'>
+      <Skeleton className='h-8 w-2/3 bg-white/6' />
+      <div className='flex flex-col gap-2.5'>
+        <Skeleton className='h-3 w-full bg-white/6' />
+        <Skeleton className='h-3 w-11/12 bg-white/6' />
+        <Skeleton className='h-3 w-3/4 bg-white/6' />
+      </div>
+      <Skeleton className='h-28 w-full rounded-[14px] bg-white/6' />
+    </div>
+  );
+}

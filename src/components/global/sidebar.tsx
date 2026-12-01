@@ -30,6 +30,7 @@ import { useRemoteLink } from '@/hooks/use-remote-link';
 import { useSetting } from '@/hooks/use-setting';
 import { formatAge } from '@/lib/format';
 import { commands } from '@/lib/ipc';
+import { useIssueInstances } from '@/lib/issues-queries';
 import { isMac } from '@/lib/platform';
 import { instancesQuery, localReposQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
@@ -55,7 +56,7 @@ const NAV_BUTTON_CLASS = cn(
 );
 
 type ItemProps = {
-  to: '/inbox' | '/reviewing' | '/mine' | '/mentions' | '/flagged' | '/settings';
+  to: '/inbox' | '/reviewing' | '/mine' | '/mentions' | '/flagged' | '/issues' | '/settings';
   icon: IconType;
   label: string;
   count?: number;
@@ -395,6 +396,7 @@ function ProfileChip() {
 
 export function Sidebar() {
   const counts = useInboxCounts();
+  const { instances: issueHosts } = useIssueInstances();
   const [order] = useSetting('sidebarOrder');
   const [customizing, setCustomizing] = useState(false);
   const numbers: Record<string, number> = {
@@ -424,18 +426,21 @@ export function Sidebar() {
         >
           <SidebarGroup className='p-0'>
             <SidebarMenu className='gap-0.5'>
-              {sortPages(order).map((page) => (
-                <SidebarItem
-                  key={page.id}
-                  to={page.to}
-                  pageId={page.id}
-                  icon={page.icon}
-                  label={page.label}
-                  count={numbers[page.id]}
-                  attention={attention[page.id]}
-                  onCustomize={() => setCustomizing(true)}
-                />
-              ))}
+              {sortPages(order)
+                // Issues only show once a connected account can have them.
+                .filter((page) => page.id !== 'issues' || issueHosts.length > 0)
+                .map((page) => (
+                  <SidebarItem
+                    key={page.id}
+                    to={page.to}
+                    pageId={page.id}
+                    icon={page.icon}
+                    label={page.label}
+                    count={numbers[page.id]}
+                    attention={attention[page.id]}
+                    onCustomize={() => setCustomizing(true)}
+                  />
+                ))}
               <SidebarItem
                 to='/settings'
                 icon={FaCog}

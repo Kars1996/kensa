@@ -14,6 +14,7 @@ import {
   refreshInbox,
   type InboxSyncState
 } from '@/hooks/use-inbox-sync';
+import { useSetting } from '@/hooks/use-setting';
 import { formatAge, formatBytes } from '@/lib/format';
 import { commands, type HttpEntry, type LogEntry } from '@/lib/ipc';
 import { isMac } from '@/lib/platform';
@@ -618,6 +619,16 @@ function OnboardingChip() {
   );
 }
 
+/** Debug builds: answer the Issues screens with made-up issues instead of asking the host. */
+function IssuesFixturesChip() {
+  const [on, setOn] = useSetting('issuesFixtures');
+  return (
+    <Chip active={on} onClick={() => setOn(!on)}>
+      {COPY.issues.fixtures.label}
+    </Chip>
+  );
+}
+
 function Divider() {
   return <span className='mx-0.75 h-3 w-px bg-white/9' />;
 }
@@ -710,6 +721,7 @@ export function DevToolbar() {
         <FpsChip onClick={() => toggle('performance')} />
         <Divider />
         <OnboardingChip />
+        <IssuesFixturesChip />
         <Chip onClick={() => toggle('flags')}>{STATS.flags} flags</Chip>
         <span className='flex-1' />
         <Chip>

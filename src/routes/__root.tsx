@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 
 import { DevToolbar } from '@/components/dev/dev-toolbar';
 import { CommandMenu } from '@/components/global/command-menu';
+import { CreateIssueDialog } from '@/components/global/create-issue-dialog';
 import { ErrorDialog } from '@/components/global/error-dialog';
 import { LightboxProvider } from '@/components/global/lightbox';
 import { Sidebar } from '@/components/global/sidebar';
@@ -138,6 +139,7 @@ function Shell() {
         </SidebarProvider>
       )}
       <CommandMenu />
+      <CreateIssueDialog />
       <ErrorDialog />
       <UpdatePrompt />
       <TooltipLayer />

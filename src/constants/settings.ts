@@ -8,6 +8,29 @@ import {
   type FlagRule
 } from '@/constants/flags';
 
+/** What the Issues list shows. It is saved, so the list opens the way it was left. */
+export type IssuesView = {
+  scope: 'assigned' | 'sprint' | 'recent' | 'created' | 'all';
+  status: string[];
+  priority: number[];
+  assignee: string[];
+  labels: string[];
+  projects: string[];
+  showClosed: boolean;
+};
+
+export const DEFAULT_ISSUES_VIEW: IssuesView = {
+  scope: 'assigned',
+  status: [],
+  priority: [],
+  assignee: [],
+  labels: [],
+  projects: [],
+  showClosed: false
+};
+
+export type SavedIssuesView = { id: string; name: string; view: IssuesView };
+
 /** Every saved setting with its default. The value is stored as JSON. */
 export const SETTING_DEFAULTS = {
   sidebarWidth: SIDEBAR_WIDTH,
@@ -87,7 +110,11 @@ export const SETTING_DEFAULTS = {
   viewedFiles: {} as Record<string, Record<string, string>>,
   snoozed: {} as Record<string, number>,
   flagRules: DEFAULT_FLAG_RULES as FlagRule[],
-  fileCategories: DEFAULT_FILE_CATEGORIES as FileCategory[]
+  fileCategories: DEFAULT_FILE_CATEGORIES as FileCategory[],
+  issuesView: DEFAULT_ISSUES_VIEW,
+  issuesSavedViews: [] as SavedIssuesView[],
+  issuesCollapsed: ['done', 'canceled'] as string[],
+  issuesFixtures: false
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

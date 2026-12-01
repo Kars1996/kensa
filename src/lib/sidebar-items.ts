@@ -1,5 +1,13 @@
 import type { IconType } from 'react-icons';
-import { FaAt, FaCodeBranch, FaFlag, FaFolderOpen, FaInbox, FaRegEye } from 'react-icons/fa';
+import {
+  FaAt,
+  FaCodeBranch,
+  FaFlag,
+  FaFolderOpen,
+  FaInbox,
+  FaRegCircle,
+  FaRegEye
+} from 'react-icons/fa';
 
 import { COPY } from '@/constants';
 
@@ -10,8 +18,8 @@ export type Visibility = 'always' | 'active' | 'never';
 export type BadgeStyle = 'count' | 'dot' | 'none';
 
 export type SidebarPage = {
-  id: 'inbox' | 'reviewing' | 'mine' | 'mentions' | 'flagged';
-  to: '/inbox' | '/reviewing' | '/mine' | '/mentions' | '/flagged';
+  id: 'inbox' | 'reviewing' | 'mine' | 'mentions' | 'flagged' | 'issues';
+  to: '/inbox' | '/reviewing' | '/mine' | '/mentions' | '/flagged' | '/issues';
   icon: IconType;
   label: string;
 };
@@ -22,7 +30,8 @@ export const SIDEBAR_PAGES: SidebarPage[] = [
   { id: 'reviewing', to: '/reviewing', icon: FaRegEye, label: COPY.sidebar.reviewing },
   { id: 'mine', to: '/mine', icon: FaCodeBranch, label: COPY.sidebar.mine },
   { id: 'mentions', to: '/mentions', icon: FaAt, label: COPY.sidebar.mentions },
-  { id: 'flagged', to: '/flagged', icon: FaFlag, label: COPY.sidebar.flagged }
+  { id: 'flagged', to: '/flagged', icon: FaFlag, label: COPY.sidebar.flagged },
+  { id: 'issues', to: '/issues', icon: FaRegCircle, label: COPY.sidebar.issues }
 ];
 
 /** The local repositories section, which can be hidden as a whole. */

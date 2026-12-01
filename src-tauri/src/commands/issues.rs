@@ -4,20 +4,36 @@
 use tauri::State;
 
 use crate::error::AppError;
+use crate::providers::azure_boards::{self, Org};
 use crate::providers::host::HostKind;
 use crate::providers::issues::{
     Issue, IssueComment, IssueDetail, IssueFilter, IssueOptions, IssuePatch, NewIssue,
 };
+use crate::secrets;
 use crate::state::AppState;
 use crate::store::instances;
 
 type CommandResult<T> = Result<T, AppError>;
 
-async fn host_of(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<HostKind> {
+/// Where a command goes: an Azure organisation, or a host that has no issues yet.
+enum Target {
+    Azure(Org),
+    Unsupported(AppError),
+}
+
+async fn target_of(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<Target> {
     let instance = instances::find(state.db().await?, instance_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("instance {instance_id}")))?;
-    Ok(HostKind::of(&instance.kind))
+    let host = HostKind::of(&instance.kind);
+    if host != HostKind::Azure {
+        return Ok(Target::Unsupported(host.unsupported()));
+    }
+    Ok(Target::Azure(Org {
+        instance_id,
+        url: instance.base_url,
+        token: secrets::read_token(instance_id)?,
+    }))
 }
 
 /// The issues of one connected host that match a filter, newest change first.
@@ -28,9 +44,10 @@ pub async fn list_issues(
     instance_id: i32,
     filter: IssueFilter,
 ) -> CommandResult<Vec<Issue>> {
-    let host = host_of(&state, instance_id).await?;
-    let _ = filter;
-    Err(host.unsupported())
+    match target_of(&state, instance_id).await? {
+        Target::Azure(org) => azure_boards::list_issues(&org, &filter).await,
+        Target::Unsupported(error) => Err(error),
+    }
 }
 
 /// One issue with its description, comments, history, links and the states it can move to.
@@ -41,9 +58,10 @@ pub async fn get_issue(
     instance_id: i32,
     id: i32,
 ) -> CommandResult<IssueDetail> {
-    let host = host_of(&state, instance_id).await?;
-    let _ = id;
-    Err(host.unsupported())
+    match target_of(&state, instance_id).await? {
+        Target::Azure(org) => azure_boards::get_issue(&org, id).await,
+        Target::Unsupported(error) => Err(error),
+    }
 }
 
 /// Change an issue, then return it as it is now.
@@ -55,9 +73,10 @@ pub async fn update_issue(
     id: i32,
     patch: IssuePatch,
 ) -> CommandResult<IssueDetail> {
-    let host = host_of(&state, instance_id).await?;
-    let _ = (id, patch);
-    Err(host.unsupported())
+    match target_of(&state, instance_id).await? {
+        Target::Azure(org) => azure_boards::update_issue(&org, id, &patch).await,
+        Target::Unsupported(error) => Err(error),
+    }
 }
 
 #[tauri::command]
@@ -68,9 +87,10 @@ pub async fn add_issue_comment(
     id: i32,
     body: String,
 ) -> CommandResult<IssueComment> {
-    let host = host_of(&state, instance_id).await?;
-    let _ = (id, body);
-    Err(host.unsupported())
+    match target_of(&state, instance_id).await? {
+        Target::Azure(org) => azure_boards::add_comment(&org, id, &body).await,
+        Target::Unsupported(error) => Err(error),
+    }
 }
 
 #[tauri::command]
@@ -80,9 +100,10 @@ pub async fn create_issue(
     instance_id: i32,
     issue: NewIssue,
 ) -> CommandResult<Issue> {
-    let host = host_of(&state, instance_id).await?;
-    let _ = issue;
-    Err(host.unsupported())
+    match target_of(&state, instance_id).await? {
+        Target::Azure(org) => azure_boards::create_issue(&org, &issue).await,
+        Target::Unsupported(error) => Err(error),
+    }
 }
 
 /// What the pickers can offer: projects, kinds, states, people, labels and sprints.
@@ -93,7 +114,8 @@ pub async fn list_issue_options(
     instance_id: i32,
     project: Option<String>,
 ) -> CommandResult<IssueOptions> {
-    let host = host_of(&state, instance_id).await?;
-    let _ = project;
-    Err(host.unsupported())
+    match target_of(&state, instance_id).await? {
+        Target::Azure(org) => azure_boards::list_options(&org, project.as_deref()).await,
+        Target::Unsupported(error) => Err(error),
+    }
 }

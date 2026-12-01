@@ -1,0 +1,199 @@
+import { useState, type MouseEvent } from 'react';
+
+import { FaCheck } from 'react-icons/fa';
+
+import { Input } from '@/components/ui/input';
+import type { Issue } from '@/lib/bindings.gen';
+import { formatAge } from '@/lib/format';
+import { ageSeconds, issueKey } from '@/lib/issues-model';
+import { cn } from '@/lib/utils';
+
+import { COPY } from '@/constants';
+
+import { LabelPill, PersonAvatar } from './issue-chips';
+import { PriorityIcon, StatusIcon } from './issue-icons';
+import type { PickerKind } from './issue-picker';
+
+export const ROW_HEIGHT = 36;
+
+/**
+ * The columns every row and the skeleton share, so a column lines up across groups and nothing
+ * moves when the data arrives.
+ */
+export const ROW_GRID =
+  'grid grid-cols-[20px_52px_16px_minmax(0,1fr)_96px_28px_22px_30px] items-center gap-x-2.5';
+
+export const rowId = (issue: Pick<Issue, 'instanceId' | 'id'>) => `issue-row-${issueKey(issue)}`;
+
+type Props = {
+  issue: Issue;
+  focused: boolean;
+  selected: boolean;
+  /** With anything selected, every row shows its tick so the selection is easy to extend. */
+  selecting: boolean;
+  editing: boolean;
+  onOpen: () => void;
+  onSelect: (range: boolean) => void;
+  onFocus: () => void;
+  onPick: (kind: PickerKind, anchor: HTMLElement) => void;
+  onRename: (title: string | null) => void;
+};
+
+function Tick({
+  selected,
+  onToggle
+}: {
+  selected: boolean;
+  onToggle: (event: MouseEvent) => void;
+}) {
+  return (
+    <button
+      type='button'
+      role='checkbox'
+      aria-checked={selected}
+      aria-label={selected ? COPY.issues.row.unselect : COPY.issues.row.select}
+      tabIndex={-1}
+      onClick={onToggle}
+      className={cn(
+        'grid size-4 place-items-center rounded-[5px] text-[#141413] transition-colors',
+        'shadow-[inset_0_0_0_1px_rgba(255,255,255,.2)] hover:shadow-[inset_0_0_0_1px_rgba(255,255,255,.4)]',
+        selected && 'bg-foreground shadow-none'
+      )}
+    >
+      {selected && <FaCheck size={9} />}
+    </button>
+  );
+}
+
+/** One issue: priority, number, status, title with its labels, then project, estimate, person, age. */
+export function IssueRow({
+  issue,
+  focused,
+  selected,
+  selecting,
+  editing,
+  onOpen,
+  onSelect,
+  onFocus,
+  onPick,
+  onRename
+}: Props) {
+  const [draft, setDraft] = useState(issue.title);
+  const shownLabels = issue.labels.slice(0, 2);
+  const hiddenLabels = issue.labels.length - shownLabels.length;
+  const age = ageSeconds(issue.updatedAt);
+  const chip = issue.iteration ?? issue.project;
+  const stop = (event: MouseEvent) => event.stopPropagation();
+  const finish = () => {
+    const next = draft.trim();
+    onRename(next && next !== issue.title ? next : null);
+  };
+
+  return (
+    <div
+      id={rowId(issue)}
+      role='option'
+      aria-selected={selected}
+      data-focused={focused || undefined}
+      onClick={onOpen}
+      onMouseMove={onFocus}
+      className={cn(
+        ROW_GRID,
+        'group/row relative h-9 cursor-default rounded-lg px-3 text-[13.5px] transition-colors',
+        'hover:bg-white/[0.04] data-focused:bg-white/[0.06]',
+        selected && 'bg-info/[0.09] hover:bg-info/[0.12] data-focused:bg-info/[0.14]'
+      )}
+      style={{ height: ROW_HEIGHT }}
+    >
+      {focused && (
+        <span className='pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-info' />
+      )}
+      <span className='grid place-items-center' onClick={stop}>
+        <span className={cn('group-hover/row:hidden', (selecting || selected) && 'hidden')}>
+          <button
+            type='button'
+            tabIndex={-1}
+            aria-label={COPY.issues.pickers.priority}
+            onClick={(event) => {
+              stop(event);
+              onPick('priority', event.currentTarget);
+            }}
+            className='grid size-5 place-items-center rounded-md hover:bg-white/8'
+          >
+            <PriorityIcon priority={issue.priority} />
+          </button>
+        </span>
+        <span className={cn('hidden group-hover/row:block', (selecting || selected) && 'block')}>
+          <Tick selected={selected} onToggle={(event) => onSelect(event.shiftKey)} />
+        </span>
+      </span>
+      <span className='font-mono text-[12px] text-foreground-subtle'>{issue.key}</span>
+      <button
+        type='button'
+        tabIndex={-1}
+        data-tip={issue.state}
+        aria-label={`${COPY.issues.pickers.status}: ${issue.state}`}
+        onClick={(event) => {
+          stop(event);
+          onPick('status', event.currentTarget);
+        }}
+        className='grid size-5 -translate-x-0.5 place-items-center rounded-md hover:bg-white/8'
+      >
+        <StatusIcon category={issue.category} />
+      </button>
+      <span className='flex min-w-0 items-center gap-2.5'>
+        {editing ? (
+          <Input
+            autoFocus
+            value={draft}
+            onClick={stop}
+            onChange={(event) => setDraft(event.target.value)}
+            onFocus={(event) => event.currentTarget.select()}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === 'Escape') onRename(null);
+              if (event.key === 'Enter') finish();
+            }}
+            onBlur={finish}
+            className='h-7 min-w-0 flex-1 text-[13.5px]'
+          />
+        ) : (
+          <>
+            <span className='truncate'>{issue.title}</span>
+            <span className='flex shrink-0 items-center gap-1.5'>
+              {shownLabels.map((label) => (
+                <LabelPill key={label.name} label={label} className='hidden @xl:inline-flex' />
+              ))}
+              {hiddenLabels > 0 && (
+                <span className='hidden text-[11.5px] text-foreground-subtle @xl:inline'>
+                  {COPY.issues.moreLabels(hiddenLabels)}
+                </span>
+              )}
+            </span>
+          </>
+        )}
+      </span>
+      <span className='truncate text-right text-xs text-foreground-subtle' data-tip={issue.project}>
+        {chip}
+      </span>
+      <span className='text-right text-xs text-foreground-subtle tabular-nums'>
+        {issue.estimate ?? ''}
+      </span>
+      <button
+        type='button'
+        tabIndex={-1}
+        aria-label={`${COPY.issues.pickers.assignee}: ${issue.assignee?.name ?? COPY.issues.filters.unassigned}`}
+        onClick={(event) => {
+          stop(event);
+          onPick('assignee', event.currentTarget);
+        }}
+        className='grid size-[22px] place-items-center rounded-full hover:ring-2 hover:ring-white/10'
+      >
+        <PersonAvatar person={issue.assignee} instanceId={issue.instanceId} size={20} />
+      </button>
+      <span className='text-right text-xs text-foreground-subtle tabular-nums'>
+        {age === null ? '' : formatAge(age)}
+      </span>
+    </div>
+  );
+}
