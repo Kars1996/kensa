@@ -19,6 +19,13 @@ export const CLOSED_CATEGORIES: StatusCategory[] = ['done', 'canceled'];
 
 export const PRIORITIES = [1, 2, 3, 4, 0] as const;
 
+/** How a click on a row or card changes the selection: one more or fewer, or everything up to it. */
+export type SelectMode = 'toggle' | 'range';
+
+/** Shift extends a range from the last pick. Anything else toggles the one issue. */
+export const selectModeOf = (event: { shiftKey: boolean }): SelectMode =>
+  event.shiftKey ? 'range' : 'toggle';
+
 /** An issue is told apart by its host and its number, as ids repeat between hosts. */
 export const issueKey = (issue: Pick<Issue, 'instanceId' | 'id'>) =>
   `${issue.instanceId}:${issue.id}`;
@@ -92,18 +99,20 @@ export function narrowFilter(
   query: string,
   people: IssuePerson[]
 ): IssueFilter | null {
-  const assignees = view.assignee.flatMap((id) =>
+  // The host only answers "is". A field that reads "is not" is left to the instant filter.
+  const keep = (field: string) => !view.exclude.includes(field);
+  const assignees = (keep('assignee') ? view.assignee : []).flatMap((id) =>
     id === UNASSIGNED ? [''] : (people.find((person) => person.id === id)?.username ?? [])
   );
   const words = query.trim();
   const narrow: IssueFilter = {
     ...base,
     query: words === '' ? null : words,
-    project: view.projects.length === 1 ? view.projects[0] : null,
-    states: view.status,
+    project: keep('projects') && view.projects.length === 1 ? view.projects[0] : null,
+    states: keep('status') ? view.status : [],
     assignees,
-    labels: view.labels,
-    priorities: view.priority
+    labels: keep('labels') ? view.labels : [],
+    priorities: keep('priority') ? view.priority : []
   };
   const narrowed =
     narrow.query !== null ||
@@ -143,26 +152,45 @@ export const UNASSIGNED = '__unassigned__';
 
 /** The chips of the header: each narrows the list, and an empty chip lets everything through. */
 export function matchesView(issue: Issue, view: IssuesView) {
-  if (view.status.length > 0 && !view.status.includes(issue.state)) return false;
-  if (view.priority.length > 0 && !view.priority.includes(issue.priority)) return false;
-  if (view.projects.length > 0 && !view.projects.includes(issue.project)) return false;
-  if (view.assignee.length > 0) {
-    const who = issue.assignee?.id ?? UNASSIGNED;
-    if (!view.assignee.includes(who)) return false;
-  }
-  if (view.labels.length > 0 && !issue.labels.some((label) => view.labels.includes(label.name))) {
+  // A field with nothing chosen lets everything through. With "is not" the match turns around.
+  const holds = (field: string, chosen: unknown[], has: boolean) =>
+    chosen.length === 0 || has !== view.exclude.includes(field);
+  if (!holds('status', view.status, view.status.includes(issue.state))) return false;
+  if (!holds('priority', view.priority, view.priority.includes(issue.priority))) return false;
+  if (!holds('projects', view.projects, view.projects.includes(issue.project))) return false;
+  if (!holds('kinds', view.kinds, view.kinds.includes(issue.kind))) return false;
+  const sprint = issue.iteration ?? NO_ITERATION;
+  if (!holds('iterations', view.iterations, view.iterations.includes(sprint))) return false;
+  const who = issue.assignee?.id ?? UNASSIGNED;
+  if (!holds('assignee', view.assignee, view.assignee.includes(who))) return false;
+  const tagged = issue.labels.some((label) => view.labels.includes(label.name));
+  if (!holds('labels', view.labels, tagged)) return false;
+  const days = UPDATED_DAYS[view.updated];
+  if (days !== undefined && Date.now() - Date.parse(issue.updatedAt) > days * 86_400_000) {
     return false;
   }
   return true;
 }
+
+export const NO_ITERATION = '__no_iteration__';
+
+/** How many days back each "updated" choice reaches. */
+export const UPDATED_DAYS: Partial<Record<IssuesView['updated'], number>> = {
+  '1d': 1,
+  '7d': 7,
+  '30d': 30,
+  '90d': 90
+};
 
 export const viewIsFiltered = (view: IssuesView) =>
   view.status.length +
     view.priority.length +
     view.assignee.length +
     view.labels.length +
-    view.projects.length >
-  0;
+    view.projects.length +
+    view.kinds.length +
+    view.iterations.length >
+    0 || view.updated !== 'any';
 
 /** What a change to an issue looks like on the row, so a picker can show it before the host answers. */
 export type RowChange = Partial<

@@ -123,3 +123,12 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `ChecksPanel`, `HooksPopover` | `src/routes/local/$repo/-components/` | The drawer with live hook output and the fix actions, and the popover that lists a repo's hooks |
 | `notifyPlain()` | `src/lib/notify.ts` | A desktop notification for work the user started, which respects pause and quiet hours |
 | `checksFixtures()` | `src/lib/dev-mock-checks.ts` | Canned hook output for the `?fixtures` browser mode: pass, lint-staged, tsc, pre-push and timeout |
+| `suggestKind()`, `kindFor()`, `kindLevel()` | `src/lib/issue-kind.ts` | Guess the type of a new issue from its title with plain words, map an idea to the host's own kind name, and rank a kind in a work item tree. Tested with `node --test src/lib/issue-kind.test.mjs` |
+| `buildTree()`, `ancestorsOf()`, `wouldLoop()`, `missingParents()` | `src/lib/issues-tree.ts` | Nest issues under their parents with an Unparented group, walk the parents of an issue, refuse a parent loop, and name the parents a list lacks. Tested with `node --test src/lib/issues-tree.test.mjs` |
+| `isColumnHidden()`, `pinColumn()` | `src/lib/issues-board.ts` | Whether a board column is in the Hidden columns panel, and the pins after one is shown or hidden by hand |
+| `valuesOf()`, `toggleValue()`, `filterOptions()`, `completeView()` | `src/lib/issues-filter.ts` | Read and change one field of the issues view for the Filter menu and its chips, with the operators "is" and "is not" |
+| `useIssueParents()`, `useAncestors()` | `src/lib/issues-queries.ts` | Parents the list lacks, from a cache at once and from the host on a click, and the parents above one issue |
+| `SyncSlot`, `ListSync` | `src/routes/issues/-components/issue-list-status.tsx` | The fixed-width slot next to the refresh button that tells how old the list is, with no layout shift |
+| `FilterMenu`, `FilterChips` | `src/routes/issues/-components/issue-filter-menu.tsx` | The Linear-style Filter button with nested submenus, and the removable chips with operators |
+| `IssueTree`, `ParentChip`, `Breadcrumb`, `ParentsContext`, `UndoBar` | `src/routes/issues/-components/` | The parent tree list, the parent chip and the breadcrumb, the provider of known parents, and the undo line after a change |
+| `KindIcon` | `src/routes/issues/-components/issue-icons.tsx` | The glyph of a kind of issue |

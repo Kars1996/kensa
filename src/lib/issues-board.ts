@@ -130,3 +130,22 @@ export function stateForDrop(
 /** One key for the options of one project, for a map of loaded options. */
 export const optionsKey = (issue: Pick<Issue, 'instanceId' | 'project'>) =>
   `${issue.instanceId}:${issue.project}`;
+
+/** Whether a column lives in the Hidden columns panel: pinned by hand, or empty and not pinned. */
+export const isColumnHidden = (column: BoardColumn, pinned: Record<string, boolean>) =>
+  pinned[column.id] ?? column.issues.length === 0;
+
+/**
+ * The pins after a column is shown or hidden by hand. A pin that says what the column would do on
+ * its own is dropped, so a column that fills up later still appears without a leftover pin.
+ */
+export function pinColumn(
+  pinned: Record<string, boolean>,
+  column: BoardColumn,
+  hide: boolean
+): Record<string, boolean> {
+  const next = { ...pinned };
+  if (hide === (column.issues.length === 0)) delete next[column.id];
+  else next[column.id] = hide;
+  return next;
+}

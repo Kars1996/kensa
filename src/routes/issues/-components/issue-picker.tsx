@@ -24,10 +24,14 @@ import { issueOptionsQuery, useIssueActions, useIssueFixtures } from '@/lib/issu
 
 import { COPY } from '@/constants';
 
+import { ParentPicker } from '../$instance/-components/issue-estimate-parent';
 import { PersonAvatar } from './issue-chips';
 import { PriorityIcon, StatusIcon } from './issue-icons';
 
-export type PickerKind = 'status' | 'priority' | 'assignee' | 'labels' | 'iteration';
+export type PickerKind = 'status' | 'priority' | 'assignee' | 'labels' | 'iteration' | 'parent';
+
+/** The pickers that change a field of the issues they are given. A parent has its own. */
+export type FieldPickerKind = Exclude<PickerKind, 'parent'>;
 
 export type Choice = {
   value: string;
@@ -151,7 +155,7 @@ export function IssuePickerContent({
   targets,
   onClose
 }: {
-  kind: PickerKind;
+  kind: FieldPickerKind;
   targets: Issue[];
   onClose: () => void;
 }) {
@@ -339,11 +343,14 @@ export type PickerRequest = { kind: PickerKind; keys: string[]; anchor: HTMLElem
 export function AnchoredPicker({
   request,
   resolve,
-  onClose
+  onClose,
+  onParent
 }: {
   request: PickerRequest | null;
   resolve: (keys: string[]) => Issue[];
   onClose: () => void;
+  /** The parent that was chosen for the issues, or `null` to remove it. */
+  onParent: (targets: Issue[], parent: Issue | null) => void;
 }) {
   const targets = request ? resolve(request.keys) : [];
   return (
@@ -357,7 +364,17 @@ export function AnchoredPicker({
         className='w-64 gap-0 p-0'
         key={request ? `${request.kind}:${request.keys.join(',')}` : 'closed'}
       >
-        {request && targets.length > 0 && (
+        {request && targets.length > 0 && request.kind === 'parent' && (
+          <ParentPicker
+            instanceId={targets[0].instanceId}
+            excludeId={targets.length === 1 ? targets[0].id : undefined}
+            onChoose={(parent) => {
+              onClose();
+              if (parent) onParent(targets, parent);
+            }}
+          />
+        )}
+        {request && targets.length > 0 && request.kind !== 'parent' && (
           <IssuePickerContent kind={request.kind} targets={targets} onClose={onClose} />
         )}
       </PopoverContent>

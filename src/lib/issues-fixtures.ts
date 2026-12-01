@@ -60,7 +60,7 @@ const STATES: IssueState[] = [
 ];
 
 const PROJECTS = ['Platform', 'Mobile'];
-const KINDS = ['Bug', 'Task', 'User Story'];
+const KINDS = ['Bug', 'Task', 'User Story', 'Feature', 'Epic'];
 
 const names = (...wanted: string[]) =>
   wanted.map((name) => STATES.find((state) => state.name === name)!);
@@ -69,6 +69,8 @@ const names = (...wanted: string[]) =>
 const STATES_BY_KIND: KindStates[] = [
   { kind: 'Bug', states: names('New', 'Active', 'Resolved', 'Closed') },
   { kind: 'Task', states: names('New', 'Active', 'Closed', 'Removed') },
+  { kind: 'Epic', states: names('New', 'Active', 'Closed', 'Removed') },
+  { kind: 'Feature', states: names('New', 'Active', 'Resolved', 'Closed', 'Removed') },
   {
     kind: 'User Story',
     states: names(
@@ -150,8 +152,32 @@ const SEEDS: Array<[string, string, string[], number]> = [
   ['Wrong currency symbol on the Swiss storefront', 'Bug', ['bug', 'customer'], 0],
   ['Show a diff when an order is edited', 'User Story', ['feature'], 0],
   ['Clean up the old marketing banner assets', 'Task', ['design'], 0],
-  ['Handle leap days in the subscription renewals', 'Bug', ['bug'], 0]
+  ['Handle leap days in the subscription renewals', 'Bug', ['bug'], 0],
+  // The last seven are the top of the tree: three epics, then four features that sit under them.
+  ['Customer onboarding revamp', 'Epic', ['feature', 'customer'], 0],
+  ['Platform security hardening', 'Epic', ['security'], 0],
+  ['Mobile offline first', 'Epic', ['feature'], 1],
+  ['Self-serve sign-up', 'Feature', ['feature', 'customer'], 0],
+  ['Access control', 'Feature', ['security'], 0],
+  ['Reliability and performance', 'Feature', ['performance'], 0],
+  ['Offline order list', 'Feature', ['feature'], 1]
 ];
+
+const TREE_TOP = 7;
+const EPICS = 3;
+const idAt = (index: number) => 1200 + index * 7;
+
+/** The parent of a sample row: features sit under epics, the rest under a feature, a few under none. */
+function parentOf(index: number, project: number): number | null {
+  const base = SEEDS.length - TREE_TOP;
+  if (index < base) {
+    if (index % 4 === 0) return null;
+    const feature = project === 1 ? 3 : index % 3;
+    return idAt(base + EPICS + feature);
+  }
+  if (index < base + EPICS) return null;
+  return idAt(base + ((index - base - EPICS) % EPICS));
+}
 
 const DAY = 86_400_000;
 
@@ -190,13 +216,13 @@ function build(): Fixture[] {
   const random = seeded(41);
   const now = Date.now();
   return SEEDS.map(([title, kind, labelNames, project], index) => {
-    const id = 1200 + index * 7;
+    const id = idAt(index);
     const state = pickState(random);
     const person = random() < 0.12 ? null : PEOPLE[Math.floor(random() * PEOPLE.length)];
     const priority = random() < 0.25 ? 0 : 1 + Math.floor(random() * 4);
     const created = now - (3 + random() * 60) * DAY;
     const updated = now - random() * random() * 20 * DAY;
-    const parent = index > 8 && index % 9 === 0 ? 1200 + (index - 9) * 7 : null;
+    const parent = parentOf(index, project);
     const issue: Issue = {
       instanceId: FIXTURE_INSTANCE_ID,
       project: PROJECTS[project],

@@ -16,6 +16,13 @@ export type IssuesView = {
   assignee: string[];
   labels: string[];
   projects: string[];
+  /** Types of issue, such as Bug or Epic. */
+  kinds: string[];
+  iterations: string[];
+  /** Only what changed within this long. */
+  updated: 'any' | '1d' | '7d' | '30d' | '90d';
+  /** The fields whose chip reads "is not": the issues that have none of the chosen values. */
+  exclude: string[];
   showClosed: boolean;
 };
 
@@ -26,6 +33,10 @@ export const DEFAULT_ISSUES_VIEW: IssuesView = {
   assignee: [],
   labels: [],
   projects: [],
+  kinds: [],
+  iterations: [],
+  updated: 'any',
+  exclude: [],
   showClosed: false
 };
 
@@ -143,8 +154,16 @@ export const SETTING_DEFAULTS = {
   issuesSavedViews: [] as SavedIssuesView[],
   issuesCollapsed: ['done', 'canceled'] as string[],
   issuesLayout: 'list' as 'list' | 'board',
-  /** Board columns the user folded (true) or unfolded (false). An empty column is folded until unfolded. */
-  issuesBoardFolded: {} as Record<string, boolean>,
+  /** Board columns the user pinned: true hides one, false shows one. A column not listed hides while it is empty. */
+  issuesBoardHidden: {} as Record<string, boolean>,
+  /** How the list groups its rows: none, by status, or nested under parents. */
+  issuesGrouping: 'status' as 'flat' | 'status' | 'tree',
+  /** The branches of the parent tree that are closed. A branch not listed is open. */
+  issuesTreeCollapsed: [] as string[],
+  /** Whether the Hidden columns panel at the right edge of the board is open. */
+  issuesHiddenPanel: true,
+  /** The project and type the last new issue used, so the next one starts there. */
+  issuesCreateLast: { instanceId: 0, project: '', kind: '' },
   issuesFixtures: false,
   privacyMode: 'off' as 'off' | 'blur' | 'hide',
   privacyScope: DEFAULT_PRIVACY_SCOPE,

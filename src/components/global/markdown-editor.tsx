@@ -164,7 +164,7 @@ type Props = {
    * `full` has the whole formatting bar. `composer` is the comment box of the design: a picture,
    * the text, and a slim bar of three tools. `reply` is one line with a clip and a send button.
    */
-  variant?: 'full' | 'composer' | 'reply';
+  variant?: 'full' | 'composer' | 'reply' | 'bare';
   /** The picture of the person writing, for the composer and the reply. */
   avatar?: React.ReactNode;
   /** Escape calls this, to close a reply. */
@@ -178,6 +178,13 @@ type Props = {
    * project. An issue editor passes the upload of its own host.
    */
   upload?: (fileName: string, dataBase64: string) => Promise<{ markdown: string }>;
+  /**
+   * Hands the caller a function that opens the file chooser, once the editor is there. The `bare`
+   * variant has no bar of its own, so the page puts its own clip where it wants.
+   */
+  onAttachReady?: (open: () => void) => void;
+  /** Called with how many files are uploading, so a page can show it where it likes. */
+  onUploading?: (count: number) => void;
 };
 
 /**
@@ -199,7 +206,9 @@ export function MarkdownEditor({
   onEscape,
   onModEnter,
   tools,
-  upload: uploadFile
+  upload: uploadFile,
+  onAttachReady,
+  onUploading
 }: Props) {
   const { showError } = useShellActions();
   const [uploading, setUploading] = useState(0);
@@ -328,6 +337,12 @@ export function MarkdownEditor({
       }}
     />
   );
+  useEffect(() => {
+    onAttachReady?.(() => fileInput.current?.click());
+  }, [onAttachReady]);
+  useEffect(() => {
+    onUploading?.(uploading);
+  }, [onUploading, uploading]);
   const attach = (
     <button
       type='button'
@@ -340,6 +355,15 @@ export function MarkdownEditor({
       <FaPaperclip size={13} />
     </button>
   );
+
+  if (variant === 'bare') {
+    return (
+      <div className={className}>
+        <EditorContent editor={editor} className='kensa-editor kensa-editor-bare' />
+        {fileField}
+      </div>
+    );
+  }
 
   if (variant === 'reply') {
     return (

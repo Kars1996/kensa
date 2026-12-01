@@ -7,35 +7,64 @@ import { cn } from '@/lib/utils';
 import { COPY } from '@/constants';
 
 /**
- * Says which copy of the list is on screen. A list that is up to date says nothing. A saved list
- * says how old it is, and one that could not be refreshed says so, so nobody mistakes it for live.
+ * A fixed-width slot next to the refresh button. It always takes the same room, so the text that
+ * changes inside it (a time, "Refreshing…") never moves anything around it. Long text is cut with
+ * an ellipsis and read in full from the tooltip.
  */
-export function ListStatus({
+export function SyncSlot({
+  text,
+  tip,
+  warn = false,
+  className
+}: {
+  text: string;
+  /** The whole sentence, for when the slot is too narrow for it. */
+  tip?: string;
+  warn?: boolean;
+  className?: string;
+}) {
+  return (
+    <span
+      role='status'
+      data-tip={tip ?? (text || undefined)}
+      className={cn(
+        'block w-44 min-w-0 shrink truncate text-right text-xs tabular-nums',
+        warn ? 'text-warning' : 'text-foreground-subtle',
+        className
+      )}
+    >
+      {text}
+    </span>
+  );
+}
+
+/**
+ * Says which copy of the list is on screen. A list that is up to date says so, a saved list says how
+ * old it is, and one that could not be refreshed says that, so nobody mistakes it for live.
+ */
+export function ListSync({
   fetchedAt,
   refreshing,
-  failed
+  failed,
+  partial
 }: {
   fetchedAt: number | null;
   refreshing: boolean;
   /** The host could not be reached the last time the list was refreshed. */
   failed: boolean;
+  /** A host did not answer, so the list shows its saved copy. Its name is for the tooltip. */
+  partial: string | null;
 }) {
-  const copy = COPY.issues;
+  const copy = COPY.issues.sync;
   const age = savedAgeOf(fetchedAt);
-  if (!refreshing && !failed && age === null) return null;
-  // A failed refresh on a copy that is not old yet still says so, with the age as it is.
-  const text = refreshing ? copy.refreshing : copy.savedAt(age ?? copy.justNow);
-  return (
-    <p
-      role='status'
-      className={cn(
-        'px-6 pb-2 text-xs',
-        failed && !refreshing ? 'text-warning' : 'text-foreground-subtle'
-      )}
-    >
-      {text}
-    </p>
-  );
+  if (refreshing) return <SyncSlot text={copy.refreshing} />;
+  if (partial)
+    return <SyncSlot warn text={copy.partial} tip={COPY.issues.states.cachedFailed(partial)} />;
+  if (failed) {
+    return <SyncSlot warn text={copy.failed(age ?? COPY.issues.justNow)} tip={copy.failedTip} />;
+  }
+  if (age !== null) return <SyncSlot text={copy.saved(age)} tip={COPY.issues.savedAt(age)} />;
+  return <SyncSlot text={copy.fresh} />;
 }
 
 /** The refresh button of the header. It turns while the host is being read. */
