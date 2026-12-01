@@ -113,8 +113,11 @@ fn rebase_there(work: &Git, https_url: &str, branch: &str, old_head: &str, old_b
             });
         }
         for file in &files {
-            // In a rebase, "ours" is the branch being rebased onto, the new base.
-            work.run(&["checkout", "--ours", "--", file])?;
+            // Only the conflicting lines take the new base's side. The rest of the file keeps what
+            // the branch changed, such as a dependency it added. In a rebase, "ours" is the new base.
+            let path = work.dir.join(file);
+            let text = std::fs::read_to_string(&path).map_err(|error| format!("{file}: {error}"))?;
+            std::fs::write(&path, keep_ours(&text)).map_err(|error| format!("{file}: {error}"))?;
             work.run(&["add", "--", file])?;
         }
         ok = work.exec(&["rebase", "--continue"]).0;
@@ -123,4 +126,33 @@ fn rebase_there(work: &Git, https_url: &str, branch: &str, old_head: &str, old_b
     let lease = format!("--force-with-lease=refs/heads/{branch}:{old_head}");
     work.run(&["push", "--quiet", &lease, https_url, &format!("HEAD:refs/heads/{branch}")])?;
     Ok(new_head)
+}
+
+/// A file with conflict markers, resolved by taking the first side of every conflict.
+pub fn keep_ours(text: &str) -> String {
+    let mut out = String::new();
+    let mut state = 0; // 0 outside, 1 in ours, 2 in theirs
+    for line in text.split_inclusive('\n') {
+        if line.starts_with("<<<<<<<") {
+            state = 1;
+        } else if line.starts_with("=======") && state == 1 {
+            state = 2;
+        } else if line.starts_with(">>>>>>>") && state == 2 {
+            state = 0;
+        } else if state != 2 {
+            out.push_str(line);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::keep_ours;
+
+    #[test]
+    fn keeps_the_new_base_side_and_the_rest() {
+        let text = "a\n<<<<<<< HEAD\nversion = 2\n=======\nversion = 3\n>>>>>>> x\ndep = 1\n";
+        assert_eq!(keep_ours(text), "a\nversion = 2\ndep = 1\n");
+    }
 }
