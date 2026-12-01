@@ -1818,6 +1818,33 @@ export const COPY = {
       project: 'Project',
       unassigned: 'Unassigned'
     },
+    tree: {
+      parents: 'Parents',
+      grouping: 'Grouping',
+      flat: 'Flat list',
+      status: 'Grouped by status',
+      tree: 'Parent tree',
+      unparented: 'Unparented',
+      expand: (title: string) => `Expand ${title}`,
+      collapse: (title: string) => `Collapse ${title}`,
+      expandAll: 'Expand all',
+      collapseAll: 'Collapse all',
+      loadParents: (count: number) =>
+        count === 1 ? 'Load 1 missing parent' : `Load ${count} missing parents`,
+      loadingParents: 'Loading parents…',
+      done: (done: number, total: number) => `${done}/${total} done`,
+      setParent: 'Set parent…',
+      removeParent: 'Remove parent',
+      moved: (count: number, key: string) =>
+        count === 1 ? `Moved 1 issue under ${key}` : `Moved ${count} issues under ${key}`,
+      detached: (count: number) =>
+        count === 1 ? 'Removed the parent of 1 issue' : `Removed the parent of ${count} issues`,
+      undo: 'Undo',
+      dismiss: 'Dismiss',
+      loop: 'An issue cannot go under itself or under one of its own children.',
+      context: 'Shown for context. It does not match the filters.',
+      dropOn: (key: string) => `Drop to make this a child of ${key}`
+    },
     filterMenu: {
       button: 'Filter',
       add: 'Add filter…',

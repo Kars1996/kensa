@@ -12,14 +12,20 @@ import { openCreateIssue } from '@/hooks/use-create-issue';
 import { hostOf } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
 import { savedAgeOf } from '@/lib/issues-model';
-import { useIssueActions, useIssueDetail, useIssueInstances } from '@/lib/issues-queries';
+import {
+  useAncestors,
+  useIssueActions,
+  useIssueDetail,
+  useIssueInstances
+} from '@/lib/issues-queries';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
 import { SyncSlot } from '../-components/issue-list-status';
-import type { PickerKind } from '../-components/issue-picker';
+import { Breadcrumb } from '../-components/issue-parents';
+import type { FieldPickerKind } from '../-components/issue-picker';
 import { IssueActivity } from './-components/issue-activity';
 import { IssueDescription } from './-components/issue-description';
 import { LinkedCommits, LinkedRequests, SubIssues } from './-components/issue-links';
@@ -48,17 +54,18 @@ function IssuePage() {
     refreshError
   } = useIssueDetail(instanceId, id);
   const { update, comment } = useIssueActions();
-  const [picker, setPicker] = useState<PickerKind | null>(null);
+  const [picker, setPicker] = useState<FieldPickerKind | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState('');
   const [copied, setCopied] = useState<'link' | 'key' | null>(null);
 
   const issue = detail?.issue;
+  const ancestors = useAncestors(detail?.parent);
   const host = hostOf(instances.find((instance) => instance.id === instanceId));
   const idle = picker === null && !renaming;
   const whenIdle = { enabled: Boolean(issue) && idle, preventDefault: true };
   const back = () => void navigate({ to: '/issues' });
-  const open = (kind: PickerKind) => () => setPicker(kind);
+  const open = (kind: FieldPickerKind) => () => setPicker(kind);
   const startRename = () => {
     if (!issue) return;
     setDraft(issue.title);
@@ -126,6 +133,23 @@ function IssuePage() {
         {issue ? (
           <>
             <span className='shrink-0 text-[13px] text-foreground-subtle'>{issue.project}</span>
+            {ancestors.length > 0 && (
+              <>
+                <FaChevronRight size={9} className='shrink-0 text-foreground-subtle' />
+                <Breadcrumb
+                  chain={ancestors}
+                  onOpen={(parent) =>
+                    void navigate({
+                      to: '/issues/$instance/$id',
+                      params: { instance: String(parent.instanceId), id: String(parent.id) }
+                    })
+                  }
+                />
+                <span className='shrink-0 font-mono text-xs text-foreground-muted'>
+                  {issue.key}
+                </span>
+              </>
+            )}
           </>
         ) : (
           <Skeleton className='h-3 w-24 bg-white/6' />

@@ -156,6 +156,10 @@ export const SETTING_DEFAULTS = {
   issuesLayout: 'list' as 'list' | 'board',
   /** Board columns the user pinned: true hides one, false shows one. A column not listed hides while it is empty. */
   issuesBoardHidden: {} as Record<string, boolean>,
+  /** How the list groups its rows: none, by status, or nested under parents. */
+  issuesGrouping: 'status' as 'flat' | 'status' | 'tree',
+  /** The branches of the parent tree that are closed. A branch not listed is open. */
+  issuesTreeCollapsed: [] as string[],
   /** Whether the Hidden columns panel at the right edge of the board is open. */
   issuesHiddenPanel: true,
   /** The project and type the last new issue used, so the next one starts there. */

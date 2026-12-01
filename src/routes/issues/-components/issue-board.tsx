@@ -23,6 +23,7 @@ import { COPY } from '@/constants';
 
 import { LabelPill, PersonAvatar } from './issue-chips';
 import { PriorityIcon, StatusIcon } from './issue-icons';
+import { ParentChip, useParents } from './issue-parents';
 import type { PickerKind } from './issue-picker';
 import { rowId } from './issue-row';
 import { useIssueDrag, useStatusDrag, useStatusDrop } from './status-drag';
@@ -53,6 +54,7 @@ function CardFace({
   onRename?: (title: string | null) => void;
 }) {
   const [draft, setDraft] = useState(issue.title);
+  const chain = useParents(issue);
   const shownLabels = issue.labels.slice(0, 2);
   const hiddenLabels = issue.labels.length - shownLabels.length;
   const stop = (event: MouseEvent) => event.stopPropagation();
@@ -137,6 +139,9 @@ function CardFace({
         />
       ) : (
         <p className='mt-1.5 line-clamp-2 text-[13px] leading-[18px] break-words'>{issue.title}</p>
+      )}
+      {issue.parentId !== null && (
+        <ParentChip issue={issue} chain={chain} className='mt-1.5 flex' />
       )}
       <div className='mt-2 flex min-h-5 items-center gap-1.5'>
         <button

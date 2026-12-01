@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 
-import { FaCheck, FaGripVertical, FaRegComment } from 'react-icons/fa';
+import { FaCheck, FaChevronRight, FaGripVertical, FaRegComment } from 'react-icons/fa';
 
 import { Input } from '@/components/ui/input';
 import type { Issue } from '@/lib/bindings.gen';
@@ -12,6 +12,7 @@ import { COPY } from '@/constants';
 
 import { LabelPill, PersonAvatar } from './issue-chips';
 import { PriorityIcon, StatusIcon } from './issue-icons';
+import { ParentChip, useParents } from './issue-parents';
 import type { PickerKind } from './issue-picker';
 
 export const ROW_HEIGHT = 36;
@@ -22,6 +23,22 @@ export const ROW_HEIGHT = 36;
  */
 export const ROW_GRID =
   'grid grid-cols-[20px_52px_16px_minmax(0,1fr)_96px_28px_22px_30px] items-center gap-x-2.5';
+
+/** The columns of a row in the parent tree: a chevron comes first, and the indent is padding. */
+export const ROW_GRID_TREE =
+  'grid grid-cols-[16px_20px_52px_16px_minmax(0,1fr)_96px_28px_22px_30px] items-center gap-x-2.5';
+
+/** Where a row in the tree sits: how deep, and whether it has a branch to open. */
+export type TreeInfo = {
+  depth: number;
+  expandable: boolean;
+  expanded: boolean;
+  /** A parent fetched for context: it does not match the filters, so it reads dimmer. */
+  context: boolean;
+  onToggle: () => void;
+};
+
+export const TREE_INDENT = 18;
 
 export const rowId = (issue: Pick<Issue, 'instanceId' | 'id'>) => `issue-row-${issueKey(issue)}`;
 
@@ -36,6 +53,8 @@ type Props = {
   mine: boolean;
   /** Sub-issues among the loaded rows, as done over all. `undefined` when there are none. */
   progress?: { done: number; total: number };
+  /** Set in the parent tree. The row is then indented and has a chevron. */
+  tree?: TreeInfo;
   onOpen: () => void;
   onSelect: (mode: SelectMode) => void;
   onFocus: () => void;
@@ -99,6 +118,7 @@ export function IssueRow({
   editing,
   mine,
   progress,
+  tree,
   onOpen,
   onSelect,
   onFocus,
@@ -106,6 +126,7 @@ export function IssueRow({
   onRename
 }: Props) {
   const [draft, setDraft] = useState(issue.title);
+  const chain = useParents(issue);
   const shownLabels = issue.labels.slice(0, 2);
   const hiddenLabels = issue.labels.length - shownLabels.length;
   const age = ageSeconds(issue.updatedAt);
@@ -131,13 +152,27 @@ export function IssueRow({
       onClick={click}
       onMouseMove={onFocus}
       className={cn(
-        ROW_GRID,
-        'group/row relative h-9 cursor-default rounded-lg px-3 text-[13.5px] transition-colors',
+        tree ? ROW_GRID_TREE : ROW_GRID,
+        'group/row relative h-9 cursor-default rounded-lg pr-3 text-[13.5px] transition-colors',
+        tree ? 'pl-3' : 'px-3',
         'hover:bg-white/[0.04] data-focused:bg-white/[0.06]',
-        selected && 'bg-info/[0.09] hover:bg-info/[0.12] data-focused:bg-info/[0.14]'
+        selected && 'bg-info/[0.09] hover:bg-info/[0.12] data-focused:bg-info/[0.14]',
+        tree?.context && 'opacity-60'
       )}
-      style={{ height: ROW_HEIGHT }}
+      style={{
+        height: ROW_HEIGHT,
+        paddingLeft: tree ? 12 + tree.depth * TREE_INDENT : undefined
+      }}
     >
+      {tree &&
+        Array.from({ length: tree.depth }, (_, level) => (
+          <span
+            key={level}
+            aria-hidden
+            className='pointer-events-none absolute inset-y-0 w-px bg-white/8'
+            style={{ left: 12 + level * TREE_INDENT + 8 }}
+          />
+        ))}
       {focused && (
         <span className='pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-info' />
       )}
@@ -146,6 +181,35 @@ export function IssueRow({
         aria-hidden
         className='pointer-events-none absolute top-1/2 left-0.5 -translate-y-1/2 text-foreground-subtle opacity-0 transition-opacity group-hover/row:opacity-70 motion-reduce:transition-none'
       />
+      {tree && (
+        <span className='grid place-items-center' onClick={stop}>
+          {tree.expandable && (
+            <button
+              type='button'
+              tabIndex={-1}
+              aria-expanded={tree.expanded}
+              aria-label={
+                tree.expanded
+                  ? COPY.issues.tree.collapse(issue.title)
+                  : COPY.issues.tree.expand(issue.title)
+              }
+              onClick={(event) => {
+                stop(event);
+                tree.onToggle();
+              }}
+              className='grid size-4 place-items-center rounded text-foreground-subtle hover:bg-white/8 hover:text-foreground'
+            >
+              <FaChevronRight
+                size={8}
+                className={cn(
+                  'transition-transform duration-150 motion-reduce:transition-none',
+                  tree.expanded && 'rotate-90'
+                )}
+              />
+            </button>
+          )}
+        </span>
+      )}
       <span className='grid place-items-center' onClick={stop}>
         <span className={cn('group-hover/row:hidden', (selecting || selected) && 'hidden')}>
           <button
@@ -199,6 +263,9 @@ export function IssueRow({
           <>
             <span className='truncate'>{issue.title}</span>
             {progress && <SubIssueProgress done={progress.done} total={progress.total} />}
+            {!tree && issue.parentId !== null && (
+              <ParentChip issue={issue} chain={chain} className='hidden @2xl:inline-flex' />
+            )}
             {issue.commentCount > 0 && (
               <span
                 data-tip={COPY.issues.row.comments(issue.commentCount)}

@@ -11,7 +11,7 @@ import { COPY } from '@/constants';
 
 import { LabelPill, PersonAvatar } from '../../-components/issue-chips';
 import { PriorityIcon, StatusIcon } from '../../-components/issue-icons';
-import { IssuePickerContent, type PickerKind } from '../../-components/issue-picker';
+import { IssuePickerContent, type FieldPickerKind } from '../../-components/issue-picker';
 import { EstimateValue, ParentValue } from './issue-estimate-parent';
 
 const VALUE =
@@ -34,7 +34,7 @@ function PickerRow({
   onOpenChange,
   children
 }: {
-  kind: PickerKind;
+  kind: FieldPickerKind;
   label: string;
   issue: Issue;
   open: boolean;
@@ -71,8 +71,8 @@ function PickerRow({
 type Props = {
   issue: Issue;
   parent: Issue | null;
-  open: PickerKind | null;
-  onOpen: (kind: PickerKind | null) => void;
+  open: FieldPickerKind | null;
+  onOpen: (kind: FieldPickerKind | null) => void;
   /** An edit made from the sidebar: the patch for the host and how the row looks meanwhile. */
   onPatch: (patch: IssuePatch, change: RowChange) => void;
 };
@@ -80,7 +80,7 @@ type Props = {
 /** The properties down the right side. Each value is a button that opens its picker. */
 export function IssueProperties({ issue, parent, open, onOpen, onPatch }: Props) {
   const copy = COPY.issues.detail;
-  const set = (kind: PickerKind) => (next: boolean) => onOpen(next ? kind : null);
+  const set = (kind: FieldPickerKind) => (next: boolean) => onOpen(next ? kind : null);
   const created = ageSeconds(issue.createdAt);
   const updated = ageSeconds(issue.updatedAt);
   return (

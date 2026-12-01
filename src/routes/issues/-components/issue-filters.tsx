@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { FaBookmark, FaChevronDown, FaTimes } from 'react-icons/fa';
+import { FaBookmark, FaChevronDown, FaLayerGroup, FaTimes } from 'react-icons/fa';
 
 import { Segmented } from '@/components/global/segmented';
 import { Toggle } from '@/components/global/toggle';
@@ -17,6 +17,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
@@ -89,6 +91,62 @@ export function ViewSwitch({
         }
       ]}
     />
+  );
+}
+
+/** How the list groups its rows: none, by status, or nested under parents. It does not touch the board. */
+export function GroupingMenu({
+  value,
+  onChange,
+  onExpandAll,
+  onCollapseAll
+}: {
+  value: 'flat' | 'status' | 'tree';
+  onChange: (value: 'flat' | 'status' | 'tree') => void;
+  onExpandAll: () => void;
+  onCollapseAll: () => void;
+}) {
+  const copy = COPY.issues.tree;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={copy.grouping}
+        className='inline-flex h-8 items-center gap-2 rounded-[10px] bg-[#1A1A19] px-2.5 text-[13.5px] text-foreground-muted shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 data-popup-open:text-foreground'
+      >
+        <FaLayerGroup size={11} className='text-foreground-subtle' />
+        <span className='max-w-32 truncate'>{copy[value]}</span>
+        <FaChevronDown size={9} className='text-foreground-subtle' />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-52'>
+        <DropdownMenuLabel>{copy.grouping}</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(next) => onChange(next as 'flat' | 'status' | 'tree')}
+        >
+          <DropdownMenuRadioItem value='flat' closeOnClick>
+            {copy.flat}
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value='status' closeOnClick>
+            {copy.status}
+          </DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value='tree' closeOnClick>
+            {copy.tree}
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        {value === 'tree' && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onExpandAll} className='justify-between'>
+              {copy.expandAll}
+              <kbd className='rounded bg-white/8 px-1 font-sans text-[11px] text-foreground-muted'>
+                *
+              </kbd>
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={onCollapseAll}>{copy.collapseAll}</DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

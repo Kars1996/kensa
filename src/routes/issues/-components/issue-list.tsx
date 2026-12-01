@@ -33,15 +33,19 @@ type Item =
   | { type: 'issue'; issue: Issue; category: StatusCategory };
 
 /** The rows that are on screen in order, with a header before each group and none for a collapsed one. */
-export function flatten(groups: IssueGroup[], collapsed: string[]): Item[] {
+export function flatten(groups: IssueGroup[], collapsed: string[], headers = true): Item[] {
   return groups.flatMap((group, index): Item[] => [
-    {
-      type: 'group',
-      category: group.category,
-      count: group.issues.length,
-      state: group.state,
-      first: index === 0
-    },
+    ...(headers
+      ? [
+          {
+            type: 'group',
+            category: group.category,
+            count: group.issues.length,
+            state: group.state,
+            first: index === 0
+          } as Item
+        ]
+      : []),
     ...(collapsed.includes(group.category)
       ? []
       : group.issues.map((issue): Item => ({ type: 'issue', issue, category: group.category })))
@@ -123,6 +127,8 @@ export const listMemory: { scrollTop: number; focusedKey: string | null; selecte
 type Props = {
   groups: IssueGroup[];
   collapsed: string[];
+  /** No group headers: one plain list of rows. */
+  flat?: boolean;
   /** The element that scrolls. It is state in the page, as a ref is not there yet on the first render. */
   scroller: HTMLDivElement | null;
   focusedKey: string | null;
@@ -144,6 +150,7 @@ type Props = {
 export function IssueList({
   groups,
   collapsed,
+  flat = false,
   scroller,
   focusedKey,
   selected,
@@ -160,7 +167,10 @@ export function IssueList({
   renderMenu
 }: Props) {
   const { motion, shownCollapsed } = useGroupMotion(groups, collapsed);
-  const items = useMemo(() => flatten(groups, shownCollapsed), [groups, shownCollapsed]);
+  const items = useMemo(
+    () => flatten(groups, shownCollapsed, !flat),
+    [groups, shownCollapsed, flat]
+  );
   const { movingKeys } = useStatusDrag();
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({

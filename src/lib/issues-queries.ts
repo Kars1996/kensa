@@ -57,6 +57,7 @@ import {
   SAVED_STALE_MS,
   type RowChange
 } from '@/lib/issues-model';
+import { missingParents } from '@/lib/issues-tree';
 import { instancesQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
@@ -936,4 +937,61 @@ export function useRequestSearch(instanceId: number) {
       fixtures ? fixtureSearchRequests(query) : commands.searchPullRequests(instanceId, query),
     onError: (error) => showError(COPY.issues.errors.searchRequests, describeError(error))
   });
+}
+
+// ---- parents ----
+
+/**
+ * The parents of some issues that the list does not hold. A parent that a cache has is used at once,
+ * as it costs nothing. Any other is read from the host only when `load` is on, which a click turns
+ * on, so opening the tree never asks for more than the list.
+ */
+export function useIssueParents(source: Issue[], known: Issue[], load: boolean) {
+  const fixtures = useIssueFixtures();
+  const client = useQueryClient();
+  const missing = missingParents(source, known);
+  const signature = missing.map((item) => `${item.instanceId}:${item.id}`).join(',');
+  const cached = useMemo(
+    () =>
+      missing.flatMap((item) => findCachedIssue(client, fixtures, item.instanceId, item.id) ?? []),
+    // The list of missing parents is rebuilt on each render, so its content is the dependency.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [client, fixtures, signature]
+  );
+  const have = new Set(cached.map(issueKey));
+  const remaining = missing.filter((item) => !have.has(issueKey(item)));
+  const fetched = useQueries({
+    queries: remaining.map((item) => ({
+      ...issueDetailQuery(fixtures, item.instanceId, item.id),
+      enabled: load,
+      retry: false
+    }))
+  });
+  const parents = [...cached, ...fetched.flatMap((result) => result.data?.issue ?? [])];
+  return {
+    parents,
+    /** Parents named by the list that are not known yet. */
+    unresolved: remaining.length - fetched.filter((result) => result.data !== undefined).length,
+    loading: fetched.some((result) => result.isFetching)
+  };
+}
+
+/**
+ * The parents above an issue, from the top down, up to three levels. The nearest one is the
+ * detail's own parent. The ones above it are read from the cache or the host as the page opens.
+ */
+export function useAncestors(parent: Issue | null | undefined) {
+  const fixtures = useIssueFixtures();
+  const second = useQuery({
+    ...issueDetailQuery(fixtures, parent?.instanceId ?? 0, parent?.parentId ?? 0),
+    enabled: Boolean(parent) && parent?.parentId !== null && parent?.parentId !== undefined,
+    retry: false
+  });
+  const above = second.data?.issue ?? null;
+  const third = useQuery({
+    ...issueDetailQuery(fixtures, above?.instanceId ?? 0, above?.parentId ?? 0),
+    enabled: above !== null && above.parentId !== null,
+    retry: false
+  });
+  return [third.data?.issue ?? null, above, parent ?? null].flatMap((item) => item ?? []);
 }

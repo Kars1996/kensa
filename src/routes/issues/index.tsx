@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -33,8 +33,10 @@ import {
   useIssueActions,
   useIssueFixtures,
   useIssueList,
-  useIssueOptions
+  useIssueOptions,
+  useIssueParents
 } from '@/lib/issues-queries';
+import { branchKeys, buildTree, ancestorsOf, wouldLoop } from '@/lib/issues-tree';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
@@ -44,7 +46,13 @@ import { DEFAULT_ISSUES_VIEW, type IssuesView } from '@/constants/settings';
 import { FixturesButton } from './-components/fixtures-button';
 import { BoardMoveKeys, BoardOverlay, BoardSkeleton, IssueBoard } from './-components/issue-board';
 import { FilterChips, FilterMenu } from './-components/issue-filter-menu';
-import { ClosedToggle, ScopeSwitch, ViewsMenu, ViewSwitch } from './-components/issue-filters';
+import {
+  ClosedToggle,
+  GroupingMenu,
+  ScopeSwitch,
+  ViewsMenu,
+  ViewSwitch
+} from './-components/issue-filters';
 import {
   flatten,
   IssueList,
@@ -53,12 +61,15 @@ import {
   ListOverlay
 } from './-components/issue-list';
 import { ListSync, LoadMore, RefreshButton } from './-components/issue-list-status';
+import { ParentsContext } from './-components/issue-parents';
 import { IssuePeek } from './-components/issue-peek';
 import { AnchoredPicker, type PickerKind, type PickerRequest } from './-components/issue-picker';
 import { rowId } from './-components/issue-row';
 import { EmptyState, ErrorState, NoHostState } from './-components/issue-states';
+import { IssueTree } from './-components/issue-tree';
 import { SelectionBar } from './-components/selection-bar';
 import { StatusDrag } from './-components/status-drag';
+import { UndoBar, type UndoRequest } from './-components/undo-bar';
 
 export const Route = createFileRoute('/issues/')({ component: IssuesPage });
 
@@ -99,6 +110,8 @@ function IssuesPage() {
   const view = completeView(storedView);
   const [collapsed, setCollapsed] = useSetting('issuesCollapsed');
   const [layout, setLayout] = useSetting('issuesLayout');
+  const [grouping, setGrouping] = useSetting('issuesGrouping');
+  const [treeCollapsed, setTreeCollapsed] = useSetting('issuesTreeCollapsed');
   const [pins, setPins] = useSetting('issuesBoardHidden');
   const [panelOpen, setPanelOpen] = useSetting('issuesHiddenPanel');
   const [saved, setSaved] = useSetting('issuesSavedViews');
@@ -111,6 +124,8 @@ function IssuesPage() {
   const hostQuery = useDebounced(query, 350);
   const [peeking, setPeeking] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [loadParents, setLoadParents] = useState(false);
+  const [undo, setUndo] = useState<UndoRequest | null>(null);
   const [focusedKey, setFocusedKey] = useState<string | null>(listMemory.focusedKey);
   const [picked, setSelected] = useState<Set<string>>(() => new Set(listMemory.selected));
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -118,6 +133,7 @@ function IssuesPage() {
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const anchorKey = useRef<string | null>(null);
+  const undoCount = useRef(0);
 
   const list = useIssueList(view.scope, view.showClosed, 0, { view, query: hostQuery });
   const focus = list.instances.some((instance) => instance.id === storedFocus) ? storedFocus : 0;
@@ -135,8 +151,48 @@ function IssuesPage() {
     [scoped, view, query]
   );
   const board = layout === 'board';
-  const groups = useMemo(() => groupIssues(visible), [visible]);
-  const items = useMemo(() => flatten(groups, collapsed), [groups, collapsed]);
+  const tree = !board && grouping === 'tree';
+  const flat = !board && grouping === 'flat';
+  const groups = useMemo(() => {
+    const byStatus = groupIssues(visible);
+    // A flat list is one group without a header, newest change first.
+    return flat
+      ? [
+          {
+            category: 'started' as StatusCategory,
+            issues: byStatus
+              .flatMap((group) => group.issues)
+              .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+            state: null
+          }
+        ]
+      : byStatus;
+  }, [visible, flat]);
+  const items = useMemo(() => flatten(groups, collapsed, !flat), [groups, collapsed, flat]);
+  // Parents the list does not hold: from a cache at once, from the host after a click. They give
+  // the tree its branches and every row and card its breadcrumb.
+  const first = useIssueParents(visible, list.issues, loadParents);
+  const second = useIssueParents(first.parents, [...list.issues, ...first.parents], loadParents);
+  const third = useIssueParents(
+    second.parents,
+    [...list.issues, ...first.parents, ...second.parents],
+    loadParents
+  );
+  const fetchedParents = useMemo(
+    () => [...first.parents, ...second.parents, ...third.parents],
+    [first.parents, second.parents, third.parents]
+  );
+  const unresolvedParents = first.unresolved + second.unresolved + third.unresolved;
+  const known = useMemo(
+    () => new Map([...fetchedParents, ...list.issues].map((issue) => [issueKey(issue), issue])),
+    [fetchedParents, list.issues]
+  );
+  const parentsOf = useCallback((issue: Issue) => ancestorsOf(issue, known).reverse(), [known]);
+  const collapsedBranches = useMemo(() => new Set(treeCollapsed), [treeCollapsed]);
+  const treeRows = useMemo(
+    () => (tree ? buildTree(visible, fetchedParents, collapsedBranches) : []),
+    [tree, visible, fetchedParents, collapsedBranches]
+  );
   // With one project on screen the columns are its own states. Otherwise they are the categories.
   const project = useMemo(() => sharedProject(visible), [visible]);
   const projectOptions = useIssueOptions(
@@ -163,12 +219,14 @@ function IssuesPage() {
     () =>
       board
         ? onBoard.flatMap((column) => column.issues)
-        : items.flatMap((item) => (item.type === 'issue' ? [item.issue] : [])),
-    [board, onBoard, items]
+        : tree
+          ? treeRows.flatMap((row) => (row.type === 'issue' ? [row.issue] : []))
+          : items.flatMap((item) => (item.type === 'issue' ? [item.issue] : [])),
+    [board, onBoard, tree, treeRows, items]
   );
   const byKey = useMemo(
-    () => new Map(list.issues.map((issue) => [issueKey(issue), issue])),
-    [list.issues]
+    () => new Map([...fetchedParents, ...list.issues].map((issue) => [issueKey(issue), issue])),
+    [fetchedParents, list.issues]
   );
   // A row that left the list (filtered out, finished, deleted) cannot stay selected.
   const selected = useMemo(
@@ -248,6 +306,79 @@ function IssuesPage() {
         : [...collapsed, category]
     );
 
+  const toggleBranch = (issue: Issue) => {
+    const key = issueKey(issue);
+    setTreeCollapsed(
+      collapsedBranches.has(key)
+        ? treeCollapsed.filter((item) => item !== key)
+        : [...treeCollapsed, key]
+    );
+  };
+  const expandAll = () => setTreeCollapsed([]);
+  const collapseAll = () => setTreeCollapsed(branchKeys(visible, fetchedParents));
+  // Right opens a branch, and again goes to its first child. Left closes it, and again goes up.
+  const stepTree = (direction: 1 | -1) => {
+    const at = treeRows.findIndex(
+      (row) => row.type === 'issue' && issueKey(row.issue) === effectiveFocus
+    );
+    const row = treeRows[at];
+    if (!row || row.type !== 'issue') return;
+    if (direction === 1) {
+      if (!row.expandable) return;
+      if (!row.expanded) return toggleBranch(row.issue);
+      const child = treeRows[at + 1];
+      if (child?.type === 'issue') setFocusedKey(issueKey(child.issue));
+      return;
+    }
+    if (row.expanded) return toggleBranch(row.issue);
+    for (let index = at - 1; index >= 0; index -= 1) {
+      const above = treeRows[index];
+      if (above.type === 'issue' && above.depth < row.depth) {
+        setFocusedKey(issueKey(above.issue));
+        return;
+      }
+    }
+  };
+
+  // A new parent for some issues, or none. It shows at once, and the undo line takes it back.
+  const reparent = (targets: Issue[], parent: Issue | null) => {
+    const movable = targets.filter((issue) =>
+      parent === null
+        ? issue.parentId !== null
+        : issue.instanceId === parent.instanceId &&
+          issue.parentId !== parent.id &&
+          !wouldLoop(issue, parent, known)
+    );
+    if (movable.length === 0) {
+      if (parent && targets.some((issue) => wouldLoop(issue, parent, known))) {
+        setUndo({
+          id: (undoCount.current += 1),
+          text: COPY.issues.tree.loop,
+          run: () => undefined
+        });
+      }
+      return;
+    }
+    const send = (issue: Issue, next: number | null) =>
+      update.mutate({
+        issue,
+        patch: { parentId: next === null ? { op: 'clear' } : { op: 'set', value: next } },
+        change: { parentId: next }
+      });
+    for (const issue of movable) send(issue, parent?.id ?? null);
+    setUndo({
+      id: (undoCount.current += 1),
+      text: parent
+        ? COPY.issues.tree.moved(movable.length, parent.key)
+        : COPY.issues.tree.detached(movable.length),
+      run: () => {
+        for (const issue of movable) {
+          send({ ...issue, parentId: parent?.id ?? null }, issue.parentId);
+        }
+      }
+    });
+  };
+
   const openPicker = (kind: PickerKind, targetKeys: string[], anchor: HTMLElement | null) => {
     const element = anchor ?? scroller;
     if (!element || targetKeys.length === 0) return;
@@ -288,6 +419,9 @@ function IssuesPage() {
     whenIdle
   );
   useHotkeys(keys('issueView'), () => setLayout(board ? 'list' : 'board'), whenIdle);
+  useHotkeys('right', () => stepTree(1), { ...whenIdle, enabled: idle && tree });
+  useHotkeys('left', () => stepTree(-1), { ...whenIdle, enabled: idle && tree });
+  useHotkeys('*,shift+8', expandAll, { ...whenIdle, enabled: idle && tree });
   useHotkeys(keys('issueLeft'), () => moveColumn(-1), { ...whenIdle, enabled: idle && board });
   useHotkeys(keys('issueRight'), () => moveColumn(1), { ...whenIdle, enabled: idle && board });
   useHotkeys('left', () => moveColumn(-1), { ...whenIdle, enabled: idle && board });
@@ -333,6 +467,16 @@ function IssuesPage() {
       { label: copy.row.priority, shortcut: label('issuePriority'), onSelect: pick('priority') },
       { label: copy.row.labels, shortcut: label('issueLabels'), onSelect: pick('labels') },
       { label: copy.row.edit, shortcut: label('issueEdit'), onSelect: () => setEditingKey(key) },
+      { label: COPY.issues.tree.setParent, onSelect: pick('parent') },
+      {
+        label: COPY.issues.tree.removeParent,
+        hidden: issue.parentId === null,
+        onSelect: () =>
+          reparent(
+            targets.flatMap((target) => byKey.get(target) ?? []),
+            null
+          )
+      },
       {
         label: selected.has(key) ? copy.row.unselect : copy.row.select,
         shortcut: label('issueSelect'),
@@ -426,9 +570,46 @@ function IssuesPage() {
         />
       );
     }
+    if (tree) {
+      return (
+        <>
+          <IssueTree
+            rows={treeRows}
+            scroller={scroller}
+            focusedKey={effectiveFocus}
+            selected={selected}
+            editingKey={editingKey}
+            me={list.me}
+            progress={progress}
+            onToggle={toggleBranch}
+            onOpen={open}
+            onSelect={toggleSelect}
+            onFocus={(issue) => setFocusedKey(issueKey(issue))}
+            onPick={onPick}
+            onRename={onRename}
+            renderMenu={renderMenu}
+          />
+          {unresolvedParents > 0 && (
+            <div className='flex items-center justify-center gap-3 py-4 text-[13px] text-foreground-subtle'>
+              <Button
+                variant='secondary'
+                size='sm'
+                disabled={first.loading || second.loading || third.loading}
+                onClick={() => setLoadParents(true)}
+              >
+                {first.loading || second.loading || third.loading
+                  ? COPY.issues.tree.loadingParents
+                  : COPY.issues.tree.loadParents(unresolvedParents)}
+              </Button>
+            </div>
+          )}
+        </>
+      );
+    }
     return (
       <IssueList
         groups={groups}
+        flat={flat}
         collapsed={collapsed}
         scroller={scroller}
         focusedKey={effectiveFocus}
@@ -449,134 +630,155 @@ function IssuesPage() {
   })();
 
   return (
-    <StatusDrag
-      issues={list.issues}
-      selected={selected}
-      renderOverlay={(moving) =>
-        board ? <BoardOverlay moving={moving} /> : <ListOverlay moving={moving} />
-      }
-    >
-      <section className='relative flex min-h-0 flex-1 flex-col motion-reduce:**:transition-none motion-reduce:**:animate-none'>
-        <div className='px-6 pt-5'>
-          <div className='flex items-center gap-3'>
-            <h1 className='text-[22px] leading-7 font-semibold tracking-[-0.015em]'>
-              {copy.title}
-            </h1>
-            <span className='text-sm text-foreground-subtle tabular-nums'>
-              {list.pending
-                ? ''
-                : list.hasMore
-                  ? copy.loaded(scoped.length, list.total)
-                  : copy.count(visible.length, scoped.length)}
-            </span>
-            {fixtures && <span className='text-xs text-warning'>{copy.states.fixturesOn}</span>}
-            <span className='flex-1' />
-            <HostSwitch instances={list.instances} value={focus} onChange={setStoredFocus} />
-            <ListSync
-              fetchedAt={list.fetchedAt}
-              refreshing={list.refreshing}
-              failed={list.refreshFailed.length > 0}
-              partial={
-                list.failures.length > 0 && list.answered > 0
-                  ? hostTitle(list.failures[0].instance)
-                  : null
-              }
-            />
-            <RefreshButton
-              refreshing={list.refreshing}
-              shortcut={label('issueRefresh')}
-              onRefresh={() => void list.refresh()}
-            />
-            <ViewsMenu
-              view={view}
-              saved={saved}
-              onApply={(next) => changeView(completeView(next))}
-              onSave={saveView}
-              onDelete={(id) => setSaved(saved.filter((item) => item.id !== id))}
-            />
-            <Button
-              onClick={() => openCreateIssue({ instanceId: focus || undefined })}
-              disabled={list.instances.length === 0}
-            >
-              <FaPlus size={10} />
-              {copy.states.create}
-              <kbd className='ml-1 rounded bg-black/15 px-1 font-sans text-[11px]'>
-                {label('issueCreate')}
-              </kbd>
-            </Button>
-          </div>
-          <div className='mt-4 flex flex-wrap items-center gap-2 pb-2.5'>
-            <ScopeSwitch value={view.scope} onChange={(scope) => changeView({ ...view, scope })} />
-            <FilterMenu
-              view={view}
-              issues={scoped}
-              open={filterOpen}
-              onOpenChange={setFilterOpen}
-              onChange={changeView}
-            />
-            <FilterChips view={view} issues={scoped} onChange={changeView} />
-            <span className='flex-1' />
-            <ClosedToggle
-              checked={view.showClosed}
-              onChange={(showClosed) => changeView({ ...view, showClosed })}
-            />
-            <Input
-              ref={searchRef}
-              type='search'
-              value={query}
-              aria-label={copy.search}
-              placeholder={`${copy.search}  ${label('issueSearch')}`}
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  if (query) setQuery('');
-                  else event.currentTarget.blur();
+    <ParentsContext.Provider value={parentsOf}>
+      <StatusDrag
+        issues={[...fetchedParents, ...list.issues]}
+        selected={selected}
+        onReparent={reparent}
+        renderOverlay={(moving) =>
+          board ? <BoardOverlay moving={moving} /> : <ListOverlay moving={moving} />
+        }
+      >
+        <section className='relative flex min-h-0 flex-1 flex-col motion-reduce:**:transition-none motion-reduce:**:animate-none'>
+          <div className='px-6 pt-5'>
+            <div className='flex items-center gap-3'>
+              <h1 className='text-[22px] leading-7 font-semibold tracking-[-0.015em]'>
+                {copy.title}
+              </h1>
+              <span className='text-sm text-foreground-subtle tabular-nums'>
+                {list.pending
+                  ? ''
+                  : list.hasMore
+                    ? copy.loaded(scoped.length, list.total)
+                    : copy.count(visible.length, scoped.length)}
+              </span>
+              {fixtures && <span className='text-xs text-warning'>{copy.states.fixturesOn}</span>}
+              <span className='flex-1' />
+              <HostSwitch instances={list.instances} value={focus} onChange={setStoredFocus} />
+              <ListSync
+                fetchedAt={list.fetchedAt}
+                refreshing={list.refreshing}
+                failed={list.refreshFailed.length > 0}
+                partial={
+                  list.failures.length > 0 && list.answered > 0
+                    ? hostTitle(list.failures[0].instance)
+                    : null
                 }
-                if (event.key === 'Enter' || event.key === 'ArrowDown') event.currentTarget.blur();
-              }}
-              className='h-8 w-56 rounded-[10px] border-0 bg-[#1A1A19] text-[13px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] md:text-[13px]'
-            />
-            <ViewSwitch value={layout} shortcut={label('issueView')} onChange={setLayout} />
+              />
+              <RefreshButton
+                refreshing={list.refreshing}
+                shortcut={label('issueRefresh')}
+                onRefresh={() => void list.refresh()}
+              />
+              <ViewsMenu
+                view={view}
+                saved={saved}
+                onApply={(next) => changeView(completeView(next))}
+                onSave={saveView}
+                onDelete={(id) => setSaved(saved.filter((item) => item.id !== id))}
+              />
+              <Button
+                onClick={() => openCreateIssue({ instanceId: focus || undefined })}
+                disabled={list.instances.length === 0}
+              >
+                <FaPlus size={10} />
+                {copy.states.create}
+                <kbd className='ml-1 rounded bg-black/15 px-1 font-sans text-[11px]'>
+                  {label('issueCreate')}
+                </kbd>
+              </Button>
+            </div>
+            <div className='mt-4 flex flex-wrap items-center gap-2 pb-2.5'>
+              <ScopeSwitch
+                value={view.scope}
+                onChange={(scope) => changeView({ ...view, scope })}
+              />
+              <FilterMenu
+                view={view}
+                issues={scoped}
+                open={filterOpen}
+                onOpenChange={setFilterOpen}
+                onChange={changeView}
+              />
+              <FilterChips view={view} issues={scoped} onChange={changeView} />
+              <span className='flex-1' />
+              <ClosedToggle
+                checked={view.showClosed}
+                onChange={(showClosed) => changeView({ ...view, showClosed })}
+              />
+              <Input
+                ref={searchRef}
+                type='search'
+                value={query}
+                aria-label={copy.search}
+                placeholder={`${copy.search}  ${label('issueSearch')}`}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    if (query) setQuery('');
+                    else event.currentTarget.blur();
+                  }
+                  if (event.key === 'Enter' || event.key === 'ArrowDown')
+                    event.currentTarget.blur();
+                }}
+                className='h-8 w-56 rounded-[10px] border-0 bg-[#1A1A19] text-[13px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] md:text-[13px]'
+              />
+              {!board && (
+                <GroupingMenu
+                  value={grouping}
+                  onChange={setGrouping}
+                  onExpandAll={expandAll}
+                  onCollapseAll={collapseAll}
+                />
+              )}
+              <ViewSwitch value={layout} shortcut={label('issueView')} onChange={setLayout} />
+            </div>
           </div>
-        </div>
-        <div
-          ref={setScroller}
-          className={cn(
-            '@container flex min-h-0 flex-1 flex-col px-4',
-            // The board scrolls inside its columns. The list scrolls as a whole.
-            board ? 'overflow-hidden pb-3' : 'overflow-y-auto pb-24'
-          )}
-        >
-          {body}
-          {list.hasMore && order.length > 0 && (
-            <LoadMore
-              loaded={list.issues.length}
-              total={list.total}
-              loading={list.loadingMore}
-              onLoad={() => void list.loadMore()}
-            />
-          )}
-        </div>
-        <AnimatePresence>
-          {peekIssue && (
-            <IssuePeek
-              key={issueKey(peekIssue)}
-              issue={peekIssue}
-              onClose={() => setPeeking(false)}
-              onOpen={() => open(peekIssue)}
-            />
-          )}
-        </AnimatePresence>
-        <SelectionBar issues={selectedIssues} onClear={() => setSelected(new Set())} />
-        <AnchoredPicker request={picker} resolve={resolve} onClose={() => setPicker(null)} />
-        <BoardMoveKeys
-          enabled={idle && board}
-          columns={onBoard}
-          focused={focusedIssue}
-          selected={selected}
-          resolve={resolve}
-        />
-      </section>
-    </StatusDrag>
+          <div
+            ref={setScroller}
+            className={cn(
+              '@container flex min-h-0 flex-1 flex-col px-4',
+              // The board scrolls inside its columns. The list scrolls as a whole.
+              board ? 'overflow-hidden pb-3' : 'overflow-y-auto pb-24'
+            )}
+          >
+            {body}
+            {list.hasMore && order.length > 0 && (
+              <LoadMore
+                loaded={list.issues.length}
+                total={list.total}
+                loading={list.loadingMore}
+                onLoad={() => void list.loadMore()}
+              />
+            )}
+          </div>
+          <AnimatePresence>
+            {peekIssue && (
+              <IssuePeek
+                key={issueKey(peekIssue)}
+                issue={peekIssue}
+                onClose={() => setPeeking(false)}
+                onOpen={() => open(peekIssue)}
+              />
+            )}
+          </AnimatePresence>
+          <SelectionBar issues={selectedIssues} onClear={() => setSelected(new Set())} />
+          <AnchoredPicker
+            request={picker}
+            resolve={resolve}
+            onClose={() => setPicker(null)}
+            onParent={reparent}
+          />
+          <UndoBar request={undo} onDismiss={() => setUndo(null)} />
+          <BoardMoveKeys
+            enabled={idle && board}
+            columns={onBoard}
+            focused={focusedIssue}
+            selected={selected}
+            resolve={resolve}
+          />
+        </section>
+      </StatusDrag>
+    </ParentsContext.Provider>
   );
 }

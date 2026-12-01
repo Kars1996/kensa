@@ -85,6 +85,8 @@ type Props = {
   selected: Set<string>;
   /** The card or row that follows the pointer. */
   renderOverlay: (moving: Issue[]) => ReactNode;
+  /** A row was dropped on another row in the parent tree: the issues go under that parent. */
+  onReparent?: (issues: Issue[], parent: Issue) => void;
   children: ReactNode;
 };
 
@@ -94,7 +96,7 @@ type Props = {
  * back with an error when the host refuses. A selection moves as a whole when one of its rows is
  * dragged. A zone that the issue's kind cannot reach does nothing and shakes.
  */
-export function StatusDrag({ issues, selected, renderOverlay, children }: Props) {
+export function StatusDrag({ issues, selected, renderOverlay, onReparent, children }: Props) {
   const client = useQueryClient();
   const fixtures = useIssueFixtures();
   const reduce = useReducedMotion();
@@ -190,6 +192,14 @@ export function StatusDrag({ issues, selected, renderOverlay, children }: Props)
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     const keys = movingKeys.length > 0 ? movingKeys : [String(active.id)];
     setMovingKeys([]);
+    const parent = over?.data.current?.parent as Issue | undefined;
+    if (parent) {
+      onReparent?.(
+        keys.flatMap((key) => byKey.get(key) ?? []),
+        parent
+      );
+      return;
+    }
     const target = over?.data.current?.target as DropTarget | undefined;
     if (!target) return;
     void moveTo(
@@ -216,10 +226,14 @@ export function StatusDrag({ issues, selected, renderOverlay, children }: Props)
     },
     onDragOver: ({ over }) => {
       const target = over?.data.current?.target as DropTarget | undefined;
+      const parent = over?.data.current?.parent as Issue | undefined;
+      if (parent) return COPY.issues.board.over(parent.key);
       return target ? COPY.issues.board.over(target.name) : undefined;
     },
     onDragEnd: ({ over }) => {
       const target = over?.data.current?.target as DropTarget | undefined;
+      const parent = over?.data.current?.parent as Issue | undefined;
+      if (parent) return COPY.issues.board.dropped(parent.key);
       return target ? COPY.issues.board.dropped(target.name) : COPY.issues.board.cancelled;
     },
     onDragCancel: () => COPY.issues.board.cancelled
@@ -272,4 +286,16 @@ export function useStatusDrop(target: DropTarget) {
       shaking: refused === target.id
     }
   ] as const;
+}
+
+/**
+ * Make a row in the parent tree a drop zone for a new parent. Gives the ref setter, then whether a
+ * row is in hand and whether it is over this one. The row in hand is not a zone for itself.
+ */
+export function useParentDrop(issue: Issue) {
+  const { moving } = useStatusDrag();
+  const key = issueKey(issue);
+  const { setNodeRef, isOver } = useDroppable({ id: `parent:${key}`, data: { parent: issue } });
+  const holding = moving.length > 0 && !moving.some((item) => issueKey(item) === key);
+  return [setNodeRef, { holding, over: isOver && holding }] as const;
 }
