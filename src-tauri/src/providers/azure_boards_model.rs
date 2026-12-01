@@ -3,12 +3,11 @@
 
 use serde_json::{Value, json};
 
-use crate::error::{AppError, AppResult};
 use crate::providers::azure_markup::{html_to_markdown, markdown_to_html};
 use crate::providers::gitlab::percent_encode;
 use crate::providers::issues::{
-    Issue, IssueComment, IssueEvent, IssueFilter, IssueLabel, IssuePatch, IssuePerson, IssueState, NewIssue,
-    StatusCategory,
+    DEFAULT_PAGE, Field, Issue, IssueChange, IssueComment, IssueEvent, IssueFilter, IssueLabel, IssuePatch,
+    IssuePerson, IssueScope, IssueState, MAX_PAGE, NewIssue, StatusCategory,
 };
 
 /// The fields a list row needs. Asked for by name so a batch answer stays small.
@@ -29,11 +28,26 @@ pub const LIST_FIELDS: &[&str] = &[
     "System.CreatedDate",
     "System.ChangedDate",
     "System.TeamProject",
+    "System.CommentCount",
 ];
 
 /// States that mean "finished" in the standard process templates. WIQL cannot filter by state
-/// category, so these names narrow the query and the real category check runs on the rows.
+/// category, so the names narrow the query. They are the start of the list: the states of every
+/// work item type in the project that Azure puts in a finished category are added to them.
 pub const DEFAULT_CLOSED_STATES: &[&str] = &["Closed", "Done", "Removed", "Completed"];
+
+/// The finished state names to leave out of a query: the defaults plus every state that belongs to
+/// a done or canceled category. Names are kept once, whatever their case.
+pub fn closed_names<'a>(states: impl IntoIterator<Item = &'a IssueState>) -> Vec<String> {
+    let mut names: Vec<String> = DEFAULT_CLOSED_STATES.iter().map(|name| (*name).to_owned()).collect();
+    for state in states {
+        let closed = matches!(state.category, StatusCategory::Done | StatusCategory::Canceled);
+        if closed && !names.iter().any(|name| name.eq_ignore_ascii_case(&state.name)) {
+            names.push(state.name.clone());
+        }
+    }
+    names
+}
 
 const DESCRIPTION: &str = "System.Description";
 
@@ -158,6 +172,26 @@ fn estimate_from(fields: &Value) -> Option<f64> {
     .find_map(|field| fields[*field].as_f64())
 }
 
+const ESTIMATE_FIELDS: &[&str] = &[
+    "Microsoft.VSTS.Scheduling.StoryPoints",
+    "Microsoft.VSTS.Scheduling.Effort",
+    "Microsoft.VSTS.Scheduling.Size",
+];
+
+/// The estimate field a work item uses. One that already has a value wins. Otherwise the process
+/// template decides: stories count points, requirements size, everything else effort.
+pub fn estimate_field(item: &Value) -> &'static str {
+    let fields = &item["fields"];
+    if let Some(field) = ESTIMATE_FIELDS.iter().find(|field| !fields[**field].is_null()) {
+        return field;
+    }
+    match fields["System.WorkItemType"].as_str().unwrap_or_default().to_lowercase().as_str() {
+        "user story" => ESTIMATE_FIELDS[0],
+        "requirement" => ESTIMATE_FIELDS[2],
+        _ => ESTIMATE_FIELDS[1],
+    }
+}
+
 /// The category of a state, from the states of its type. A state the type does not list is guessed.
 pub fn category_in(states: &[IssueState], name: &str) -> StatusCategory {
     states
@@ -196,6 +230,8 @@ pub fn issue_from(instance_id: i32, org_url: &str, item: &Value, states: &[Issue
         iteration: fields["System.IterationPath"].as_str().map(str::to_owned),
         parent_id: fields["System.Parent"].as_i64().and_then(|parent| i32::try_from(parent).ok()),
         estimate: estimate_from(fields),
+        comment_count: fields["System.CommentCount"].as_u64().map_or(0, |count| count.min(u64::from(u32::MAX)) as u32),
+        child_count: None,
         created_at: fields["System.CreatedDate"].as_str().unwrap_or_default().to_owned(),
         updated_at: fields["System.ChangedDate"].as_str().unwrap_or_default().to_owned(),
     })
@@ -416,7 +452,7 @@ fn mentions_in_line(line: &str) -> Vec<i32> {
 
 // ---- history ----
 
-/// How a changed value reads: text as is, a person by name, a number as digits.
+/// A text value of a change, when there is one.
 fn change_text(value: &Value) -> Option<String> {
     match value {
         Value::String(text) if !text.is_empty() => Some(text.clone()),
@@ -426,37 +462,77 @@ fn change_text(value: &Value) -> Option<String> {
     }
 }
 
+/// The names in a `System.Tags` text.
+fn tag_names(value: &Value) -> Vec<String> {
+    value.as_str().map(|tags| labels_from(tags).into_iter().map(|label| label.name).collect()).unwrap_or_default()
+}
+
+/// The typed change of one tracked field, or `None` when the field is not tracked or did not really
+/// change. The second part is the name that makes the event id unique inside one update.
+fn typed_change(field: &str, change: &Value) -> Option<(&'static str, IssueChange)> {
+    let (old, new) = (&change["oldValue"], &change["newValue"]);
+    let (from, to) = (change_text(old), change_text(new));
+    let typed = match field {
+        "System.State" => ("state", IssueChange::State { from, to }),
+        "System.Title" => ("title", IssueChange::Title { from, to }),
+        "System.IterationPath" => ("iteration", IssueChange::Iteration { from, to }),
+        "System.AssignedTo" => {
+            let (from, to) = (person_from(old), person_from(new));
+            if from.as_ref().map(|person| &person.id) == to.as_ref().map(|person| &person.id) {
+                return None;
+            }
+            ("assignee", IssueChange::Assignee { from, to })
+        }
+        "Microsoft.VSTS.Common.Priority" => {
+            let (from, to) = (priority_from_azure(old), priority_from_azure(new));
+            if from == to {
+                return None;
+            }
+            ("priority", IssueChange::Priority { from, to })
+        }
+        "System.Tags" => {
+            let (before, after) = (tag_names(old), tag_names(new));
+            let added: Vec<String> = after.iter().filter(|tag| !before.contains(tag)).cloned().collect();
+            let removed: Vec<String> = before.iter().filter(|tag| !after.contains(tag)).cloned().collect();
+            if added.is_empty() && removed.is_empty() {
+                return None;
+            }
+            ("labels", IssueChange::Labels { added, removed })
+        }
+        _ => return None,
+    };
+    // Text fields compare as text. An unchanged value is not an event.
+    let same_text = match &typed.1 {
+        IssueChange::State { from, to }
+        | IssueChange::Title { from, to }
+        | IssueChange::Iteration { from, to } => from == to,
+        _ => false,
+    };
+    (!same_text).then_some(typed)
+}
+
 /// The field changes of one `updates` entry that people care about. Edits to other fields, such as
 /// rank or area, are left out as noise.
 fn update_events(update: &Value) -> Vec<IssueEvent> {
-    const TRACKED: &[(&str, &str)] = &[
-        ("System.State", "state"),
-        ("System.AssignedTo", "assignee"),
-        ("Microsoft.VSTS.Common.Priority", "priority"),
-        ("System.Title", "title"),
-        ("System.IterationPath", "iteration"),
-        ("System.Tags", "labels"),
-    ];
     let fields = &update["fields"];
     let at = change_text(&fields["System.ChangedDate"]["newValue"])
         .or_else(|| update["revisedDate"].as_str().map(str::to_owned))
         .unwrap_or_default();
     let actor = person_from(&update["revisedBy"]).unwrap_or_else(unknown_person);
     let update_id = update["id"].as_i64().unwrap_or_default();
+    const TRACKED: &[&str] = &[
+        "System.State",
+        "System.AssignedTo",
+        "Microsoft.VSTS.Common.Priority",
+        "System.Title",
+        "System.IterationPath",
+        "System.Tags",
+    ];
     TRACKED
         .iter()
-        .filter_map(|(field, name)| {
-            let change = fields.get(*field)?;
-            let from = change_text(&change["oldValue"]);
-            let to = change_text(&change["newValue"]);
-            (from != to).then(|| IssueEvent {
-                id: format!("{update_id}-{name}"),
-                actor: actor.clone(),
-                at: at.clone(),
-                field: (*name).to_owned(),
-                from,
-                to,
-            })
+        .filter_map(|field| {
+            let (name, change) = typed_change(field, fields.get(*field)?)?;
+            Some(IssueEvent { id: format!("{update_id}-{name}"), actor: actor.clone(), at: at.clone(), change })
         })
         .collect()
 }
@@ -508,40 +584,88 @@ fn quote_list(names: &[String]) -> String {
     names.iter().map(|name| quote(name)).collect::<Vec<_>>().join(", ")
 }
 
+/// `[Field] IN ('a', 'b')`.
+fn in_clause(field: &str, values: &[String]) -> String {
+    format!("[{field}] IN ({})", quote_list(values))
+}
+
+/// The clauses of the filters that narrow a list on the host: state, assignee, label and priority.
+/// Each is an "any of" test, and an empty filter adds nothing.
+fn narrowing_clauses(filter: &IssueFilter) -> Vec<String> {
+    let mut clauses = Vec::new();
+    if !filter.states.is_empty() {
+        clauses.push(in_clause("System.State", &filter.states));
+    }
+    if !filter.assignees.is_empty() {
+        let named: Vec<String> = filter.assignees.iter().filter(|name| !name.is_empty()).cloned().collect();
+        let mut parts = Vec::new();
+        if !named.is_empty() {
+            parts.push(in_clause("System.AssignedTo", &named));
+        }
+        if named.len() < filter.assignees.len() {
+            parts.push("[System.AssignedTo] = ''".to_owned());
+        }
+        clauses.push(format!("({})", parts.join(" OR ")));
+    }
+    if !filter.labels.is_empty() {
+        let parts: Vec<String> =
+            filter.labels.iter().map(|label| format!("[System.Tags] CONTAINS {}", quote(label))).collect();
+        clauses.push(format!("({})", parts.join(" OR ")));
+    }
+    if !filter.priorities.is_empty() {
+        let mut parts: Vec<String> = Vec::new();
+        let set: Vec<String> =
+            filter.priorities.iter().filter(|priority| **priority > 0).map(u8::to_string).collect();
+        if !set.is_empty() {
+            parts.push(format!("[Microsoft.VSTS.Common.Priority] IN ({})", set.join(", ")));
+        }
+        if filter.priorities.contains(&0) {
+            parts.push("[Microsoft.VSTS.Common.Priority] = ''".to_owned());
+        }
+        clauses.push(format!("({})", parts.join(" OR ")));
+    }
+    clauses
+}
+
 /// The WIQL for a list. `sprint_paths` is only read by the `sprint` scope: `None` asks for
 /// `@CurrentIteration`, which Azure answers only with a team context. `Some` lists iteration paths
 /// found from the user's teams. `closed_states` are the state names left out when closed issues
 /// are off.
-pub fn build_wiql(
-    filter: &IssueFilter,
-    closed_states: &[String],
-    sprint_paths: Option<&[String]>,
-) -> AppResult<String> {
+pub fn build_wiql(filter: &IssueFilter, closed_states: &[String], sprint_paths: Option<&[String]>) -> String {
     let mut clauses: Vec<String> = Vec::new();
     if let Some(project) = filter.project.as_deref().filter(|project| !project.is_empty()) {
         clauses.push(format!("[System.TeamProject] = {}", quote(project)));
     }
-    clauses.push(match filter.scope.as_str() {
-        "assigned" => "[System.AssignedTo] = @Me".to_owned(),
-        "created" => "[System.CreatedBy] = @Me".to_owned(),
-        "sprint" => match sprint_paths {
+    clauses.push(match filter.scope {
+        IssueScope::Assigned => "[System.AssignedTo] = @Me".to_owned(),
+        IssueScope::Created => "[System.CreatedBy] = @Me".to_owned(),
+        IssueScope::Sprint => match sprint_paths {
             None => "[System.IterationPath] = @CurrentIteration".to_owned(),
             Some(paths) => format!("[System.IterationPath] IN ({})", quote_list(paths)),
         },
-        "recent" => "[System.ChangedDate] >= @Today - 14".to_owned(),
-        "all" => "[System.Id] > 0".to_owned(),
-        other => return Err(AppError::InvalidInput(format!("Unknown issue scope: {other}."))),
+        IssueScope::Recent => "[System.ChangedDate] >= @Today - 14".to_owned(),
+        IssueScope::All => "[System.Id] > 0".to_owned(),
     });
     if !filter.include_closed && !closed_states.is_empty() {
         clauses.push(format!("[System.State] NOT IN ({})", quote_list(closed_states)));
     }
+    clauses.extend(narrowing_clauses(filter));
     if let Some(query) = filter.query.as_deref().map(str::trim).filter(|query| !query.is_empty()) {
         clauses.push(format!("[System.Title] CONTAINS {}", quote(query)));
     }
-    Ok(format!(
-        "SELECT [System.Id] FROM WorkItems WHERE {} ORDER BY [System.ChangedDate] DESC",
-        clauses.join(" AND ")
-    ))
+    format!("SELECT [System.Id] FROM WorkItems WHERE {} ORDER BY [System.ChangedDate] DESC", clauses.join(" AND "))
+}
+
+/// How many rows a page holds: what was asked for, between one and the largest page.
+pub fn page_size(limit: u32) -> usize {
+    (if limit == 0 { DEFAULT_PAGE } else { limit.min(MAX_PAGE) }) as usize
+}
+
+/// The ids of one page of a longer list. An offset past the end gives an empty page.
+pub fn page_of(ids: &[i32], offset: u32, limit: u32) -> &[i32] {
+    let start = (offset as usize).min(ids.len());
+    let end = start.saturating_add(page_size(limit)).min(ids.len());
+    &ids[start..end]
 }
 
 /// The ids in a WIQL answer.
@@ -564,9 +688,53 @@ fn tags_text(labels: &[String]) -> String {
     labels.join("; ")
 }
 
+/// Whether an edit has to read the work item first: a parent change needs the relation to replace,
+/// an estimate needs the field this process uses, and a cleared sprint needs the project root.
+pub fn patch_needs_item(patch: &IssuePatch) -> bool {
+    patch.estimate != Field::Keep || patch.parent_id != Field::Keep || patch.iteration == Field::Clear
+}
+
+/// The address Azure uses for a work item in a relation.
+fn work_item_url(org_url: &str, id: i32) -> String {
+    format!("{org_url}/_apis/wit/workItems/{id}")
+}
+
+/// Where the parent relation sits in the relations of a work item.
+fn parent_index(item: &Value) -> Option<usize> {
+    item["relations"]
+        .as_array()?
+        .iter()
+        .position(|relation| relation["rel"].as_str() == Some("System.LinkTypes.Hierarchy-Reverse"))
+}
+
+/// The operations that move a work item under a parent, or detach it.
+fn parent_operations(org_url: &str, item: &Value, parent: &Field<i32>) -> Vec<Value> {
+    let current = parse_relations(item).parent;
+    let mut ops = Vec::new();
+    match parent {
+        Field::Keep => {}
+        Field::Clear => ops.extend(parent_index(item).map(remove_relation_operation)),
+        Field::Set(id) if current == Some(*id) => {}
+        Field::Set(id) => {
+            ops.extend(parent_index(item).map(remove_relation_operation));
+            ops.push(json!({
+                "op": "add",
+                "path": "/relations/-",
+                "value": { "rel": "System.LinkTypes.Hierarchy-Reverse", "url": work_item_url(org_url, *id) },
+            }));
+        }
+    }
+    ops
+}
+
+fn remove_field_op(field: &str) -> Value {
+    json!({ "op": "remove", "path": format!("/fields/{field}") })
+}
+
 /// The operations of an edit. Only fields that are set are sent. HTML is written for the
-/// description, see `azure_markup`. A priority of 0 means none, which removes the field.
-pub fn patch_operations(patch: &IssuePatch) -> Vec<Value> {
+/// description, see `azure_markup`. `item` is the work item as it is now, with relations, and is
+/// needed when `patch_needs_item` says so.
+pub fn patch_operations(patch: &IssuePatch, org_url: &str, item: Option<&Value>) -> Vec<Value> {
     let mut ops = Vec::new();
     if let Some(title) = &patch.title {
         ops.push(field_op("add", "System.Title", json!(title)));
@@ -577,25 +745,48 @@ pub fn patch_operations(patch: &IssuePatch) -> Vec<Value> {
     if let Some(state) = &patch.state {
         ops.push(field_op("add", "System.State", json!(state)));
     }
-    if let Some(assignee) = &patch.assignee_id {
-        ops.push(field_op("add", "System.AssignedTo", json!(assignee)));
+    match &patch.assignee_id {
+        Field::Keep => {}
+        // An empty text is how Azure takes "nobody" for a person field.
+        Field::Clear => ops.push(field_op("add", "System.AssignedTo", json!(""))),
+        Field::Set(person) => ops.push(field_op("add", "System.AssignedTo", json!(person))),
     }
-    match patch.priority {
-        Some(0) => ops.push(json!({ "op": "remove", "path": "/fields/Microsoft.VSTS.Common.Priority" })),
-        Some(priority) => ops.push(field_op("add", "Microsoft.VSTS.Common.Priority", json!(priority))),
-        None => {}
+    match &patch.priority {
+        Field::Keep => {}
+        Field::Clear => ops.push(remove_field_op("Microsoft.VSTS.Common.Priority")),
+        Field::Set(priority) => ops.push(field_op("add", "Microsoft.VSTS.Common.Priority", json!(priority))),
     }
     if let Some(labels) = &patch.labels {
         ops.push(field_op("add", "System.Tags", json!(tags_text(labels))));
     }
-    if let Some(iteration) = &patch.iteration {
-        ops.push(field_op("add", "System.IterationPath", json!(iteration)));
+    match (&patch.iteration, item) {
+        (Field::Set(path), _) => ops.push(field_op("add", "System.IterationPath", json!(path))),
+        // The root iteration of a project has the name of the project.
+        (Field::Clear, Some(item)) => {
+            if let Some(project) = item["fields"]["System.TeamProject"].as_str() {
+                ops.push(field_op("add", "System.IterationPath", json!(project)));
+            }
+        }
+        _ => {}
+    }
+    if let Some(item) = item {
+        match &patch.estimate {
+            Field::Keep => {}
+            Field::Clear => {
+                let field = estimate_field(item);
+                if !item["fields"][field].is_null() {
+                    ops.push(remove_field_op(field));
+                }
+            }
+            Field::Set(points) => ops.push(field_op("add", estimate_field(item), json!(points))),
+        }
+        ops.extend(parent_operations(org_url, item, &patch.parent_id));
     }
     ops
 }
 
 /// The operations that create a work item. Empty optional fields are left out.
-pub fn create_operations(issue: &NewIssue) -> Vec<Value> {
+pub fn create_operations(issue: &NewIssue, org_url: &str) -> Vec<Value> {
     let mut ops = vec![field_op("add", "System.Title", json!(issue.title))];
     if !issue.description.trim().is_empty() {
         ops.push(field_op("add", DESCRIPTION, json!(markdown_to_html(&issue.description))));
@@ -609,15 +800,52 @@ pub fn create_operations(issue: &NewIssue) -> Vec<Value> {
     if !issue.labels.is_empty() {
         ops.push(field_op("add", "System.Tags", json!(tags_text(&issue.labels))));
     }
+    if let Some(state) = issue.state.as_deref().filter(|state| !state.is_empty()) {
+        ops.push(field_op("add", "System.State", json!(state)));
+    }
+    if let Some(iteration) = issue.iteration.as_deref().filter(|path| !path.is_empty()) {
+        ops.push(field_op("add", "System.IterationPath", json!(iteration)));
+    }
+    if let Some(parent) = issue.parent_id {
+        ops.extend(parent_operations(org_url, &json!({}), &Field::Set(parent)));
+    }
     ops
+}
+
+/// The signed-in person from a `connectionData` answer.
+pub fn me_from_connection(answer: &Value) -> Option<IssuePerson> {
+    let user = &answer["authenticatedUser"];
+    let id = user["id"].as_str()?.to_owned();
+    let name = user["providerDisplayName"].as_str().or_else(|| user["customDisplayName"].as_str())?.to_owned();
+    let username = user["properties"]["Account"]["$value"].as_str().unwrap_or_default().to_owned();
+    Some(IssuePerson { id, name, username, avatar_url: None })
+}
+
+/// An attachment as markdown: a picture shows inline, any other file is a link.
+pub fn attachment_markdown(file_name: &str, url: &str) -> String {
+    let lower = file_name.to_lowercase();
+    let picture = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp"].iter().any(|ext| lower.ends_with(&format!(".{ext}")));
+    let label = file_name.replace(['[', ']'], "");
+    if picture { format!("![{label}]({url})") } else { format!("[{label}]({url})") }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn filter(scope: &str) -> IssueFilter {
-        IssueFilter { scope: scope.to_owned(), query: None, project: None, include_closed: true }
+    fn filter(scope: IssueScope) -> IssueFilter {
+        IssueFilter {
+            scope,
+            query: None,
+            project: None,
+            include_closed: true,
+            states: Vec::new(),
+            assignees: Vec::new(),
+            labels: Vec::new(),
+            priorities: Vec::new(),
+            limit: 0,
+            offset: 0,
+        }
     }
 
     fn work_item() -> Value {
@@ -638,6 +866,7 @@ mod tests {
                 "System.Tags": "web; urgent ;",
                 "System.IterationPath": "Shop & Co\\Sprint 5",
                 "System.Parent": 7,
+                "System.CommentCount": 3,
                 "Microsoft.VSTS.Common.Priority": 1,
                 "Microsoft.VSTS.Scheduling.Effort": 5.0,
                 "System.CreatedDate": "2026-11-01T10:00:00Z",
@@ -692,6 +921,8 @@ mod tests {
         assert_eq!(issue.category, StatusCategory::Started);
         assert_eq!(issue.parent_id, Some(7));
         assert_eq!(issue.estimate, Some(5.0));
+        assert_eq!(issue.comment_count, 3);
+        assert_eq!(issue.child_count, None);
         assert_eq!(issue.labels.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["web", "urgent"]);
         assert_eq!(issue.web_url, "https://dev.azure.com/o/Shop%20%26%20Co/_workitems/edit/42");
         let assignee = issue.assignee.unwrap();
@@ -711,28 +942,78 @@ mod tests {
 
     #[test]
     fn builds_wiql_per_scope() {
-        let wiql = |scope: &str| build_wiql(&filter(scope), &[], None).unwrap();
-        assert!(wiql("assigned").contains("WHERE [System.AssignedTo] = @Me ORDER BY [System.ChangedDate] DESC"));
-        assert!(wiql("created").contains("[System.CreatedBy] = @Me"));
-        assert!(wiql("sprint").contains("[System.IterationPath] = @CurrentIteration"));
-        assert!(wiql("recent").contains("[System.ChangedDate] >= @Today - 14"));
-        assert!(wiql("all").contains("[System.Id] > 0"));
-        assert!(build_wiql(&filter("bogus"), &[], None).is_err());
+        let wiql = |scope: IssueScope| build_wiql(&filter(scope), &[], None);
+        assert!(wiql(IssueScope::Assigned).contains("WHERE [System.AssignedTo] = @Me ORDER BY [System.ChangedDate] DESC"));
+        assert!(wiql(IssueScope::Created).contains("[System.CreatedBy] = @Me"));
+        assert!(wiql(IssueScope::Sprint).contains("[System.IterationPath] = @CurrentIteration"));
+        assert!(wiql(IssueScope::Recent).contains("[System.ChangedDate] >= @Today - 14"));
+        assert!(wiql(IssueScope::All).contains("[System.Id] > 0"));
+    }
+
+    #[test]
+    fn the_scope_has_the_names_the_screens_send() {
+        let scope: IssueScope = serde_json::from_str("\"sprint\"").unwrap();
+        assert_eq!(scope, IssueScope::Sprint);
+        assert!(serde_json::from_str::<IssueScope>("\"bogus\"").is_err());
     }
 
     #[test]
     fn wiql_filters_project_search_closed_and_sprint_paths() {
-        let mut query = filter("sprint");
+        let mut query = filter(IssueScope::Sprint);
         query.project = Some("Bob's App".to_owned());
         query.query = Some("log'in".to_owned());
         query.include_closed = false;
         let closed = vec!["Closed".to_owned(), "Removed".to_owned()];
         let paths = vec!["App\\Sprint 5".to_owned()];
-        let wiql = build_wiql(&query, &closed, Some(&paths)).unwrap();
+        let wiql = build_wiql(&query, &closed, Some(&paths));
         assert_eq!(
             wiql,
             "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = 'Bob''s App' AND [System.IterationPath] IN ('App\\Sprint 5') AND [System.State] NOT IN ('Closed', 'Removed') AND [System.Title] CONTAINS 'log''in' ORDER BY [System.ChangedDate] DESC"
         );
+    }
+
+    #[test]
+    fn wiql_filters_state_assignee_label_and_priority_on_the_host() {
+        let mut query = filter(IssueScope::All);
+        query.states = vec!["Active".to_owned(), "New".to_owned()];
+        query.assignees = vec!["ada@example.com".to_owned(), String::new()];
+        query.labels = vec!["bug".to_owned(), "it's".to_owned()];
+        query.priorities = vec![1, 0, 2];
+        let wiql = build_wiql(&query, &[], None);
+        assert!(wiql.contains("[System.State] IN ('Active', 'New')"));
+        assert!(wiql.contains("([System.AssignedTo] IN ('ada@example.com') OR [System.AssignedTo] = '')"));
+        assert!(wiql.contains("([System.Tags] CONTAINS 'bug' OR [System.Tags] CONTAINS 'it''s')"));
+        assert!(wiql.contains("([Microsoft.VSTS.Common.Priority] IN (1, 2) OR [Microsoft.VSTS.Common.Priority] = '')"));
+        // Empty filters add nothing.
+        let plain = build_wiql(&filter(IssueScope::All), &[], None);
+        assert!(!plain.contains("System.State") && !plain.contains("Tags") && !plain.contains("Priority"));
+    }
+
+    #[test]
+    fn closed_states_come_from_the_categories_of_the_process() {
+        let states = vec![
+            IssueState { name: "Active".to_owned(), category: StatusCategory::Started },
+            IssueState { name: "Shipped".to_owned(), category: StatusCategory::Done },
+            IssueState { name: "closed".to_owned(), category: StatusCategory::Done },
+            IssueState { name: "Wont Fix".to_owned(), category: StatusCategory::Canceled },
+        ];
+        let names = closed_names(&states);
+        assert!(names.contains(&"Shipped".to_owned()) && names.contains(&"Wont Fix".to_owned()));
+        assert!(!names.contains(&"Active".to_owned()));
+        // The default "Closed" is kept once, whatever its case.
+        assert_eq!(names.iter().filter(|name| name.eq_ignore_ascii_case("closed")).count(), 1);
+    }
+
+    #[test]
+    fn pages_are_cut_from_the_ids() {
+        let ids: Vec<i32> = (1..=450).collect();
+        assert_eq!(page_of(&ids, 0, 0).len(), 200);
+        assert_eq!(page_of(&ids, 200, 200), &ids[200..400]);
+        assert_eq!(page_of(&ids, 400, 200).len(), 50);
+        assert!(page_of(&ids, 900, 200).is_empty());
+        // No page is longer than the largest page.
+        assert_eq!(page_of(&ids, 0, 10_000).len(), 400);
+        assert_eq!(page_of(&ids, 0, 5).len(), 5);
     }
 
     #[test]
@@ -742,26 +1023,99 @@ mod tests {
         assert!(wiql_ids(&json!({})).is_empty());
     }
 
+    const ORG: &str = "https://dev.azure.com/o";
+
     #[test]
     fn builds_a_patch() {
         let patch = IssuePatch {
             title: Some("New".to_owned()),
             description: Some("**hi**".to_owned()),
             state: Some("Active".to_owned()),
-            assignee_id: Some(String::new()),
-            priority: Some(2),
+            assignee_id: Field::Set("ada@example.com".to_owned()),
+            priority: Field::Set(2),
             labels: Some(vec!["a".to_owned(), "b".to_owned()]),
-            iteration: Some("P\\S1".to_owned()),
+            iteration: Field::Set("P\\S1".to_owned()),
+            ..Default::default()
         };
-        let ops = patch_operations(&patch);
+        let ops = patch_operations(&patch, ORG, None);
         assert_eq!(ops.len(), 7);
         assert_eq!(ops[0], json!({"op": "add", "path": "/fields/System.Title", "value": "New"}));
         assert_eq!(ops[1]["value"], "<p><strong>hi</strong></p>");
-        assert_eq!(ops[3], json!({"op": "add", "path": "/fields/System.AssignedTo", "value": ""}));
+        assert_eq!(ops[3], json!({"op": "add", "path": "/fields/System.AssignedTo", "value": "ada@example.com"}));
         assert_eq!(ops[5]["value"], "a; b");
-        assert!(patch_operations(&IssuePatch::default()).is_empty());
-        let none = IssuePatch { priority: Some(0), ..Default::default() };
-        assert_eq!(patch_operations(&none)[0]["op"], "remove");
+        assert!(patch_operations(&IssuePatch::default(), ORG, None).is_empty());
+    }
+
+    #[test]
+    fn a_field_says_whether_to_keep_clear_or_set() {
+        // Nothing sent keeps everything. A clear and a set both name themselves.
+        let kept: IssuePatch = serde_json::from_str("{}").unwrap();
+        assert_eq!(kept.priority, Field::Keep);
+        let patch: IssuePatch = serde_json::from_str(
+            r#"{"assigneeId": {"op": "clear"}, "priority": {"op": "set", "value": 3}, "estimate": {"op": "keep"}}"#,
+        )
+        .unwrap();
+        assert_eq!(patch.assignee_id, Field::Clear);
+        assert_eq!(patch.priority, Field::Set(3));
+        assert_eq!(patch.estimate, Field::Keep);
+        let ops = patch_operations(&patch, ORG, None);
+        assert_eq!(ops[0], json!({"op": "add", "path": "/fields/System.AssignedTo", "value": ""}));
+        let none = IssuePatch { priority: Field::Clear, ..Default::default() };
+        assert_eq!(
+            patch_operations(&none, ORG, None),
+            [json!({"op": "remove", "path": "/fields/Microsoft.VSTS.Common.Priority"})]
+        );
+        // Priority 0 is a value of its own now, not a way to clear.
+        let zero = IssuePatch { priority: Field::Set(0), ..Default::default() };
+        assert_eq!(patch_operations(&zero, ORG, None)[0]["op"], "add");
+    }
+
+    #[test]
+    fn the_estimate_goes_to_the_field_the_process_uses() {
+        assert_eq!(estimate_field(&work_item()), "Microsoft.VSTS.Scheduling.Effort");
+        let story = json!({"fields": {"System.WorkItemType": "User Story"}});
+        assert_eq!(estimate_field(&story), "Microsoft.VSTS.Scheduling.StoryPoints");
+        let requirement = json!({"fields": {"System.WorkItemType": "Requirement"}});
+        assert_eq!(estimate_field(&requirement), "Microsoft.VSTS.Scheduling.Size");
+        let task = json!({"fields": {"System.WorkItemType": "Task"}});
+        assert_eq!(estimate_field(&task), "Microsoft.VSTS.Scheduling.Effort");
+        let set = IssuePatch { estimate: Field::Set(8.0), ..Default::default() };
+        assert!(patch_needs_item(&set));
+        let ops = patch_operations(&set, ORG, Some(&story));
+        assert_eq!(ops, [json!({"op": "add", "path": "/fields/Microsoft.VSTS.Scheduling.StoryPoints", "value": 8.0})]);
+        let clear = IssuePatch { estimate: Field::Clear, ..Default::default() };
+        let ops = patch_operations(&clear, ORG, Some(&work_item()));
+        assert_eq!(ops, [json!({"op": "remove", "path": "/fields/Microsoft.VSTS.Scheduling.Effort"})]);
+        // Nothing to remove when no estimate field has a value.
+        assert!(patch_operations(&clear, ORG, Some(&story)).is_empty());
+    }
+
+    #[test]
+    fn a_cleared_sprint_goes_back_to_the_project_root() {
+        let clear = IssuePatch { iteration: Field::Clear, ..Default::default() };
+        assert!(patch_needs_item(&clear));
+        let ops = patch_operations(&clear, ORG, Some(&work_item()));
+        assert_eq!(ops, [json!({"op": "add", "path": "/fields/System.IterationPath", "value": "Shop & Co"})]);
+    }
+
+    #[test]
+    fn moves_and_detaches_a_parent() {
+        let item = json!({"relations": [
+            {"rel": "AttachedFile", "url": "https://x"},
+            {"rel": "System.LinkTypes.Hierarchy-Reverse", "url": "https://dev.azure.com/o/_apis/wit/workItems/7"}
+        ]});
+        let set = |id| IssuePatch { parent_id: Field::Set(id), ..Default::default() };
+        let ops = patch_operations(&set(9), ORG, Some(&item));
+        assert_eq!(ops[0], json!({"op": "remove", "path": "/relations/1"}));
+        assert_eq!(ops[1]["path"], "/relations/-");
+        assert_eq!(ops[1]["value"]["rel"], "System.LinkTypes.Hierarchy-Reverse");
+        assert_eq!(ops[1]["value"]["url"], "https://dev.azure.com/o/_apis/wit/workItems/9");
+        // The same parent is no change. No parent yet needs no removal.
+        assert!(patch_operations(&set(7), ORG, Some(&item)).is_empty());
+        assert_eq!(patch_operations(&set(9), ORG, Some(&json!({}))).len(), 1);
+        let clear = IssuePatch { parent_id: Field::Clear, ..Default::default() };
+        assert_eq!(patch_operations(&clear, ORG, Some(&item)), [json!({"op": "remove", "path": "/relations/1"})]);
+        assert!(patch_operations(&clear, ORG, Some(&json!({}))).is_empty());
     }
 
     #[test]
@@ -774,10 +1128,36 @@ mod tests {
             assignee_id: None,
             priority: Some(0),
             labels: vec!["x".to_owned()],
+            state: None,
+            iteration: None,
+            parent_id: None,
         };
-        let ops = create_operations(&issue);
+        let ops = create_operations(&issue, ORG);
         assert_eq!(ops.len(), 2);
         assert_eq!(ops[1]["path"], "/fields/System.Tags");
+    }
+
+    #[test]
+    fn create_sets_state_sprint_and_parent_without_a_second_call() {
+        let issue = NewIssue {
+            project: "P".to_owned(),
+            kind: "Task".to_owned(),
+            title: "T".to_owned(),
+            description: String::new(),
+            assignee_id: None,
+            priority: None,
+            labels: Vec::new(),
+            state: Some("Active".to_owned()),
+            iteration: Some("P\\Sprint 2".to_owned()),
+            parent_id: Some(12),
+        };
+        let ops = create_operations(&issue, ORG);
+        assert_eq!(ops[1], json!({"op": "add", "path": "/fields/System.State", "value": "Active"}));
+        assert_eq!(ops[2]["path"], "/fields/System.IterationPath");
+        assert_eq!(ops[3]["path"], "/relations/-");
+        assert_eq!(ops[3]["value"]["url"], "https://dev.azure.com/o/_apis/wit/workItems/12");
+        let blank = NewIssue { state: Some(String::new()), iteration: Some(String::new()), parent_id: None, ..issue };
+        assert_eq!(create_operations(&blank, ORG).len(), 1);
     }
 
     #[test]
@@ -816,28 +1196,60 @@ mod tests {
     }
 
     #[test]
-    fn maps_updates_to_events() {
+    fn maps_updates_to_typed_events() {
         let updates = json!({"value": [
             {"id": 1, "rev": 1, "revisedBy": {"displayName": "Ada"}, "fields": {"System.State": {"newValue": "New"}}},
             {"id": 2, "rev": 2, "revisedDate": "2026-11-02T00:00:00Z",
              "revisedBy": {"displayName": "Ada", "id": "g1", "uniqueName": "ada@x"},
              "fields": {
                 "System.State": {"oldValue": "New", "newValue": "Active"},
-                "System.AssignedTo": {"newValue": {"displayName": "Bob"}},
+                "System.AssignedTo": {"newValue": {"displayName": "Bob", "id": "g2"}},
                 "System.Rev": {"oldValue": 1, "newValue": 2},
                 "System.ChangedDate": {"oldValue": "2026-11-01T00:00:00Z", "newValue": "2026-11-02T01:00:00Z"},
-                "System.Title": {"oldValue": "Same", "newValue": "Same"}
+                "System.Title": {"oldValue": "Same", "newValue": "Same"},
+                "Microsoft.VSTS.Common.Priority": {"oldValue": 3, "newValue": 2},
+                "System.Tags": {"oldValue": "web; old", "newValue": "web; bug"}
              }}
         ]});
         let events = events_from(&updates);
-        assert_eq!(events.len(), 2);
-        assert_eq!(events[0].field, "state");
-        assert_eq!(events[0].from.as_deref(), Some("New"));
-        assert_eq!(events[0].to.as_deref(), Some("Active"));
+        assert_eq!(events.len(), 4);
+        assert!(matches!(&events[0].change, IssueChange::State { from, to }
+            if from.as_deref() == Some("New") && to.as_deref() == Some("Active")));
         assert_eq!(events[0].at, "2026-11-02T01:00:00Z");
-        assert_eq!(events[1].field, "assignee");
-        assert_eq!(events[1].to.as_deref(), Some("Bob"));
-        assert_eq!(events[1].from, None);
+        assert_eq!(events[0].id, "2-state");
+        assert!(matches!(&events[1].change, IssueChange::Assignee { from: None, to: Some(person) } if person.name == "Bob"));
+        assert!(matches!(events[2].change, IssueChange::Priority { from: 3, to: 2 }));
+        assert!(matches!(&events[3].change, IssueChange::Labels { added, removed }
+            if added == &["bug"] && removed == &["old"]));
+    }
+
+    #[test]
+    fn a_change_that_changes_nothing_is_not_an_event() {
+        let same_person = json!({"oldValue": {"displayName": "Bob", "id": "g2"}, "newValue": {"displayName": "Bob B.", "id": "g2"}});
+        assert!(typed_change("System.AssignedTo", &same_person).is_none());
+        let same_tags = json!({"oldValue": "a; b", "newValue": "b ; a"});
+        assert!(typed_change("System.Tags", &same_tags).is_none());
+        let unset = json!({"oldValue": 9, "newValue": null});
+        assert!(typed_change("Microsoft.VSTS.Common.Priority", &unset).is_none());
+        assert!(typed_change("System.Rank", &json!({"oldValue": 1, "newValue": 2})).is_none());
+        // Priority removed is a change to "none".
+        let removed = json!({"oldValue": 2, "newValue": null});
+        assert!(matches!(
+            typed_change("Microsoft.VSTS.Common.Priority", &removed).unwrap().1,
+            IssueChange::Priority { from: 2, to: 0 }
+        ));
+    }
+
+    #[test]
+    fn reads_the_signed_in_person_and_builds_attachment_markdown() {
+        let answer = json!({"authenticatedUser": {
+            "id": "g1", "providerDisplayName": "Ada Lovelace",
+            "properties": {"Account": {"$type": "System.String", "$value": "ada@example.com"}}}});
+        let me = me_from_connection(&answer).unwrap();
+        assert_eq!((me.id.as_str(), me.username.as_str()), ("g1", "ada@example.com"));
+        assert!(me_from_connection(&json!({})).is_none());
+        assert_eq!(attachment_markdown("shot.PNG", "https://x/a"), "![shot.PNG](https://x/a)");
+        assert_eq!(attachment_markdown("report [v2].pdf", "https://x/b"), "[report v2.pdf](https://x/b)");
     }
 
     #[test]

@@ -15,20 +15,24 @@ use crate::error::{AppError, AppResult};
 use crate::providers::azure::{self, API_VERSION, key};
 use crate::providers::azure_links;
 use crate::providers::azure_boards_model::{
-    DEFAULT_CLOSED_STATES, LIST_FIELDS, PullRequestLink, build_wiql, comment_from,
-    create_operations, description_of, events_from, issue_from, parse_relations, patch_operations,
-    person_from, states_from, type_and_project, wiql_ids,
+    LIST_FIELDS, PullRequestLink, attachment_markdown, build_wiql, closed_names, comment_from,
+    create_operations, description_of, events_from, issue_from, me_from_connection, page_of,
+    parse_relations, patch_needs_item, patch_operations, person_from, states_from, type_and_project,
+    wiql_ids,
 };
-use crate::providers::gitlab::percent_encode as encode;
+use crate::providers::gitlab::{UploadedFile, percent_encode as encode};
 use crate::providers::issues::{
-    Issue, IssueComment, IssueDetail, IssueFilter, IssueLabel, IssueOptions, IssuePatch,
-    IssuePerson, IssueState, LinkedRequest, NewIssue, StatusCategory,
+    Issue, IssueComment, IssueDetail, IssueFilter, IssueLabel, IssueOptions, IssuePatch, IssuePerson,
+    IssueScope, IssueState, KindStates, LinkedRequest, NewIssue, StatusCategory,
 };
 
 /// Azure answers a batch of at most 200 work items.
 const BATCH_SIZE: usize = 200;
-/// The most rows a list shows.
-const LIST_CAP: usize = 200;
+/// The most ids a query reads. The ids are cheap; the rows of one page are fetched after. A list
+/// longer than this says so with a total that stops here.
+const ID_CAP: usize = 5000;
+/// The most projects whose states are read to know which states are finished.
+const CLOSED_PROJECT_CAP: usize = 25;
 /// The comments API is still a preview in 7.1.
 const COMMENTS_VERSION: &str = "7.1-preview.4";
 /// Listing teams, and reading what the user belongs to, is a preview in 7.1 too.
@@ -90,21 +94,64 @@ async fn type_states(org: &Org, project: &str, kind: &str) -> Vec<IssueState> {
     states
 }
 
-/// The names of finished states: the usual ones plus any the cache has seen in this organisation.
-fn closed_state_names(org: &Org) -> Vec<String> {
-    let mut names: Vec<String> = DEFAULT_CLOSED_STATES.iter().map(|name| (*name).to_owned()).collect();
-    let prefix = format!("{}\n", org.url);
-    if let Ok(cache) = STATES.lock() {
-        for (_, states) in cache.iter().filter(|(key, _)| key.starts_with(&prefix)) {
-            for state in states {
-                let closed = matches!(state.category, StatusCategory::Done | StatusCategory::Canceled);
-                if closed && !names.iter().any(|name| name.eq_ignore_ascii_case(&state.name)) {
-                    names.push(state.name.clone());
-                }
-            }
+/// The finished state names of each project, kept for the life of the app like the states are.
+/// The key is organisation and project, or the organisation alone for a query over every project.
+static CLOSED: LazyLock<Mutex<HashMap<String, Vec<String>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// The names of finished states to leave out of a query. WIQL has no state category, so the states
+/// of every work item type of the project are read, and those Azure puts in a done or canceled
+/// category are named. A list of one project reads that project, a list of all reads the first few.
+/// When Azure cannot be asked, the usual names are used and nothing is kept, so the next list tries
+/// again.
+async fn closed_state_names(org: &Org, project: Option<&str>) -> Vec<String> {
+    let cache_key = format!("{}\n{}", org.url, project.map(str::to_lowercase).unwrap_or_default());
+    if let Some(found) = CLOSED.lock().ok().and_then(|cache| cache.get(&cache_key).cloned()) {
+        return found;
+    }
+    let projects: Vec<String> = match project {
+        Some(project) => vec![project.to_owned()],
+        None => {
+            let path = format!("_apis/projects?$top=200&api-version={API_VERSION}");
+            let Ok(answer) = get(org, &path).await else {
+                return closed_names([]);
+            };
+            names_of(&answer, "name").into_iter().take(CLOSED_PROJECT_CAP).collect()
+        }
+    };
+    let loaded = join_all(projects.iter().map(|project| async move {
+        let path = format!("{}/_apis/wit/workitemtypes?api-version={API_VERSION}", encode(project));
+        let kinds = names_of(&get(org, &path).await.ok()?, "name");
+        Some(join_all(kinds.iter().map(|kind| type_states(org, project, kind))).await)
+    }))
+    .await;
+    // One project that cannot be read leaves its states out, and the answer is not kept.
+    let complete = loaded.iter().all(Option::is_some);
+    let states: Vec<IssueState> = loaded.into_iter().flatten().flatten().flatten().collect();
+    let names = closed_names(&states);
+    if complete && !states.is_empty() {
+        if let Ok(mut cache) = CLOSED.lock() {
+            cache.insert(cache_key, names.clone());
         }
     }
     names
+}
+
+// ---- the signed-in person ----
+
+static ME: LazyLock<Mutex<HashMap<String, IssuePerson>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// Who the token belongs to, as an issue person, so "assigned to me" and "my comment" can be told.
+/// Kept for the life of the app. `None` when Azure cannot say.
+pub async fn current_user(org: &Org) -> Option<IssuePerson> {
+    if let Some(found) = ME.lock().ok().and_then(|cache| cache.get(&org.url).cloned()) {
+        return Some(found);
+    }
+    let answer = get(org, "_apis/connectionData?api-version=7.1-preview.1").await.ok()?;
+    let me = me_from_connection(&answer)?;
+    if let Ok(mut cache) = ME.lock() {
+        cache.insert(org.url.clone(), me.clone());
+    }
+    Some(me)
 }
 
 // ---- rows ----
@@ -148,12 +195,18 @@ async fn issues_from_items(org: &Org, items: &[Value]) -> Vec<Issue> {
 }
 
 pub(crate) async fn rows_for(org: &Org, ids: &[i32]) -> Vec<Issue> {
+    rows_checked(org, ids).await.0
+}
+
+/// The same rows, and whether they could all be read. A failed read gives no rows and `false`, so a
+/// caller can tell "none" from "could not load".
+pub(crate) async fn rows_checked(org: &Org, ids: &[i32]) -> (Vec<Issue>, bool) {
     if ids.is_empty() {
-        return Vec::new();
+        return (Vec::new(), true);
     }
     match fetch_items(org, ids).await {
-        Ok(items) => issues_from_items(org, &items).await,
-        Err(_) => Vec::new(),
+        Ok(items) => (issues_from_items(org, &items).await, true),
+        Err(_) => (Vec::new(), false),
     }
 }
 
@@ -161,7 +214,7 @@ pub(crate) async fn rows_for(org: &Org, ids: &[i32]) -> Vec<Issue> {
 
 async fn run_wiql(org: &Org, project: Option<&str>, query: &str) -> AppResult<Vec<i32>> {
     let scope = project.map(|project| format!("{}/", encode(project))).unwrap_or_default();
-    let path = format!("{scope}_apis/wit/wiql?$top={LIST_CAP}&api-version={API_VERSION}");
+    let path = format!("{scope}_apis/wit/wiql?$top={ID_CAP}&api-version={API_VERSION}");
     Ok(wiql_ids(&send(org, Method::POST, &path, &json!({ "query": query })).await?))
 }
 
@@ -205,10 +258,10 @@ async fn current_iteration_paths(org: &Org, project: Option<&str>) -> Vec<String
 
 async fn list_ids(org: &Org, filter: &IssueFilter, closed: &[String]) -> AppResult<Vec<i32>> {
     let project = filter.project.as_deref().filter(|project| !project.is_empty());
-    if filter.scope != "sprint" {
-        return run_wiql(org, project, &build_wiql(filter, closed, None)?).await;
+    if filter.scope != IssueScope::Sprint {
+        return run_wiql(org, project, &build_wiql(filter, closed, None)).await;
     }
-    match run_wiql(org, project, &build_wiql(filter, closed, None)?).await {
+    match run_wiql(org, project, &build_wiql(filter, closed, None)).await {
         Err(error @ AppError::Unauthorized(_)) => return Err(error),
         Ok(ids) => return Ok(ids),
         Err(_) => {}
@@ -217,23 +270,27 @@ async fn list_ids(org: &Org, filter: &IssueFilter, closed: &[String]) -> AppResu
     if paths.is_empty() {
         return Ok(Vec::new());
     }
-    run_wiql(org, project, &build_wiql(filter, closed, Some(&paths))?).await
+    run_wiql(org, project, &build_wiql(filter, closed, Some(&paths))).await
 }
 
-pub async fn list_issues(org: &Org, filter: &IssueFilter) -> AppResult<Vec<Issue>> {
-    let closed = closed_state_names(org);
+/// One page of a list, and how many issues match in all. The query names the ids and the page is cut
+/// from them, so finished issues are left out before the page is cut and every page is full.
+pub async fn list_issues(org: &Org, filter: &IssueFilter) -> AppResult<(Vec<Issue>, u32)> {
+    let project = filter.project.as_deref().filter(|project| !project.is_empty());
+    let closed = if filter.include_closed { Vec::new() } else { closed_state_names(org, project).await };
     let ids = list_ids(org, filter, &closed).await?;
-    if ids.is_empty() {
-        return Ok(Vec::new());
+    let total = u32::try_from(ids.len()).unwrap_or(u32::MAX);
+    let page = page_of(&ids, filter.offset, filter.limit);
+    if page.is_empty() {
+        return Ok((Vec::new(), total));
     }
-    let items = fetch_items(org, &ids).await?;
+    let items = fetch_items(org, page).await?;
     let mut issues = issues_from_items(org, &items).await;
     if !filter.include_closed {
         // The query only knew state names. The category is the real test.
         issues.retain(|issue| !matches!(issue.category, StatusCategory::Done | StatusCategory::Canceled));
     }
-    issues.truncate(LIST_CAP);
-    Ok(issues)
+    Ok((issues, total))
 }
 
 // ---- one issue ----
@@ -297,28 +354,35 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
     let (kind, project) = type_and_project(&item);
     let relations = parse_relations(&item);
     let states = type_states(org, &project, &kind).await;
-    let issue = issue_from(org.instance_id, &org.url, &item, &states)
+    let mut issue = issue_from(org.instance_id, &org.url, &item, &states)
         .ok_or_else(|| AppError::NotFound(format!("work item {id}")))?;
+    issue.child_count = u32::try_from(relations.children.len()).ok();
     let parent_id = relations.parent.or(issue.parent_id);
     let related_ids: Vec<i32> = parent_id.into_iter().chain(relations.children.iter().copied()).collect();
-    let (comments, events, related, requests, commits) = tokio::join!(
+    let (comments, events, (related, related_ok), requests, commits, me) = tokio::join!(
         comments_of(org, &project, id),
         history_of(org, id),
-        rows_for(org, &related_ids),
+        rows_checked(org, &related_ids),
         linked_requests(org, &relations.pull_requests),
         azure_links::linked_commits(org, &relations.commits),
+        current_user(org),
     );
     let (parents, children): (Vec<Issue>, Vec<Issue>) =
         related.into_iter().partition(|row| Some(row.id) == parent_id);
+    // A pull request that cannot be read is left out of the list, so a short list is a partial one.
+    let unique_requests = relations.pull_requests.iter().map(|link| link.id).collect::<HashSet<_>>().len();
     Ok(IssueDetail {
         description: description_of(&item),
         comments: comments?,
         events: events?,
+        partial: !related_ok || requests.len() < unique_requests,
         requests,
         commits,
         children,
         parent: parents.into_iter().next(),
         states,
+        me: me.unwrap_or_else(crate::providers::azure_boards_model::unknown_person),
+        fetched_at: crate::devtools::now_ms(),
         issue,
     })
 }
@@ -326,7 +390,14 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
 // ---- writes ----
 
 pub async fn update_issue(org: &Org, id: i32, patch: &IssuePatch) -> AppResult<IssueDetail> {
-    let ops = patch_operations(patch);
+    // Only an edit that depends on the work item as it is now reads it first.
+    let current = if patch_needs_item(patch) {
+        let path = format!("_apis/wit/workitems/{id}?$expand=relations&api-version={API_VERSION}");
+        Some(get(org, &path).await?)
+    } else {
+        None
+    };
+    let ops = patch_operations(patch, &org.url, current.as_ref());
     if !ops.is_empty() {
         let path = format!("_apis/wit/workitems/{id}?api-version={API_VERSION}");
         send_patch(org, Method::PATCH, &path, &ops).await?;
@@ -352,8 +423,91 @@ pub async fn add_comment(org: &Org, id: i32, body: &str) -> AppResult<IssueComme
     );
     let html = crate::providers::azure_markup::markdown_to_html(body);
     let answer = send(org, Method::POST, &path, &json!({ "text": html })).await?;
-    comment_from(&answer)
-        .ok_or_else(|| AppError::Network("Azure DevOps sent a comment Kensa could not read.".to_owned()))
+    comment_from(&answer).ok_or_else(unreadable_comment)
+}
+
+fn unreadable_comment() -> AppError {
+    AppError::Network("Azure DevOps sent a comment Kensa could not read.".to_owned())
+}
+
+/// Change the text of a comment. Azure lets only its author do this.
+pub async fn edit_comment(org: &Org, id: i32, comment_id: &str, body: &str) -> AppResult<IssueComment> {
+    let project = project_of(org, id).await?;
+    let path = format!(
+        "{}/_apis/wit/workItems/{id}/comments/{}?api-version={COMMENTS_VERSION}",
+        encode(&project),
+        encode(comment_id)
+    );
+    let html = crate::providers::azure_markup::markdown_to_html(body);
+    let answer = send(org, Method::PATCH, &path, &json!({ "text": html })).await?;
+    comment_from(&answer).ok_or_else(unreadable_comment)
+}
+
+/// Delete a comment. Azure keeps it as a deleted entry, which `comments_of` leaves out.
+pub async fn delete_comment(org: &Org, id: i32, comment_id: &str) -> AppResult<()> {
+    let project = project_of(org, id).await?;
+    let path = format!(
+        "{}/_apis/wit/workItems/{id}/comments/{}?api-version={COMMENTS_VERSION}",
+        encode(&project),
+        encode(comment_id)
+    );
+    let answer: Value = azure::request(Method::DELETE, &org.url, &org.token, &path, None).await?;
+    drop(answer);
+    Ok(())
+}
+
+/// Upload a file to the organisation's attachment store and give the markdown that shows it. With
+/// an issue id the file is attached to the issue too, so it also shows in its attachments. Without
+/// one, as when the issue is still being written, only the address is used.
+pub async fn upload_attachment(
+    org: &Org,
+    file_name: &str,
+    bytes: Vec<u8>,
+    issue_id: Option<i32>,
+) -> AppResult<UploadedFile> {
+    let path = format!(
+        "_apis/wit/attachments?fileName={}&api-version={API_VERSION}",
+        encode(file_name)
+    );
+    let url = format!("{}/{path}", org.url);
+    let response = azure::client()?
+        .post(&url)
+        .basic_auth("", Some(&org.token))
+        .header("Content-Type", "application/octet-stream")
+        .body(bytes)
+        .send()
+        .await
+        .map_err(|_| AppError::Network("Could not reach Azure DevOps. Check your network.".to_owned()))?;
+    let status = response.status();
+    let answer: Value = response.json().await.unwrap_or_default();
+    if status.as_u16() == 401 || status.as_u16() == 403 {
+        return Err(AppError::Unauthorized(
+            "Azure DevOps rejected the token. Check that it is current and has the scopes Kensa needs."
+                .to_owned(),
+        ));
+    }
+    let address = answer["url"].as_str().filter(|_| status.is_success()).ok_or_else(|| {
+        AppError::Network(
+            answer["message"].as_str().map_or_else(
+                || format!("Azure DevOps answered with {}.", status.as_u16()),
+                str::to_owned,
+            ),
+        )
+    })?;
+    if let Some(id) = issue_id {
+        let relation = json!({
+            "op": "add",
+            "path": "/relations/-",
+            "value": { "rel": "AttachedFile", "url": address, "attributes": { "name": file_name } },
+        });
+        let patch_path = format!("_apis/wit/workitems/{id}?api-version={API_VERSION}");
+        send_patch(org, Method::PATCH, &patch_path, &[relation]).await?;
+    }
+    Ok(UploadedFile {
+        alt: file_name.to_owned(),
+        url: address.to_owned(),
+        markdown: attachment_markdown(file_name, address),
+    })
 }
 
 pub async fn create_issue(org: &Org, issue: &NewIssue) -> AppResult<Issue> {
@@ -365,7 +519,7 @@ pub async fn create_issue(org: &Org, issue: &NewIssue) -> AppResult<Issue> {
         encode(&issue.project),
         encode(&issue.kind)
     );
-    let item = send_patch(org, Method::POST, &path, &create_operations(issue)).await?;
+    let item = send_patch(org, Method::POST, &path, &create_operations(issue, &org.url)).await?;
     issues_from_items(org, &[item])
         .await
         .into_iter()
@@ -457,7 +611,7 @@ pub async fn list_options(org: &Org, project: Option<&str>) -> AppResult<IssueOp
     let mut options = IssueOptions {
         projects,
         kinds: Vec::new(),
-        states: Vec::new(),
+        states_by_kind: Vec::new(),
         people: Vec::new(),
         labels: Vec::new(),
         iterations: Vec::new(),
@@ -474,12 +628,14 @@ pub async fn list_options(org: &Org, project: Option<&str>) -> AppResult<IssueOp
         project_labels(org, project),
         project_iterations(org, project, &teams),
     );
-    // One state list for the picker: every state of every type, once, in first-seen order.
-    for state in states.into_iter().flatten() {
-        if !options.states.iter().any(|known| known.name.eq_ignore_ascii_case(&state.name)) {
-            options.states.push(state);
-        }
-    }
+    // A kind whose states could not be read is left out, so a picker never offers a guess.
+    options.states_by_kind = options
+        .kinds
+        .iter()
+        .zip(states)
+        .filter(|(_, states)| !states.is_empty())
+        .map(|(kind, states)| KindStates { kind: kind.clone(), states })
+        .collect();
     options.people = people;
     options.labels = labels;
     options.iterations = iterations;
@@ -498,8 +654,7 @@ mod tests {
 
     #[test]
     fn closed_names_start_with_the_defaults() {
-        let org = Org { instance_id: 1, url: "https://unused.test/none".to_owned(), token: String::new() };
-        let names = closed_state_names(&org);
+        let names = closed_names([]);
         assert!(names.iter().any(|name| name == "Closed"));
         assert!(names.iter().any(|name| name == "Removed"));
     }

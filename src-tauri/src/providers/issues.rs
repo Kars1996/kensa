@@ -44,7 +44,9 @@ pub struct IssueState {
     pub category: StatusCategory,
 }
 
-/// A row of the issue list.
+/// A row of the issue list. `comment_count` is read with every row. `child_count` costs a relation
+/// read per row, so lists leave it `None` and only `get_issue` fills it; the list screens count
+/// sub-issues from the rows they have loaded instead.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Issue {
@@ -68,6 +70,8 @@ pub struct Issue {
     pub iteration: Option<String>,
     pub parent_id: Option<i32>,
     pub estimate: Option<f64>,
+    pub comment_count: u32,
+    pub child_count: Option<u32>,
     pub created_at: String,
     pub updated_at: String,
     pub web_url: String,
@@ -84,6 +88,22 @@ pub struct IssueComment {
     pub edited: bool,
 }
 
+/// What changed in one step of an issue's history. Each kind carries its own typed values, so the
+/// timeline can say "changed priority from Medium to High" without parsing text.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(tag = "field", rename_all = "camelCase")]
+pub enum IssueChange {
+    /// The host's own state names.
+    State { from: Option<String>, to: Option<String> },
+    Assignee { from: Option<IssuePerson>, to: Option<IssuePerson> },
+    /// 0 none, 1 urgent, 2 high, 3 medium, 4 low.
+    Priority { from: u8, to: u8 },
+    Title { from: Option<String>, to: Option<String> },
+    Iteration { from: Option<String>, to: Option<String> },
+    /// Only the difference, so a long label list stays readable.
+    Labels { added: Vec<String>, removed: Vec<String> },
+}
+
 /// One change in the history of an issue, such as a state moving or someone being assigned.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -91,10 +111,7 @@ pub struct IssueEvent {
     pub id: String,
     pub actor: IssuePerson,
     pub at: String,
-    /// What changed: `state`, `assignee`, `priority`, `title`, `iteration`, `labels` or `other`.
-    pub field: String,
-    pub from: Option<String>,
-    pub to: Option<String>,
+    pub change: IssueChange,
 }
 
 /// A pull request that is linked to an issue.
@@ -133,6 +150,21 @@ pub struct IssueDetail {
     pub parent: Option<Issue>,
     /// The states this issue can move to now.
     pub states: Vec<IssueState>,
+    /// The signed-in person, so the page knows which comments are theirs.
+    pub me: IssuePerson,
+    /// True when a related row (parent, children, linked pull request) could not be read. The page
+    /// says so quietly and offers a retry, instead of showing an empty list as if it were true.
+    pub partial: bool,
+    /// When Kensa read this from the host, in Unix milliseconds. Older than now for a saved copy.
+    pub fetched_at: f64,
+}
+
+/// The states of one kind of issue.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct KindStates {
+    pub kind: String,
+    pub states: Vec<IssueState>,
 }
 
 /// What a picker can offer for a project: who can be assigned, which states and kinds exist.
@@ -141,37 +173,97 @@ pub struct IssueDetail {
 pub struct IssueOptions {
     pub projects: Vec<String>,
     pub kinds: Vec<String>,
-    pub states: Vec<IssueState>,
+    /// The states each kind of issue can be in. A status picker offers only the ones of its kind.
+    pub states_by_kind: Vec<KindStates>,
     pub people: Vec<IssuePerson>,
     pub labels: Vec<IssueLabel>,
     pub iterations: Vec<String>,
 }
 
-/// Which issues a list shows.
+/// Which set of issues a list starts from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum IssueScope {
+    Assigned,
+    Created,
+    Sprint,
+    Recent,
+    All,
+}
+
+/// The most rows one page holds.
+pub const MAX_PAGE: u32 = 400;
+/// The rows of a page when the caller asks for none.
+pub const DEFAULT_PAGE: u32 = 200;
+
+/// Which issues a list shows. Every filter that is set narrows the list on the host, so a list that
+/// is longer than one page is still filtered as a whole. An empty list means no filter.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IssueFilter {
-    /// `assigned`, `created`, `sprint`, `recent` or `all`.
-    pub scope: String,
+    pub scope: IssueScope,
     /// Words to search in the title.
     pub query: Option<String>,
     pub project: Option<String>,
     /// Include issues that are done or canceled. Off by default.
     pub include_closed: bool,
+    /// Host state names, such as "Active".
+    pub states: Vec<String>,
+    /// Sign-in names (`IssuePerson.username`) of the assignees. An empty text stands for nobody.
+    /// A query cannot filter by the host's own ids, so names are the contract.
+    pub assignees: Vec<String>,
+    pub labels: Vec<String>,
+    /// 0 none, 1 urgent, 2 high, 3 medium, 4 low.
+    pub priorities: Vec<u8>,
+    /// How many rows to return, at most `MAX_PAGE`. Zero means `DEFAULT_PAGE`.
+    pub limit: u32,
+    /// How many rows of the matching list to skip, for "load more".
+    pub offset: u32,
 }
 
-/// A change to an issue. Only the fields that are set change. `assignee_id` of `Some("")` clears it.
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
+/// One page of a list.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
+pub struct IssuePage {
+    pub issues: Vec<Issue>,
+    /// How many issues match, counted up to a few thousand. More than `issues.len()` means there is
+    /// more to load.
+    pub total: u32,
+    /// The signed-in person, for "assigned to me".
+    pub me: IssuePerson,
+    /// When Kensa read this from the host, in Unix milliseconds. Older than now for a saved list.
+    pub fetched_at: f64,
+}
+
+/// One field of a change. It says outright whether to leave the value, clear it, or set it, so no
+/// text value has to stand in for "none".
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "op", content = "value", rename_all = "camelCase")]
+pub enum Field<T> {
+    #[default]
+    Keep,
+    Clear,
+    Set(T),
+}
+
+/// A change to an issue. Only the fields that are not `Keep` or `None` change. Text fields cannot be
+/// cleared: an empty description is an empty text, and a title is never empty.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase", default)]
 pub struct IssuePatch {
     pub title: Option<String>,
     /// Markdown.
     pub description: Option<String>,
     pub state: Option<String>,
-    pub assignee_id: Option<String>,
-    pub priority: Option<u8>,
+    pub assignee_id: Field<String>,
+    pub priority: Field<u8>,
+    /// The whole new list. An empty list removes every label.
     pub labels: Option<Vec<String>>,
-    pub iteration: Option<String>,
+    /// Clearing sends the issue back to the root sprint of its project.
+    pub iteration: Field<String>,
+    pub estimate: Field<f64>,
+    /// Setting moves the issue under another parent. Clearing detaches it.
+    pub parent_id: Field<i32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -185,4 +277,8 @@ pub struct NewIssue {
     pub assignee_id: Option<String>,
     pub priority: Option<u8>,
     pub labels: Vec<String>,
+    /// The state to start in. The host's default applies when it is empty.
+    pub state: Option<String>,
+    pub iteration: Option<String>,
+    pub parent_id: Option<i32>,
 }
