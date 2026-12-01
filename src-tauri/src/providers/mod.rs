@@ -1,4 +1,5 @@
 pub mod azure;
+pub mod azure_pull_search;
 pub mod azure_pulls;
 pub mod azure_boards;
 pub mod azure_boards_model;

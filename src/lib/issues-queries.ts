@@ -26,18 +26,22 @@ import type {
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import {
+  fixtureCommitIssues,
   fixtureComment,
   fixtureCreate,
   fixtureDeleteComment,
   fixtureEditComment,
   fixtureGet,
+  fixtureLinkCommit,
   fixtureLinkRequest,
   fixtureList,
   fixtureOptions,
   fixtureRefreshDetail,
   fixtureRefreshList,
   fixtureRequestIssues,
+  fixtureSearchRequests,
   fixtureSuggestions,
+  fixtureUnlinkCommit,
   fixtureUnlinkRequest,
   fixtureUpdate,
   fixtureUpload,
@@ -114,11 +118,7 @@ function api(fixtures: boolean) {
       requestIssues: (_instanceId: number, projectId: number, iid: number) =>
         fixtureRequestIssues(projectId, iid),
       suggestions: (_instanceId: number, projectId: number, iid: number) =>
-        fixtureSuggestions(projectId, iid),
-      link: (_instanceId: number, projectId: number, iid: number, issueId: number) =>
-        fixtureLinkRequest(projectId, iid, issueId),
-      unlink: (_instanceId: number, projectId: number, iid: number, issueId: number) =>
-        fixtureUnlinkRequest(projectId, iid, issueId)
+        fixtureSuggestions(projectId, iid)
     };
   }
   return {
@@ -135,9 +135,7 @@ function api(fixtures: boolean) {
     create: commands.createIssue,
     options: commands.listIssueOptions,
     requestIssues: commands.listRequestIssues,
-    suggestions: commands.suggestRequestIssues,
-    link: commands.linkIssueToRequest,
-    unlink: commands.unlinkIssueFromRequest
+    suggestions: commands.suggestRequestIssues
   };
 }
 
@@ -639,6 +637,8 @@ type LinkVariables = {
   issue?: Issue;
   /** The request to show at once on the issue. Without it the issue page waits for the host. */
   request?: LinkedRequest;
+  /** The `Project/repo` of a request found on the host, which the inbox cache does not know. */
+  projectPath?: string;
 };
 
 type LinkContext = {
@@ -663,13 +663,23 @@ export function useRequestLinks() {
   const { showError } = useShellActions();
 
   const options = (linking: boolean) => ({
-    mutationFn: (vars: LinkVariables) =>
-      (linking ? api(fixtures).link : api(fixtures).unlink)(
-        vars.instanceId,
-        vars.projectId,
-        vars.iid,
-        vars.issueId
-      ),
+    mutationFn: (vars: LinkVariables) => {
+      const { instanceId, projectId, iid, issueId } = vars;
+      if (fixtures) {
+        return linking
+          ? fixtureLinkRequest(projectId, iid, issueId, vars.request)
+          : fixtureUnlinkRequest(projectId, iid, issueId);
+      }
+      if (linking && vars.projectPath) {
+        return commands.linkIssueToRequestByPath(instanceId, vars.projectPath, iid, issueId);
+      }
+      return (linking ? commands.linkIssueToRequest : commands.unlinkIssueFromRequest)(
+        instanceId,
+        projectId,
+        iid,
+        issueId
+      );
+    },
     onMutate: async (vars: LinkVariables): Promise<LinkContext> => {
       const requestKey = queryKeys.requestIssues(
         fixtures,
@@ -772,4 +782,157 @@ export function useIssueSearch(instanceId: number, query: string, enabled: boole
     searching: text !== '',
     pending: searching ? found.isPending : number ? exact.isPending : mine.isPending
   };
+}
+
+// ---- links from commits, mentions and pull request search ----
+
+/** Where the work items of a local repo live: the organisation and the project and repo in it. */
+export type RepoWorkItemTarget = { instanceId: number; project: string; repo: string };
+
+export const commitIssuesQuery = (fixtures: boolean, target: RepoWorkItemTarget, sha: string) =>
+  queryOptions({
+    queryKey: queryKeys.commitIssues(fixtures, target.instanceId, target.project, target.repo, sha),
+    queryFn: () =>
+      fixtures
+        ? fixtureCommitIssues(sha)
+        : commands.listIssuesForCommit(target.instanceId, target.project, target.repo, sha),
+    // A pushed commit keeps its links until someone changes them, so they are not asked for often.
+    staleTime: 5 * 60_000
+  });
+
+/**
+ * The work items a pushed commit is linked to. It asks the host once per commit and keeps the
+ * answer, and it stays off for a commit that is not pushed yet, which the host does not know.
+ */
+export function useCommitIssues(target: RepoWorkItemTarget | null, sha: string, enabled: boolean) {
+  const fixtures = useIssueFixtures();
+  return useQuery({
+    ...commitIssuesQuery(fixtures, target ?? { instanceId: 0, project: '', repo: '' }, sha),
+    enabled: enabled && target !== null && sha !== ''
+  });
+}
+
+type CommitLinkVariables = { sha: string; issue: Issue };
+
+/** Link a pushed commit to a work item, or take the link away. It shows at once. */
+export function useCommitLinks(target: RepoWorkItemTarget | null) {
+  const client = useQueryClient();
+  const fixtures = useIssueFixtures();
+  const { showError } = useShellActions();
+  const keyOf = (sha: string) =>
+    queryKeys.commitIssues(
+      fixtures,
+      target?.instanceId ?? 0,
+      target?.project ?? '',
+      target?.repo ?? '',
+      sha
+    );
+
+  const options = (linking: boolean) => ({
+    mutationFn: async ({ sha, issue }: CommitLinkVariables) => {
+      if (!target) return;
+      if (fixtures) {
+        await (linking ? fixtureLinkCommit : fixtureUnlinkCommit)(sha, issue.id);
+        return;
+      }
+      await (linking ? commands.linkCommitToIssue : commands.unlinkCommitFromIssue)(
+        target.instanceId,
+        target.project,
+        target.repo,
+        sha,
+        issue.id
+      );
+    },
+    onMutate: async ({ sha, issue }: CommitLinkVariables) => {
+      const key = keyOf(sha);
+      await client.cancelQueries({ queryKey: key });
+      const before = client.getQueryData<Issue[]>(key);
+      client.setQueryData<Issue[]>(key, (old) => {
+        const rest = (old ?? []).filter((row) => row.id !== issue.id);
+        return linking ? [...rest, issue] : rest;
+      });
+      return { key, before };
+    },
+    onError: (
+      error: unknown,
+      _vars: CommitLinkVariables,
+      context: { key: ReturnType<typeof keyOf>; before: Issue[] | undefined } | undefined
+    ) => {
+      if (context) client.setQueryData(context.key, context.before);
+      showError(
+        linking ? COPY.issues.errors.link : COPY.issues.errors.unlink,
+        describeError(error)
+      );
+    },
+    onSettled: (_data: unknown, _error: unknown, { sha, issue }: CommitLinkVariables) => {
+      void client.invalidateQueries({ queryKey: keyOf(sha) });
+      // The commit now shows, or no longer shows, on the page of the work item.
+      void client.invalidateQueries({
+        queryKey: queryKeys.issueDetail(fixtures, target?.instanceId ?? 0, issue.id)
+      });
+    }
+  });
+  return { link: useMutation(options(true)), unlink: useMutation(options(false)) };
+}
+
+/**
+ * A work item the query client already holds, from a list, a request's links or a page. This
+ * never asks the host, so it is safe to call for every mention on a screen.
+ */
+export function findCachedIssue(
+  client: QueryClient,
+  fixtures: boolean,
+  instanceId: number,
+  id: number
+): Issue | undefined {
+  const ours = (key: readonly unknown[]) => key[2] === fixtures && key[3] === instanceId;
+  const detail = client.getQueryData<IssueDetail>(queryKeys.issueDetail(fixtures, instanceId, id));
+  if (detail) return detail.issue;
+  for (const scope of ['list', 'request', 'suggestions']) {
+    for (const [key, rows] of client.getQueriesData<Issue[]>({
+      queryKey: [...queryKeys.issues, scope]
+    })) {
+      const hit = ours(key) ? rows?.find((row) => row.id === id) : undefined;
+      if (hit) return hit;
+    }
+  }
+  for (const [key, page] of client.getQueriesData<IssueDetail>({
+    queryKey: [...queryKeys.issues, 'detail']
+  })) {
+    if (!ours(key) || !page) continue;
+    const hit = [page.parent, ...page.children].find((row) => row?.id === id);
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
+/**
+ * One `#123` in a text. A work item that a cache holds is known at once. Any other number may or
+ * may not be one, so nothing is asked until `check` runs, which only a click does.
+ */
+export function useIssueMention(instanceId: number, id: number) {
+  const fixtures = useIssueFixtures();
+  const client = useQueryClient();
+  const query = useQuery({
+    ...issueDetailQuery(fixtures, instanceId, id),
+    enabled: false,
+    retry: false
+  });
+  return {
+    issue: query.data?.issue ?? findCachedIssue(client, fixtures, instanceId, id),
+    checking: query.isFetching,
+    missing: query.isError,
+    check: () => void query.refetch()
+  };
+}
+
+/** Search pull requests on the host. It runs only when `mutate` is called, from a button. */
+export function useRequestSearch(instanceId: number) {
+  const fixtures = useIssueFixtures();
+  const { showError } = useShellActions();
+  return useMutation({
+    mutationFn: (query: string) =>
+      fixtures ? fixtureSearchRequests(query) : commands.searchPullRequests(instanceId, query),
+    onError: (error) => showError(COPY.issues.errors.searchRequests, describeError(error))
+  });
 }

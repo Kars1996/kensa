@@ -30,7 +30,9 @@ export function NoHostState({ fixtures }: { fixtures?: ReactNode }) {
   const copy = COPY.issues.states;
   return (
     <Centered title={copy.noHostTitle} body={copy.noHostBody}>
-      <Button render={<Link to='/settings/connections' />}>{copy.connect}</Button>
+      <Button nativeButton={false} render={<Link to='/settings/connections' />}>
+        {copy.connect}
+      </Button>
       {fixtures}
     </Centered>
   );

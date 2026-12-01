@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 
@@ -17,12 +17,19 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useRepoActions } from '@/hooks/use-repo-actions';
+import { useRepoWorkItems } from '@/hooks/use-repo-work-items';
+import type { Issue } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
 import type { GraphRow, RefLabel } from '@/lib/ipc';
-import { graphQuery, unpushedQuery } from '@/lib/queries';
+import { mentionedWorkItems } from '@/lib/issues-model';
+import { useCommitLinks } from '@/lib/issues-queries';
+import { commitDetailQuery, graphQuery, unpushedQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
+import { addWorkItemToMessage, fullMessage } from '@/lib/work-items';
 
 import { COPY } from '@/constants';
+
+import { LinkWorkItemDialog } from './link-work-item-dialog';
 
 const ROW_HEIGHT = 40;
 const LANE_WIDTH = 14;
@@ -100,12 +107,29 @@ type RowProps = {
   unpushed: boolean;
   /** A search result: no lines, since the commits are not in a row any more. */
   flat: boolean;
+  /** Whether the repo has work items, which turns on the chips and the link item of the menu. */
+  workItems: boolean;
   onUndo: () => void;
   onEdit: () => void;
+  onLink: () => void;
 };
 
-function Row({ repoId, row, graphWidth, selected, unpushed, flat, onUndo, onEdit }: RowProps) {
+function Row({
+  repoId,
+  row,
+  graphWidth,
+  selected,
+  unpushed,
+  flat,
+  workItems,
+  onUndo,
+  onEdit,
+  onLink
+}: RowProps) {
   const isHead = row.refs.some((ref) => ref.kind === 'head');
+  // A pushed commit is linked on Azure. The last unpushed commit gets `#id` in its message.
+  const canLink = workItems && (!unpushed || isHead);
+  const mentions = workItems ? mentionedWorkItems(row.summary) : [];
   return (
     <RowMenu
       items={() => [
@@ -118,6 +142,11 @@ function Row({ repoId, row, graphWidth, selected, unpushed, flat, onUndo, onEdit
           onSelect: () => void navigator.clipboard.writeText(row.summary)
         },
         'separator',
+        {
+          label: COPY.localRepo.history.menu.linkWorkItem,
+          hidden: !canLink,
+          onSelect: onLink
+        },
         {
           label: COPY.localRepo.history.menu.editMessage,
           hidden: !(isHead && unpushed),
@@ -146,6 +175,14 @@ function Row({ repoId, row, graphWidth, selected, unpushed, flat, onUndo, onEdit
         <span className='flex min-w-0 flex-1 flex-col justify-center gap-px'>
           <span className='flex min-w-0 items-center gap-1.5'>
             <span className='truncate text-[13px] font-medium'>{row.summary}</span>
+            {mentions.map((id) => (
+              <span
+                key={id}
+                className='shrink-0 rounded bg-white/6 px-1.5 py-px font-mono text-[10.5px] leading-4 text-foreground-muted'
+              >
+                #{id}
+              </span>
+            ))}
             {row.refs.map((ref) => (
               <span
                 key={`${ref.kind}:${ref.name}`}
@@ -183,6 +220,10 @@ export function HistoryPanel({ repoId, sha }: Props) {
   const { fetch, undoCommit, amendMessage } = useRepoActions(repoId);
   const [editing, setEditing] = useState<GraphRow | null>(null);
   const [message, setMessage] = useState('');
+  const [linking, setLinking] = useState<GraphRow | null>(null);
+  const client = useQueryClient();
+  const target = useRepoWorkItems(repoId);
+  const commitLinks = useCommitLinks(target);
   const { data: unpushed } = useQuery(unpushedQuery(repoId));
   const scrollRef = useRef<HTMLDivElement>(null);
   const all = useMemo(() => graph?.rows ?? [], [graph]);
@@ -202,6 +243,20 @@ export function HistoryPanel({ repoId, sha }: Props) {
     () => new Set(unpushed?.commits.map((commit) => commit.sha)),
     [unpushed]
   );
+  // The full message, since a row holds only its first line. It is read from the local repo.
+  const openEditor = async (row: GraphRow, change?: (message: string) => string) => {
+    const { commit } = await client.fetchQuery(commitDetailQuery(repoId, row.sha));
+    const full = fullMessage(commit);
+    setMessage(change ? change(full) : full);
+    setEditing(row);
+  };
+  const linkTo = (row: GraphRow, issue: Issue) => {
+    if (unpushedShas.has(row.sha)) {
+      void openEditor(row, (full) => addWorkItemToMessage(full, issue.id));
+    } else {
+      commitLinks.link.mutate({ sha: row.sha, issue });
+    }
+  };
   const graphWidth =
     GRAPH_PADDING * 2 + Math.min(graph?.maxLanes ?? 1, MAX_DRAWN_LANES) * LANE_WIDTH;
 
@@ -254,11 +309,10 @@ export function HistoryPanel({ repoId, sha }: Props) {
                   selected={sha === row.sha}
                   unpushed={unpushedShas.has(row.sha)}
                   flat={needle !== ''}
+                  workItems={target !== null}
                   onUndo={() => undoCommit.mutate()}
-                  onEdit={() => {
-                    setMessage(row.summary);
-                    setEditing(row);
-                  }}
+                  onEdit={() => void openEditor(row)}
+                  onLink={() => setLinking(row)}
                 />
               </div>
             );
@@ -279,6 +333,16 @@ export function HistoryPanel({ repoId, sha }: Props) {
           </p>
         )}
       </div>
+      {target && (
+        <LinkWorkItemDialog
+          open={linking !== null}
+          onOpenChange={(open) => !open && setLinking(null)}
+          instanceId={target.instanceId}
+          linked={linking ? mentionedWorkItems(linking.summary) : []}
+          pushed={linking !== null && !unpushedShas.has(linking.sha)}
+          onPick={(issue) => linking && linkTo(linking, issue)}
+        />
+      )}
       <Dialog open={editing !== null} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent showCloseButton={false} className='sm:max-w-md'>
           <DialogHeader>

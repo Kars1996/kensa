@@ -1,3 +1,5 @@
+import { mentionedWorkItems } from '@/lib/issues-model';
+
 /**
  * Work items named by a branch: `feature/1234-new-login`, `users/ana/bug-512`, `1234_fix`. Only
  * numbers of three digits or more count, so `v2` or `step-1` are left alone, and a date in the
@@ -40,3 +42,18 @@ export const chosenWorkItems = (repoId: number, branch: string | undefined) =>
 export function rememberWorkItems(repoId: number, branch: string | undefined, ids: number[]) {
   chosen.set(`${repoId}:${branch ?? ''}`, ids);
 }
+
+/**
+ * The message with `id` added to its `Related work items:` line, which Azure reads when the commit
+ * is pushed. The message is left as it is when it already names the work item anywhere.
+ */
+export function addWorkItemToMessage(message: string, id: number): string {
+  if (mentionedWorkItems(message).includes(id)) return message;
+  const line = /^Related work items: (.*)$/m.exec(message);
+  const existing = line ? mentionedWorkItems(line[1]) : [];
+  return withWorkItemsLine(message, [...existing, id]);
+}
+
+/** The whole message of a commit, from the summary and the body that git keeps apart. */
+export const fullMessage = (commit: { summary: string; body: string }) =>
+  commit.body ? [commit.summary, commit.body].join('\n\n') : commit.summary;

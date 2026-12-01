@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+import { IssueMention } from '@/components/global/issue-mention';
 import { useLightbox, type LightboxImage } from '@/components/global/lightbox';
 import { RowMenu } from '@/components/global/row-menu';
 import { VideoPlayer } from '@/components/global/video-player';
@@ -131,7 +131,6 @@ type Props = {
 /** Read-only markdown with GitHub-style tables and task lists. No raw HTML is rendered. */
 export function Markdown({ source, instanceId, projectId, projectPath, className }: Props) {
   const { data: instances = [] } = useQuery(instancesQuery);
-  const navigate = useNavigate();
   const instance = instances.find((item) => item.id === instanceId);
   const baseUrl = instance?.baseUrl ?? '';
   // Only hosts whose `#12` cannot be a request get it turned into a link to the issue.
@@ -154,21 +153,9 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
     ),
     a: ({ href, children }) =>
       href?.startsWith(ISSUE_LINK_SCHEME) ? (
-        <button
-          type='button'
-          onClick={() =>
-            void navigate({
-              to: '/issues/$instance/$id',
-              params: {
-                instance: String(instanceId),
-                id: href.slice(ISSUE_LINK_SCHEME.length)
-              }
-            })
-          }
-          className='rounded bg-secondary px-1 py-0.5 font-mono text-[12.5px] text-info transition-colors hover:bg-white/10'
-        >
+        <IssueMention instanceId={instanceId} id={Number(href.slice(ISSUE_LINK_SCHEME.length))}>
           {children}
-        </button>
+        </IssueMention>
       ) : // A link to a video file plays it, as GitLab does.
       href && isVideo(href) ? (
         <MarkdownImage

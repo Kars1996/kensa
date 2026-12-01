@@ -1,26 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { FaPlus, FaTimes } from 'react-icons/fa';
 
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList
-} from '@/components/ui/command';
+import { WorkItemPicker } from '@/components/global/work-item-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { commands } from '@/lib/ipc';
-import { baseFilter } from '@/lib/issues-model';
-import { issueDetailQuery, issueListQuery, useIssueFixtures } from '@/lib/issues-queries';
+import { useRepoWorkItems } from '@/hooks/use-repo-work-items';
+import { issueDetailQuery, useIssueFixtures } from '@/lib/issues-queries';
 import { cn } from '@/lib/utils';
 import { branchWorkItemIds } from '@/lib/work-items';
 
 import { COPY } from '@/constants';
 
-import { PriorityIcon, StatusIcon } from '../../../issues/-components/issue-icons';
+import { StatusIcon } from '../../../issues/-components/issue-icons';
 
 const copy = COPY.localRepo.commit.workItems;
 
@@ -84,40 +76,14 @@ function Suggestion({
 
 function Picker({
   instanceId,
-  project,
   chosen,
   onAdd
 }: {
   instanceId: number;
-  project: string;
   chosen: number[];
   onAdd: (id: number) => void;
 }) {
-  const fixtures = useIssueFixtures();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [searched, setSearched] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setSearched(query.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [query]);
-  // With nothing typed, the work assigned to the user comes first, since that is what a commit is for.
-  const { data: page, isFetching } = useQuery({
-    ...issueListQuery(fixtures, instanceId, {
-      ...baseFilter(searched === '' ? 'assigned' : 'all', false),
-      query: searched === '' || /^\d+$/.test(searched) ? null : searched,
-      project
-    }),
-    enabled: open
-  });
-  const issues = page?.issues ?? [];
-  const typedId = /^#?(\d{1,9})$/.exec(query.trim())?.[1];
-  const shown = issues.filter((issue) => !chosen.includes(issue.id)).slice(0, 30);
-  const choose = (id: number) => {
-    onAdd(id);
-    setQuery('');
-    setOpen(false);
-  };
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -127,41 +93,15 @@ function Picker({
       >
         <FaPlus size={10} />
       </PopoverTrigger>
-      <PopoverContent align='end' side='top' className='w-96 p-0'>
-        <Command shouldFilter={false}>
-          <CommandInput value={query} onValueChange={setQuery} placeholder={copy.find} />
-          <CommandList>
-            {shown.length === 0 && !typedId && (
-              <CommandEmpty>{isFetching ? copy.searching : copy.none}</CommandEmpty>
-            )}
-            {typedId && !chosen.includes(Number(typedId)) && (
-              <CommandGroup>
-                <CommandItem value={`link ${typedId}`} onSelect={() => choose(Number(typedId))}>
-                  <FaPlus size={10} className='text-foreground-subtle' />
-                  <span className='min-w-0 flex-1 truncate'>{copy.linkNumber(typedId)}</span>
-                </CommandItem>
-              </CommandGroup>
-            )}
-            {shown.length > 0 && (
-              <CommandGroup heading={searched === '' ? copy.assignedToYou : copy.results}>
-                {shown.map((issue) => (
-                  <CommandItem
-                    key={issue.id}
-                    value={`${issue.id} ${issue.title}`}
-                    onSelect={() => choose(issue.id)}
-                  >
-                    <PriorityIcon priority={issue.priority} size={13} />
-                    <span className='w-12 shrink-0 font-mono text-xs text-foreground-subtle'>
-                      {issue.key}
-                    </span>
-                    <StatusIcon category={issue.category} size={13} />
-                    <span className='min-w-0 flex-1 truncate'>{issue.title}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-          </CommandList>
-        </Command>
+      <PopoverContent align='end' side='top' className='w-96 gap-0 p-0'>
+        <WorkItemPicker
+          instanceId={instanceId}
+          linked={chosen}
+          onPick={(issue) => {
+            setOpen(false);
+            onAdd(issue.id);
+          }}
+        />
       </PopoverContent>
     </Popover>
   );
@@ -183,14 +123,9 @@ export function WorkItemLinks({
   chosen: number[];
   onChange: (ids: number[]) => void;
 }) {
-  const { data: target } = useQuery({
-    queryKey: ['repo-work-items', repoId],
-    queryFn: () => commands.getRepoWorkItems(repoId),
-    staleTime: 5 * 60_000
-  });
-  const fixtures = useIssueFixtures();
-  if (!target && !fixtures) return null;
-  const instanceId = target?.instanceId ?? 0;
+  const target = useRepoWorkItems(repoId);
+  if (!target) return null;
+  const instanceId = target.instanceId;
   const suggested = branchWorkItemIds(branch)
     .filter((id) => !chosen.includes(id))
     .slice(0, 2);
@@ -214,12 +149,7 @@ export function WorkItemLinks({
         />
       ))}
       <span className='flex-1' />
-      <Picker
-        instanceId={instanceId}
-        project={target?.project ?? ''}
-        chosen={chosen}
-        onAdd={(id) => onChange([...chosen, id])}
-      />
+      <Picker instanceId={instanceId} chosen={chosen} onAdd={(id) => onChange([...chosen, id])} />
     </div>
   );
 }
