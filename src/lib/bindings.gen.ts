@@ -194,6 +194,16 @@ export const commands = {
 	 *  or any address inside it.
 	 */
 	addAzureInstance: (organisation: string, token: string, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("add_azure_instance", { organisation, token }, options),
+	/**  The issues of one connected host that match a filter, newest change first. */
+	listIssues: (instanceId: number, filter: IssueFilter, options?: InvokeOptions) => __TAURI_INVOKE<Issue[]>("list_issues", { instanceId, filter }, options),
+	/**  One issue with its description, comments, history, links and the states it can move to. */
+	getIssue: (instanceId: number, id: number, options?: InvokeOptions) => __TAURI_INVOKE<IssueDetail>("get_issue", { instanceId, id }, options),
+	/**  Change an issue, then return it as it is now. */
+	updateIssue: (instanceId: number, id: number, patch: IssuePatch, options?: InvokeOptions) => __TAURI_INVOKE<IssueDetail>("update_issue", { instanceId, id, patch }, options),
+	addIssueComment: (instanceId: number, id: number, body: string, options?: InvokeOptions) => __TAURI_INVOKE<IssueComment>("add_issue_comment", { instanceId, id, body }, options),
+	createIssue: (instanceId: number, issue: NewIssue, options?: InvokeOptions) => __TAURI_INVOKE<Issue>("create_issue", { instanceId, issue }, options),
+	/**  What the pickers can offer: projects, kinds, states, people, labels and sprints. */
+	listIssueOptions: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IssueOptions>("list_issue_options", { instanceId, project }, options),
 	/**  Check a connected host and its token, and report what was found. */
 	getConnectionReport: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionReport>("get_connection_report", { id }, options),
 	/**
@@ -550,9 +560,133 @@ export type Instance = {
 	pollBackgroundSecs: number,
 };
 
+/**  A row of the issue list. */
+export type Issue = {
+	instanceId: number,
+	/**  The container the host groups issues in: an Azure project. Its name is `project`. */
+	project: string,
+	id: number,
+	/**  How people say it: `#1234`. */
+	key: string,
+	title: string,
+	/**  The host's own state name, such as "Active". */
+	state: string,
+	category: StatusCategory,
+	/**  0 none, 1 urgent, 2 high, 3 medium, 4 low. */
+	priority: number,
+	/**  The kind of issue in the host's words: Bug, Task, User Story. */
+	kind: string,
+	assignee: IssuePerson | null,
+	labels: IssueLabel[],
+	/**  The sprint or milestone, when there is one. */
+	iteration: string | null,
+	parentId: number | null,
+	estimate: number | null,
+	createdAt: string,
+	updatedAt: string,
+	webUrl: string,
+};
+
+export type IssueComment = {
+	id: string,
+	author: IssuePerson,
+	/**  Markdown. */
+	body: string,
+	createdAt: string,
+	edited: boolean,
+};
+
+export type IssueDetail = {
+	issue: Issue,
+	/**  Markdown. */
+	description: string,
+	comments: IssueComment[],
+	events: IssueEvent[],
+	requests: LinkedRequest[],
+	children: Issue[],
+	parent: Issue | null,
+	/**  The states this issue can move to now. */
+	states: IssueState[],
+};
+
+/**  One change in the history of an issue, such as a state moving or someone being assigned. */
+export type IssueEvent = {
+	id: string,
+	actor: IssuePerson,
+	at: string,
+	/**  What changed: `state`, `assignee`, `priority`, `title`, `iteration`, `labels` or `other`. */
+	field: string,
+	from: string | null,
+	to: string | null,
+};
+
+/**  Which issues a list shows. */
+export type IssueFilter = {
+	/**  `assigned`, `created`, `sprint`, `recent` or `all`. */
+	scope: string,
+	/**  Words to search in the title. */
+	query: string | null,
+	project: string | null,
+	/**  Include issues that are done or canceled. Off by default. */
+	includeClosed: boolean,
+};
+
+export type IssueLabel = {
+	name: string,
+	/**  A CSS colour such as `#f59e0b`, when the host has one. */
+	color: string | null,
+};
+
+/**  What a picker can offer for a project: who can be assigned, which states and kinds exist. */
+export type IssueOptions = {
+	projects: string[],
+	kinds: string[],
+	states: IssueState[],
+	people: IssuePerson[],
+	labels: IssueLabel[],
+	iterations: string[],
+};
+
+/**  A change to an issue. Only the fields that are set change. `assignee_id` of `Some("")` clears it. */
+export type IssuePatch = {
+	title: string | null,
+	/**  Markdown. */
+	description: string | null,
+	state: string | null,
+	assigneeId: string | null,
+	priority: number | null,
+	labels: string[] | null,
+	iteration: string | null,
+};
+
+/**  A person on an issue. The id is the host's own, as text, because some hosts use GUIDs. */
+export type IssuePerson = {
+	id: string,
+	name: string,
+	/**  The sign-in name or email, for display after the name. */
+	username: string,
+	avatarUrl: string | null,
+};
+
+/**  One state an issue can be in, in the host's words with its category. */
+export type IssueState = {
+	name: string,
+	category: StatusCategory,
+};
+
 export type LabelInfo = {
 	name: string,
 	color: string,
+};
+
+/**  A pull request that is linked to an issue. */
+export type LinkedRequest = {
+	/**  The connected host the request is on, when Kensa has it. Zero when it is not known. */
+	instanceId: number,
+	projectId: number,
+	iid: number,
+	title: string,
+	webUrl: string,
 };
 
 export type LocalRepo = {
@@ -680,6 +814,17 @@ export type MrVersion = {
 	baseSha: string,
 	startSha: string,
 	createdAt: string,
+};
+
+export type NewIssue = {
+	project: string,
+	kind: string,
+	title: string,
+	/**  Markdown. */
+	description: string,
+	assigneeId: string | null,
+	priority: number | null,
+	labels: string[],
 };
 
 export type Note = {
@@ -819,6 +964,12 @@ export type RepoStatus = {
 
 /**  What the reviewer decides when sending a review. */
 export type ReviewDecision = "comment" | "approve" | "requestChanges";
+
+/**
+ *  Where an issue sits in its life, in the host-independent words the screens group by. A host's own
+ *  state names (Azure's "Active", "Resolved") map onto one of these, and the host's name is kept too.
+ */
+export type StatusCategory = "backlog" | "todo" | "started" | "done" | "canceled";
 
 export type Unpushed = {
 	/**  `None` when HEAD is detached. */
