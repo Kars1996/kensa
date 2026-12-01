@@ -194,15 +194,32 @@ export const commands = {
 	 *  or any address inside it.
 	 */
 	addAzureInstance: (organisation: string, token: string, options?: InvokeOptions) => __TAURI_INVOKE<Instance>("add_azure_instance", { organisation, token }, options),
-	/**  The issues of one connected host that match a filter, newest change first. */
-	listIssues: (instanceId: number, filter: IssueFilter, options?: InvokeOptions) => __TAURI_INVOKE<Issue[]>("list_issues", { instanceId, filter }, options),
-	/**  One issue with its description, comments, history, links and the states it can move to. */
+	/**
+	 *  One page of the issues of a connected host that match a filter, newest change first. A saved
+	 *  first page comes back at once; `refresh_issues` reads the host.
+	 */
+	listIssues: (instanceId: number, filter: IssueFilter, options?: InvokeOptions) => __TAURI_INVOKE<IssuePage>("list_issues", { instanceId, filter }, options),
+	/**  The same list read from the host now. A failure leaves the saved list as it was. */
+	refreshIssues: (instanceId: number, filter: IssueFilter, options?: InvokeOptions) => __TAURI_INVOKE<IssuePage>("refresh_issues", { instanceId, filter }, options),
+	/**
+	 *  One issue with its description, comments, history, links and the states it can move to. A saved
+	 *  copy comes back at once; `refresh_issue` reads the host.
+	 */
 	getIssue: (instanceId: number, id: number, options?: InvokeOptions) => __TAURI_INVOKE<IssueDetail>("get_issue", { instanceId, id }, options),
+	refreshIssue: (instanceId: number, id: number, options?: InvokeOptions) => __TAURI_INVOKE<IssueDetail>("refresh_issue", { instanceId, id }, options),
 	/**  Change an issue, then return it as it is now. */
 	updateIssue: (instanceId: number, id: number, patch: IssuePatch, options?: InvokeOptions) => __TAURI_INVOKE<IssueDetail>("update_issue", { instanceId, id, patch }, options),
 	addIssueComment: (instanceId: number, id: number, body: string, options?: InvokeOptions) => __TAURI_INVOKE<IssueComment>("add_issue_comment", { instanceId, id, body }, options),
+	/**  Change the text of a comment. Only its author can. */
+	editIssueComment: (instanceId: number, id: number, commentId: string, body: string, options?: InvokeOptions) => __TAURI_INVOKE<IssueComment>("edit_issue_comment", { instanceId, id, commentId, body }, options),
+	deleteIssueComment: (instanceId: number, id: number, commentId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_issue_comment", { instanceId, id, commentId }, options),
+	/**
+	 *  Upload a file for an issue's description or a comment. The data comes as base64 text. With an
+	 *  `issue_id` the file is also attached to that issue.
+	 */
+	uploadIssueAttachment: (instanceId: number, fileName: string, dataBase64: string, issueId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_issue_attachment", { instanceId, fileName, dataBase64, issueId }, options),
 	createIssue: (instanceId: number, issue: NewIssue, options?: InvokeOptions) => __TAURI_INVOKE<Issue>("create_issue", { instanceId, issue }, options),
-	/**  What the pickers can offer: projects, kinds, states, people, labels and sprints. */
+	/**  What the pickers can offer: projects, kinds, states of each kind, people, labels and sprints. */
 	listIssueOptions: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IssueOptions>("list_issue_options", { instanceId, project }, options),
 	/**  The issues linked to a request. */
 	listRequestIssues: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<Issue[]>("list_request_issues", { instanceId, projectId, iid }, options),
@@ -476,6 +493,12 @@ export type EditorInfo = {
 	version: string | null,
 };
 
+/**
+ *  One field of a change. It says outright whether to leave the value, clear it, or set it, so no
+ *  text value has to stand in for "none".
+ */
+export type Field<T> = { op: "keep" } | { op: "clear" } | { op: "set"; value: T };
+
 /**  One problem a security job reported. */
 export type Finding = {
 	/**  The job it came from, such as `sast`. */
@@ -577,7 +600,11 @@ export type Instance = {
 	pollBackgroundSecs: number,
 };
 
-/**  A row of the issue list. */
+/**
+ *  A row of the issue list. `comment_count` is read with every row. `child_count` costs a relation
+ *  read per row, so lists leave it `None` and only `get_issue` fills it; the list screens count
+ *  sub-issues from the rows they have loaded instead.
+ */
 export type Issue = {
 	instanceId: number,
 	/**  The container the host groups issues in: an Azure project. Its name is `project`. */
@@ -599,10 +626,24 @@ export type Issue = {
 	iteration: string | null,
 	parentId: number | null,
 	estimate: number | null,
+	commentCount: number,
+	childCount: number | null,
 	createdAt: string,
 	updatedAt: string,
 	webUrl: string,
 };
+
+/**
+ *  What changed in one step of an issue's history. Each kind carries its own typed values, so the
+ *  timeline can say "changed priority from Medium to High" without parsing text.
+ */
+export type IssueChange = 
+/**  The host's own state names. */
+{ field: "state"; from: string | null; to: string | null } | { field: "assignee"; from: IssuePerson | null; to: IssuePerson | null } | 
+/**  0 none, 1 urgent, 2 high, 3 medium, 4 low. */
+{ field: "priority"; from: number; to: number } | { field: "title"; from: string | null; to: string | null } | { field: "iteration"; from: string | null; to: string | null } | 
+/**  Only the difference, so a long label list stays readable. */
+{ field: "labels"; added: string[]; removed: string[] };
 
 export type IssueComment = {
 	id: string,
@@ -625,6 +666,15 @@ export type IssueDetail = {
 	parent: Issue | null,
 	/**  The states this issue can move to now. */
 	states: IssueState[],
+	/**  The signed-in person, so the page knows which comments are theirs. */
+	me: IssuePerson,
+	/**
+	 *  True when a related row (parent, children, linked pull request) could not be read. The page
+	 *  says so quietly and offers a retry, instead of showing an empty list as if it were true.
+	 */
+	partial: boolean,
+	/**  When Kensa read this from the host, in Unix milliseconds. Older than now for a saved copy. */
+	fetchedAt: number | null,
 };
 
 /**  One change in the history of an issue, such as a state moving or someone being assigned. */
@@ -632,21 +682,34 @@ export type IssueEvent = {
 	id: string,
 	actor: IssuePerson,
 	at: string,
-	/**  What changed: `state`, `assignee`, `priority`, `title`, `iteration`, `labels` or `other`. */
-	field: string,
-	from: string | null,
-	to: string | null,
+	change: IssueChange,
 };
 
-/**  Which issues a list shows. */
+/**
+ *  Which issues a list shows. Every filter that is set narrows the list on the host, so a list that
+ *  is longer than one page is still filtered as a whole. An empty list means no filter.
+ */
 export type IssueFilter = {
-	/**  `assigned`, `created`, `sprint`, `recent` or `all`. */
-	scope: string,
+	scope: IssueScope,
 	/**  Words to search in the title. */
 	query: string | null,
 	project: string | null,
 	/**  Include issues that are done or canceled. Off by default. */
 	includeClosed: boolean,
+	/**  Host state names, such as "Active". */
+	states: string[],
+	/**
+	 *  Sign-in names (`IssuePerson.username`) of the assignees. An empty text stands for nobody.
+	 *  A query cannot filter by the host's own ids, so names are the contract.
+	 */
+	assignees: string[],
+	labels: string[],
+	/**  0 none, 1 urgent, 2 high, 3 medium, 4 low. */
+	priorities: number[],
+	/**  How many rows to return, at most `MAX_PAGE`. Zero means `DEFAULT_PAGE`. */
+	limit: number,
+	/**  How many rows of the matching list to skip, for "load more". */
+	offset: number,
 };
 
 export type IssueLabel = {
@@ -659,22 +722,45 @@ export type IssueLabel = {
 export type IssueOptions = {
 	projects: string[],
 	kinds: string[],
-	states: IssueState[],
+	/**  The states each kind of issue can be in. A status picker offers only the ones of its kind. */
+	statesByKind: KindStates[],
 	people: IssuePerson[],
 	labels: IssueLabel[],
 	iterations: string[],
 };
 
-/**  A change to an issue. Only the fields that are set change. `assignee_id` of `Some("")` clears it. */
+/**  One page of a list. */
+export type IssuePage = {
+	issues: Issue[],
+	/**
+	 *  How many issues match, counted up to a few thousand. More than `issues.len()` means there is
+	 *  more to load.
+	 */
+	total: number,
+	/**  The signed-in person, for "assigned to me". */
+	me: IssuePerson,
+	/**  When Kensa read this from the host, in Unix milliseconds. Older than now for a saved list. */
+	fetchedAt: number | null,
+};
+
+/**
+ *  A change to an issue. Only the fields that are not `Keep` or `None` change. Text fields cannot be
+ *  cleared: an empty description is an empty text, and a title is never empty.
+ */
 export type IssuePatch = {
-	title: string | null,
+	title?: string | null,
 	/**  Markdown. */
-	description: string | null,
-	state: string | null,
-	assigneeId: string | null,
-	priority: number | null,
-	labels: string[] | null,
-	iteration: string | null,
+	description?: string | null,
+	state?: string | null,
+	assigneeId?: Field<string>,
+	priority?: Field<number>,
+	/**  The whole new list. An empty list removes every label. */
+	labels?: string[] | null,
+	/**  Clearing sends the issue back to the root sprint of its project. */
+	iteration?: Field<string>,
+	estimate?: Field<number | null>,
+	/**  Setting moves the issue under another parent. Clearing detaches it. */
+	parentId?: Field<number>,
 };
 
 /**  A person on an issue. The id is the host's own, as text, because some hosts use GUIDs. */
@@ -686,10 +772,19 @@ export type IssuePerson = {
 	avatarUrl: string | null,
 };
 
+/**  Which set of issues a list starts from. */
+export type IssueScope = "assigned" | "created" | "sprint" | "recent" | "all";
+
 /**  One state an issue can be in, in the host's words with its category. */
 export type IssueState = {
 	name: string,
 	category: StatusCategory,
+};
+
+/**  The states of one kind of issue. */
+export type KindStates = {
+	kind: string,
+	states: IssueState[],
 };
 
 export type LabelInfo = {
@@ -851,6 +946,10 @@ export type NewIssue = {
 	assigneeId: string | null,
 	priority: number | null,
 	labels: string[],
+	/**  The state to start in. The host's default applies when it is empty. */
+	state: string | null,
+	iteration: string | null,
+	parentId: number | null,
 };
 
 export type Note = {

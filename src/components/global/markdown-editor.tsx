@@ -173,6 +173,11 @@ type Props = {
   onModEnter?: () => void;
   /** Extra tools for the composer bar. `insert` puts markdown at the cursor. */
   tools?: (insert: (markdown: string) => void) => React.ReactNode;
+  /**
+   * Where a pasted, dropped or attached file goes. Without it the file is uploaded to the GitLab
+   * project. An issue editor passes the upload of its own host.
+   */
+  upload?: (fileName: string, dataBase64: string) => Promise<{ markdown: string }>;
 };
 
 /**
@@ -193,7 +198,8 @@ export function MarkdownEditor({
   avatar,
   onEscape,
   onModEnter,
-  tools
+  tools,
+  upload: uploadFile
 }: Props) {
   const { showError } = useShellActions();
   const [uploading, setUploading] = useState(0);
@@ -203,10 +209,12 @@ export function MarkdownEditor({
   const submitRef = useRef(onSubmit);
   const escapeRef = useRef(onEscape);
   const modEnterRef = useRef(onModEnter);
+  const uploadRef = useRef(uploadFile);
   useEffect(() => {
     submitRef.current = onSubmit;
     escapeRef.current = onEscape;
     modEnterRef.current = onModEnter;
+    uploadRef.current = uploadFile;
   });
 
   const upload = useCallback(
@@ -217,12 +225,12 @@ export function MarkdownEditor({
       const results = await Promise.all(
         files.map(async (file) => {
           try {
-            return await commands.uploadFile(
-              instanceId,
-              projectId,
-              file.name || 'file',
-              await toBase64(file)
-            );
+            const name = file.name || 'file';
+            const data = await toBase64(file);
+            const custom = uploadRef.current;
+            return custom
+              ? await custom(name, data)
+              : await commands.uploadFile(instanceId, projectId, name, data);
           } catch (error) {
             showError(COPY.editor.uploadFailed, describeError(error));
             return null;

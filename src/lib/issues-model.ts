@@ -1,10 +1,14 @@
 import type {
   Issue,
+  IssueFilter,
   IssueLabel,
+  IssueOptions,
   IssuePerson,
+  IssueScope,
   IssueState,
   StatusCategory
 } from '@/lib/bindings.gen';
+import { formatAge } from '@/lib/format';
 
 import type { IssuesView } from '@/constants/settings';
 
@@ -19,16 +23,108 @@ export const PRIORITIES = [1, 2, 3, 4, 0] as const;
 export const issueKey = (issue: Pick<Issue, 'instanceId' | 'id'>) =>
   `${issue.instanceId}:${issue.id}`;
 
-export type IssueGroup = { category: StatusCategory; issues: Issue[] };
+export type IssueGroup = {
+  category: StatusCategory;
+  issues: Issue[];
+  /** The host's own state name when every issue in the group has the same one, such as "Active". */
+  state: string | null;
+};
+
+/** The state every issue shares, or `null` when they differ. */
+export function sharedState(issues: Issue[]): string | null {
+  const first = issues[0]?.state;
+  return first !== undefined && issues.every((issue) => issue.state === first) ? first : null;
+}
 
 /** Newest change first inside a group, as the hosts return them. Empty groups are left out. */
 export function groupIssues(issues: Issue[]): IssueGroup[] {
-  return CATEGORY_ORDER.map((category) => ({
-    category,
-    issues: issues
+  return CATEGORY_ORDER.map((category) => {
+    const inGroup = issues
       .filter((issue) => issue.category === category)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  })).filter((group) => group.issues.length > 0);
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return { category, issues: inGroup, state: sharedState(inGroup) };
+  }).filter((group) => group.issues.length > 0);
+}
+
+/** Whether a person is the signed-in one. Hosts differ in which of the two they match on. */
+export function isMe(person: IssuePerson | null, me: IssuePerson | null) {
+  if (!person || !me) return false;
+  if (me.id !== '' && person.id === me.id) return true;
+  return me.username !== '' && person.username.toLowerCase() === me.username.toLowerCase();
+}
+
+/** The sub-issues of each issue among the rows that are loaded, as done over all. */
+export function childProgress(issues: Issue[]): Map<string, { done: number; total: number }> {
+  const byParent = new Map<string, { done: number; total: number }>();
+  for (const issue of issues) {
+    if (issue.parentId === null) continue;
+    const key = issueKey({ instanceId: issue.instanceId, id: issue.parentId });
+    const entry = byParent.get(key) ?? { done: 0, total: 0 };
+    entry.total += 1;
+    if (CLOSED_CATEGORIES.includes(issue.category)) entry.done += 1;
+    byParent.set(key, entry);
+  }
+  return byParent;
+}
+
+/** The list a screen starts from: a scope and whether finished issues count, with no narrowing. */
+export const baseFilter = (scope: IssueScope, includeClosed: boolean): IssueFilter => ({
+  scope,
+  query: null,
+  project: null,
+  includeClosed,
+  states: [],
+  assignees: [],
+  labels: [],
+  priorities: [],
+  limit: 200,
+  offset: 0
+});
+
+/**
+ * The header chips and the search words as a host filter, or `null` when nothing narrows the list.
+ * The host filters by sign-in name, so an assignee id is looked up among the people on screen. An
+ * assignee that cannot be found is left to the instant filter on the loaded rows.
+ */
+export function narrowFilter(
+  base: IssueFilter,
+  view: IssuesView,
+  query: string,
+  people: IssuePerson[]
+): IssueFilter | null {
+  const assignees = view.assignee.flatMap((id) =>
+    id === UNASSIGNED ? [''] : (people.find((person) => person.id === id)?.username ?? [])
+  );
+  const words = query.trim();
+  const narrow: IssueFilter = {
+    ...base,
+    query: words === '' ? null : words,
+    project: view.projects.length === 1 ? view.projects[0] : null,
+    states: view.status,
+    assignees,
+    labels: view.labels,
+    priorities: view.priority
+  };
+  const narrowed =
+    narrow.query !== null ||
+    narrow.project !== null ||
+    narrow.states.length +
+      narrow.assignees.length +
+      narrow.labels.length +
+      narrow.priorities.length >
+      0;
+  return narrowed ? narrow : null;
+}
+
+/** The states of one kind of issue. A kind the host did not list has none to offer. */
+export function statesOfKind(options: IssueOptions | undefined, kind: string): IssueState[] {
+  return options?.statesByKind.find((entry) => entry.kind === kind)?.states ?? [];
+}
+
+/** Rows of a page added to the ones before it, each issue once. Later rows win. */
+export function appendRows(before: Issue[], more: Issue[]) {
+  const incoming = new Set(more.map(issueKey));
+  return [...before.filter((issue) => !incoming.has(issueKey(issue))), ...more];
 }
 
 const lower = (text: string) => text.toLowerCase();
@@ -69,29 +165,62 @@ export const viewIsFiltered = (view: IssuesView) =>
   0;
 
 /** What a change to an issue looks like on the row, so a picker can show it before the host answers. */
-export type IssueChange = Partial<
-  Pick<Issue, 'title' | 'state' | 'category' | 'priority' | 'assignee' | 'labels' | 'iteration'>
+export type RowChange = Partial<
+  Pick<
+    Issue,
+    | 'title'
+    | 'state'
+    | 'category'
+    | 'priority'
+    | 'assignee'
+    | 'labels'
+    | 'iteration'
+    | 'estimate'
+    | 'parentId'
+  >
 >;
 
-export function applyChange(issue: Issue, change: IssueChange): Issue {
+export function applyChange(issue: Issue, change: RowChange): Issue {
   return { ...issue, ...change };
 }
 
-export function stateChange(state: IssueState): IssueChange {
+export function stateChange(state: IssueState): RowChange {
   return { state: state.name, category: state.category };
 }
 
-export function assigneeChange(person: IssuePerson | null): IssueChange {
+export function assigneeChange(person: IssuePerson | null): RowChange {
   return { assignee: person };
 }
 
-export function labelsChange(labels: IssueLabel[]): IssueChange {
+export function labelsChange(labels: IssueLabel[]): RowChange {
   return { labels };
+}
+
+/** Issues grouped by account and project, as a bulk change has to be asked of each one separately. */
+export function groupByProject(issues: Issue[]): Array<{ key: string; issues: Issue[] }> {
+  const groups = new Map<string, Issue[]>();
+  for (const issue of issues) {
+    const key = `${issue.instanceId}:${issue.project}`;
+    groups.set(key, [...(groups.get(key) ?? []), issue]);
+  }
+  return [...groups].map(([key, inGroup]) => ({ key, issues: inGroup }));
 }
 
 /** Every distinct value of a field, sorted, for the filter lists. */
 export function distinct(values: string[]) {
   return [...new Set(values)].sort((a, b) => a.localeCompare(b));
+}
+
+/** A saved copy older than this is read again from the host in the background. */
+export const SAVED_STALE_MS = 60_000;
+
+/**
+ * How old a saved copy is, as a short age such as `3 m`, or `null` while it is fresh enough to need
+ * no note. The time is read here, not in a component, so a render stays the same for the same data.
+ */
+export function savedAgeOf(fetchedAt: number | null): string | null {
+  if (fetchedAt === null || Date.now() - fetchedAt <= SAVED_STALE_MS) return null;
+  return formatAge(fetchedAt / 1000);
 }
 
 /** ISO text from the host to Unix seconds for the age helper. */

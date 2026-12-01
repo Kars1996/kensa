@@ -22,7 +22,9 @@ export const SHORTCUTS = {
   issuePriority: { keys: 'p', mac: 'P', other: 'P' },
   issueLabels: { keys: 'l', mac: 'L', other: 'L' },
   issueEdit: { keys: 'e', mac: 'E', other: 'E' },
-  issueSearch: { keys: '/', mac: '/', other: '/' }
+  issueSearch: { keys: '/', mac: '/', other: '/' },
+  issueRefresh: { keys: 'r', mac: 'R', other: 'R' },
+  issuePeek: { keys: 'space', mac: 'Space', other: 'Space' }
 } as const;
 
 /** Sets of keys that replace the defaults. A user's own choices go on top of the chosen set. */

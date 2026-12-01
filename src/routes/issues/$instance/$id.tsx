@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { FaCheck, FaChevronRight, FaExternalLinkAlt, FaRegCopy } from 'react-icons/fa';
+import { FaCheck, FaChevronRight, FaExternalLinkAlt, FaRegCopy, FaSyncAlt } from 'react-icons/fa';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { openCreateIssue } from '@/hooks/use-create-issue';
 import { hostOf } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
+import { savedAgeOf } from '@/lib/issues-model';
 import { useIssueActions, useIssueDetail, useIssueInstances } from '@/lib/issues-queries';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
@@ -36,7 +37,15 @@ function IssuePage() {
   const navigate = useNavigate();
   const { keys } = useShortcuts();
   const { instances } = useIssueInstances();
-  const { data: detail, isPending, error, refetch } = useIssueDetail(instanceId, id);
+  const {
+    data: detail,
+    isPending,
+    error,
+    refetch,
+    refresh,
+    refreshing,
+    refreshError
+  } = useIssueDetail(instanceId, id);
   const { update, comment } = useIssueActions();
   const [picker, setPicker] = useState<PickerKind | null>(null);
   const [renaming, setRenaming] = useState(false);
@@ -61,12 +70,16 @@ function IssuePage() {
   useHotkeys(keys('issueLabels'), open('labels'), whenIdle);
   useHotkeys(keys('issueEdit'), startRename, whenIdle);
   useHotkeys(keys('issueCreate'), () => openCreateIssue({ instanceId }), whenIdle);
+  useHotkeys(keys('issueRefresh'), () => void refresh(), whenIdle);
 
   const copyText = (text: string, what: 'link' | 'key') => {
     void navigator.clipboard.writeText(text);
     setCopied(what);
     window.setTimeout(() => setCopied(null), 1500);
   };
+  // The copy on screen is a saved one when the host could not be asked, or it is old and being read.
+  const fetchedAt = detail?.fetchedAt ?? null;
+  const savedAge = savedAgeOf(fetchedAt);
   const finishRename = (keep: boolean) => {
     setRenaming(false);
     const next = draft.trim();
@@ -95,7 +108,7 @@ function IssuePage() {
   }
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col'>
+    <div className='flex min-h-0 flex-1 flex-col motion-reduce:**:transition-none motion-reduce:**:animate-none'>
       <header className='flex h-[52px] shrink-0 items-center gap-2.5 px-5 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
         <span className='inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-[7px] bg-[#1F1F1D] px-2 text-xs text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'>
           <span className={cn('size-1.5 rounded-full', host.dot)} />
@@ -117,8 +130,26 @@ function IssuePage() {
           <Skeleton className='h-3 w-24 bg-white/6' />
         )}
         <span className='flex-1' />
+        {issue && savedAge !== null && (
+          <span role='status' className='truncate text-xs text-foreground-subtle'>
+            {refreshError ? copy.refreshFailed : copy.savedAt(savedAge)}
+          </span>
+        )}
         {issue && (
           <>
+            <button
+              type='button'
+              onClick={() => void refresh()}
+              disabled={refreshing}
+              data-tip={`${COPY.issues.refresh} (${keys('issueRefresh').toUpperCase()})`}
+              aria-label={COPY.issues.refresh}
+              className={ICON_BUTTON}
+            >
+              <FaSyncAlt
+                size={12}
+                className={cn(refreshing && 'animate-spin motion-reduce:animate-none')}
+              />
+            </button>
             <button
               type='button'
               onClick={() => copyText(issue.key, 'key')}
@@ -187,12 +218,25 @@ function IssuePage() {
                 <IssueDescription
                   value={detail.description}
                   instanceId={issue.instanceId}
+                  issueId={issue.id}
                   project={issue.project}
                   saving={update.isPending}
                   onSave={(description) =>
                     update.mutate({ issue, patch: { description }, change: {} })
                   }
                 />
+                {detail.partial && (
+                  <p role='status' className='text-[12.5px] text-foreground-subtle'>
+                    {copy.partial} ·{' '}
+                    <button
+                      type='button'
+                      onClick={() => void refresh()}
+                      className='underline-offset-2 hover:text-foreground hover:underline'
+                    >
+                      {copy.retry}
+                    </button>
+                  </p>
+                )}
                 <SubIssues>{detail.children}</SubIssues>
                 <LinkedRequests issue={issue} requests={detail.requests} />
                 <LinkedCommits commits={detail.commits} />
@@ -206,7 +250,13 @@ function IssuePage() {
           </div>
         </main>
         {issue && detail ? (
-          <IssueProperties issue={issue} parent={detail.parent} open={picker} onOpen={setPicker} />
+          <IssueProperties
+            issue={issue}
+            parent={detail.parent}
+            open={picker}
+            onOpen={setPicker}
+            onPatch={(patch, change) => update.mutate({ issue, patch, change })}
+          />
         ) : (
           <aside className='w-[280px] shrink-0 shadow-[inset_1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]' />
         )}

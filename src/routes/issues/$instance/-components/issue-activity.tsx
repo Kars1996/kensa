@@ -2,31 +2,45 @@ import { useMemo, useState } from 'react';
 
 import { Avatar } from '@/components/global/avatar';
 import { Card } from '@/components/global/card';
-import { Markdown } from '@/components/global/markdown';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';
 import { useProfile } from '@/hooks/use-profile';
 import type { IssueComment, IssueDetail, IssueEvent } from '@/lib/bindings.gen';
-import { formatAge } from '@/lib/format';
-import { ageSeconds } from '@/lib/issues-model';
+import { isMe } from '@/lib/issues-model';
+import { useIssueActions, useIssueUpload } from '@/lib/issues-queries';
 import { keysLabel } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';
+
+import { ageOf, CommentCard } from './issue-comment';
 
 type Entry =
   | { type: 'comment'; at: string; comment: IssueComment }
   | { type: 'event'; at: string; event: IssueEvent };
 
-const age = (iso: string) => {
-  const seconds = ageSeconds(iso);
-  return seconds === null ? '' : formatAge(seconds);
-};
-
-/** One change as a quiet line: who did what, and how long ago. */
-function eventText(event: IssueEvent) {
+/** One change as a sentence: who did what, with the values the host gave for that kind of change. */
+export function eventText(event: IssueEvent) {
   const lines = COPY.issues.detail.event;
-  const write = event.field in lines ? lines[event.field as keyof typeof lines] : lines.other;
-  return write(event.actor.name, event.from, event.to);
+  const who = event.actor.name;
+  const change = event.change;
+  switch (change.field) {
+    case 'state':
+      return lines.state(who, change.from, change.to);
+    case 'assignee':
+      return lines.assignee(who, change.from?.name ?? null, change.to?.name ?? null);
+    case 'priority':
+      return lines.priority(
+        who,
+        COPY.issues.priorities[change.from],
+        COPY.issues.priorities[change.to]
+      );
+    case 'title':
+      return lines.title(who, change.from, change.to);
+    case 'iteration':
+      return lines.iteration(who, change.from, change.to);
+    case 'labels':
+      return lines.labels(who, change.added, change.removed);
+  }
 }
 
 function EventLine({ event }: { event: IssueEvent }) {
@@ -36,56 +50,28 @@ function EventLine({ event }: { event: IssueEvent }) {
       <span className='min-w-0 truncate'>{eventText(event)}</span>
       <span aria-hidden>·</span>
       <time dateTime={event.at} className='shrink-0 tabular-nums'>
-        {age(event.at)}
+        {ageOf(event.at)}
       </time>
-    </li>
-  );
-}
-
-function CommentCard({
-  comment,
-  instanceId,
-  project
-}: {
-  comment: IssueComment;
-  instanceId: number;
-  project: string;
-}) {
-  return (
-    <li className='my-1.5 rounded-[14px] bg-white/[0.035] p-4 shadow-[0_0_0_1px_rgba(255,255,255,.08)]'>
-      <div className='mb-2 flex items-center gap-2.5'>
-        <Avatar
-          name={comment.author.name}
-          instanceId={instanceId}
-          src={comment.author.avatarUrl}
-          size={26}
-        />
-        <span className='text-[13.5px] font-medium'>{comment.author.name}</span>
-        <time dateTime={comment.createdAt} className='text-xs text-foreground-subtle tabular-nums'>
-          {age(comment.createdAt)}
-        </time>
-        {comment.edited && (
-          <span className='text-xs text-foreground-subtle'>{COPY.issues.detail.edited}</span>
-        )}
-      </div>
-      <Markdown source={comment.body} instanceId={instanceId} projectId={0} projectPath={project} />
     </li>
   );
 }
 
 function Composer({
   instanceId,
+  issueId,
   project,
   pending,
   onSubmit
 }: {
   instanceId: number;
+  issueId: number;
   project: string;
   pending: boolean;
   onSubmit: (body: string) => void;
 }) {
   const copy = COPY.issues.detail;
   const profile = useProfile();
+  const upload = useIssueUpload(instanceId, issueId);
   const [body, setBody] = useState('');
   // A new key empties the editor after a send.
   const [version, setVersion] = useState(0);
@@ -104,6 +90,7 @@ function Composer({
       instanceId={instanceId}
       projectId={0}
       projectPath={project}
+      upload={upload}
       placeholder={copy.commentPlaceholder}
       avatar={
         <Avatar
@@ -143,6 +130,8 @@ export function IssueActivity({
   onComment: (body: string) => void;
 }) {
   const copy = COPY.issues.detail;
+  const { editComment, deleteComment } = useIssueActions();
+  const { issue } = detail;
   const entries = useMemo<Entry[]>(
     () =>
       [
@@ -166,8 +155,15 @@ export function IssueActivity({
               <CommentCard
                 key={`c-${entry.comment.id}`}
                 comment={entry.comment}
-                instanceId={detail.issue.instanceId}
-                project={detail.issue.project}
+                instanceId={issue.instanceId}
+                issueId={issue.id}
+                project={issue.project}
+                own={isMe(entry.comment.author, detail.me)}
+                saving={editComment.isPending || deleteComment.isPending}
+                onEdit={(body) =>
+                  editComment.mutateAsync({ issue, commentId: entry.comment.id, body })
+                }
+                onDelete={() => deleteComment.mutateAsync({ issue, commentId: entry.comment.id })}
               />
             ) : (
               <EventLine key={`e-${entry.event.id}`} event={entry.event} />
@@ -176,8 +172,9 @@ export function IssueActivity({
         </ol>
       )}
       <Composer
-        instanceId={detail.issue.instanceId}
-        project={detail.issue.project}
+        instanceId={issue.instanceId}
+        issueId={issue.id}
+        project={issue.project}
         pending={pending}
         onSubmit={onComment}
       />

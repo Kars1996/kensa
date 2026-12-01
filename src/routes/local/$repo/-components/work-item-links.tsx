@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { commands } from '@/lib/ipc';
+import { baseFilter } from '@/lib/issues-model';
 import { issueDetailQuery, issueListQuery, useIssueFixtures } from '@/lib/issues-queries';
 import { cn } from '@/lib/utils';
 import { branchWorkItemIds } from '@/lib/work-items';
@@ -101,15 +102,15 @@ function Picker({
     return () => clearTimeout(timer);
   }, [query]);
   // With nothing typed, the work assigned to the user comes first, since that is what a commit is for.
-  const { data: issues = [], isFetching } = useQuery({
+  const { data: page, isFetching } = useQuery({
     ...issueListQuery(fixtures, instanceId, {
-      scope: searched === '' ? 'assigned' : 'all',
+      ...baseFilter(searched === '' ? 'assigned' : 'all', false),
       query: searched === '' || /^\d+$/.test(searched) ? null : searched,
-      project,
-      includeClosed: false
+      project
     }),
     enabled: open
   });
+  const issues = page?.issues ?? [];
   const typedId = /^#?(\d{1,9})$/.exec(query.trim())?.[1];
   const shown = issues.filter((issue) => !chosen.includes(issue.id)).slice(0, 30);
   const choose = (id: number) => {

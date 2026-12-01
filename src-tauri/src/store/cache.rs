@@ -45,6 +45,46 @@ pub async fn put(db: &SqlitePool, repo_id: i32, key: &str, value: &str) -> AppRe
     }
 }
 
+/// Every row of a folder whose key starts with `prefix`, as key and value. `prefix` is plain text.
+pub async fn rows_with_prefix(db: &SqlitePool, repo_id: i32, prefix: &str) -> AppResult<Vec<(String, String)>> {
+    let rows: Vec<(String, String)> =
+        sqlx::query_as("SELECT key, value FROM blob_cache WHERE repo_id = ? AND substr(key, 1, ?) = ?")
+            .bind(repo_id)
+            .bind(prefix.len() as i64)
+            .bind(prefix)
+            .fetch_all(db)
+            .await?;
+    Ok(rows)
+}
+
+/// Delete the rows of a folder whose key starts with `prefix`.
+pub async fn delete_prefix(db: &SqlitePool, repo_id: i32, prefix: &str) -> AppResult<()> {
+    sqlx::query("DELETE FROM blob_cache WHERE repo_id = ? AND substr(key, 1, ?) = ?")
+        .bind(repo_id)
+        .bind(prefix.len() as i64)
+        .bind(prefix)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+/// Keep only the newest `keep` rows of a folder whose key starts with `prefix`. A kind of data that
+/// has its own small limit, such as saved issue lists, uses this so it cannot crowd out the rest.
+pub async fn prune_prefix(db: &SqlitePool, repo_id: i32, prefix: &str, keep: i64) -> AppResult<()> {
+    sqlx::query(
+        "DELETE FROM blob_cache WHERE rowid IN
+         (SELECT rowid FROM blob_cache WHERE repo_id = ? AND substr(key, 1, ?) = ?
+          ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?)",
+    )
+    .bind(repo_id)
+    .bind(prefix.len() as i64)
+    .bind(prefix)
+    .bind(keep)
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 /// Delete the cache of a repo, for example when the user removes it.
 pub async fn clear_repo(db: &SqlitePool, repo_id: i32) -> AppResult<()> {
     sqlx::query("DELETE FROM blob_cache WHERE repo_id = ?")
