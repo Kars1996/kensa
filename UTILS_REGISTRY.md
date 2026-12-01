@@ -194,3 +194,9 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `buildExport()`, `parseImport()`, `resettableKeys()` | `src/lib/settings-io.ts` | Settings export, import and reset |
 | `startTarget()` | `src/lib/start-page.ts` | The page Kensa opens on |
 | `write_settings_file`, `read_settings_file` | `src-tauri/src/commands/settings.rs` | Save and load a settings JSON file |
+| `useIssueDeletion()`, `useDeleteFlow()`, `RecentlyDeleted`, `useDeletedIssues()` | `src/lib/issues-queries.ts`, `src/routes/issues/-components/issue-delete.tsx` | Delete issues with an optimistic removal, a per-issue rollback and a 10 s Undo line, ask first by a setting, and list and restore the recycle bin |
+| `useIssueRequests()`, `RequestChip`, `RequestsContext`, `StatePill` | `src/lib/issues-queries.ts`, `src/routes/issues/-components/request-chip.tsx` | The state of the pull requests an issue links, from the inbox, saved lists and a click, shown as a chip with a tip |
+| `withKnownRequests()`, `summarizeStates()`, `fitsRequestFilter()`, `childrenOfIssue()` | `src/lib/issues-requests.ts` | Pure rules for pull request state of an issue, its filter and the sub-issue count of a delete. Tested with `node --test src/lib/issues-requests.test.mjs` |
+| `ConfirmDialog` | `src/components/global/confirm-dialog.tsx` | A question with Cancel and a confirm button that is red when it destroys |
+| `azure_boards_model::delete_path()`, `recycle_bin_path()`, `deleted_from()`, `request_state_of()`, `reviewer_tally()`, `state_of_requests()` | `src-tauri/src/providers/azure_boards_model.rs` | Delete and restore requests, recycle bin rows, and the state and reviewer tally of linked pull requests |
+| `issue_cache::remove_issue()`, `cache::delete()` | `src-tauri/src/store/issue_cache.rs`, `cache.rs` | Take a deleted issue out of every saved list and page |
