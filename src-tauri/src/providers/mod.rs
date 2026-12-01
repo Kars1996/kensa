@@ -12,3 +12,4 @@ pub mod gitlab;
 pub mod host;
 pub mod issues;
 pub mod remote;
+pub mod uploads;

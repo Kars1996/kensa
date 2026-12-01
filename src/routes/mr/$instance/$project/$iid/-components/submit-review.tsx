@@ -191,6 +191,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
             onChange={setSummary}
             instanceId={instanceId}
             projectId={projectId}
+            iid={iid}
             projectPath={detail.row.projectPath}
             placeholder={copy.summaryPlaceholder}
             onModEnter={() => !empty && !submit.isPending && send()}
@@ -221,7 +222,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
                     >
                       <span className='truncate pt-0.5 font-mono text-xs text-foreground-subtle'>
                         {place
-                          ? `${place.split('/').pop()}${line ? `:${line}` : ''}`
+                          ? `${place.split('/').pop()}${line ? `:${line}` : ` · ${copy.fileDraft}`}`
                           : copy.general}
                       </span>
                       <span className='line-clamp-2 text-[13.5px] leading-5'>{item.body}</span>

@@ -12,3 +12,4 @@ pub mod notes;
 pub mod settings;
 pub mod watch;
 pub mod remote;
+pub mod uploads;

@@ -170,7 +170,9 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
         {path ? (
           <>
             <FaRegFileAlt size={11} className='shrink-0 text-foreground-subtle' />
-            <span className='min-w-0 flex-1 truncate font-mono text-xs'>{path}</span>
+            <span className='min-w-0 flex-1 truncate font-mono text-xs'>
+              {line ? path : COPY.fileComments.on(path)}
+            </span>
             {line && <span className='text-xs text-foreground-subtle'>Line {line}</span>}
           </>
         ) : (
@@ -195,7 +197,9 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
           </Button>
         )}
       </header>
-      {showCode && first?.position && <CodeContext position={first.position} context={context} />}
+      {showCode && first?.position && line !== null && (
+        <CodeContext position={first.position} context={context} />
+      )}
       <div className='divide-y divide-white/6'>
         {discussion.notes.map((note) => (
           <NoteView key={note.id} note={note} discussionId={discussion.id} context={context} />
@@ -214,6 +218,7 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
           reply
           instanceId={context.instanceId}
           projectId={context.projectId}
+          iid={context.iid}
           projectPath={context.projectPath}
           pending={actions.comment.isPending || actions.draft.isPending}
           placeholder={copy.replyPlaceholder}
@@ -373,6 +378,7 @@ export function Activity({ context }: { context: Context }) {
           <CommentComposer
             instanceId={instanceId}
             projectId={projectId}
+            iid={context.iid}
             projectPath={context.projectPath}
             pending={actions.comment.isPending || actions.draft.isPending}
             onSubmit={(body, mode) => {

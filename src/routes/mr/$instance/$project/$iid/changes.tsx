@@ -4,7 +4,7 @@ import type { FileDiffMetadata } from '@pierre/diffs';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { FaCheck, FaChevronLeft, FaList, FaSitemap } from 'react-icons/fa';
+import { FaCheck, FaChevronLeft, FaList, FaRegComment, FaSitemap } from 'react-icons/fa';
 
 import { FileTreeView } from '@/components/diff/file-tree-view';
 import { PatchView } from '@/components/diff/lazy-patch-view';
@@ -29,6 +29,7 @@ import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
 import { useWideScreen } from '@/hooks/use-wide-screen';
 import { categoryOf, evaluateFlags, statKind, summarizePatch } from '@/lib/flags';
+import { hostOf } from '@/lib/hosts';
 import { commands } from '@/lib/ipc';
 import { mergeRequestFileLoader, mergeRequestMedia } from '@/lib/mr-file-loader';
 import {
@@ -51,6 +52,7 @@ import type { FlagSeverity } from '@/constants/flags';
 import { type Context, DraftView, Thread } from './-components/activity';
 import { CommentComposer } from './-components/comment-composer';
 import { FileFilterMenu, type FileFilter } from './-components/file-filter';
+import { FileNotes } from './-components/file-notes';
 import { ScopeBar, type Scope } from './-components/scope-bar';
 import { SubmitReview } from './-components/submit-review';
 
@@ -107,6 +109,8 @@ function ChangesPage() {
     side: 'additions' | 'deletions';
     line: number;
   } | null>(null);
+  // The file whose comment box for the whole file is open.
+  const [fileComposing, setFileComposing] = useState<string | null>(null);
   const files = usePatchFiles(patch);
   // The text of the line being commented on, so the box can offer to suggest a change to it.
   const { data: composeFile } = useQuery({
@@ -258,10 +262,36 @@ function ChangesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [patch, hidden, filter, query, flagsByFile, categories, ignoreSpace, statFilters, statView]);
 
+  const canCommentOnFile =
+    whole && hostOf(instances.find((item) => item.id === instanceId)).fileComments;
+  /** Open the box for a comment on a whole file, and unfold the file when it is folded. */
+  const commentOnFile = (path: string) => {
+    document
+      .getElementById(fileAnchor(GROUP, path))
+      ?.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')
+      ?.click();
+    setFileComposing(path);
+    scrollToFile(fileAnchor(GROUP, path));
+  };
+
   // The latest values, for the scroll handler and the key shortcuts, which are set up once.
-  const live = useRef({ listFiles, isViewed, markViewed, toggleViewed });
+  const live = useRef({
+    listFiles,
+    isViewed,
+    markViewed,
+    toggleViewed,
+    canCommentOnFile,
+    commentOnFile
+  });
   useEffect(() => {
-    live.current = { listFiles, isViewed, markViewed, toggleViewed };
+    live.current = {
+      listFiles,
+      isViewed,
+      markViewed,
+      toggleViewed,
+      canCommentOnFile,
+      commentOnFile
+    };
   });
   /** The index of the file at the top of the diff. */
   const fileInView = () => {
@@ -287,6 +317,14 @@ function ChangesPage() {
     if (file && whole) live.current.toggleViewed(file.name);
   });
   useHotkeys(shortcutKeys('toggleWhitespace'), () => setIgnoreSpace(!ignoreSpace));
+  useHotkeys(
+    shortcutKeys('commentOnFile'),
+    () => {
+      const file = live.current.listFiles[fileInView()];
+      if (file && live.current.canCommentOnFile) live.current.commentOnFile(file.name);
+    },
+    { preventDefault: true }
+  );
 
   // Scrolling past a file marks it as viewed. A jump of many screens at once, such as clicking a
   // file in the list, is not reading, so it marks nothing.
@@ -460,12 +498,14 @@ function ChangesPage() {
           key='composer'
           instanceId={instanceId}
           projectId={projectId}
+          iid={iid}
           projectPath={context.projectPath}
           pending={actions.comment.isPending || actions.draft.isPending}
           lineText={composeLine}
           onCancel={() => setComposing(null)}
           onSubmit={(body, mode) => {
             const position = {
+              kind: 'line' as const,
               oldPath: file.prevName ?? file.name,
               newPath: file.name,
               oldLine: composing.side === 'deletions' ? composing.line : null,
@@ -638,6 +678,11 @@ function ChangesPage() {
                         onSelect: () => toggleViewed(file.name)
                       },
                       {
+                        label: COPY.fileComments.action,
+                        hidden: !canCommentOnFile,
+                        onSelect: () => commentOnFile(file.name)
+                      },
+                      {
                         label: COPY.mr.hideFile,
                         onSelect: () => toggleHidden(file.name)
                       },
@@ -750,7 +795,19 @@ function ChangesPage() {
                   (collapseLong > 0 && stats.added + stats.removed > collapseLong)
                 );
               }}
-              banner={(file) => <FlagBanner key={file.name} flags={flagsByFile.get(file.name)} />}
+              banner={(file) => (
+                <>
+                  <FlagBanner key={file.name} flags={flagsByFile.get(file.name)} />
+                  {whole && (
+                    <FileNotes
+                      context={context}
+                      file={{ name: file.name, prevName: file.prevName }}
+                      composing={fileComposing === file.name}
+                      onClose={() => setFileComposing(null)}
+                    />
+                  )}
+                </>
+              )}
               diffStyle={diffStyle}
               loadFiles={loader}
               media={media}
@@ -758,13 +815,26 @@ function ChangesPage() {
               renderActions={
                 whole
                   ? (file) => (
-                      <Checkbox
-                        checked={isViewed(file.name)}
-                        onChange={() => toggleViewed(file.name)}
-                        label={COPY.mr.viewed.label}
-                        tip={isViewed(file.name) ? COPY.mr.viewed.unmark : COPY.mr.viewed.mark}
-                        className='px-2'
-                      />
+                      <>
+                        {canCommentOnFile && (
+                          <button
+                            type='button'
+                            onClick={() => commentOnFile(file.name)}
+                            data-tip={`${COPY.fileComments.shortcutHint} (${shortcutLabel('commentOnFile')})`}
+                            aria-label={COPY.fileComments.action}
+                            className='grid size-7 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
+                          >
+                            <FaRegComment size={12} />
+                          </button>
+                        )}
+                        <Checkbox
+                          checked={isViewed(file.name)}
+                          onChange={() => toggleViewed(file.name)}
+                          label={COPY.mr.viewed.label}
+                          tip={isViewed(file.name) ? COPY.mr.viewed.unmark : COPY.mr.viewed.mark}
+                          className='px-2'
+                        />
+                      </>
                     )
                   : undefined
               }

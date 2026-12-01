@@ -173,8 +173,15 @@ export const commands = {
 	 *  This is a user action. Nothing in a draft reaches anyone before it.
 	 */
 	submitReview: (instanceId: number, projectId: number, iid: number, summary: string, decision: ReviewDecision, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("submit_review", { instanceId, projectId, iid, summary, decision }, options),
-	/**  Upload a file to a project, for the description or a comment. The data comes as base64 text. */
-	uploadFile: (instanceId: number, projectId: number, fileName: string, dataBase64: string, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_file", { instanceId, projectId, fileName, dataBase64 }, options),
+	/**
+	 *  Upload a file for the description or a comment of a request. The data comes as base64 text,
+	 *  which suits a pasted picture. A file on disk goes through `upload_file_path`.
+	 */
+	uploadFile: (instanceId: number, projectId: number, iid: number, fileName: string, dataBase64: string, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_file", { instanceId, projectId, iid, fileName, dataBase64 }, options),
+	/**  Upload a file from disk. Rust reads it in chunks, so a big file never passes through the page. */
+	uploadFilePath: (instanceId: number, projectId: number, iid: number, path: string, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_file_path", { instanceId, projectId, iid, path }, options),
+	/**  Upload a file from disk for an issue's description or a comment. See `upload_issue_attachment`. */
+	uploadIssueFilePath: (instanceId: number, path: string, issueId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_issue_file_path", { instanceId, path, issueId }, options),
 	/**  Change a merge request, then return its new state. */
 	updateMergeRequest: (instanceId: number, projectId: number, iid: number, update: MergeRequestUpdate, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("update_merge_request", { instanceId, projectId, iid, update }, options),
 	approveMergeRequest: (instanceId: number, projectId: number, iid: number, approve: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("approve_merge_request", { instanceId, projectId, iid, approve }, options),
@@ -487,8 +494,12 @@ export type CheckStep = {
 	detail: string | null,
 };
 
-/**  A position plus the commits it was made against, to send when creating a comment. */
+/**
+ *  A position plus the commits it was made against, to send when creating a comment. For a `File`
+ *  comment the line fields are ignored.
+ */
 export type CommentPosition = {
+	kind: PositionKind,
 	oldPath: string,
 	newPath: string,
 	oldLine: number | null,
@@ -1108,7 +1119,10 @@ export type Note = {
 	role?: string | null,
 };
 
-/**  Where a comment sits in the diff. A new-side line has `new_line`. An old-side line has `old_line`. */
+/**
+ *  Where a comment sits in the diff. A new-side line has `new_line`. An old-side line has `old_line`.
+ *  A position with neither line is a comment on the whole file.
+ */
 export type NotePosition = ({
 	oldPath?: string,
 } & {
@@ -1182,6 +1196,9 @@ export type PipelineJob = {
 	durationSecs: number | null,
 	webUrl: string,
 };
+
+/**  What a new comment is attached to: one line of the diff, or the whole file. */
+export type PositionKind = "line" | "file";
 
 export type ProjectRole = {
 	userId: number,

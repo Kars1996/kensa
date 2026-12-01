@@ -199,6 +199,7 @@ function EditBox({ note, discussionId, context, onClose }: Props & { onClose: ()
         onChange={setText}
         instanceId={context.instanceId}
         projectId={context.projectId}
+        iid={context.iid}
         projectPath={context.projectPath}
       />
       <div className='flex justify-end gap-2'>

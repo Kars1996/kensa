@@ -4,6 +4,9 @@ import { instancesQuery } from '@/lib/queries';
 
 export type HostKind = 'gitlab' | 'github' | 'azure';
 
+/** See `HostInfo.uploads`. */
+export type UploadSupport = 'native' | 'repo' | 'none';
+
 /** The ways a merge can join the branch. `rebase` fast-forwards, `rebaseMerge` makes a merge commit. */
 export type MergeStrategy = 'merge' | 'squash' | 'rebase' | 'rebaseMerge';
 
@@ -42,13 +45,21 @@ export type HostInfo = {
   repoOwners: boolean;
   /** Issues or work items can be read. */
   issues: boolean;
-  /** A file can be uploaded and attached to an issue. */
-  uploads: boolean;
   /**
    * Written before an issue number in text, when it can be told from a request: `#12` for an Azure
    * work item. `null` where `#12` already names a request, as on GitHub, or issues are not read.
    */
   issueMark: '#' | null;
+  /** A comment can sit on a whole file, not only on a line. */
+  fileComments: boolean;
+  /**
+   * How the host takes a file for a comment or a description. `native` has an API for it. `repo`
+   * has none, so Kensa commits the file to the repository when the user allows it. `none` takes no
+   * files. The Rust side has the same answer in `HostKind::uploads`.
+   */
+  uploads: UploadSupport;
+  /** The largest upload Kensa lets through, in MB. `null` leaves the limit to the host. */
+  uploadLimitMb: number | null;
 };
 
 export const HOSTS: Record<HostKind, HostInfo> = {
@@ -69,8 +80,10 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     mergeStrategies: ['merge', 'squash'],
     repoOwners: false,
     issues: false,
-    uploads: false,
-    issueMark: null
+    issueMark: null,
+    fileComments: true,
+    uploads: 'native',
+    uploadLimitMb: null
   },
   github: {
     kind: 'github',
@@ -89,8 +102,10 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     mergeStrategies: ['merge', 'squash'],
     repoOwners: true,
     issues: false,
-    uploads: false,
-    issueMark: null
+    issueMark: null,
+    fileComments: true,
+    uploads: 'repo',
+    uploadLimitMb: 25
   },
   azure: {
     kind: 'azure',
@@ -109,10 +124,18 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     mergeStrategies: ['merge', 'squash', 'rebase', 'rebaseMerge'],
     repoOwners: false,
     issues: true,
-    uploads: true,
-    issueMark: '#'
+    issueMark: '#',
+    fileComments: true,
+    uploads: 'native',
+    // The limit of work item attachments. Pull request attachments state none, so this is a guard.
+    uploadLimitMb: 130
   }
 };
+
+/** Whether files can be attached on this host at all: with its own API, or in the repository. */
+export function canUpload(host: HostInfo): boolean {
+  return host.uploads !== 'none';
+}
 
 type Hosted = { kind: string };
 

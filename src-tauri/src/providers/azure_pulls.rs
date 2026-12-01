@@ -12,7 +12,7 @@ use crate::providers::azure::{self, segment};
 use crate::providers::azure_pull_search::{PullQuery, filter_rows};
 use crate::providers::github_pulls::epoch_secs;
 use crate::providers::gitlab::{
-    ApprovalRule, ApprovalState, CommentPosition, Discussion, MergeRequestDetail, MergeRequestRow,
+    ApprovalRule, ApprovalState, CommentPosition, Discussion, PositionKind, MergeRequestDetail, MergeRequestRow,
     MrCommit, MrVersion, Note, NotePosition, Person, PipelineInfo, PipelineJob, RebaseMode,
     ReviewerVote, VoteKind,
 };
@@ -1248,6 +1248,11 @@ pub async fn post_comment(
 /// The context of a thread on a line, in the form Azure reads. The line sits on the new side
 /// unless only an old line was given.
 fn line_context(position: &CommentPosition) -> AppResult<Value> {
+    if position.kind == PositionKind::File {
+        // A thread on a whole file has the path and no range.
+        let path = if position.new_path.is_empty() { &position.old_path } else { &position.new_path };
+        return Ok(json!({ "filePath": format!("/{}", path.trim_start_matches('/')) }));
+    }
     let (side, line, path) = match (position.new_line, position.old_line) {
         (Some(line), _) => ("right", line, &position.new_path),
         (None, Some(line)) => ("left", line, &position.old_path),
@@ -1829,6 +1834,7 @@ mod tests {
     #[test]
     fn builds_the_context_of_a_line_comment() {
         let position = CommentPosition {
+            kind: PositionKind::Line,
             old_path: "src/a.ts".to_owned(),
             new_path: "src/a.ts".to_owned(),
             old_line: None,
@@ -1842,6 +1848,35 @@ mod tests {
         assert_eq!(context["rightFileStart"]["line"], 7);
         let old_side = CommentPosition { new_line: None, old_line: Some(3), ..position };
         assert_eq!(line_context(&old_side).unwrap()["leftFileEnd"]["line"], 3);
+    }
+
+    #[test]
+    fn builds_the_context_of_a_file_comment() {
+        let position = CommentPosition {
+            kind: PositionKind::File,
+            old_path: "src/a.ts".to_owned(),
+            new_path: "src/a.ts".to_owned(),
+            old_line: None,
+            new_line: Some(7),
+            base_sha: String::new(),
+            start_sha: String::new(),
+            head_sha: String::new(),
+        };
+        let context = line_context(&position).unwrap();
+        assert_eq!(context["filePath"], "/src/a.ts");
+        assert!(context.get("rightFileStart").is_none() && context.get("leftFileStart").is_none());
+    }
+
+    #[test]
+    fn reads_a_file_thread_as_a_position_without_lines() {
+        let thread: AzThread = serde_json::from_str(
+            r#"{ "id": 4, "status": "active", "threadContext": { "filePath": "/src/a.ts" },
+                 "comments": [ { "id": 1, "author": { "displayName": "Ada" }, "content": "whole file" } ] }"#,
+        )
+        .unwrap();
+        let position = discussion_of(&thread).unwrap().notes[0].position.clone().unwrap();
+        assert_eq!(position.new_path, "src/a.ts");
+        assert!(position.new_line.is_none() && position.old_line.is_none());
     }
 
     #[test]

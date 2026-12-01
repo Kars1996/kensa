@@ -65,6 +65,7 @@ function FindingRow({
       .filter(Boolean)
       .join('\n\n');
     const position = {
+      kind: 'line' as const,
       oldPath: finding.file,
       newPath: finding.file,
       oldLine: null,

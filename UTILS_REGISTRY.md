@@ -149,3 +149,10 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `diffFixtures()` | `src/lib/dev-mock-diff.ts` | A sample request for the `?fixtures` browser mode with every kind of file, a file that cannot hydrate, a picture and a video |
 | `save_merge_request_media()`, `save_local_media()`, `git::diff::video_mime()` | `src-tauri/src/commands/inbox.rs`, `local.rs`, `git/diff.rs` | Copy a file at a commit from the host or the repo to a path the user chose, and name video types |
 | `commands::dev::log_ui_event()` | `src-tauri/src/commands/dev.rs` | Add one line from the UI to the dev log |
+| `uploadAttachment()`, `pickFiles()`, `UploadTarget` | `src/lib/uploads.ts` | Upload one file to the host of a request or an issue. It picks the command by host and by context, and sends a file on disk from Rust in chunks |
+| `useEditorUploads()`, `UploadNotice` | `src/hooks/use-editor-uploads.ts`, `src/components/global/upload-notice.tsx` | The paste, drop, file dialog and progress of an editor, and the GitHub opt-in to store files in the repository |
+| `HOSTS[kind].fileComments`, `.uploads`, `.uploadLimitMb`, `canUpload()` | `src/lib/hosts.ts` | Whether a host takes comments on a whole file, how it takes files (`native`, `repo`, `none`) and its size limit |
+| `isFileLevel()`, `fileThreads()`, `fileDrafts()`, `filePosition()` | `src/lib/file-comments.ts` | Tell a thread on a whole file from a thread on a line, and build the position of a file comment |
+| `FileNotes` | `src/routes/mr/$instance/$project/$iid/-components/file-notes.tsx` | The threads, pending comments and comment box of a whole file, at the top of the file in the diff |
+| `uploads::Payload`, `upload_azure_pull()`, `upload_github_repo()`, `repo_path()`, `repo_link()` | `src-tauri/src/providers/uploads.rs` | Send a file from memory or disk, attach it to an Azure pull request, or commit it to a GitHub branch; the path and link of a stored file |
+| `HostKind::file_comments()`, `HostKind::uploads()` | `src-tauri/src/providers/host.rs` | The same host table as `hosts.ts` for comments on a whole file and for uploads |

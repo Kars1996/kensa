@@ -13,6 +13,7 @@ use crate::error::{AppError, AppResult};
 use crate::providers::azure_boards::{self, Org};
 use crate::providers::gitlab::UploadedFile;
 use crate::providers::host::HostKind;
+use crate::providers::uploads::Payload;
 use crate::providers::issues::{
     Issue, IssueComment, IssueDetail, IssueFilter, IssueOptions, IssuePage, IssuePatch, IssuePerson,
     NewIssue,
@@ -250,8 +251,19 @@ pub async fn upload_issue_attachment(
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.as_bytes())
         .map_err(|_| AppError::InvalidInput("The file could not be read.".to_owned()))?;
-    let org = azure_org(&state, instance_id).await?;
-    azure_boards::upload_attachment(&org, &file_name, bytes, issue_id).await
+    upload_issue_payload(&state, instance_id, &file_name, Payload::Bytes(bytes), issue_id).await
+}
+
+/// The upload of an issue file, from memory or from disk.
+pub(crate) async fn upload_issue_payload(
+    state: &State<'_, AppState>,
+    instance_id: i32,
+    file_name: &str,
+    payload: Payload,
+    issue_id: Option<i32>,
+) -> CommandResult<UploadedFile> {
+    let org = azure_org(state, instance_id).await?;
+    azure_boards::upload_attachment(&org, file_name, payload, issue_id).await
 }
 
 #[tauri::command]

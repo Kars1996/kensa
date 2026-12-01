@@ -532,9 +532,13 @@ pub async fn delete_comment(org: &Org, id: i32, comment_id: &str) -> AppResult<(
 pub async fn upload_attachment(
     org: &Org,
     file_name: &str,
-    bytes: Vec<u8>,
+    payload: crate::providers::uploads::Payload,
     issue_id: Option<i32>,
 ) -> AppResult<UploadedFile> {
+    // The work item limit is 130 MB. The host has the last word.
+    if payload.len() > crate::providers::uploads::AZURE_LIMIT {
+        return Err(AppError::InvalidInput("That file is too big. Azure DevOps takes files up to 130 MB.".to_owned()));
+    }
     let path = format!(
         "_apis/wit/attachments?fileName={}&api-version={API_VERSION}",
         encode(file_name)
@@ -544,7 +548,8 @@ pub async fn upload_attachment(
         .post(&url)
         .basic_auth("", Some(&org.token))
         .header("Content-Type", "application/octet-stream")
-        .body(bytes)
+        .header("Content-Length", payload.len().to_string())
+        .body(payload.body())
         .send()
         .await
         .map_err(|_| AppError::Network("Could not reach Azure DevOps. Check your network.".to_owned()))?;
