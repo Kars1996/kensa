@@ -20,12 +20,19 @@ const HELP: &str = "kensa: stacked pull requests with the token Kensa already ke
   kensa stack open <branch>...       Open a pull request for each branch, each on the one before
   kensa stack merge                  Show what merging the stack would do
   kensa stack merge --yes            Merge it from the bottom, restacking the rest after each merge
+  kensa pr title <number> <title>    Change the title of a pull request
+  kensa stack restack <branch> --from <ref>  Move a branch onto the default branch, replaying the commits after <ref>
+  kensa pr show <number>             Show a pull request's state, branches and mergeability
 
 Options
   --repo owner/name   Use another repository than the one in this folder
   --base <branch>     For open: the branch the first pull request goes into (default: the repo's default)
   --from <branch>     For merge: start at the pull request with this head branch
   --method <m>        For merge: squash (default), merge or rebase
+  --rebase-bottom-from <ref>  For merge: also move the bottom pull request onto the default branch,
+                      replaying only the commits after <ref> (for a bottom branch that conflicts)
+  --bottom-original-head <sha>  For merge: the head the bottom pull request had when the one above it was
+                      built, if it was rewritten since
   --ignore-checks     For merge: do not stop on failing checks
   --wait <seconds>    For merge: how long to wait for running checks (default 600)
   --keep-branches     For merge: do not delete merged branches
@@ -39,6 +46,8 @@ struct Opts {
     base: Option<String>,
     from: Option<String>,
     method: Option<String>,
+    rebase_bottom_from: Option<String>,
+    bottom_original_head: Option<String>,
     wait: Option<u64>,
     yes: bool,
     ignore_checks: bool,
@@ -60,6 +69,8 @@ fn parse(args: &[String]) -> Result<Opts, String> {
             "--base" => opts.base = Some(value(&mut index, "--base")?),
             "--from" => opts.from = Some(value(&mut index, "--from")?),
             "--method" => opts.method = Some(value(&mut index, "--method")?),
+            "--bottom-original-head" => opts.bottom_original_head = Some(value(&mut index, "--bottom-original-head")?),
+            "--rebase-bottom-from" => opts.rebase_bottom_from = Some(value(&mut index, "--rebase-bottom-from")?),
             "--wait" => {
                 opts.wait = Some(value(&mut index, "--wait")?.parse().map_err(|_| "--wait takes a number of seconds.")?)
             }
@@ -231,6 +242,44 @@ async fn open(opts: &Opts) -> Result<(), String> {
     Ok(())
 }
 
+async fn retitle(opts: &Opts) -> Result<(), String> {
+    let [number, title] = opts.positional.as_slice() else {
+        return Err("Usage: kensa pr title <number> <title>".to_owned());
+    };
+    let number: u64 = number.parse().map_err(|_| "The number must be a pull request number.")?;
+    let context = context(opts).await?;
+    context.api.patch(&format!("/pulls/{number}"), json!({ "title": title })).await?;
+    println!("#{number} is now titled: {title}");
+    Ok(())
+}
+
+async fn show(opts: &Opts) -> Result<(), String> {
+    let number: u64 = opts.positional.first().and_then(|n| n.parse().ok()).ok_or("Usage: kensa pr show <number>")?;
+    let context = context(opts).await?;
+    let pr = context.api.get(&format!("/pulls/{number}")).await?;
+    let text = |pointer: &str| pr.pointer(pointer).map(|v| v.to_string().trim_matches('"').to_owned()).unwrap_or_default();
+    println!("#{number} {}", text("/title"));
+    println!("state {} | merged {} | head {} -> base {}", text("/state"), text("/merged"), text("/head/ref"), text("/base/ref"));
+    println!("mergeable {} | state {} | commits {} | changed files {}", text("/mergeable"), text("/mergeable_state"), text("/commits"), text("/changed_files"));
+    Ok(())
+}
+
+async fn restack(opts: &Opts) -> Result<(), String> {
+    let [branch] = opts.positional.as_slice() else {
+        return Err("Usage: kensa stack restack <branch> --from <ref>".to_owned());
+    };
+    let from = opts.from.as_deref().ok_or("--from <ref> says which commits to leave behind.")?;
+    let context = context(opts).await?;
+    let git = Git::new(&context.root, Some(context.api.git_auth_header()));
+    let https = format!("https://github.com/{}/{}.git", context.api.owner, context.api.repo);
+    gitops::fetch(&git, &https)?;
+    let old_head = git.run(&["rev-parse", &format!("origin/{branch}")])?;
+    let old_base = git.run(&["rev-parse", from])?;
+    let new_head = gitops::restack(&git, &https, branch, &old_head, &old_base, &format!("origin/{}", context.default_branch))?;
+    println!("{branch} is now on {}: {new_head}", context.default_branch);
+    Ok(())
+}
+
 async fn first_subject(api: &Api, number: u64) -> String {
     let commits = api.get(&format!("/pulls/{number}/commits?per_page=1")).await.unwrap_or(Value::Null);
     commits
@@ -313,10 +362,17 @@ async fn merge(opts: &Opts) -> Result<(), String> {
     let auth_git = Git::new(&context.root, Some(context.api.git_auth_header()));
     let https = format!("https://github.com/{}/{}.git", context.api.owner, context.api.repo);
     let mut previous_head: Option<String> = None;
-    for (pr, title) in stack.iter().zip(titles) {
+    for (index, (pr, title)) in stack.iter().zip(titles).enumerate() {
         println!("\n#{} {}", pr.number, pr.head);
         let original_head = pr.head_sha.clone();
         let mut head_sha = pr.head_sha.clone();
+        if let (0, Some(from)) = (index, &opts.rebase_bottom_from) {
+            gitops::fetch(&auth_git, &https)?;
+            let old_base = auth_git.run(&["rev-parse", from])?;
+            head_sha = gitops::restack(&auth_git, &https, &pr.head, &pr.head_sha, &old_base, &format!("origin/{}", context.default_branch))?;
+            println!("      restacked onto {}", context.default_branch);
+            tokio::time::sleep(Duration::from_secs(15)).await;
+        }
         if let Some(old_base) = &previous_head {
             let live = context.api.get(&format!("/pulls/{}", pr.number)).await?;
             if live.pointer("/base/ref").and_then(Value::as_str) != Some(context.default_branch.as_str()) {
@@ -339,11 +395,19 @@ async fn merge(opts: &Opts) -> Result<(), String> {
             )
             .await?;
         println!("      merged as: {title}");
+        // The next pull request moves onto the default branch before this branch goes away, because
+        // GitHub closes a pull request whose base is deleted.
+        if let Some(next) = stack.get(index + 1) {
+            context.api.patch(&format!("/pulls/{}", next.number), json!({ "base": context.default_branch })).await?;
+        }
         if !opts.keep_branches {
             // A branch that is already gone is fine.
             let _ = context.api.delete(&format!("/git/refs/heads/{}", pr.head)).await;
         }
-        previous_head = Some(original_head);
+        previous_head = Some(match (index, &opts.bottom_original_head) {
+            (0, Some(sha)) => sha.clone(),
+            _ => original_head,
+        });
     }
     println!("\nDone. Pull your default branch to catch up.");
     Ok(())
@@ -364,6 +428,9 @@ async fn main() {
             ["stack", "status"] => status(&parse(&args[2..])?).await,
             ["stack", "open"] => open(&parse(&args[2..])?).await,
             ["stack", "merge"] => merge(&parse(&args[2..])?).await,
+            ["stack", "restack"] => restack(&parse(&args[2..])?).await,
+            ["pr", "show"] => show(&parse(&args[2..])?).await,
+            ["pr", "title"] => retitle(&parse(&args[2..])?).await,
             _ => Err("Unknown command. Run `kensa help`.".to_owned()),
         }
     }
