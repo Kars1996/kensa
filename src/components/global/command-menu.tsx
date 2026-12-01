@@ -40,9 +40,10 @@ import { openCreateIssue } from '@/hooks/use-create-issue';
 import { useFocus, useInboxRows } from '@/hooks/use-focus';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
-import type { Issue } from '@/lib/bindings.gen';
+import type { Issue, MergeRequestRow } from '@/lib/bindings.gen';
 import { hostTitle } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
+import { asArray, issuesFrom } from '@/lib/issue-cache';
 import { useIssueInstances } from '@/lib/issues-queries';
 import {
   instancesQuery,
@@ -60,10 +61,10 @@ import { COPY } from '@/constants';
 /** Every issue any list has loaded, once each, the newest change first. */
 function readCachedIssues(client: QueryClient): Issue[] {
   const seen = new Map<string, Issue>();
-  for (const [, rows] of client.getQueriesData<Issue[]>({
+  for (const [, cached] of client.getQueriesData<unknown>({
     queryKey: [...queryKeys.issues, 'list']
   })) {
-    for (const issue of rows ?? []) seen.set(`${issue.instanceId}:${issue.id}`, issue);
+    for (const issue of issuesFrom(cached)) seen.set(`${issue.instanceId}:${issue.id}`, issue);
   }
   return [...seen.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -203,7 +204,8 @@ export function CommandMenu() {
   useHotkeys(keys('shortcutSheet'), () => setSheetOpen(true), { preventDefault: true });
   const { data: instances = [] } = useQuery(instancesQuery);
   const { data: repos = [] } = useQuery(localReposQuery);
-  const { data: inbox = [] } = useInboxRows();
+  const { data: inboxData } = useInboxRows();
+  const inbox = asArray<MergeRequestRow>(inboxData);
   const refMark = useRefMark();
   const { instances: issueHosts } = useIssueInstances();
   // Issues come from the lists the page already loaded, so opening the menu asks no host anything.

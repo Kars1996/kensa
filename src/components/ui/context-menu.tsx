@@ -84,9 +84,14 @@ function ContextMenuContent({
   )
 }
 
+/** Base UI only allows a group label inside a group, so the label asks this context. */
+const InGroupContext = React.createContext(false)
+
 function ContextMenuGroup({ ...props }: ContextMenuPrimitive.Group.Props) {
   return (
-    <ContextMenuPrimitive.Group data-slot="context-menu-group" {...props} />
+    <InGroupContext.Provider value>
+      <ContextMenuPrimitive.Group data-slot="context-menu-group" {...props} />
+    </InGroupContext.Provider>
   )
 }
 
@@ -97,15 +102,28 @@ function ContextMenuLabel({
 }: ContextMenuPrimitive.GroupLabel.Props & {
   inset?: boolean
 }) {
+  const inGroup = React.useContext(InGroupContext)
+  const classes = cn(
+    "px-1.5 py-1 text-xs font-medium text-muted-foreground data-inset:pl-7",
+    className
+  )
+  if (inGroup) {
+    return (
+      <ContextMenuPrimitive.GroupLabel
+        data-slot="context-menu-label"
+        data-inset={inset}
+        className={classes}
+        {...props}
+      />
+    )
+  }
+  const divProps = props as React.ComponentProps<"div">;
   return (
-    <ContextMenuPrimitive.GroupLabel
+    <div
       data-slot="context-menu-label"
-      data-inset={inset}
-      className={cn(
-        "px-1.5 py-1 text-xs font-medium text-muted-foreground data-inset:pl-7",
-        className
-      )}
-      {...props}
+      data-inset={inset ? "" : undefined}
+      className={classes}
+      {...divProps}
     />
   )
 }
@@ -211,10 +229,12 @@ function ContextMenuRadioGroup({
   ...props
 }: ContextMenuPrimitive.RadioGroup.Props) {
   return (
-    <ContextMenuPrimitive.RadioGroup
-      data-slot="context-menu-radio-group"
-      {...props}
-    />
+    <InGroupContext.Provider value>
+      <ContextMenuPrimitive.RadioGroup
+        data-slot="context-menu-radio-group"
+        {...props}
+      />
+    </InGroupContext.Provider>
   )
 }
 
