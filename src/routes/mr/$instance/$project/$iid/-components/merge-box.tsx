@@ -74,7 +74,7 @@ function Option({
         onChange={(event) => onChange(event.target.checked)}
         className='peer sr-only'
       />
-      <span className='grid size-4 place-items-center rounded-[5px] bg-white/6 text-[#141413] shadow-[inset_0_0_0_1px_rgba(255,255,255,.14)] peer-checked:bg-foreground peer-checked:shadow-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring'>
+      <span className='grid size-4 place-items-center rounded-[5px] bg-surface-2 text-background ring-1 ring-line-strong peer-checked:bg-foreground peer-checked:shadow-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring'>
         {checked && <FaCheck size={9} />}
       </span>
       {label}
@@ -106,7 +106,7 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
         <span
           className={cn(
             'size-2 rounded-full',
-            detail.state === 'merged' ? 'bg-[#B16CEA]' : 'bg-negative'
+            detail.state === 'merged' ? 'bg-merged' : 'bg-negative'
           )}
         />
         {detail.state === 'merged' ? copy.merged : copy.closed}
@@ -132,7 +132,7 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
       <div
         className={cn(
           'flex gap-2.5 rounded-[10px] p-3 text-[13.5px] leading-5',
-          mergeable ? 'bg-positive/8' : row.hasConflicts ? 'bg-negative/8' : 'bg-[#F2B46B14]'
+          mergeable ? 'bg-positive/8' : row.hasConflicts ? 'bg-negative/8' : 'bg-warning/8'
         )}
       >
         <span
@@ -178,7 +178,7 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
           <select
             value={strategy}
             onChange={(event) => setStrategy(event.target.value as MergeStrategy)}
-            className='h-8 rounded-lg bg-white/6 px-2 text-[13.5px] text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,.14)] outline-none focus-visible:ring-2 focus-visible:ring-ring'
+            className='h-8 rounded-lg bg-surface-2 px-2 text-[13.5px] text-foreground ring-1 ring-line-strong outline-none focus-visible:ring-2 focus-visible:ring-ring'
           >
             {host.mergeStrategies.map((item) => (
               <option key={item} value={item} className='bg-card'>

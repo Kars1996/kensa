@@ -61,7 +61,7 @@ function PageRow({
       <span className='flex-1 text-[13.5px] font-medium'>{page.label}</span>
       <SelectField
         aria-label={`${page.label}: ${copy.visibility}`}
-        className='h-8 min-w-[168px] bg-transparent ring-0 hover:bg-white/5'
+        className='h-8 min-w-[168px] bg-transparent ring-0 hover:bg-surface-1'
         value={value}
         onValueChange={onChange}
         options={VISIBILITY}
@@ -94,11 +94,11 @@ export function CustomizeSidebarDialog({
         <DialogHeader>
           <DialogTitle className='text-[17px]'>{copy.title}</DialogTitle>
         </DialogHeader>
-        <div className='flex items-center gap-3 rounded-xl bg-well px-3.5 py-2.5 ring-1 ring-white/7'>
+        <div className='flex items-center gap-3 rounded-xl bg-well px-3.5 py-2.5 ring-1 ring-line'>
           <span className='flex-1 text-[13.5px] font-medium'>{copy.badge}</span>
           <SelectField
             aria-label={copy.badge}
-            className='h-8 min-w-[110px] bg-transparent ring-0 hover:bg-white/5'
+            className='h-8 min-w-[110px] bg-transparent ring-0 hover:bg-surface-1'
             value={badge}
             onValueChange={(value: BadgeStyle) => setBadge(value)}
             options={[
@@ -113,7 +113,7 @@ export function CustomizeSidebarDialog({
             axis='y'
             values={pages.map((page) => page.id)}
             onReorder={setOrder}
-            className='divide-y divide-white/6 overflow-hidden rounded-xl bg-well ring-1 ring-white/7'
+            className='divide-y divide-line-subtle overflow-hidden rounded-xl bg-well ring-1 ring-line'
           >
             {pages.map((page) => (
               <PageRow
@@ -126,12 +126,12 @@ export function CustomizeSidebarDialog({
           </Reorder.Group>
         </Section>
         <Section title={copy.repos}>
-          <div className='flex items-center gap-3 rounded-xl bg-well px-3.5 py-2.5 ring-1 ring-white/7'>
+          <div className='flex items-center gap-3 rounded-xl bg-well px-3.5 py-2.5 ring-1 ring-line'>
             <Repos size={14} className='ml-[24px] text-foreground-muted' />
             <span className='flex-1 text-[13.5px] font-medium'>{SIDEBAR_REPOS.label}</span>
             <SelectField
               aria-label={`${SIDEBAR_REPOS.label}: ${copy.visibility}`}
-              className='h-8 min-w-[168px] bg-transparent ring-0 hover:bg-white/5'
+              className='h-8 min-w-[168px] bg-transparent ring-0 hover:bg-surface-1'
               value={modeOf(SIDEBAR_REPOS.id)}
               onValueChange={(value) => setVisibility({ ...visibility, [SIDEBAR_REPOS.id]: value })}
               options={VISIBILITY}

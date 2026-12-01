@@ -22,7 +22,7 @@ export function Avatar({ name, instanceId, src, size = 24, className }: Props) {
       aria-hidden
       style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}
       className={cn(
-        'grid shrink-0 place-items-center overflow-hidden rounded-full bg-secondary font-medium text-foreground-muted ring-1 ring-white/8',
+        'grid shrink-0 place-items-center overflow-hidden rounded-full bg-secondary font-medium text-foreground-muted ring-1 ring-line',
         privacy === 'blur' && 'kensa-private',
         className
       )}

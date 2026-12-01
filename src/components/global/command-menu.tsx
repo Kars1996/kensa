@@ -100,13 +100,13 @@ function ShortcutSheet({
         <DialogHeader>
           <DialogTitle>{COPY.commandMenu.shortcutSheet}</DialogTitle>
         </DialogHeader>
-        <ul className='flex flex-col divide-y divide-white/6'>
+        <ul className='flex flex-col divide-y divide-line-subtle'>
           {(Object.keys(names) as Array<keyof typeof names>)
             .filter((id) => id !== 'devToolbar' || import.meta.env.DEV)
             .map((id) => (
               <li key={id} className='flex items-center gap-3 py-2 text-[13px]'>
                 <span className='flex-1'>{names[id]}</span>
-                <kbd className='rounded bg-white/8 px-1.5 py-0.5 font-sans text-xs text-foreground-muted'>
+                <kbd className='rounded bg-surface-3 px-1.5 py-0.5 font-sans text-xs text-foreground-muted'>
                   {label(id)}
                 </kbd>
               </li>
@@ -119,7 +119,7 @@ function ShortcutSheet({
 
 function Key({ children }: { children: ReactNode }) {
   return (
-    <kbd className='mr-1 inline-grid h-[18px] min-w-[18px] place-items-center rounded bg-white/8 px-1 font-sans text-[11px] text-foreground-muted'>
+    <kbd className='mr-1 inline-grid h-[18px] min-w-[18px] place-items-center rounded bg-surface-3 px-1 font-sans text-[11px] text-foreground-muted'>
       {children}
     </kbd>
   );
@@ -551,7 +551,7 @@ export function CommandMenu() {
             </>
           )}
         </CommandList>
-        <div className='flex items-center gap-4 border-t border-white/7 px-4 py-2 text-xs text-foreground-subtle'>
+        <div className='flex items-center gap-4 border-t border-line px-4 py-2 text-xs text-foreground-subtle'>
           <span>
             <Key>↑</Key>
             <Key>↓</Key> {COPY.commandMenu.move}

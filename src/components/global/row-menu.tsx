@@ -65,7 +65,7 @@ function ActionItem({ entry }: { entry: Action }) {
     >
       {entry.label}
       {entry.shortcut && (
-        <kbd className='ml-auto rounded bg-white/8 px-1 font-sans text-[11px] text-foreground-muted'>
+        <kbd className='ml-auto rounded bg-surface-3 px-1 font-sans text-[11px] text-foreground-muted'>
           {entry.shortcut}
         </kbd>
       )}

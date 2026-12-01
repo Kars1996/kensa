@@ -26,7 +26,7 @@ export function SparkLabel({
           type='button'
           onClick={onDismiss}
           aria-label='Dismiss'
-          className='grid size-5 place-items-center rounded text-foreground-subtle hover:bg-white/8 hover:text-foreground'
+          className='grid size-5 place-items-center rounded text-foreground-subtle hover:bg-surface-3 hover:text-foreground'
         >
           <FaTimes size={9} />
         </button>

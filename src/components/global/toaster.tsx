@@ -72,7 +72,7 @@ export function Toaster() {
                   item.action?.run();
                   dismiss(item.id);
                 }}
-                className='shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground underline-offset-2 hover:bg-white/8 hover:underline'
+                className='shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground underline-offset-2 hover:bg-surface-3 hover:underline'
               >
                 {item.action.label}
               </button>

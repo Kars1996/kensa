@@ -29,6 +29,20 @@ export function useSnooze() {
     },
     [snoozed, setSnoozed, hour]
   );
+  /** Snooze or wake many at once, in one write. */
+  const setMany = useCallback(
+    (rows: Keyed[], on: boolean) => {
+      const next = { ...snoozed };
+      const until = nextMorning(hour);
+      for (const row of rows) {
+        if (on) next[keyOf(row)] = until;
+        else delete next[keyOf(row)];
+      }
+      for (const [key, ends] of Object.entries(next)) if (ends <= Date.now()) delete next[key];
+      setSnoozed(next);
+    },
+    [snoozed, setSnoozed, hour]
+  );
   const snoozedCount = Object.values(snoozed).filter((until) => until > now).length;
-  return { isSnoozed, toggle, snoozedCount };
+  return { isSnoozed, toggle, setMany, snoozedCount };
 }

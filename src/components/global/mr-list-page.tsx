@@ -1,14 +1,13 @@
 import { useState, type ReactNode } from 'react';
 
-import { FaPlus } from 'react-icons/fa';
-
-import { FilterChip } from '@/components/global/filter-chip';
+import { FilterChip, FilterToggle } from '@/components/global/filter-chip';
 import { FocusSwitch } from '@/components/global/focus-switch';
+import { useMrSelection } from '@/components/global/mr-selection';
 import { TableGroup, TableHeader } from '@/components/global/mr-table';
+import { InboxSyncStatus } from '@/components/global/sync-status';
 import { useInboxRows } from '@/hooks/use-focus';
 import { useOpenMergeRequest } from '@/hooks/use-open-merge-request';
 import type { MergeRequestRow } from '@/lib/ipc';
-import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
@@ -46,15 +45,17 @@ export function MrListPage({ title, pick, badgesFor }: Props) {
     rows: rows.filter((row) => row.projectPath === path)
   }));
   const open = useOpenMergeRequest();
+  const { selection, bar } = useMrSelection(groups.flatMap((group) => group.rows));
 
   return (
-    <section className='flex min-h-0 flex-1 flex-col'>
+    <section className='relative flex min-h-0 flex-1 flex-col'>
       <div className='px-6 pt-5'>
         <div className='flex items-center gap-3'>
           <h1 className='text-[22px] leading-7 font-semibold tracking-[-0.015em]'>{title}</h1>
           <span className='text-sm text-foreground-subtle tabular-nums'>{source.length}</span>
           <span className='flex-1' />
           <FocusSwitch />
+          <InboxSyncStatus />
         </div>
         {source.length > 0 && (
           <div className='mt-4 flex items-center gap-2'>
@@ -70,17 +71,11 @@ export function MrListPage({ title, pick, badgesFor }: Props) {
               selected={authors}
               onChange={setAuthors}
             />
-            <button
-              type='button'
-              onClick={() => setConflictsOnly((value) => !value)}
-              className={cn(
-                'inline-flex h-8 items-center gap-2 rounded-[10px] bg-[#1A1A19] pr-3 pl-2.5 text-[13.5px] text-foreground-muted shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] transition-colors hover:text-foreground',
-                conflictsOnly && 'text-foreground'
-              )}
-            >
-              <FaPlus size={10} className='text-foreground-subtle' />
-              {copy.filters.conflictsOnly}
-            </button>
+            <FilterToggle
+              label={copy.filters.conflictsOnly}
+              active={conflictsOnly}
+              onToggle={() => setConflictsOnly((value) => !value)}
+            />
           </div>
         )}
       </div>
@@ -98,10 +93,12 @@ export function MrListPage({ title, pick, badgesFor }: Props) {
               rows={group.rows}
               onOpen={open}
               badgesFor={badgesFor}
+              selection={selection}
             />
           ))
         )}
       </div>
+      {bar}
     </section>
   );
 }

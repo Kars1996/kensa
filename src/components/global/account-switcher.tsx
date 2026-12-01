@@ -31,8 +31,8 @@ export function AccountSwitcher() {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         className={cn(
-          'flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] transition-colors outline-none hover:bg-white/5',
-          current && 'bg-white/4 ring-1 ring-white/8'
+          'flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] transition-colors outline-none hover:bg-surface-1',
+          current && 'bg-surface-1 ring-1 ring-line'
         )}
       >
         {current ? (
@@ -50,7 +50,7 @@ export function AccountSwitcher() {
         <button
           type='button'
           onClick={() => choose(0)}
-          className='flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors hover:bg-white/6'
+          className='flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors hover:bg-surface-2'
         >
           <FaLayerGroup size={13} className='text-foreground-subtle' />
           <span className='flex-1'>{copy.all}</span>
@@ -61,7 +61,7 @@ export function AccountSwitcher() {
             key={instance.id}
             type='button'
             onClick={() => choose(instance.id)}
-            className='flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors hover:bg-white/6'
+            className='flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors hover:bg-surface-2'
           >
             <ProviderIcon kind={hostOf(instance).kind} size={16} />
             <span className='min-w-0 flex-1'>

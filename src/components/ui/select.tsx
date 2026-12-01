@@ -1,11 +1,21 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 import { Select as SelectPrimitive } from '@base-ui/react/select';
 import { FaCheck, FaChevronDown } from 'react-icons/fa';
 
+import { pickerClass } from '@/components/global/picker-pill';
 import { cn } from '@/lib/utils';
 
-export type SelectOption<T extends string | number> = { value: T; label: string };
+export type SelectOption<T extends string | number> = {
+  value: T;
+  label: string;
+  /** Shown before the label in the list and in the trigger. */
+  icon?: ReactNode;
+  /** A second line in the list. */
+  description?: string;
+};
 
 type Props<T extends string | number> = {
   value: T;
@@ -15,12 +25,21 @@ type Props<T extends string | number> = {
   /** The width of the list. It follows the button when not given. */
   popupClassName?: string;
   disabled?: boolean;
+  /** Names the control for screen readers. It is also the visible name when `label` is set. */
   'aria-label'?: string;
+  /** Show "Label: choice" in the trigger. Use it where nothing next to the control names it. */
+  label?: string;
+  /** A leading icon for the trigger, when the options have none of their own. */
+  icon?: ReactNode;
+  /** Shown when no option matches the value, so an unset field names what it sets. */
+  placeholder?: string;
+  size?: 'sm' | 'md' | 'lg';
 };
 
 /**
  * A dropdown that looks like the rest of the app. It is the Base UI select, so it has the same
- * keyboard handling and typeahead as the system one.
+ * keyboard handling and typeahead as the system one. Every one has an `aria-label`. Where nothing
+ * beside it says what it sets, pass `label` and the trigger reads "Label: choice".
  */
 export function SelectField<T extends string | number>({
   value,
@@ -29,8 +48,14 @@ export function SelectField<T extends string | number>({
   className,
   popupClassName,
   disabled,
-  'aria-label': label
+  'aria-label': ariaLabel,
+  label,
+  icon,
+  placeholder,
+  size = 'md'
 }: Props<T>) {
+  const chosen = options.find((option) => option.value === value);
+  const lead = chosen?.icon ?? icon;
   return (
     <SelectPrimitive.Root
       value={value}
@@ -39,17 +64,22 @@ export function SelectField<T extends string | number>({
       disabled={disabled}
     >
       <SelectPrimitive.Trigger
-        aria-label={label}
+        aria-label={ariaLabel ?? label ?? placeholder}
         data-slot='select-trigger'
-        className={cn(
-          'inline-flex h-8 min-w-0 items-center justify-between gap-2 rounded-lg bg-inset px-2.5 text-[13px] text-foreground ring-1 ring-white/8 outline-none transition-colors',
-          'hover:ring-white/15 focus-visible:ring-2 focus-visible:ring-ring/60 data-popup-open:ring-white/20 disabled:opacity-50',
-          className
-        )}
+        className={pickerClass(size, cn('justify-between', className))}
       >
-        <SelectPrimitive.Value className='truncate' />
-        <SelectPrimitive.Icon className='text-foreground-subtle'>
-          <FaChevronDown size={9} />
+        <span className='flex min-w-0 items-center gap-1.5'>
+          {lead && (
+            <span className='grid shrink-0 place-items-center text-foreground-subtle'>{lead}</span>
+          )}
+          {label && chosen && <span className='shrink-0 text-foreground-subtle'>{label}:</span>}
+          <SelectPrimitive.Value
+            placeholder={<span className='text-foreground-subtle'>{placeholder ?? label}</span>}
+            className={cn('truncate', !chosen && 'text-foreground-subtle')}
+          />
+        </span>
+        <SelectPrimitive.Icon className='shrink-0 text-foreground-subtle'>
+          <FaChevronDown size={8} />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
@@ -61,7 +91,7 @@ export function SelectField<T extends string | number>({
           <SelectPrimitive.Popup
             data-slot='select-content'
             className={cn(
-              'min-w-[var(--anchor-width)] origin-[var(--transform-origin)] rounded-xl bg-popover p-1 text-popover-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-white)_10%,transparent),0_16px_40px_rgba(0,0,0,0.45)] outline-none',
+              'surface-popup min-w-[var(--anchor-width)] origin-[var(--transform-origin)] rounded-xl p-1 outline-none',
               'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
               popupClassName
             )}
@@ -72,11 +102,23 @@ export function SelectField<T extends string | number>({
                   key={option.value}
                   value={option.value}
                   data-slot='select-item'
-                  className='relative flex cursor-default items-center gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-[13px] outline-none select-none data-highlighted:bg-white/8 data-disabled:opacity-50'
+                  className='relative flex cursor-default items-center gap-2 rounded-lg py-1.5 pr-8 pl-2.5 text-[13px] outline-none select-none data-highlighted:bg-surface-2 data-disabled:opacity-50'
                 >
-                  <SelectPrimitive.ItemText className='truncate'>
-                    {option.label}
-                  </SelectPrimitive.ItemText>
+                  {option.icon && (
+                    <span className='grid shrink-0 place-items-center text-foreground-subtle'>
+                      {option.icon}
+                    </span>
+                  )}
+                  <span className='min-w-0 flex-1'>
+                    <SelectPrimitive.ItemText className='block truncate'>
+                      {option.label}
+                    </SelectPrimitive.ItemText>
+                    {option.description && (
+                      <span className='block truncate text-xs text-foreground-subtle'>
+                        {option.description}
+                      </span>
+                    )}
+                  </span>
                   <SelectPrimitive.ItemIndicator className='absolute right-2.5 text-foreground'>
                     <FaCheck size={10} />
                   </SelectPrimitive.ItemIndicator>

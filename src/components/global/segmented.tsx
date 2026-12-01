@@ -34,7 +34,7 @@ export function Segmented<T extends string>({
     <div
       role='radiogroup'
       className={cn(
-        'relative inline-flex gap-0.5 rounded-[10px] bg-white/4 p-[3px] ring-1 ring-white/7',
+        'relative inline-flex gap-0.5 rounded-[10px] bg-surface-1 p-[3px] ring-1 ring-line',
         className
       )}
     >

@@ -88,7 +88,7 @@ export function CommitWorkItems({
           aria-label={copy.link}
           data-tip={copy.link}
           onClick={() => setPicking(true)}
-          className='grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground'
+          className='grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-surface-3 hover:text-foreground'
         >
           <FaPlus size={10} />
         </button>

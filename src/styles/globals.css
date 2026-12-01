@@ -17,9 +17,13 @@
   --card-foreground: #f2f1ee;
   --popover: #1c1c1a;
   --popover-foreground: #f2f1ee;
-  --primary: #f2f0eb;
-  --primary-foreground: #141413;
+  /* The one accent: the main action of a dialog or page, and nothing else. */
+  --primary: #7f6df0;
+  --primary-hover: #8f7ff3;
+  --primary-active: #6f5ce6;
+  --primary-foreground: #ffffff;
   --secondary: #262624;
+  --secondary-hover: #2d2d2b;
   --secondary-foreground: #f2f1ee;
   --muted: #111110;
   --muted-foreground: #a8a6a0;
@@ -34,11 +38,27 @@
   --info: #6ea8f7;
   --warning: #f2b46b;
   --flag: #ff8156;
+  --merged: #b16cea;
+  /* Opaque control surface: filter chips, pickers, select triggers. */
+  --control: #1a1a19;
+  --control-hover: #1f1f1d;
+  /* Row states: the accent at low strength, so a selection is the same everywhere. */
+  --selected: color-mix(in srgb, var(--primary) 16%, transparent);
+  --selected-line: color-mix(in srgb, var(--primary) 45%, transparent);
+  --color-white: #ffffff;
+  --color-black: #000000;
+  /* Washes and lines. They are written over the page with the overlay colour, so light flips them. */
+  --surface-1: color-mix(in srgb, var(--color-white) 3.5%, transparent);
+  --surface-2: color-mix(in srgb, var(--color-white) 6%, transparent);
+  --surface-3: color-mix(in srgb, var(--color-white) 9%, transparent);
+  --line-subtle: color-mix(in srgb, var(--color-white) 6%, transparent);
+  --line: color-mix(in srgb, var(--color-white) 8%, transparent);
+  --line-strong: color-mix(in srgb, var(--color-white) 12%, transparent);
   --radius: 0.625rem;
   --sidebar: #0c0c0b;
   --sidebar-foreground: #f2f1ee;
-  --sidebar-primary: #f2f0eb;
-  --sidebar-primary-foreground: #141413;
+  --sidebar-primary: #7f6df0;
+  --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #181817;
   --sidebar-active: #222220;
   --sidebar-accent-foreground: #f2f1ee;
@@ -62,6 +82,19 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-control: var(--control);
+  --color-control-hover: var(--control-hover);
+  --color-selected: var(--selected);
+  --color-selected-line: var(--selected-line);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line-subtle: var(--line-subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -78,6 +111,7 @@
   --color-info: var(--info);
   --color-warning: var(--warning);
   --color-flag: var(--flag);
+  --color-merged: var(--merged);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -95,6 +129,52 @@
   --radius-2xl: calc(var(--radius) * 1.8);
 
   --gradient-brand: linear-gradient(135deg, #b16cea 0%, #ff5e69 62%, #ffa84b 100%);
+}
+
+/*
+ * Named recipes. Every card, field, control and chip uses one of these, so a surface looks the same
+ * on every screen. Colours come from the tokens above; do not write white/N or #hex in a screen.
+ */
+@utility surface-card {
+  @apply bg-surface-1 ring-1 ring-line;
+}
+@utility surface-well {
+  @apply bg-well ring-1 ring-line-subtle;
+}
+@utility surface-field {
+  @apply bg-input ring-1 ring-line transition-colors hover:ring-line-strong;
+}
+@utility surface-control {
+  @apply bg-control text-foreground-muted ring-1 ring-line transition-colors hover:text-foreground hover:ring-line-strong;
+}
+@utility surface-popup {
+  @apply bg-popover text-popover-foreground ring-1 ring-line-strong;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+@utility kbd-chip {
+  @apply rounded bg-surface-3 px-1.5 text-[11px] text-foreground-muted;
+}
+/* A hairline on one edge, drawn inside the box so it never shifts the layout. */
+@utility edge-b {
+  box-shadow: inset 0 -1px 0 var(--line-subtle);
+}
+@utility edge-t {
+  box-shadow: inset 0 1px 0 var(--line-subtle);
+}
+@utility edge-l {
+  box-shadow: inset 1px 0 0 var(--line-subtle);
+}
+@utility edge-r {
+  box-shadow: inset -1px 0 0 var(--line-subtle);
+}
+@utility chip {
+  @apply rounded-md bg-surface-2 px-1.5 py-px text-[11px] text-foreground-muted;
+}
+@utility row-hover {
+  @apply transition-colors hover:bg-surface-2;
+}
+@utility row-selected {
+  @apply bg-selected;
 }
 
 @layer base {
@@ -201,9 +281,12 @@
   --card-foreground: #141413;
   --popover: #ffffff;
   --popover-foreground: #141413;
-  --primary: #141413;
-  --primary-foreground: #f7f6f3;
+  --primary: #6a55e0;
+  --primary-hover: #5b45d4;
+  --primary-active: #4f3ac4;
+  --primary-foreground: #ffffff;
   --secondary: #eeede8;
+  --secondary-hover: #e4e3dd;
   --secondary-foreground: #141413;
   --muted: #f4f3ef;
   --muted-foreground: #5f5e59;
@@ -218,10 +301,13 @@
   --info: #2867cc;
   --warning: #a8670f;
   --flag: #d9551f;
+  --merged: #8a45c4;
+  --control: #ffffff;
+  --control-hover: #f4f3ef;
   --sidebar: #f2f1ed;
   --sidebar-foreground: #141413;
-  --sidebar-primary: #141413;
-  --sidebar-primary-foreground: #f7f6f3;
+  --sidebar-primary: #6a55e0;
+  --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #e9e8e3;
   --sidebar-active: #e2e1db;
   --sidebar-accent-foreground: #141413;
@@ -242,9 +328,12 @@
     --card-foreground: #141413;
     --popover: #ffffff;
     --popover-foreground: #141413;
-    --primary: #141413;
-    --primary-foreground: #f7f6f3;
+    --primary: #6a55e0;
+    --primary-hover: #5b45d4;
+    --primary-active: #4f3ac4;
+    --primary-foreground: #ffffff;
     --secondary: #eeede8;
+    --secondary-hover: #e4e3dd;
     --secondary-foreground: #141413;
     --muted: #f4f3ef;
     --muted-foreground: #5f5e59;
@@ -259,10 +348,13 @@
     --info: #2867cc;
     --warning: #a8670f;
     --flag: #d9551f;
+    --merged: #8a45c4;
+    --control: #ffffff;
+    --control-hover: #f4f3ef;
     --sidebar: #f2f1ed;
     --sidebar-foreground: #141413;
-    --sidebar-primary: #141413;
-    --sidebar-primary-foreground: #f7f6f3;
+    --sidebar-primary: #6a55e0;
+    --sidebar-primary-foreground: #ffffff;
     --sidebar-accent: #e9e8e3;
     --sidebar-active: #e2e1db;
     --sidebar-accent-foreground: #141413;
@@ -434,11 +526,6 @@ html[data-privacy-away] body {
   .kensa-private {
     transition: none;
   }
-}
-
-:root {
-  --color-white: #ffffff;
-  --color-black: #000000;
 }
 
 /* A setting found by search or the command menu: its row lights up, then settles. */

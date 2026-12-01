@@ -37,7 +37,7 @@ function CommitsPage() {
               }
             ]}
           >
-            <li className='flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-white/3'>
+            <li className='flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-surface-1'>
               <span className='w-6 text-right text-xs text-foreground-subtle tabular-nums'>
                 {index + 1}
               </span>

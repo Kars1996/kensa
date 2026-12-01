@@ -1,10 +1,11 @@
-import { useRef, useState, type MouseEvent } from 'react';
+import { useMemo, useRef, useState, type MouseEvent } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { FaMinus, FaPlus, FaUndo } from 'react-icons/fa';
 
+import { SelectionAction, SelectionBar } from '@/components/global/selection-bar';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -15,6 +16,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useRangeSelection } from '@/hooks/use-range-selection';
 import { useRepoActions } from '@/hooks/use-repo-actions';
 import type { ChangeEntry, ChangeStatus } from '@/lib/ipc';
 import { localReposQuery, statusQuery } from '@/lib/queries';
@@ -73,7 +75,7 @@ function FileRow({
   const staged = source === 'staged';
   const badge = BADGE[entry.status];
   const iconButton =
-    'grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/10 hover:text-foreground';
+    'grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-surface-3 hover:text-foreground';
   return (
     <FileContextMenu
       repoId={repoId}
@@ -82,9 +84,8 @@ function FileRow({
       onOpen={onOpenMenu}
       onDiscard={onDiscard}
       className={cn(
-        'group/row relative flex h-8 items-center rounded-lg transition-colors hover:bg-white/4',
-        selected &&
-          'bg-sidebar-active shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_4%,transparent)] hover:bg-sidebar-active'
+        'group/row relative flex h-8 items-center rounded-lg row-hover',
+        selected && 'bg-selected hover:bg-selected'
       )}
     >
       <Link
@@ -145,7 +146,7 @@ function SectionHeader({ title, count, actionLabel, onAction }: HeaderProps) {
       <button
         type='button'
         onClick={onAction}
-        className='rounded px-1.5 py-0.5 opacity-0 transition-[opacity,background-color,color] group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-white/8 hover:text-foreground'
+        className='rounded px-1.5 py-0.5 opacity-0 transition-[opacity,background-color,color] group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-surface-2 hover:text-foreground'
       >
         {actionLabel}
       </button>
@@ -168,9 +169,6 @@ export function ChangesPanel({ repoId, file, source }: Props) {
   const { stage, unstage, discard } = useRepoActions(repoId);
   const [filter, setFilter] = useState('');
   const [pendingDiscard, setPendingDiscard] = useState<ChangeEntry[] | null>(null);
-  // Rows picked with ctrl or shift. The right-click menu acts on all of them.
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const anchor = useRef<string | null>(null);
   const repoPath = repos?.find((repo) => repo.id === repoId)?.path ?? '';
 
   const match = (entry: ChangeEntry) =>
@@ -213,35 +211,26 @@ export function ChangesPanel({ repoId, file, source }: Props) {
     }
   }
   const fileRows = rows.filter((row): row is Extract<Row, { kind: 'file' }> => row.kind === 'file');
+  const fileKeys = useMemo(() => fileRows.map((row) => row.key), [fileRows]);
+  // Rows picked with Shift or Ctrl. The right-click menu and the bar act on all of them.
+  const picks = useRangeSelection(fileKeys);
+  const { selected: picked } = picks;
 
   const handleClick = (event: MouseEvent, key: string) => {
-    if (event.ctrlKey || event.metaKey) {
+    if (picks.select(key, event)) {
       event.preventDefault();
-      setPicked((current) => {
-        const next = new Set(current);
-        if (!next.delete(key)) next.add(key);
-        return next;
-      });
-      anchor.current = key;
-    } else if (event.shiftKey && anchor.current) {
-      event.preventDefault();
-      const from = fileRows.findIndex((row) => row.key === anchor.current);
-      const to = fileRows.findIndex((row) => row.key === key);
-      if (from !== -1 && to !== -1) {
-        const [start, end] = from < to ? [from, to] : [to, from];
-        setPicked(new Set(fileRows.slice(start, end + 1).map((row) => row.key)));
-      }
-    } else {
-      setPicked(new Set([key]));
-      anchor.current = key;
+      return;
     }
+    // A plain click picks that row alone and opens it.
+    picks.clear();
+    picks.toggle(key);
   };
 
   const openMenu = (key: string) => {
     // Right-click on a row outside the pick picks that row alone.
     if (!picked.has(key)) {
-      setPicked(new Set([key]));
-      anchor.current = key;
+      picks.clear();
+      picks.toggle(key);
     }
   };
 
@@ -251,6 +240,9 @@ export function ChangesPanel({ repoId, file, source }: Props) {
       .filter((row) => keys.has(row.key))
       .map((row) => ({ entry: row.entry, source: row.source }));
   };
+  const chosen = fileRows.filter((row) => picked.has(row.key));
+  const chosenStaged = chosen.filter((row) => row.source === 'staged');
+  const chosenOpen = chosen.filter((row) => row.source !== 'staged');
 
   const scrollRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -281,47 +273,77 @@ export function ChangesPanel({ repoId, file, source }: Props) {
           className='h-8 bg-well text-[13px]'
         />
       </div>
-      <div ref={scrollRef} className='min-h-0 flex-1 overflow-y-auto px-2'>
-        {total === 0 && (
-          <p className='px-2 py-4 text-xs text-foreground-subtle'>{COPY.localRepo.changes.empty}</p>
-        )}
-        {/* Only the rows in view exist in the page. A change of 5,000 files stays smooth. */}
-        <div className='relative w-full' style={{ height: virtualizer.getTotalSize() }}>
-          {virtualizer.getVirtualItems().map((item) => {
-            const row = rows[item.index];
-            return (
-              <div
-                key={row.key}
-                className='absolute top-0 left-0 w-full'
-                style={{ height: item.size, transform: `translateY(${item.start}px)` }}
-              >
-                {row.kind === 'header' ? (
-                  <SectionHeader {...row} />
-                ) : (
-                  <FileRow
-                    repoId={repoId}
-                    repoPath={repoPath}
-                    entry={row.entry}
-                    source={row.source}
-                    selected={
-                      picked.has(row.key) ||
-                      (picked.size === 0 && file === row.entry.path && source === row.source)
-                    }
-                    onClick={(event) => handleClick(event, row.key)}
-                    onOpenMenu={() => openMenu(row.key)}
-                    getTargets={() => getTargets(row.key)}
-                    onToggle={() =>
-                      row.source === 'staged'
-                        ? unstage.mutate([row.entry.path])
-                        : stage.mutate([row.entry.path])
-                    }
-                    onDiscard={setPendingDiscard}
-                  />
-                )}
-              </div>
-            );
-          })}
+      <div className='relative flex min-h-0 flex-1 flex-col'>
+        <div ref={scrollRef} className='min-h-0 flex-1 overflow-y-auto px-2'>
+          {total === 0 && (
+            <p className='px-2 py-4 text-xs text-foreground-subtle'>
+              {COPY.localRepo.changes.empty}
+            </p>
+          )}
+          {/* Only the rows in view exist in the page. A change of 5,000 files stays smooth. */}
+          <div className='relative w-full' style={{ height: virtualizer.getTotalSize() }}>
+            {virtualizer.getVirtualItems().map((item) => {
+              const row = rows[item.index];
+              return (
+                <div
+                  key={row.key}
+                  className='absolute top-0 left-0 w-full'
+                  style={{ height: item.size, transform: `translateY(${item.start}px)` }}
+                >
+                  {row.kind === 'header' ? (
+                    <SectionHeader {...row} />
+                  ) : (
+                    <FileRow
+                      repoId={repoId}
+                      repoPath={repoPath}
+                      entry={row.entry}
+                      source={row.source}
+                      selected={
+                        picked.has(row.key) ||
+                        (picked.size === 0 && file === row.entry.path && source === row.source)
+                      }
+                      onClick={(event) => handleClick(event, row.key)}
+                      onOpenMenu={() => openMenu(row.key)}
+                      getTargets={() => getTargets(row.key)}
+                      onToggle={() =>
+                        row.source === 'staged'
+                          ? unstage.mutate([row.entry.path])
+                          : stage.mutate([row.entry.path])
+                      }
+                      onDiscard={setPendingDiscard}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
+        {picks.count > 1 && (
+          <SelectionBar count={picks.count} onClear={picks.clear}>
+            {chosenOpen.length > 0 && (
+              <SelectionAction
+                label={COPY.selection.stage}
+                icon={<FaPlus size={10} />}
+                onClick={() => stage.mutate(chosenOpen.map((row) => row.entry.path))}
+              />
+            )}
+            {chosenStaged.length > 0 && (
+              <SelectionAction
+                label={COPY.selection.unstage}
+                icon={<FaMinus size={10} />}
+                onClick={() => unstage.mutate(chosenStaged.map((row) => row.entry.path))}
+              />
+            )}
+            {chosenOpen.length > 0 && (
+              <SelectionAction
+                destructive
+                label={COPY.selection.discard}
+                icon={<FaUndo size={10} />}
+                onClick={() => setPendingDiscard(chosenOpen.map((row) => row.entry))}
+              />
+            )}
+          </SelectionBar>
+        )}
       </div>
       <CommitBox repoId={repoId} />
       <Dialog

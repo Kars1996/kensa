@@ -140,6 +140,23 @@ const SAMPLE_ME = {
   avatarUrl: null
 };
 
+/** Six requests for the inbox tables, so selection and the bulk bar have rows to work on. */
+const INBOX_ROWS = Array.from({ length: 6 }, (_, index) => ({
+  ...REQUEST.row,
+  iid: 400 + index,
+  title: [
+    'Add retry to the sync worker',
+    'Fix the flaky login test',
+    'Bump the API client',
+    'Rename the billing module',
+    'Drop the old export',
+    'Cache the project list'
+  ][index],
+  projectPath: index < 3 ? 'Shop/web' : 'Shop/api',
+  reason: index % 2 === 0 ? 'review' : 'assigned',
+  updatedAt: `2026-10-0${index + 1}T09:00:00Z`
+}));
+
 export function installBrowserMock() {
   const settings: Record<string, string> = {
     onboardingCompletedAt: '1',
@@ -171,6 +188,9 @@ export function installBrowserMock() {
         return { issues: [], total: 0, me: SAMPLE_ME, fetchedAt: Date.now() };
       }
       if (command === 'list_instances') return [INSTANCE, ...prInstances()];
+      if (command === 'list_instances') return [INSTANCE];
+      if (command === 'get_inbox') return INBOX_ROWS;
+      if (command === 'refresh_inbox') return { rows: INBOX_ROWS, errors: [] };
       if (command === 'get_merge_request') return REQUEST;
       if (command === 'list_local_repos') return [{ id: 1, path: 'C:/work/web', name: 'web' }];
       if (command === 'get_graph') return GRAPH;

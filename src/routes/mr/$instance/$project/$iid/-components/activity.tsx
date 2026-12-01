@@ -92,7 +92,7 @@ function CodeContext({
   // A comment on a removed line has no line in the head file to widen around.
   const canWiden = newLine !== null;
   return (
-    <div className='shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+    <div className='edge-b'>
       <PatchView
         patch={mini}
         group={`thread-${path}-${newLine}-${wide}`}
@@ -137,7 +137,7 @@ export function DraftView({
         data-tip={copy.deleteDraft}
         disabled={removing}
         onClick={onRemove}
-        className='grid size-5 place-items-center rounded text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground'
+        className='grid size-5 place-items-center rounded text-foreground-subtle transition-colors hover:bg-surface-3 hover:text-foreground'
       >
         <FaTimes size={9} />
       </button>
@@ -162,11 +162,11 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
   return (
     <article
       className={cn(
-        'overflow-hidden rounded-[14px] bg-[#1A1A19] shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-white)_8%,transparent)]',
+        'overflow-hidden rounded-[14px] bg-control ring-1 ring-line',
         discussion.resolved && 'opacity-75'
       )}
     >
-      <header className='flex h-[38px] items-center gap-2 bg-inset px-4 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+      <header className='flex h-[38px] items-center gap-2 bg-inset px-4 edge-b'>
         {path ? (
           <>
             <FaRegFileAlt size={11} className='shrink-0 text-foreground-subtle' />
@@ -200,7 +200,7 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
       {showCode && first?.position && line !== null && (
         <CodeContext position={first.position} context={context} />
       )}
-      <div className='divide-y divide-white/6'>
+      <div className='divide-y divide-line-subtle'>
         {discussion.notes.map((note) => (
           <NoteView key={note.id} note={note} discussionId={discussion.id} context={context} />
         ))}
@@ -213,7 +213,7 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
           />
         ))}
       </div>
-      <footer className='border-t border-white/6 p-2.5'>
+      <footer className='border-t border-line-subtle p-2.5'>
         <CommentComposer
           reply
           instanceId={context.instanceId}
@@ -238,7 +238,7 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
 function eventIcon(body: string): { icon: ReactNode; tone: string } {
   const text = body.toLowerCase();
   if (text.includes('approved')) return { icon: <FaCheck size={10} />, tone: 'text-positive' };
-  if (text.includes('merged')) return { icon: <FaCodeBranch size={10} />, tone: 'text-[#B16CEA]' };
+  if (text.includes('merged')) return { icon: <FaCodeBranch size={10} />, tone: 'text-merged' };
   if (text.includes('commit') || text.includes('push')) {
     return { icon: <FaCodeBranch size={10} />, tone: 'text-foreground-muted' };
   }
@@ -345,7 +345,7 @@ export function Activity({ context }: { context: Context }) {
       <div className='relative flex flex-col'>
         <span
           aria-hidden
-          className='absolute top-[18px] bottom-[60px] left-[12.5px] w-px bg-white/10'
+          className='absolute top-[18px] bottom-[60px] left-[12.5px] w-px bg-surface-3'
         />
         {visible.map((discussion) =>
           isEvent(discussion) ? (

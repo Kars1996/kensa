@@ -90,7 +90,7 @@ function JobLog({
   return (
     <div>
       {failed && ai.on('jobs') && (
-        <div className='flex flex-col gap-2 bg-inset px-4 py-3 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)]'>
+        <div className='flex flex-col gap-2 bg-inset px-4 py-3 edge-b'>
           {explained ? (
             <>
               <SparkLabel onDismiss={() => ai.forget(explainKey)}>
@@ -101,7 +101,7 @@ function JobLog({
                 instanceId={instanceId}
                 projectId={projectId}
                 projectPath=''
-                className='text-[13.5px] leading-5 text-[#D9D7D1]'
+                className='text-[13.5px] leading-5 text-foreground'
               />
             </>
           ) : (
@@ -199,7 +199,7 @@ function PipelinePage() {
           <button
             type='button'
             onClick={() => void openUrl(pipeline.webUrl)}
-            className='h-7 rounded-md px-2.5 text-xs text-foreground-muted transition-colors hover:bg-white/6 hover:text-foreground'
+            className='h-7 rounded-md px-2.5 text-xs text-foreground-muted transition-colors hover:bg-surface-2 hover:text-foreground'
           >
             {copy.open}
           </button>
@@ -209,11 +209,11 @@ function PipelinePage() {
             <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>
               {copy.findings(findings.length)}
             </h3>
-            <ul className='overflow-hidden rounded-xl bg-well ring-1 ring-white/7'>
+            <ul className='overflow-hidden rounded-xl bg-well ring-1 ring-line'>
               {findings.map((finding, index) => (
                 <li
                   key={`${finding.job}:${finding.file}:${finding.line}:${index}`}
-                  className='flex items-center gap-3 border-b border-white/6 px-3 py-2 last:border-b-0'
+                  className='flex items-center gap-3 border-b border-line-subtle px-3 py-2 last:border-b-0'
                 >
                   <span
                     className={cn(
@@ -222,7 +222,7 @@ function PipelinePage() {
                         ? 'bg-negative/14 text-negative'
                         : finding.severity === 'medium'
                           ? 'bg-warning/14 text-warning'
-                          : 'bg-white/8 text-foreground-muted'
+                          : 'bg-surface-3 text-foreground-muted'
                     )}
                   >
                     {finding.severity}
@@ -258,7 +258,7 @@ function PipelinePage() {
         {stages.map((stage) => (
           <section key={stage.name}>
             <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>{stage.name}</h3>
-            <ul className='overflow-hidden rounded-xl bg-well ring-1 ring-white/7'>
+            <ul className='overflow-hidden rounded-xl bg-well ring-1 ring-line'>
               {stage.jobs.map((job) => (
                 <RowMenu
                   key={job.id}
@@ -274,8 +274,8 @@ function PipelinePage() {
                     }
                   ]}
                 >
-                  <li className='border-b border-white/6 last:border-b-0'>
-                    <div className='flex items-center transition-colors hover:bg-white/3'>
+                  <li className='border-b border-line-subtle last:border-b-0'>
+                    <div className='flex items-center transition-colors hover:bg-surface-1'>
                       <button
                         type='button'
                         onClick={() =>
@@ -301,7 +301,7 @@ function PipelinePage() {
                             onClick={() =>
                               retryOne.mutate({ jobId: job.id, manual: job.status === 'manual' })
                             }
-                            className='mr-2 h-6 rounded-md px-2 text-xs text-foreground-muted hover:bg-white/8 hover:text-foreground'
+                            className='mr-2 h-6 rounded-md px-2 text-xs text-foreground-muted hover:bg-surface-3 hover:text-foreground'
                           >
                             {job.status === 'manual' ? copy.start : copy.retryJob}
                           </button>

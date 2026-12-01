@@ -27,7 +27,7 @@ const copy = PR_COPY.dialog;
 
 /** The look of a property pill, the same as the one the issue dialog uses. */
 export const PILL =
-  'inline-flex h-8 items-center gap-2 rounded-[10px] bg-white/4 px-2.5 text-[13px] text-foreground-muted ring-1 ring-white/8 transition-colors outline-none hover:text-foreground data-popup-open:text-foreground';
+  'inline-flex h-8 items-center gap-2 rounded-[10px] bg-surface-1 px-2.5 text-[13px] text-foreground-muted ring-1 ring-line transition-colors outline-none hover:text-foreground data-popup-open:text-foreground';
 
 /** A pill that opens a popover. */
 export function PillPicker({
@@ -100,7 +100,7 @@ export function PersonDot({ name, size = 18 }: { name: string; size?: number }) 
   return (
     <span
       style={{ width: size, height: size, fontSize: size * 0.45 }}
-      className='grid shrink-0 place-items-center rounded-full bg-white/10 font-medium text-foreground-muted'
+      className='grid shrink-0 place-items-center rounded-full bg-surface-3 font-medium text-foreground-muted'
     >
       {initials(name)}
     </span>
@@ -295,7 +295,7 @@ export function PeoplePicker({
             </CommandGroup>
           </CommandList>
           {(footer || selected.length > 0) && (
-            <div className='flex flex-col gap-1 border-t border-white/7 p-1.5'>
+            <div className='flex flex-col gap-1 border-t border-line p-1.5'>
               {selected.length > 0 && (
                 <Button
                   variant='ghost'
@@ -397,7 +397,7 @@ export function WorkItemsPicker({
       {items.map((item) => (
         <span
           key={item.id}
-          className='inline-flex h-8 max-w-[260px] items-center gap-1.5 rounded-[10px] bg-white/4 pr-1 pl-2.5 text-[13px] ring-1 ring-white/8'
+          className='inline-flex h-8 max-w-[260px] items-center gap-1.5 rounded-[10px] bg-surface-1 pr-1 pl-2.5 text-[13px] ring-1 ring-line'
         >
           <span className='font-mono text-xs text-foreground-subtle'>{item.key}</span>
           <span className='truncate'>{item.title}</span>
@@ -405,7 +405,7 @@ export function WorkItemsPicker({
             type='button'
             aria-label={`Unlink ${item.key}`}
             onClick={() => onChange(items.filter((other) => other.id !== item.id))}
-            className='grid size-5 place-items-center rounded text-foreground-subtle hover:bg-white/10 hover:text-foreground'
+            className='grid size-5 place-items-center rounded text-foreground-subtle hover:bg-surface-3 hover:text-foreground'
           >
             <FaTimes size={9} />
           </button>
@@ -456,7 +456,7 @@ export function ClosesPicker({
       {numbers.map((number) => (
         <span
           key={number}
-          className='inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-white/4 pr-1 pl-2.5 text-[13px] ring-1 ring-white/8'
+          className='inline-flex h-8 items-center gap-1.5 rounded-[10px] bg-surface-1 pr-1 pl-2.5 text-[13px] ring-1 ring-line'
         >
           <span className='text-foreground-subtle'>{copy.closes}</span>
           <span className='font-mono'>#{number}</span>
@@ -464,7 +464,7 @@ export function ClosesPicker({
             type='button'
             aria-label={`Remove #${number}`}
             onClick={() => onChange(numbers.filter((item) => item !== number))}
-            className='grid size-5 place-items-center rounded text-foreground-subtle hover:bg-white/10 hover:text-foreground'
+            className='grid size-5 place-items-center rounded text-foreground-subtle hover:bg-surface-3 hover:text-foreground'
           >
             <FaTimes size={9} />
           </button>
@@ -524,7 +524,7 @@ export function ChangesCard({
   const added = files.reduce((sum, file) => sum + file.added, 0);
   const removed = files.reduce((sum, file) => sum + file.removed, 0);
   return (
-    <div className='rounded-[14px] bg-white/[0.035] ring-1 ring-white/8'>
+    <div className='rounded-[14px] bg-surface-1 ring-1 ring-line'>
       <button
         type='button'
         onClick={() => setOpen(!open)}
@@ -554,7 +554,7 @@ export function ChangesCard({
         />
       </button>
       {open && (
-        <div className='flex flex-col gap-3 border-t border-white/6 px-3.5 py-3'>
+        <div className='flex flex-col gap-3 border-t border-line-subtle px-3.5 py-3'>
           {range?.base === null && <p className='text-xs text-foreground-muted'>{copy.noBase}</p>}
           {range && range.base !== null && commits.length === 0 && (
             <p className='text-xs text-foreground-muted'>{copy.noCommits}</p>

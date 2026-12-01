@@ -56,7 +56,7 @@ function Frame({ children, className }: { children: React.ReactNode; className?:
   return (
     <div
       className={cn(
-        'divide-y divide-white/6 overflow-hidden rounded-[14px] bg-white/[0.035] ring-1 ring-white/8',
+        'divide-y divide-line-subtle overflow-hidden rounded-[14px] bg-surface-1 ring-1 ring-line',
         className
       )}
     >
@@ -324,11 +324,11 @@ function EditorPage() {
                 aria-checked={chosen}
                 onClick={() => setEditor(row.id)}
                 className={cn(
-                  'flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-white/3',
-                  chosen && 'bg-white/4'
+                  'flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-1',
+                  chosen && 'bg-surface-1'
                 )}
               >
-                <span className='grid size-8 place-items-center rounded-lg bg-white/6 text-xs font-semibold text-foreground-muted'>
+                <span className='grid size-8 place-items-center rounded-lg bg-surface-2 text-xs font-semibold text-foreground-muted'>
                   <EditorIcon editor={row.id === 'code' ? 'vscode' : row.id} size={18} />
                   {row.id === 'custom' && row.initials}
                 </span>

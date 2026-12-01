@@ -60,7 +60,7 @@ export function HooksPopover({ repoId }: { repoId: number }) {
       <PopoverTrigger
         aria-label={copy.title}
         data-tip={copy.title}
-        className='relative grid size-8 shrink-0 place-items-center rounded-lg text-foreground-subtle transition-colors outline-none hover:bg-white/6 hover:text-foreground aria-expanded:bg-white/8'
+        className='relative grid size-8 shrink-0 place-items-center rounded-lg text-foreground-subtle transition-colors outline-none hover:bg-surface-2 hover:text-foreground aria-expanded:bg-surface-3'
       >
         <FaShieldAlt size={13} className={skipping ? 'text-warning' : undefined} />
         {count > 0 && (
@@ -109,7 +109,7 @@ export function HooksPopover({ repoId }: { repoId: number }) {
               </p>
             )}
           </div>
-          <div className='mt-1 flex flex-col gap-2.5 border-t border-white/8 px-3 py-3'>
+          <div className='mt-1 flex flex-col gap-2.5 border-t border-line px-3 py-3'>
             <div className='flex items-center justify-between gap-3'>
               <span className='text-[13px]'>{copy.panel}</span>
               <Segmented

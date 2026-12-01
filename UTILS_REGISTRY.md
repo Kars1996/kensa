@@ -164,3 +164,12 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `buildPrPrompt()`, `PR_SYSTEM` | `src/lib/ai-pr.ts` | What the model sees when it writes a pull request title and description |
 | `prContextQuery()` and the other `pr*Query()` | `src/lib/pr-queries.ts` | Query options for the create dialog |
 | `HOSTS[kind].create` | `src/lib/hosts.ts` | What a new request can set on each host: labels, assignee, merge options, work items |
+| `surface-card`, `surface-well`, `surface-field`, `surface-control`, `surface-popup`, `chip`, `kbd-chip`, `row-hover`, `row-selected`, `edge-b/t/l/r` | `src/styles/globals.css` | The named surface recipes. Use them instead of `bg-white/N`, `ring-white/N`, `shadow-[inset…]` or `#hex` in a screen. Colours come from the tokens `surface-1..3`, `line-subtle/line/line-strong`, `control`, `selected`, `primary` (+ `-hover`, `-active`), `secondary-hover`, `merged` |
+| `pickerClass()`, `PickerPill` | `src/components/global/picker-pill.tsx` | One trigger for every picker, filter and select: icon, visible name or "Label: value", chevron only for lists, 28, 32 or 36 px high |
+| `SelectField` (`label`, `icon`, `placeholder`, `size`) | `src/components/ui/select.tsx` | The dropdown. Pass `label` where nothing beside it says what it sets, so the trigger reads "Label: choice" |
+| `SyncStatus`, `InboxSyncStatus` | `src/components/global/sync-status.tsx` | A refresh button with a fixed 16 ch status slot beside it (syncing, failed, offline, age), so the header never shifts when the text changes |
+| `useRangeSelection()` | `src/hooks/use-range-selection.ts` | Shift range, Ctrl or Cmd toggle, Ctrl or Cmd A and Esc for any list; returns `select(key, event, force?)` |
+| `SelectionBar`, `SelectionAction`, `RowCheckbox` | `src/components/global/selection-bar.tsx` | The floating bulk-action bar and the hover or selected checkbox at the start of a row |
+| `useMrSelection()` | `src/components/global/mr-selection.tsx` | Selection and bulk actions (mark read or unread, snooze, open, copy links) for the merge request tables |
+| `markUnread()` | `src/lib/notify.ts` | Put the unread mark back on requests |
+| `SettingsGroup` (`title`, `description`) | `src/routes/settings/-components/settings-page.tsx` | A settings panel with an optional heading above it; rows put their control in a right-aligned column |

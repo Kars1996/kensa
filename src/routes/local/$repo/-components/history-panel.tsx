@@ -55,7 +55,7 @@ const laneX = (lane: number) => GRAPH_PADDING + lane * LANE_WIDTH + LANE_WIDTH /
 const REF_STYLE: Record<RefLabel['kind'], string> = {
   head: 'bg-info/15 text-info',
   branch: 'bg-secondary text-foreground',
-  remote: 'bg-white/6 text-foreground-muted',
+  remote: 'bg-surface-2 text-foreground-muted',
   tag: 'bg-warning/15 text-warning'
 };
 
@@ -167,9 +167,8 @@ function Row({
         search={{ sha: row.sha }}
         data-tip={`${row.shortSha} · ${row.author} · ${formatAge(row.committedAt)}\n${row.summary}`}
         className={cn(
-          'flex h-full items-center rounded-lg pr-3 transition-colors hover:bg-white/4',
-          selected &&
-            'bg-sidebar-active shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_4%,transparent)] hover:bg-sidebar-active'
+          'flex h-full items-center rounded-lg pr-3 transition-colors hover:bg-surface-1',
+          selected && 'bg-sidebar-active edge-t hover:bg-sidebar-active'
         )}
       >
         {flat ? <span className='w-3 shrink-0' /> : <GraphCell row={row} width={graphWidth} />}
@@ -181,7 +180,7 @@ function Row({
             {mentions.map((id) => (
               <span
                 key={id}
-                className='shrink-0 rounded bg-white/6 px-1.5 py-px font-mono text-[10.5px] leading-4 text-foreground-muted'
+                className='shrink-0 rounded bg-surface-2 px-1.5 py-px font-mono text-[10.5px] leading-4 text-foreground-muted'
               >
                 #{id}
               </span>
@@ -286,7 +285,7 @@ export function HistoryPanel({ repoId, sha }: Props) {
           disabled={fetch.isPending}
           onClick={() => fetch.mutate()}
           data-tip={COPY.localRepo.history.fetchHint}
-          className='h-8 rounded-lg bg-secondary px-3 text-[12.5px] transition-colors hover:bg-[#2d2d2b] disabled:opacity-50'
+          className='h-8 rounded-lg bg-secondary px-3 text-[12.5px] transition-colors hover:bg-secondary-hover disabled:opacity-50'
         >
           {fetch.isPending ? COPY.localRepo.history.fetching : COPY.localRepo.history.fetch}
         </button>
@@ -325,7 +324,7 @@ export function HistoryPanel({ repoId, sha }: Props) {
           <button
             type='button'
             onClick={() => setLimit((value) => value + 400)}
-            className='mx-3 my-2 h-8 w-[calc(100%-1.5rem)] rounded-lg bg-secondary text-[12.5px] transition-colors hover:bg-[#2d2d2b]'
+            className='mx-3 my-2 h-8 w-[calc(100%-1.5rem)] rounded-lg bg-secondary text-[12.5px] transition-colors hover:bg-secondary-hover'
           >
             {COPY.localRepo.history.loadMore}
           </button>

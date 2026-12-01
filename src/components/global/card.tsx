@@ -41,11 +41,11 @@ export function Card({
   return (
     <section
       className={cn(
-        'flex-none overflow-hidden rounded-[14px] bg-white/[0.035] shadow-[0_0_0_1px_rgba(255,255,255,.08)]',
+        'flex-none overflow-hidden rounded-[14px] bg-surface-1 ring-1 ring-line',
         className
       )}
     >
-      <div className='flex h-11 items-center gap-2 px-4 shadow-[inset_0_-1px_0_rgba(255,255,255,.07)]'>
+      <div className='flex h-11 items-center gap-2 px-4 edge-b'>
         <h2 className='text-[13.5px] font-semibold'>{title}</h2>
         {meta && <span className='text-xs text-foreground-subtle'>{meta}</span>}
         <span className='flex-1' />

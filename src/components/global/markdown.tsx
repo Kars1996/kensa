@@ -206,7 +206,7 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
     ol: ({ children }) => <ol className='my-2 list-decimal pl-5'>{children}</ol>,
     li: ({ children }) => <li className='my-0.5'>{children}</li>,
     blockquote: ({ children }) => (
-      <blockquote className='my-2 border-l-2 border-white/15 pl-3 text-foreground-subtle'>
+      <blockquote className='my-2 border-l-2 border-line-strong pl-3 text-foreground-subtle'>
         {children}
       </blockquote>
     ),
@@ -221,18 +221,16 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
       </code>
     ),
     pre: ({ children }) => (
-      <pre className='my-2 overflow-x-auto rounded-lg bg-well p-3 ring-1 ring-white/7'>
-        {children}
-      </pre>
+      <pre className='my-2 overflow-x-auto rounded-lg bg-well p-3 ring-1 ring-line'>{children}</pre>
     ),
     table: ({ children }) => (
       <table className='my-2 w-full border-collapse text-[13px]'>{children}</table>
     ),
     th: ({ children }) => (
-      <th className='border-b border-white/10 px-2 py-1 text-left font-medium'>{children}</th>
+      <th className='border-b border-line-strong px-2 py-1 text-left font-medium'>{children}</th>
     ),
-    td: ({ children }) => <td className='border-b border-white/6 px-2 py-1'>{children}</td>,
-    hr: () => <hr className='my-4 border-white/10' />
+    td: ({ children }) => <td className='border-b border-line-subtle px-2 py-1'>{children}</td>,
+    hr: () => <hr className='my-4 border-line-strong' />
   };
   if (privacy === 'hide') {
     return (

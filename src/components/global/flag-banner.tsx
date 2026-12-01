@@ -10,9 +10,9 @@ import type { FlagSeverity } from '@/constants/flags';
 type Flag = { id: string; name: string; severity: FlagSeverity; detail: string };
 
 const TONE: Record<FlagSeverity, { color: string; label: string }> = {
-  review: { color: '#FF8156', label: COPY.mr.overview.severity.review },
-  block: { color: '#F28B9B', label: COPY.mr.overview.severity.block },
-  'heads-up': { color: '#F2B46B', label: COPY.mr.overview.severity['heads-up'] }
+  review: { color: 'var(--flag)', label: COPY.mr.overview.severity.review },
+  block: { color: 'var(--destructive)', label: COPY.mr.overview.severity.block },
+  'heads-up': { color: 'var(--warning)', label: COPY.mr.overview.severity['heads-up'] }
 };
 
 /** The strip under a file's header that says which rules the file tripped. Dismiss hides it for now. */

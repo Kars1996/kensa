@@ -129,7 +129,7 @@ export function PrivacyIndicator({ className }: { className?: string }) {
       onClick={() => setMode('off')}
       data-tip={COPY.privacy.indicatorTip(COPY.privacy.modes[mode])}
       className={cn(
-        'fixed z-50 flex h-5 items-center gap-1.5 rounded-full bg-secondary px-2 text-[11px] font-medium text-foreground-muted ring-1 ring-white/10 transition-colors hover:text-foreground',
+        'fixed z-50 flex h-5 items-center gap-1.5 rounded-full bg-secondary px-2 text-[11px] font-medium text-foreground-muted ring-1 ring-line-strong transition-colors hover:text-foreground',
         className
       )}
     >

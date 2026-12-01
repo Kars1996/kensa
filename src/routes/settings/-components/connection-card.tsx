@@ -145,7 +145,7 @@ export function ConnectionCard({ instance }: { instance: Instance }) {
     staleTime: 60 * 60 * 1000
   });
   return (
-    <article className='flex flex-col gap-4 rounded-xl bg-well p-4 ring-1 ring-white/7'>
+    <article className='flex flex-col gap-4 rounded-xl bg-well p-4 ring-1 ring-line'>
       <header className='flex items-start gap-3'>
         <span className='mt-1.5 size-2 shrink-0 rounded-full bg-positive' aria-hidden />
         <div className='min-w-0 flex-1'>
@@ -185,7 +185,7 @@ export function ConnectionCard({ instance }: { instance: Instance }) {
           {copy.remove}
         </Button>
       </header>
-      <div className='flex items-end gap-4 border-t border-white/6 pt-3'>
+      <div className='flex items-end gap-4 border-t border-line-subtle pt-3'>
         <span className='pb-2 text-[13px] font-medium'>{copy.polling}</span>
         <span className='flex-1' />
         <PollingField

@@ -29,9 +29,9 @@ function ControlButton({ label, path, danger, hovered, onClick }: ButtonProps) {
       aria-label={label}
       onClick={onClick}
       className={cn(
-        'grid h-full w-[46px] place-items-center text-[#d9d7d1] transition-colors',
-        danger ? 'hover:bg-[#c42b1c] hover:text-white' : 'hover:bg-white/8',
-        hovered && 'bg-white/8'
+        'grid h-full w-[46px] place-items-center text-foreground transition-colors',
+        danger ? 'hover:bg-[#c42b1c] hover:text-white' : 'hover:bg-surface-3',
+        hovered && 'bg-surface-3'
       )}
     >
       <svg width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='currentColor'>

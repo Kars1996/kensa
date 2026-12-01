@@ -10,7 +10,7 @@ import { COPY } from '@/constants';
 const copy = COPY.issues.mention;
 
 const CHIP =
-  'rounded bg-secondary px-1 py-0.5 font-mono text-[12.5px] text-info transition-colors hover:bg-white/10';
+  'rounded bg-secondary px-1 py-0.5 font-mono text-[12.5px] text-info transition-colors hover:bg-surface-3';
 const PLAIN = 'underline decoration-dotted underline-offset-4';
 
 /**

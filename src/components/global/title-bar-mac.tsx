@@ -17,10 +17,7 @@ export function SidebarTopRowMac() {
 
 export function CollapsedToolbarMac() {
   return (
-    <div
-      data-tauri-drag-region
-      className='flex h-[52px] shrink-0 items-center gap-1 px-3.5 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
-    >
+    <div data-tauri-drag-region className='flex h-[52px] shrink-0 items-center gap-1 px-3.5 edge-b'>
       <span style={{ width: TRAFFIC_LIGHTS_WIDTH - 14 }} />
       <NavCluster showSearch />
     </div>

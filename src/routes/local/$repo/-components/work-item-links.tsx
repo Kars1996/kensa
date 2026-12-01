@@ -65,7 +65,7 @@ function Suggestion({
       type='button'
       onClick={onAdd}
       data-tip={copy.fromBranch}
-      className='inline-flex h-6 max-w-full items-center gap-1.5 rounded-md border border-dashed border-white/15 px-2 text-xs text-foreground-muted transition-colors hover:border-white/30 hover:text-foreground'
+      className='inline-flex h-6 max-w-full items-center gap-1.5 rounded-md border border-dashed border-line-strong px-2 text-xs text-foreground-muted transition-colors hover:border-white/30 hover:text-foreground'
     >
       <FaPlus size={8} />
       <span className='font-mono'>#{id}</span>
@@ -89,7 +89,7 @@ function Picker({
       <PopoverTrigger
         aria-label={copy.add}
         data-tip={copy.add}
-        className='grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors outline-none hover:bg-white/8 hover:text-foreground'
+        className='grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors outline-none hover:bg-surface-3 hover:text-foreground'
       >
         <FaPlus size={10} />
       </PopoverTrigger>

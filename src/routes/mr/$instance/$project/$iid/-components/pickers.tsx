@@ -32,7 +32,7 @@ function SectionTitle({ children, action }: { children: string; action: ReactNod
 }
 
 const ADD_BUTTON =
-  'grid size-5 place-items-center rounded text-foreground-subtle transition-colors outline-none hover:bg-white/8 hover:text-foreground';
+  'grid size-5 place-items-center rounded text-foreground-subtle transition-colors outline-none hover:bg-surface-3 hover:text-foreground';
 
 type PeopleProps = {
   title: string;
@@ -136,7 +136,7 @@ export function PeoplePicker({
                   aria-label={copy.rerequest}
                   data-tip={copy.rerequest}
                   onClick={() => onRerequest(person)}
-                  className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-white/8 hover:text-foreground group-hover/person:grid'
+                  className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-surface-3 hover:text-foreground group-hover/person:grid'
                 >
                   <FaRedo size={9} />
                 </button>
@@ -145,7 +145,7 @@ export function PeoplePicker({
                 type='button'
                 aria-label={`Remove ${person.name}`}
                 onClick={() => toggle(person.id ?? 0)}
-                className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-white/8 hover:text-foreground group-hover/person:grid'
+                className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-surface-3 hover:text-foreground group-hover/person:grid'
               >
                 <FaTimes size={9} />
               </button>
@@ -220,11 +220,11 @@ export function LabelsPicker({ instanceId, projectId, labels, onChange }: Labels
               type='button'
               data-tip={`Remove ${label}`}
               onClick={() => toggle(label)}
-              className='inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-0.5 text-xs text-foreground-muted transition-colors hover:bg-[#2d2d2b]'
+              className='inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-0.5 text-xs text-foreground-muted transition-colors hover:bg-secondary-hover'
             >
               <span
                 className='size-2 rounded-full'
-                style={{ backgroundColor: colorOf(label) ?? '#85837D' }}
+                style={{ backgroundColor: colorOf(label) ?? 'var(--subtle-foreground)' }}
               />
               {label}
             </button>

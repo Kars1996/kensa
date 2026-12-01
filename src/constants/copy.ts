@@ -78,9 +78,6 @@ export const COPY = {
       rateLimited:
         'The host is limiting requests. Wait for the time in Retry-After, then try again.'
     },
-    syncNow: 'Sync now',
-    syncing: 'Syncing…',
-    lastSync: (age: string) => `Last sync ${age} ago`,
     cache: {
       disk: 'On disk',
       memory: 'In memory',
@@ -131,7 +128,6 @@ export const COPY = {
     },
     empty: {
       network: 'No requests yet. Calls from the Rust core show up here, without tokens.',
-      sync: 'No sync runs yet.',
       cache: 'Nothing cached yet.',
       flags: 'No flags evaluated yet.',
       logs: 'No log lines yet. Git commands and their timing appear here.',
@@ -227,11 +223,7 @@ export const COPY = {
       approvalsLeft > 0
         ? `GitLab says: ${status}. ${approvalsLeft} more approval${approvalsLeft === 1 ? '' : 's'} needed.`
         : `GitLab says: ${status}.`,
-    comments: (count: number) => (count === 1 ? '1 comment' : `${count} comments`),
-    synced: (age: string) => `Synced ${age} ago`,
-    syncedNow: 'Synced just now',
-    syncFailed: 'Could not sync',
-    staleHint: 'Showing the last saved list.'
+    comments: (count: number) => (count === 1 ? '1 comment' : `${count} comments`)
   },
   aiInput: {
     tooManyLines: (count: number, max: number) =>
@@ -927,6 +919,7 @@ export const COPY = {
     search: 'Search your repositories',
     searching: 'Searching…',
     owner: 'Account or organisation',
+    ownerLabel: 'Owner',
     allOwners: (count: number) => `All ${count} organisations`,
     none: 'No repositories found.',
     address: 'Address',
@@ -2370,5 +2363,29 @@ export const COPY = {
     unknown: 'Something went wrong.',
     notARepo: (path: string) => `${path} is not a git repository.`,
     dismiss: 'Close'
+  },
+  sync: {
+    refresh: 'Refresh',
+    syncing: 'Syncing…',
+    offline: 'Offline',
+    notSynced: 'Not synced yet',
+    justNow: 'Synced just now',
+    failed: 'Could not sync',
+    offlineHint: 'No connection. Showing the last saved list.',
+    ago: (age: string) => `Synced ${age} ago`
+  },
+  selection: {
+    count: (count: number) => `${count} selected`,
+    clear: 'Clear selection',
+    selectRow: 'Select row',
+    markRead: 'Mark read',
+    markUnread: 'Mark unread',
+    snooze: 'Snooze',
+    unsnooze: 'Unsnooze',
+    openInBrowser: 'Open in browser',
+    copyLinks: 'Copy links',
+    stage: 'Stage',
+    unstage: 'Unstage',
+    discard: 'Discard'
   }
 } as const;

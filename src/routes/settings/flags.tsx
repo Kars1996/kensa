@@ -81,7 +81,6 @@ function RuleDialog({
             {copy.kind}
             <SelectField
               aria-label={copy.kind}
-              className='h-9'
               value={draft.kind}
               onValueChange={(kind) => setDraft({ ...draft, kind })}
               options={[
@@ -94,7 +93,6 @@ function RuleDialog({
             {copy.severity}
             <SelectField
               aria-label={copy.severity}
-              className='h-9'
               value={draft.severity}
               onValueChange={(severity) => setDraft({ ...draft, severity })}
               options={SEVERITIES.map((severity) => ({
@@ -200,7 +198,7 @@ function FlagRulesPage() {
       description={copy.description}
       actions={
         <div className='flex shrink-0 items-center gap-2'>
-          <label className='inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-foreground-muted transition-colors hover:bg-white/6 hover:text-foreground'>
+          <label className='inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg px-3 text-[13px] font-medium text-foreground-muted transition-colors hover:bg-surface-2 hover:text-foreground'>
             <FaFileImport size={12} />
             {copy.import}
             <input
@@ -226,10 +224,10 @@ function FlagRulesPage() {
     >
       <div
         data-setting-id='flag-rules'
-        className='overflow-hidden rounded-[14px] bg-white/[0.035] shadow-[0_0_0_1px_rgba(255,255,255,.08)]'
+        className='overflow-hidden rounded-[14px] bg-surface-1 ring-1 ring-line'
       >
         <div
-          className={`${columns} h-[38px] px-4 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase shadow-[inset_0_-1px_0_rgba(255,255,255,.07)]`}
+          className={`${columns} h-[38px] px-4 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase edge-b`}
         >
           <span />
           <span>{copy.columns.rule}</span>
@@ -241,10 +239,7 @@ function FlagRulesPage() {
           <p className='px-4 py-6 text-[13px] text-foreground-subtle'>{copy.empty}</p>
         )}
         {rules.map((rule) => (
-          <div
-            key={rule.id}
-            className={`${columns} min-h-[60px] px-4 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)] last:shadow-none`}
-          >
+          <div key={rule.id} className={`${columns} min-h-[60px] px-4 edge-b last:shadow-none`}>
             <Toggle
               checked={rule.enabled}
               onChange={(enabled) => replace({ ...rule, enabled })}
@@ -265,7 +260,7 @@ function FlagRulesPage() {
               aria-label={copy.edit}
               data-tip={copy.edit}
               onClick={() => setEditing(rule)}
-              className='grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
+              className='grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-surface-2 hover:text-foreground'
             >
               <FaPen size={11} />
             </button>
