@@ -321,6 +321,36 @@ pub async fn match_local_repo(
     Ok(None)
 }
 
+/// Where the work items of a local repo live: the connected Azure DevOps organisation its `origin`
+/// points at, and the project and repository in it.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkItemTarget {
+    pub instance_id: i32,
+    pub project: String,
+    pub repo: String,
+}
+
+/// The connected Azure DevOps organisation a local repo belongs to, so a commit can be linked to
+/// its work items. It is `None` for any other host, and for an organisation that is not connected.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_repo_work_items(
+    state: State<'_, AppState>,
+    repo_id: i32,
+) -> CommandResult<Option<WorkItemTarget>> {
+    let path = repo_path(&state, repo_id).await?;
+    let Some((org, project, repo)) = branches::origin_azure(&path).await else {
+        return Ok(None);
+    };
+    let wanted = format!("https://dev.azure.com/{org}");
+    let found = crate::store::instances::list(state.db().await?)
+        .await?
+        .into_iter()
+        .find(|instance| instance.kind == "azure" && instance.base_url.eq_ignore_ascii_case(&wanted));
+    Ok(found.map(|instance| WorkItemTarget { instance_id: instance.id, project, repo }))
+}
+
 /// The web page of the repo's `origin` on its host, for opening in a browser.
 #[tauri::command]
 #[specta::specta]

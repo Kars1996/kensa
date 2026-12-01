@@ -19,7 +19,7 @@
 
 ## Kensa, a review desk that stays on your machine
 
-Kensa is a **desktop app for reviewing code** on GitLab and GitHub. It pulls every merge request and pull request that involves you into one list, says why each one is there, and opens it in a review view built around what changed since you last looked. Your local repositories sit in the same sidebar, so you can read your own commits before they leave your machine.
+Kensa is a **desktop app for reviewing code** on GitLab, GitHub and Azure DevOps. It pulls every merge request and pull request that involves you into one list, says why each one is there, and opens it in a review view built around what changed since you last looked. Your local repositories sit in the same sidebar, so you can read your own commits before they leave your machine. On Azure DevOps it also reads your work items, and links them to the pull requests and commits that deal with them.
 
 There is no Kensa server, no account and no telemetry. Tokens live in the system keychain, and the only traffic is between the app and the hosts you connect.
 
@@ -27,7 +27,7 @@ It is built with **Tauri 2**: a Rust core does the network, git, disk and secret
 
 ## Is it for you
 
-- **Pick it if** you review on GitLab or GitHub, you are tired of working out which request is waiting on you, and you want risky files read first.
+- **Pick it if** you review on GitLab, GitHub or Azure DevOps, you are tired of working out which request is waiting on you, and you want risky files read first.
 - **Skip it if** you need conflict resolution in the app, a hosted team dashboard, or CI management. None of that is here.
 - **It also helps if** you want to check your own commits before pushing without opening another tool.
 
@@ -38,7 +38,8 @@ It is built with **Tauri 2**: a Rust core does the network, git, disk and secret
 - **Flags**: rules by path or change size put the files that matter first, and every flag names the rule that matched
 - **Full review view**: unified or split diffs, commit by commit, compare any two versions, inline threads, drafts, and a single review submitted as Comment, Approve or Request changes
 - **Pictures and video**: images and SVG compared with a slider, side by side or as a fade, plus a built-in video player
-- **Local repositories**: staging, commit, push, pull, branches, a history graph, and undo or reword of an unpushed commit
+- **Work items (Azure DevOps)**: an Issues area for Azure Boards, grouped by status with priority, assignee, labels and sprint. Keyboard first, with pickers for every field, a detail page with comments and history, and saved views. Pull requests list the work items they are linked to, and a pull request or commit can be linked from either side
+- **Local repositories**: staging, commit, push, pull, branches, a history graph, and undo or reword of an unpushed commit. When the repo's `origin` is a connected Azure DevOps organisation, the commit box offers a work item picker (the branch name's number is suggested) and writes `Related work items: #1234` into the message, which Azure reads to link the commit
 - **Quiet notifications**: new review requests, mentions and new comments. Your own comments never notify you
 - **Self-updating**: signed updates from GitHub Releases, with a prompt before anything installs
 - **Dev toolbar** in debug builds: network log with bodies, git log, cache, performance, and switches to test notifications and the update prompt
@@ -58,6 +59,7 @@ Kensa signs in with a personal access token. Paste it in the first-run setup, or
 
 - **GitLab** (self-managed or GitLab.com): `api` scope, and Developer role or higher on what you review. Internal certificates work by adding your CA file. Certificate checks are never turned off
 - **GitHub.com**: read access to pull requests and contents, plus write access to comment, review or merge. Fine-grained or classic tokens both work
+- **Azure DevOps Services** (`dev.azure.com`): enter the organisation name or paste any address inside it. The token needs Code (read and write), Pull Request Threads (read and write) and Work Items (read and write). Azure DevOps Server, the self-hosted edition, is not supported
 
 Tokens go to the Windows Credential Manager or the macOS Keychain, never the app database. Settings, local repository paths and cached diffs live in the app data folder (`%APPDATA%\com.kensa.app` on Windows). The cache is capped at 512 MB and can be cleared in Settings.
 
@@ -110,9 +112,10 @@ Releases must be public, as the updater reads `latest.json` without a token. Thi
 
 ## Status
 
-Early, and in daily use on GitLab. GitHub covers the inbox, review pages, comments, reviews and merging, and is thinner elsewhere. Known gaps:
+Early, and in daily use on GitLab. GitHub covers the inbox, review pages, comments, reviews and merging, and is thinner elsewhere. Azure DevOps support is new: it was written against the REST 7.1 documentation and its own tests, and has not yet been run against a live organisation, so expect rough edges and please report them. Known gaps:
 
 - GitHub has no draft comments, thread resolving or CI status, and reviewers, assignees and labels cannot be changed
+- Azure DevOps has no draft comments, reactions, suggestions or rebase, comments go out as soon as you post them, and the inbox does not count comments, so new comments on Azure pull requests do not notify
 - Replies and approvals do not notify yet
 - No conflict resolution in the app. Kensa can rebase and links to GitLab's editor
 - GitHub sign-in is a pasted token, with no device flow

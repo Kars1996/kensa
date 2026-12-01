@@ -894,6 +894,18 @@ export const COPY = {
       }
     },
     commit: {
+      workItems: {
+        label: 'Work items',
+        add: 'Link a work item',
+        find: 'Number or title…',
+        searching: 'Searching Azure DevOps…',
+        none: 'No work items match.',
+        assignedToYou: 'Assigned to you',
+        results: 'Results',
+        linkNumber: (id: string) => `Link work item #${id}`,
+        remove: (id: number) => `Unlink work item ${id}`,
+        fromBranch: 'The branch name mentions this work item.'
+      },
       stagesAll: (count: number) =>
         `Nothing is staged, so this commits all ${count} ${count === 1 ? 'change' : 'changes'}.`,
       summary: 'Summary (required)',
