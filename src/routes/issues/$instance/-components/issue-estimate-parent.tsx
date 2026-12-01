@@ -87,21 +87,24 @@ export function EstimateValue({ issue, onPatch }: { issue: Issue; onPatch: Patch
   );
 }
 
-function ParentPicker({
-  issue,
+/** Search for an issue to be a parent. An issue cannot be its own parent, so `excludeId` hides it. */
+export function ParentPicker({
+  instanceId,
+  excludeId,
   onChoose
 }: {
-  issue: Issue;
+  instanceId: number;
+  excludeId?: number;
   onChoose: (parent: Issue | null) => void;
 }) {
   const copy = COPY.issues.detail;
   const [query, setQuery] = useState('');
   const typed = useDebounced(query, 250);
-  const search = useIssueSearch(issue.instanceId, typed, true);
+  const search = useIssueSearch(instanceId, typed, true);
   // An issue cannot be its own parent.
   const rows = (
     search.searching ? [...(search.exact ? [search.exact] : []), ...search.found] : search.mine
-  ).filter((row) => row.id !== issue.id);
+  ).filter((row) => row.id !== excludeId);
   return (
     <Command shouldFilter={false}>
       <CommandInput value={query} onValueChange={setQuery} placeholder={copy.searchParent} />
@@ -167,7 +170,8 @@ export function ParentValue({
         <PopoverContent align='end' className='w-72 gap-0 p-0'>
           {open && (
             <ParentPicker
-              issue={issue}
+              instanceId={issue.instanceId}
+              excludeId={issue.id}
               onChoose={(next) => {
                 setOpen(false);
                 if (next)

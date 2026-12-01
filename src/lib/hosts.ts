@@ -42,6 +42,8 @@ export type HostInfo = {
   repoOwners: boolean;
   /** Issues or work items can be read. */
   issues: boolean;
+  /** A file can be uploaded and attached to an issue. */
+  uploads: boolean;
   /**
    * Written before an issue number in text, when it can be told from a request: `#12` for an Azure
    * work item. `null` where `#12` already names a request, as on GitHub, or issues are not read.
@@ -67,6 +69,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     mergeStrategies: ['merge', 'squash'],
     repoOwners: false,
     issues: false,
+    uploads: false,
     issueMark: null
   },
   github: {
@@ -86,6 +89,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     mergeStrategies: ['merge', 'squash'],
     repoOwners: true,
     issues: false,
+    uploads: false,
     issueMark: null
   },
   azure: {
@@ -105,6 +109,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     mergeStrategies: ['merge', 'squash', 'rebase', 'rebaseMerge'],
     repoOwners: false,
     issues: true,
+    uploads: true,
     issueMark: '#'
   }
 };

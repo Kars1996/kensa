@@ -147,6 +147,8 @@ export const SETTING_DEFAULTS = {
   issuesBoardHidden: {} as Record<string, boolean>,
   /** Whether the Hidden columns panel at the right edge of the board is open. */
   issuesHiddenPanel: true,
+  /** The project and type the last new issue used, so the next one starts there. */
+  issuesCreateLast: { instanceId: 0, project: '', kind: '' },
   issuesFixtures: false,
   privacyMode: 'off' as 'off' | 'blur' | 'hide',
   privacyScope: DEFAULT_PRIVACY_SCOPE,

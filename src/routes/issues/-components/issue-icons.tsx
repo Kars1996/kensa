@@ -1,3 +1,13 @@
+import {
+  FaBolt,
+  FaBookOpen,
+  FaBug,
+  FaCheckSquare,
+  FaCrown,
+  FaRegCircle,
+  FaStar
+} from 'react-icons/fa';
+
 import type { StatusCategory } from '@/lib/bindings.gen';
 import { cn } from '@/lib/utils';
 
@@ -146,5 +156,40 @@ export function PriorityIcon({
         />
       ))}
     </svg>
+  );
+}
+
+const KIND_LOOK: Record<string, { icon: typeof FaBug; color: string }> = {
+  bug: { icon: FaBug, color: 'text-negative' },
+  defect: { icon: FaBug, color: 'text-negative' },
+  task: { icon: FaCheckSquare, color: 'text-warning' },
+  chore: { icon: FaCheckSquare, color: 'text-warning' },
+  'user story': { icon: FaBookOpen, color: 'text-info' },
+  story: { icon: FaBookOpen, color: 'text-info' },
+  'product backlog item': { icon: FaBookOpen, color: 'text-info' },
+  requirement: { icon: FaBookOpen, color: 'text-info' },
+  feature: { icon: FaStar, color: 'text-[#a78bfa]' },
+  epic: { icon: FaCrown, color: 'text-[#ff9d45]' },
+  initiative: { icon: FaBolt, color: 'text-[#ff9d45]' }
+};
+
+/** The small glyph of a kind of issue: a bug, a task, a story, a feature or an epic. */
+export function KindIcon({
+  kind,
+  size = 12,
+  className
+}: {
+  kind: string;
+  size?: number;
+  className?: string;
+}) {
+  const look = KIND_LOOK[kind.toLowerCase()];
+  const Glyph = look?.icon ?? FaRegCircle;
+  return (
+    <Glyph
+      size={size}
+      aria-hidden
+      className={cn('shrink-0', look?.color ?? 'text-foreground-subtle', className)}
+    />
   );
 }

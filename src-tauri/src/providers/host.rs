@@ -55,6 +55,13 @@ impl HostKind {
         self == Self::Github
     }
 
+    /// Whether a file can be uploaded and attached to an issue on this host. The same flag is
+    /// `uploads` in `src/lib/hosts.ts`.
+    #[allow(dead_code)]
+    pub fn uploads(self) -> bool {
+        self == Self::Azure
+    }
+
     /// The user name a clone over HTTPS signs in with. The token is the password.
     pub fn clone_user(self) -> &'static str {
         match self {
