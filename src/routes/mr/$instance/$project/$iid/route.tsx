@@ -20,6 +20,7 @@ import {
 import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { Input } from '@/components/ui/input';
+import { useAutoOpenConflicts } from '@/hooks/use-conflict-auto-open';
 import { useGuideOnOpen } from '@/hooks/use-guide-on-open';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useRefMark } from '@/hooks/use-ref-mark';
@@ -28,7 +29,7 @@ import { markRead } from '@/lib/notify';
 import { instancesQuery, mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { CONFLICT_COPY, COPY } from '@/constants';
 
 import { LoadError } from './-components/load-error';
 import { PatchTotals } from './-components/patch-totals';
@@ -89,10 +90,14 @@ function MergeRequestLayout() {
   const onChanges = useRouterState({
     select: (state) => state.location.pathname.endsWith('/changes')
   });
+  const onConflicts = useRouterState({
+    select: (state) => state.location.pathname.endsWith('/conflicts')
+  });
   const instanceId = Number(params.instance);
   const projectId = Number(params.project);
   const iid = Number(params.iid);
   const { data } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
+  useAutoOpenConflicts(params, data?.row.hasConflicts === true && data.state === 'opened');
   const { data: instances = [] } = useQuery(instancesQuery);
   const refMark = useRefMark();
   const { data: commits } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
@@ -264,6 +269,24 @@ function MergeRequestLayout() {
         >
           {COPY.mr.tabs.pipeline}
         </Link>
+        {(row?.hasConflicts || onConflicts) && (
+          <Link
+            to='/mr/$instance/$project/$iid/conflicts'
+            params={params}
+            activeProps={{ className: 'active' }}
+            className={TAB_CLASS}
+          >
+            {CONFLICT_COPY.tab}
+            {row?.hasConflicts && (
+              <span
+                role='img'
+                aria-label={CONFLICT_COPY.tabWarning}
+                data-tip={CONFLICT_COPY.tabWarning}
+                className='size-1.5 rounded-full bg-warning'
+              />
+            )}
+          </Link>
+        )}
         <span className='flex-1' />
         {row && (
           <div className='flex items-center gap-2'>

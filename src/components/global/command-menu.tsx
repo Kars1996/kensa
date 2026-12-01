@@ -62,7 +62,7 @@ import { useShellActions } from '@/lib/shell-context';
 import { useShell } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
 
-import { COPY, PR_COPY } from '@/constants';
+import { CONFLICT_COPY, COPY, PR_COPY } from '@/constants';
 
 /** Every issue any list has loaded, once each, the newest change first. */
 function readCachedIssues(client: QueryClient): Issue[] {
@@ -441,6 +441,23 @@ export function CommandMenu() {
                     shortcut={label('checkOut')}
                     onSelect={run(() => void checkOut())}
                   />
+                  {current.row.hasConflicts && current.state === 'opened' && (
+                    <Action
+                      icon={<FaCodeBranch />}
+                      label={CONFLICT_COPY.menu}
+                      onSelect={run(
+                        () =>
+                          void navigate({
+                            to: '/mr/$instance/$project/$iid/conflicts',
+                            params: {
+                              instance: params.instance!,
+                              project: params.project!,
+                              iid: params.iid!
+                            }
+                          })
+                      )}
+                    />
+                  )}
                   {lastCommit && (
                     <Action
                       icon={<FaRegCopy />}

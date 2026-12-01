@@ -200,22 +200,22 @@ function AiPage() {
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup>
-        {(['guide', 'summary', 'jobs', 'review', 'checks', 'prDescription'] as const).map(
-          (feature) => (
-            <SettingsRow
-              key={feature}
-              settingId={`ai-feature-${feature}`}
-              title={copy.features[feature].title}
-              hint={copy.features[feature].hint}
-            >
-              <Toggle
-                checked={features[feature] !== false}
-                onChange={(value) => setFeatures({ ...features, [feature]: value })}
-                label={copy.features[feature].title}
-              />
-            </SettingsRow>
-          )
-        )}
+        {(
+          ['guide', 'summary', 'jobs', 'review', 'checks', 'prDescription', 'conflicts'] as const
+        ).map((feature) => (
+          <SettingsRow
+            key={feature}
+            settingId={`ai-feature-${feature}`}
+            title={copy.features[feature].title}
+            hint={copy.features[feature].hint}
+          >
+            <Toggle
+              checked={features[feature] !== false}
+              onChange={(value) => setFeatures({ ...features, [feature]: value })}
+              label={copy.features[feature].title}
+            />
+          </SettingsRow>
+        ))}
       </SettingsGroup>
       <SettingsGroup>
         <SettingsRow settingId='ai-auto-guide' title={copy.autoGuide} hint={copy.autoGuideHint}>

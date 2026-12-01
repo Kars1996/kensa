@@ -146,7 +146,8 @@ export const SETTING_DEFAULTS = {
     jobs: true,
     review: true,
     checks: true,
-    prDescription: true
+    prDescription: true,
+    conflicts: true
   } as Record<string, boolean>,
   aiCache: {} as Record<string, string>,
   guideReviewed: {} as Record<string, string[]>,
@@ -247,7 +248,12 @@ export const SETTING_DEFAULTS = {
   prAiTestPlan: false,
   prAiNoFileList: true,
   /** Draft the title and description with the model as soon as the dialog opens. */
-  prAutoDescription: false
+  prAutoDescription: false,
+  /** Merge conflicts: how a conflict is brought together, and what happens after the commit. */
+  conflictStrategy: 'merge' as 'merge' | 'rebase',
+  conflictPush: true,
+  conflictDiff3: true,
+  conflictAutoOpen: false
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

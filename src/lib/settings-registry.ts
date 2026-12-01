@@ -16,7 +16,7 @@ import {
   FaColumns
 } from 'react-icons/fa';
 
-import { COPY, PR_COPY } from '@/constants';
+import { CONFLICT_COPY, COPY, PR_COPY } from '@/constants';
 import { DARK_DIFF_THEMES, LIGHT_DIFF_THEMES } from '@/constants/diff-themes';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
@@ -1005,14 +1005,15 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['check', 'try', 'connection', 'works'],
     page: 'ai'
   }),
-  ...(['guide', 'summary', 'jobs', 'review', 'prDescription'] as const).map((feature) =>
-    toggleIn('aiFeatures', feature, true, {
-      id: `ai-feature-${feature}`,
-      title: ai.features[feature].title,
-      hint: ai.features[feature].hint,
-      keywords: ['ai', 'feature', 'llm', feature],
-      page: 'ai'
-    })
+  ...(['guide', 'summary', 'jobs', 'review', 'prDescription', 'conflicts'] as const).map(
+    (feature) =>
+      toggleIn('aiFeatures', feature, true, {
+        id: `ai-feature-${feature}`,
+        title: ai.features[feature].title,
+        hint: ai.features[feature].hint,
+        keywords: ['ai', 'feature', 'llm', feature],
+        page: 'ai'
+      })
   ),
   choice(
     'aiAutoGuide',
@@ -1125,6 +1126,41 @@ export const SETTING_ENTRIES: SettingEntry[] = [
       page: 'pullRequests'
     }
   ),
+  choice(
+    'conflictStrategy',
+    (['merge', 'rebase'] as const).map((value) => ({
+      value,
+      label: CONFLICT_COPY.settings.strategyOptions[value]
+    })),
+    {
+      id: 'conflict-strategy',
+      title: CONFLICT_COPY.settings.strategy,
+      hint: CONFLICT_COPY.settings.strategyHint,
+      keywords: ['conflict', 'merge', 'rebase', 'linear history', 'resolve'],
+      page: 'pullRequests'
+    }
+  ),
+  toggle('conflictPush', {
+    id: 'conflict-push',
+    title: CONFLICT_COPY.settings.push,
+    hint: CONFLICT_COPY.settings.pushHint,
+    keywords: ['conflict', 'merge commit', 'push', 'resolve'],
+    page: 'pullRequests'
+  }),
+  toggle('conflictDiff3', {
+    id: 'conflict-diff3',
+    title: CONFLICT_COPY.settings.diff3,
+    hint: CONFLICT_COPY.settings.diff3Hint,
+    keywords: ['conflict', 'diff3', 'ancestor', 'base', 'conflict style'],
+    page: 'pullRequests'
+  }),
+  toggle('conflictAutoOpen', {
+    id: 'conflict-auto-open',
+    title: CONFLICT_COPY.settings.autoOpen,
+    hint: CONFLICT_COPY.settings.autoOpenHint,
+    keywords: ['conflict', 'tab', 'automatic', 'open'],
+    page: 'pullRequests'
+  }),
   toggle('prAutoDescription', {
     id: 'pr-ai-auto',
     title: pr.aiAuto,

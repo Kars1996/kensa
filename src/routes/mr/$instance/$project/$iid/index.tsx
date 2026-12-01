@@ -10,6 +10,7 @@ import { COPY } from '@/constants';
 
 import { Activity } from './-components/activity';
 import { ApprovalBox } from './-components/approval-box';
+import { ConflictBanner } from './-components/conflict-banner';
 import { DescriptionEditor } from './-components/description-editor';
 import { LoadError, LoadWarnings } from './-components/load-error';
 import { MergeBox } from './-components/merge-box';
@@ -80,6 +81,7 @@ function OverviewPage() {
           retrying={isFetching}
           onRetry={() => void refetch()}
         />
+        {open && data.row.hasConflicts && <ConflictBanner row={data.row} />}
         <DescriptionEditor
           key={data.description}
           value={data.description}

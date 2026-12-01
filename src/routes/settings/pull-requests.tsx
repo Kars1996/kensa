@@ -9,7 +9,7 @@ import { useSetting } from '@/hooks/use-setting';
 import { hostTitle } from '@/lib/hosts';
 import { instancesQuery } from '@/lib/queries';
 
-import { PR_COPY } from '@/constants';
+import { CONFLICT_COPY, PR_COPY } from '@/constants';
 
 import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings-page';
 
@@ -34,6 +34,10 @@ function PullRequestsPage() {
   const [language, setLanguage] = useSetting('prAiLanguage');
   const [testPlan, setTestPlan] = useSetting('prAiTestPlan');
   const [noFiles, setNoFiles] = useSetting('prAiNoFileList');
+  const [conflictStrategy, setConflictStrategy] = useSetting('conflictStrategy');
+  const [conflictPush, setConflictPush] = useSetting('conflictPush');
+  const [conflictDiff3, setConflictDiff3] = useSetting('conflictDiff3');
+  const [conflictAutoOpen, setConflictAutoOpen] = useSetting('conflictAutoOpen');
   const { data: instances = [] } = useQuery(instancesQuery);
 
   // A saved list is for a host (`3`) or for one project on it (`3:group/project`).
@@ -114,6 +118,57 @@ function PullRequestsPage() {
               value,
               label: copy.openOptions[value]
             }))}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup title={CONFLICT_COPY.settings.group}>
+        <SettingsRow
+          settingId='conflict-strategy'
+          title={CONFLICT_COPY.settings.strategy}
+          hint={CONFLICT_COPY.settings.strategyHint}
+        >
+          <SelectField
+            aria-label={CONFLICT_COPY.settings.strategy}
+            value={conflictStrategy}
+            onValueChange={setConflictStrategy}
+            options={(['merge', 'rebase'] as const).map((value) => ({
+              value,
+              label: CONFLICT_COPY.settings.strategyOptions[value]
+            }))}
+          />
+        </SettingsRow>
+        <SettingsRow
+          settingId='conflict-push'
+          title={CONFLICT_COPY.settings.push}
+          hint={CONFLICT_COPY.settings.pushHint}
+        >
+          <Toggle
+            checked={conflictPush}
+            onChange={setConflictPush}
+            label={CONFLICT_COPY.settings.push}
+          />
+        </SettingsRow>
+        <SettingsRow
+          settingId='conflict-diff3'
+          title={CONFLICT_COPY.settings.diff3}
+          hint={CONFLICT_COPY.settings.diff3Hint}
+        >
+          <Toggle
+            checked={conflictDiff3}
+            onChange={setConflictDiff3}
+            label={CONFLICT_COPY.settings.diff3}
+          />
+        </SettingsRow>
+        <SettingsRow
+          settingId='conflict-auto-open'
+          title={CONFLICT_COPY.settings.autoOpen}
+          hint={CONFLICT_COPY.settings.autoOpenHint}
+        >
+          <Toggle
+            checked={conflictAutoOpen}
+            onChange={setConflictAutoOpen}
+            label={CONFLICT_COPY.settings.autoOpen}
           />
         </SettingsRow>
       </SettingsGroup>

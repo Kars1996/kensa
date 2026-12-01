@@ -7,7 +7,14 @@ import { runJson, type JsonAsk } from '@/lib/ai-json';
 import { commands } from '@/lib/ipc';
 import { read, write } from '@/lib/notify';
 
-export type AiFeature = 'guide' | 'summary' | 'jobs' | 'review' | 'checks' | 'prDescription';
+export type AiFeature =
+  | 'guide'
+  | 'summary'
+  | 'jobs'
+  | 'review'
+  | 'checks'
+  | 'prDescription'
+  | 'conflicts';
 
 const CACHE_LIMIT = 40;
 

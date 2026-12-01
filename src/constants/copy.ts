@@ -1669,6 +1669,10 @@ export const COPY = {
           title: 'Pull request description',
           hint: 'Writes the title and description of a new pull request from the commits and the diff, filling in your template. You review it before anything is created.'
         },
+        conflicts: {
+          title: 'Suggest a conflict resolution',
+          hint: 'Suggests how to merge one conflict. It sees only that conflict with a few lines around it, never a whole file. You read the suggestion and apply it with a click.'
+        },
         checks: {
           title: 'Explain a failed hook or push',
           hint: 'Reads the end of the output of a failed commit or push, with a few lines of code around each reported error, and suggests a fix. Paths and secrets are trimmed first.'

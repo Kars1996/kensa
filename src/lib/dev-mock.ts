@@ -9,6 +9,7 @@ import type {
   RepoOverview
 } from '@/lib/bindings.gen';
 import { checksFixtures, FIXTURE_STAGED, NOT_HANDLED } from '@/lib/dev-mock-checks';
+import { conflictFixtures, conflictRequest } from '@/lib/dev-mock-conflicts';
 import { diffFixtures } from '@/lib/dev-mock-diff';
 import { fileCommentFixtures } from '@/lib/dev-mock-files';
 import { NOT_PR, prFixtures, prInstances } from '@/lib/dev-mock-pr';
@@ -173,6 +174,8 @@ export function installBrowserMock() {
       const payload = (args ?? {}) as { key?: string; value?: string; sha?: string };
       const review = reviewFixtures(command, (args ?? {}) as Record<string, unknown>);
       if (review !== NOT_HANDLED) return review;
+      const conflicts = conflictFixtures(command, (args ?? {}) as Record<string, unknown>);
+      if (conflicts !== NOT_HANDLED) return conflicts;
       const requests = prFixtures(command, (args ?? {}) as Record<string, unknown>);
       if (requests !== NOT_PR) return requests;
       const checks = checksFixtures(command, (args ?? {}) as Record<string, unknown>);
@@ -195,7 +198,7 @@ export function installBrowserMock() {
       if (command === 'list_instances') return [INSTANCE];
       if (command === 'get_inbox') return INBOX_ROWS;
       if (command === 'refresh_inbox') return { rows: INBOX_ROWS, errors: [] };
-      if (command === 'get_merge_request') return REQUEST;
+      if (command === 'get_merge_request') return conflictRequest(REQUEST);
       if (command === 'list_local_repos') return [{ id: 1, path: 'C:/work/web', name: 'web' }];
       if (command === 'get_graph') return GRAPH;
       if (command === 'get_repo_overview') {
