@@ -1,5 +1,7 @@
 import { type ReactNode } from 'react';
 
+import { useQueries } from '@tanstack/react-query';
+
 import {
   Command,
   CommandEmpty,
@@ -10,8 +12,15 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent } from '@/components/ui/popover';
 import type { Issue, IssueLabel, IssueOptions, IssuePerson } from '@/lib/bindings.gen';
-import { assigneeChange, labelsChange, PRIORITIES, stateChange } from '@/lib/issues-model';
-import { useIssueActions, useIssueOptions } from '@/lib/issues-queries';
+import {
+  assigneeChange,
+  groupByProject,
+  labelsChange,
+  PRIORITIES,
+  stateChange,
+  statesOfKind
+} from '@/lib/issues-model';
+import { issueOptionsQuery, useIssueActions, useIssueFixtures } from '@/lib/issues-queries';
 
 import { COPY } from '@/constants';
 
@@ -129,9 +138,13 @@ export const labelChoices = (labels: IssueLabel[], has: (name: string) => boolea
     checked: has(label.name)
   }));
 
+/** A person by sign-in name, as the same person has the same one in every organisation. */
+const byUsername = (person: IssuePerson) => person.username.toLowerCase() || person.id;
+
 /**
- * One picker for one or more issues. The options of a project (states, people, labels) decide the
- * choices, so with a mix of projects the first issue's project is used and only its issues change.
+ * One picker for one or more issues. A selection can span projects and accounts, so it is split per
+ * account and project, each part reads its own options, and each issue gets the change in its own
+ * terms: its own kind's states, its own account's person.
  */
 export function IssuePickerContent({
   kind,
@@ -142,20 +155,22 @@ export function IssuePickerContent({
   targets: Issue[];
   onClose: () => void;
 }) {
-  const first = targets[0];
-  const { data: options, isPending } = useIssueOptions(
-    first?.instanceId ?? 0,
-    first?.project ?? null,
-    Boolean(first)
-  );
+  const fixtures = useIssueFixtures();
+  const groups = groupByProject(targets);
+  const loaded = useQueries({
+    queries: groups.map((group) =>
+      issueOptionsQuery(fixtures, group.issues[0].instanceId, group.issues[0].project)
+    )
+  });
   const { update } = useIssueActions();
+  const first = targets[0];
   if (!first) return null;
-  const sameProject = targets.filter(
-    (issue) => issue.instanceId === first.instanceId && issue.project === first.project
-  );
+  const optionsOf = (issue: Issue): IssueOptions | undefined => {
+    const index = groups.findIndex((group) => group.issues.includes(issue));
+    return loaded[index]?.data;
+  };
+  const isPending = loaded.some((result) => result.isPending);
   const send = (...args: Parameters<typeof update.mutate>) => update.mutate(...args);
-  const label = COPY.issues.pickers[kind];
-  const opts: IssueOptions | undefined = options;
 
   if (kind === 'priority') {
     return (
@@ -163,11 +178,15 @@ export function IssuePickerContent({
         label={COPY.issues.filters.priority}
         choices={priorityChoices(shared(targets, (issue) => issue.priority))}
         onSelect={(value) => {
+          const priority = Number(value);
           for (const issue of targets) {
             send({
               issue,
-              patch: { priority: Number(value) },
-              change: { priority: Number(value) }
+              // Zero is "no priority", which the host stores as an empty field.
+              patch: {
+                priority: priority === 0 ? { op: 'clear' } : { op: 'set', value: priority }
+              },
+              change: { priority }
             });
           }
           onClose();
@@ -177,22 +196,28 @@ export function IssuePickerContent({
   }
 
   if (kind === 'status') {
-    const current = shared(sameProject, (issue) => issue.state);
+    // Only states every selected issue can move to, each from the states of its own kind.
+    const lists = targets.map((issue) => statesOfKind(optionsOf(issue), issue.kind));
+    const common = (lists[0] ?? []).filter((state) =>
+      lists.every((list) => list.some((item) => item.name === state.name))
+    );
+    const current = shared(targets, (issue) => issue.state);
     return (
       <ChoiceList
         label={COPY.issues.filters.status}
         loading={isPending}
-        choices={(opts?.states ?? []).map((state) => ({
+        choices={common.map((state) => ({
           value: state.name,
           label: state.name,
           icon: <StatusIcon category={state.category} />,
           checked: current === state.name
         }))}
         onSelect={(value) => {
-          const state = opts?.states.find((item) => item.name === value);
-          if (!state) return;
-          for (const issue of sameProject) {
-            send({ issue, patch: { state: state.name }, change: stateChange(state) });
+          for (const issue of targets) {
+            const state = statesOfKind(optionsOf(issue), issue.kind).find(
+              (item) => item.name === value
+            );
+            if (state) send({ issue, patch: { state: state.name }, change: stateChange(state) });
           }
           onClose();
         }}
@@ -201,16 +226,40 @@ export function IssuePickerContent({
   }
 
   if (kind === 'assignee') {
-    const current = shared(sameProject, (issue) => issue.assignee?.id ?? '');
+    const people = new Map<string, IssuePerson>();
+    for (const result of loaded) {
+      for (const person of result.data?.people ?? []) people.set(byUsername(person), person);
+    }
+    const current = shared(targets, (issue) => (issue.assignee ? byUsername(issue.assignee) : ''));
     return (
       <ChoiceList
         label={COPY.issues.filters.assignee}
         loading={isPending}
-        choices={personChoices(opts?.people ?? [], first.instanceId, current)}
+        choices={[
+          {
+            value: '',
+            label: COPY.issues.pickers.unassigned,
+            icon: <PersonAvatar person={null} instanceId={first.instanceId} />,
+            checked: current === ''
+          },
+          ...[...people].map(([value, person]) => ({
+            value,
+            label: person.name,
+            icon: <PersonAvatar person={person} instanceId={first.instanceId} />,
+            checked: current === value
+          }))
+        ]}
         onSelect={(value) => {
-          const person = opts?.people.find((item) => item.id === value) ?? null;
-          for (const issue of sameProject) {
-            send({ issue, patch: { assigneeId: value }, change: assigneeChange(person) });
+          for (const issue of targets) {
+            const person =
+              (optionsOf(issue)?.people ?? []).find((item) => byUsername(item) === value) ?? null;
+            // A person who is not in this issue's account cannot be assigned there. It is skipped.
+            if (value !== '' && !person) continue;
+            send({
+              issue,
+              patch: { assigneeId: person ? { op: 'set', value: person.id } : { op: 'clear' } },
+              change: assigneeChange(person)
+            });
           }
           onClose();
         }}
@@ -219,22 +268,32 @@ export function IssuePickerContent({
   }
 
   if (kind === 'iteration') {
-    const current = shared(sameProject, (issue) => issue.iteration ?? '');
+    // Sprint paths start with the project, so they only make sense inside one project.
+    if (groups.length > 1) {
+      return (
+        <p className='p-3 text-[13px] text-foreground-muted'>{COPY.issues.states.mixedProjects}</p>
+      );
+    }
+    const current = shared(targets, (issue) => issue.iteration ?? '');
     return (
       <ChoiceList
-        label={label}
+        label={COPY.issues.pickers.iteration}
         loading={isPending}
         choices={[
           { value: '', label: COPY.issues.pickers.noIteration, checked: current === '' },
-          ...(opts?.iterations ?? []).map((name) => ({
+          ...(loaded[0]?.data?.iterations ?? []).map((name) => ({
             value: name,
             label: name,
             checked: current === name
           }))
         ]}
         onSelect={(value) => {
-          for (const issue of sameProject) {
-            send({ issue, patch: { iteration: value }, change: { iteration: value || null } });
+          for (const issue of targets) {
+            send({
+              issue,
+              patch: { iteration: value === '' ? { op: 'clear' } : { op: 'set', value } },
+              change: { iteration: value || null }
+            });
           }
           onClose();
         }}
@@ -243,17 +302,21 @@ export function IssuePickerContent({
   }
 
   // Labels stay open so several can be ticked. A label counts as set when every issue has it.
+  const labels = new Map<string, IssueLabel>();
+  for (const result of loaded) {
+    for (const label of result.data?.labels ?? []) labels.set(label.name, label);
+  }
   const everyHas = (name: string) =>
-    sameProject.every((issue) => issue.labels.some((item) => item.name === name));
+    targets.every((issue) => issue.labels.some((item) => item.name === name));
   return (
     <ChoiceList
       label={COPY.issues.filters.label}
       loading={isPending}
-      choices={labelChoices(opts?.labels ?? [], everyHas)}
+      choices={labelChoices([...labels.values()], everyHas)}
       onSelect={(name) => {
         const remove = everyHas(name);
-        const added = opts?.labels.find((item) => item.name === name);
-        for (const issue of sameProject) {
+        const added = labels.get(name);
+        for (const issue of targets) {
           const rest = issue.labels.filter((item) => item.name !== name);
           const next = remove || !added ? rest : [...rest, added];
           send({

@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { useReducedMotion } from 'motion/react';
 import { FaChevronRight, FaPlus } from 'react-icons/fa';
 
 import { Skeleton } from '@/components/ui/skeleton';
-import type { Issue, StatusCategory } from '@/lib/bindings.gen';
-import { issueKey, type IssueGroup } from '@/lib/issues-model';
+import type { Issue, IssuePerson, StatusCategory } from '@/lib/bindings.gen';
+import { isMe, issueKey, type IssueGroup } from '@/lib/issues-model';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -17,23 +18,98 @@ import { IssueRow, ROW_GRID, ROW_HEIGHT } from './issue-row';
 const HEADER_HEIGHT = 36;
 // A group after the first leaves a gap above its header, so groups read as separate blocks.
 const GROUP_GAP = 10;
+/** How long a group takes to open or close. */
+const COLLAPSE_MS = 180;
+/**
+ * A group with more rows than this opens and closes at once. Moving every row of a long group each
+ * frame is where a virtualised list janks, and nobody watches forty rows slide.
+ */
+export const ANIMATED_GROUP_MAX = 40;
 
 type Item =
-  | { type: 'group'; category: StatusCategory; count: number; first: boolean }
-  | { type: 'issue'; issue: Issue };
+  | { type: 'group'; category: StatusCategory; count: number; state: string | null; first: boolean }
+  | { type: 'issue'; issue: Issue; category: StatusCategory };
 
 /** The rows that are on screen in order, with a header before each group and none for a collapsed one. */
 export function flatten(groups: IssueGroup[], collapsed: string[]): Item[] {
   return groups.flatMap((group, index): Item[] => [
-    { type: 'group', category: group.category, count: group.issues.length, first: index === 0 },
+    {
+      type: 'group',
+      category: group.category,
+      count: group.issues.length,
+      state: group.state,
+      first: index === 0
+    },
     ...(collapsed.includes(group.category)
       ? []
-      : group.issues.map((issue): Item => ({ type: 'issue', issue })))
+      : group.issues.map((issue): Item => ({ type: 'issue', issue, category: group.category })))
   ]);
 }
 
-const sizeOf = (item: Item) =>
-  item.type === 'issue' ? ROW_HEIGHT : HEADER_HEIGHT + (item.first ? 0 : GROUP_GAP);
+/** A group that is opening or closing, and how much of its rows show, from 0 (none) to 1 (all). */
+type Motion = { category: StatusCategory; opening: boolean; shown: number };
+
+const sizeOf = (item: Item, motion: Motion | null) => {
+  if (item.type === 'group') return HEADER_HEIGHT + (item.first ? 0 : GROUP_GAP);
+  return motion?.category === item.category ? Math.round(ROW_HEIGHT * motion.shown) : ROW_HEIGHT;
+};
+
+/**
+ * Animate a group opening or closing while the list is virtualised. While it moves, the group's
+ * rows stay in the list and their height follows `shown`, so the rows below slide with it. A group
+ * with many rows, and anyone who asks for reduced motion, changes at once.
+ */
+function useGroupMotion(groups: IssueGroup[], collapsed: string[]) {
+  const reduce = useReducedMotion();
+  const [motion, setMotion] = useState<Motion | null>(null);
+  // The setting is parsed again on every render, so the effect watches its content, not the array.
+  const collapsedKey = collapsed.join('|');
+  const before = useRef(collapsedKey);
+  const groupsRef = useRef(groups);
+  useEffect(() => {
+    groupsRef.current = groups;
+  });
+
+  // Before the frame is painted, so the rows of a closing group are never missing for one frame.
+  useLayoutEffect(() => {
+    const previous = before.current.split('|');
+    const current = collapsedKey.split('|');
+    before.current = collapsedKey;
+    const changed = groupsRef.current.find(
+      (group) => previous.includes(group.category) !== current.includes(group.category)
+    );
+    if (!changed || reduce || changed.issues.length > ANIMATED_GROUP_MAX) return;
+    const opening = !current.includes(changed.category);
+    const started = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - started) / COLLAPSE_MS);
+      // Ease out, so the group settles gently.
+      const eased = 1 - (1 - progress) ** 3;
+      setMotion({
+        category: changed.category,
+        opening,
+        shown: opening ? eased : 1 - eased
+      });
+      if (progress < 1) frame = requestAnimationFrame(step);
+      else setMotion(null);
+    };
+    setMotion({ category: changed.category, opening, shown: opening ? 0 : 1 });
+    frame = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(frame);
+      setMotion(null);
+    };
+  }, [collapsedKey, reduce]);
+
+  // While it moves, the rows of the group are in the list even when it ends closed.
+  const moving = motion?.category;
+  const shownCollapsed = useMemo(
+    () => (collapsedKey === '' ? [] : collapsedKey.split('|')).filter((item) => item !== moving),
+    [collapsedKey, moving]
+  );
+  return { motion, shownCollapsed };
+}
 
 /** Where the list was left. It lives outside the page so coming back from an issue finds it again. */
 export const listMemory: { scrollTop: number; focusedKey: string | null; selected: string[] } = {
@@ -43,12 +119,15 @@ export const listMemory: { scrollTop: number; focusedKey: string | null; selecte
 };
 
 type Props = {
-  items: Item[];
+  groups: IssueGroup[];
+  collapsed: string[];
   /** The element that scrolls. It is state in the page, as a ref is not there yet on the first render. */
   scroller: HTMLDivElement | null;
   focusedKey: string | null;
   selected: Set<string>;
   editingKey: string | null;
+  me: IssuePerson | null;
+  progress: Map<string, { done: number; total: number }>;
   onToggleGroup: (category: StatusCategory) => void;
   onCreateIn: (category: StatusCategory) => void;
   onOpen: (issue: Issue) => void;
@@ -57,16 +136,18 @@ type Props = {
   onPick: (issue: Issue, kind: PickerKind, anchor: HTMLElement) => void;
   onRename: (issue: Issue, title: string | null) => void;
   renderMenu: (issue: Issue, children: React.ReactNode) => React.ReactNode;
-  collapsed: string[];
 };
 
 /** The grouped, virtualised list. Only the rows in view are in the page, however many there are. */
 export function IssueList({
-  items,
+  groups,
+  collapsed,
   scroller,
   focusedKey,
   selected,
   editingKey,
+  me,
+  progress,
   onToggleGroup,
   onCreateIn,
   onOpen,
@@ -74,14 +155,15 @@ export function IssueList({
   onFocus,
   onPick,
   onRename,
-  renderMenu,
-  collapsed
+  renderMenu
 }: Props) {
+  const { motion, shownCollapsed } = useGroupMotion(groups, collapsed);
+  const items = useMemo(() => flatten(groups, shownCollapsed), [groups, shownCollapsed]);
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scroller,
-    estimateSize: (index) => sizeOf(items[index]),
+    estimateSize: (index) => sizeOf(items[index], motion),
     overscan: 14,
     initialOffset: listMemory.scrollTop,
     getItemKey: (index) => {
@@ -89,6 +171,12 @@ export function IssueList({
       return item.type === 'group' ? `group:${item.category}` : issueKey(item.issue);
     }
   });
+  // Row heights are not measured from the page, so a change of the animated size is told to the
+  // virtualizer by hand, before the frame is painted.
+  const shown = motion?.shown;
+  useLayoutEffect(() => {
+    virtualizer.measure();
+  }, [shown, items, virtualizer]);
 
   // Put the list back where it was when the page opens, and remember where it is when it closes.
   // The list is only as tall as its rows once they are measured, so the first tries may not reach
@@ -139,24 +227,32 @@ export function IssueList({
       aria-label={COPY.issues.list}
       aria-activedescendant={focusedKey ? `issue-row-${focusedKey}` : undefined}
       style={{ height: virtualizer.getTotalSize() }}
-      className='relative w-full'
+      className='relative w-full shrink-0'
     >
       {virtualizer.getVirtualItems().map((virtual) => {
         const item = items[virtual.index];
+        const moving = item.type === 'issue' && motion?.category === item.category;
         return (
           <div
             key={virtual.key}
             data-index={virtual.index}
             className={cn(
               'absolute top-0 left-0 w-full',
-              item.type === 'group' && 'flex items-end'
+              item.type === 'group' && 'flex items-end',
+              // A row that is sliding is clipped to its shrinking box and cannot be clicked.
+              moving && 'pointer-events-none overflow-hidden'
             )}
-            style={{ height: virtual.size, transform: `translateY(${virtual.start}px)` }}
+            style={{
+              height: virtual.size,
+              transform: `translateY(${virtual.start}px)`,
+              opacity: moving ? motion.shown : undefined
+            }}
           >
             {item.type === 'group' ? (
               <GroupHeader
                 category={item.category}
                 count={item.count}
+                state={item.state}
                 open={!collapsed.includes(item.category)}
                 onToggle={() => onToggleGroup(item.category)}
                 onCreate={() => onCreateIn(item.category)}
@@ -170,6 +266,8 @@ export function IssueList({
                   selected={selected.has(issueKey(item.issue))}
                   selecting={selecting}
                   editing={editingKey === issueKey(item.issue)}
+                  mine={isMe(item.issue.assignee, me)}
+                  progress={progress.get(issueKey(item.issue))}
                   onOpen={() => onOpen(item.issue)}
                   onSelect={(range) => onSelect(item.issue, range)}
                   onFocus={() => onFocus(item.issue)}
@@ -188,17 +286,22 @@ export function IssueList({
 function GroupHeader({
   category,
   count,
+  state,
   open,
   onToggle,
   onCreate
 }: {
   category: StatusCategory;
   count: number;
+  /** The host's own state, when every issue in the group has the same one. */
+  state: string | null;
   open: boolean;
   onToggle: () => void;
   onCreate: () => void;
 }) {
   const name = COPY.issues.groups[category];
+  // "Done · Closed" says more than "Done", but "Todo · Todo" says nothing.
+  const exact = state !== null && state.toLowerCase() !== name.toLowerCase() ? state : null;
   return (
     <div className='group/header flex h-9 w-full items-center gap-2 rounded-lg bg-white/[0.025] pr-2 pl-3'>
       <button
@@ -211,12 +314,13 @@ function GroupHeader({
         <FaChevronRight
           size={9}
           className={cn(
-            'shrink-0 text-foreground-subtle transition-transform duration-200',
+            'shrink-0 text-foreground-subtle transition-transform duration-200 motion-reduce:transition-none',
             open && 'rotate-90'
           )}
         />
         <StatusIcon category={category} />
         <span className='text-[13px] font-medium'>{name}</span>
+        {exact && <span className='truncate text-xs text-foreground-subtle'>{exact}</span>}
         <span className='text-xs text-foreground-subtle tabular-nums'>{count}</span>
       </button>
       <button
@@ -224,7 +328,7 @@ function GroupHeader({
         data-tip={COPY.issues.addIn(name)}
         aria-label={COPY.issues.addIn(name)}
         onClick={onCreate}
-        className='grid size-6 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/header:opacity-100 group-hover/header:opacity-100 hover:bg-white/8 hover:text-foreground'
+        className='grid size-6 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/header:opacity-100 group-hover/header:opacity-100 hover:bg-white/8 hover:text-foreground motion-reduce:transition-none'
       >
         <FaPlus size={10} />
       </button>

@@ -4,6 +4,7 @@ import { Card } from '@/components/global/card';
 import { Markdown } from '@/components/global/markdown';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';
+import { useIssueUpload } from '@/lib/issues-queries';
 import { keysLabel } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';
@@ -11,6 +12,8 @@ import { COPY } from '@/constants';
 type Props = {
   value: string;
   instanceId: number;
+  /** The issue the description belongs to, so an attached file is attached to it too. */
+  issueId: number;
   project: string;
   saving: boolean;
   onSave: (description: string) => void;
@@ -20,8 +23,9 @@ type Props = {
  * The description. It saves when the box loses focus and with ⌘↵, and Escape puts the old text
  * back. A click on the text starts editing, as the host's own page does.
  */
-export function IssueDescription({ value, instanceId, project, saving, onSave }: Props) {
+export function IssueDescription({ value, instanceId, issueId, project, saving, onSave }: Props) {
   const copy = COPY.issues.detail;
+  const upload = useIssueUpload(instanceId, issueId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
 
@@ -59,6 +63,7 @@ export function IssueDescription({ value, instanceId, project, saving, onSave }:
             instanceId={instanceId}
             projectId={0}
             projectPath={project}
+            upload={upload}
             placeholder={copy.addDescription}
             onModEnter={() => finish(true)}
             onEscape={() => finish(false)}

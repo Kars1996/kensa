@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { AnimatePresence } from 'motion/react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { FaPlus } from 'react-icons/fa';
 
@@ -10,11 +11,13 @@ import { Segmented } from '@/components/global/segmented';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { openCreateIssue, useCreateIssueState } from '@/hooks/use-create-issue';
+import { useDebounced } from '@/hooks/use-debounced';
 import { useSetting } from '@/hooks/use-setting';
 import type { Issue, StatusCategory } from '@/lib/bindings.gen';
 import { hostOf, hostTitle } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
 import {
+  childProgress,
   CLOSED_CATEGORIES,
   groupIssues,
   issueKey,
@@ -42,6 +45,8 @@ import {
   ViewSwitch
 } from './-components/issue-filters';
 import { flatten, IssueList, IssueListSkeleton, listMemory } from './-components/issue-list';
+import { ListStatus, LoadMore, RefreshButton } from './-components/issue-list-status';
+import { IssuePeek } from './-components/issue-peek';
 import { AnchoredPicker, type PickerKind, type PickerRequest } from './-components/issue-picker';
 import { rowId } from './-components/issue-row';
 import { EmptyState, ErrorState, NoHostState } from './-components/issue-states';
@@ -89,6 +94,9 @@ function IssuesPage() {
   const { open: creating } = useCreateIssueState();
 
   const [query, setQuery] = useState('');
+  // The loaded rows are filtered at once. A long list also asks the host once typing pauses.
+  const hostQuery = useDebounced(query, 350);
+  const [peeking, setPeeking] = useState(false);
   const [focusedKey, setFocusedKey] = useState<string | null>(listMemory.focusedKey);
   const [picked, setSelected] = useState<Set<string>>(() => new Set(listMemory.selected));
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -97,7 +105,7 @@ function IssuesPage() {
   const searchRef = useRef<HTMLInputElement>(null);
   const anchorKey = useRef<string | null>(null);
 
-  const list = useIssueList(view.scope, view.showClosed, 0);
+  const list = useIssueList(view.scope, view.showClosed, 0, { view, query: hostQuery });
   const focus = list.instances.some((instance) => instance.id === storedFocus) ? storedFocus : 0;
   const scoped = useMemo(
     () =>
@@ -114,6 +122,7 @@ function IssuesPage() {
   );
   const groups = useMemo(() => groupIssues(visible), [visible]);
   const items = useMemo(() => flatten(groups, collapsed), [groups, collapsed]);
+  const progress = useMemo(() => childProgress(list.issues), [list.issues]);
   const order = useMemo(
     () => items.flatMap((item) => (item.type === 'issue' ? [item.issue] : [])),
     [items]
@@ -237,7 +246,17 @@ function IssuesPage() {
     whenIdle
   );
   useHotkeys(keys('issueSearch'), () => searchRef.current?.focus(), whenIdle);
-  useHotkeys('esc', () => setSelected(new Set()), { enabled: idle && selected.size > 0 });
+  useHotkeys(keys('issueRefresh'), () => void list.refresh(), whenIdle);
+  useHotkeys(
+    keys('issuePeek'),
+    () => setPeeking((open) => !open && focusedIssue !== null),
+    whenIdle
+  );
+  // Escape closes the preview first, and only then clears a selection.
+  useHotkeys('esc', () => setPeeking(false), { enabled: idle && peeking });
+  useHotkeys('esc', () => setSelected(new Set()), {
+    enabled: idle && !peeking && selected.size > 0
+  });
 
   const menuItems = (issue: Issue): MenuEntry[] => {
     const key = issueKey(issue);
@@ -272,6 +291,7 @@ function IssuesPage() {
   const saveView = (name: string) => setSaved([...saved, { id: `${Date.now()}`, name, view }]);
 
   const failure = list.failures[0];
+  const peekIssue = peeking ? focusedIssue : null;
   const allFailed = list.failures.length > 0 && list.answered === 0;
   const body = (() => {
     if (list.loaded && list.instances.length === 0) {
@@ -284,7 +304,7 @@ function IssuesPage() {
         <ErrorState
           unsupportedHost={unsupported ? hostOf(failure.instance).label : null}
           message={describeError(failure.error)}
-          onRetry={() => void list.retry()}
+          onRetry={() => void list.refresh()}
           extra={<FixturesButton />}
         />
       );
@@ -301,12 +321,14 @@ function IssuesPage() {
     }
     return (
       <IssueList
-        items={items}
+        groups={groups}
         collapsed={collapsed}
         scroller={scroller}
         focusedKey={effectiveFocus}
         selected={selected}
         editingKey={editingKey}
+        me={list.me}
+        progress={progress}
         onToggleGroup={toggleGroup}
         onCreateIn={(category) => openCreateIssue({ category, instanceId: focus || undefined })}
         onOpen={open}
@@ -330,16 +352,25 @@ function IssuesPage() {
   })();
 
   return (
-    <section className='relative flex min-h-0 flex-1 flex-col'>
+    <section className='relative flex min-h-0 flex-1 flex-col motion-reduce:**:transition-none motion-reduce:**:animate-none'>
       <div className='px-6 pt-5'>
         <div className='flex items-center gap-3'>
           <h1 className='text-[22px] leading-7 font-semibold tracking-[-0.015em]'>{copy.title}</h1>
           <span className='text-sm text-foreground-subtle tabular-nums'>
-            {list.pending ? '' : copy.count(visible.length, scoped.length)}
+            {list.pending
+              ? ''
+              : list.hasMore
+                ? copy.loaded(scoped.length, list.total)
+                : copy.count(visible.length, scoped.length)}
           </span>
           {fixtures && <span className='text-xs text-warning'>{copy.states.fixturesOn}</span>}
           <span className='flex-1' />
           <HostSwitch instances={list.instances} value={focus} onChange={setStoredFocus} />
+          <RefreshButton
+            refreshing={list.refreshing}
+            shortcut={label('issueRefresh')}
+            onRefresh={() => void list.refresh()}
+          />
           <ViewsMenu
             view={view}
             saved={saved}
@@ -385,6 +416,11 @@ function IssuesPage() {
           <ViewSwitch />
         </div>
       </div>
+      <ListStatus
+        fetchedAt={list.fetchedAt}
+        refreshing={list.refreshing}
+        failed={list.refreshFailed.length > 0}
+      />
       {list.failures.length > 0 && list.answered > 0 && (
         <p role='status' className='px-6 pb-2 text-xs text-warning'>
           {copy.states.cachedFailed(hostTitle(list.failures[0].instance))}
@@ -395,7 +431,25 @@ function IssuesPage() {
         className='@container flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-24'
       >
         {body}
+        {list.hasMore && order.length > 0 && (
+          <LoadMore
+            loaded={list.issues.length}
+            total={list.total}
+            loading={list.loadingMore}
+            onLoad={() => void list.loadMore()}
+          />
+        )}
       </div>
+      <AnimatePresence>
+        {peekIssue && (
+          <IssuePeek
+            key={issueKey(peekIssue)}
+            issue={peekIssue}
+            onClose={() => setPeeking(false)}
+            onOpen={() => open(peekIssue)}
+          />
+        )}
+      </AnimatePresence>
       <SelectionBar issues={selectedIssues} onClear={() => setSelected(new Set())} />
       <AnchoredPicker request={picker} resolve={resolve} onClose={() => setPicker(null)} />
     </section>

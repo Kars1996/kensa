@@ -1457,7 +1457,9 @@ export const COPY = {
       issuePriority: 'Issues: set priority',
       issueLabels: 'Issues: set labels',
       issueEdit: 'Issues: rename the issue',
-      issueSearch: 'Issues: search the list'
+      issueSearch: 'Issues: search the list',
+      issueRefresh: 'Issues: refresh the list',
+      issuePeek: 'Issues: peek at the issue'
     },
     onThis: (iid: number) => `On !${iid}`,
     openPipeline: 'Open the pipeline',
@@ -1516,6 +1518,16 @@ export const COPY = {
     },
     count: (shown: number, total: number) =>
       shown === total ? String(total) : `${shown} of ${total}`,
+    // The host's total can be longer than what is loaded. Loading more is a click, not a surprise.
+    loaded: (loaded: number, total: number) =>
+      `${loaded.toLocaleString()} of ${total.toLocaleString()}`,
+    loadMore: 'Load more',
+    loadingMore: 'Loading…',
+    refresh: 'Refresh',
+    refreshing: 'Refreshing…',
+    savedAt: (age: string) => `Showing the last saved list · updated ${age} ago`,
+    justNow: 'moments',
+    you: 'You',
     selected: (count: number) => `${count} selected`,
     clearSelection: 'Clear selection',
     bulk: { status: 'Status', assignee: 'Assignee', priority: 'Priority', labels: 'Labels' },
@@ -1549,7 +1561,21 @@ export const COPY = {
       web: 'Open on the web',
       copyLink: 'Copy link',
       copyKey: 'Copy number',
-      copyTitle: 'Copy title'
+      copyTitle: 'Copy title',
+      peek: 'Peek',
+      comments: (count: number) => (count === 1 ? '1 comment' : `${count} comments`),
+      subIssues: (done: number, total: number) => `${done} of ${total} sub-issues done`
+    },
+    peek: {
+      label: 'Issue preview',
+      close: 'Close preview',
+      open: 'Open issue',
+      description: 'Description',
+      noDescription: 'No description.',
+      activity: 'Latest activity',
+      noActivity: 'No activity yet.',
+      loading: 'Loading…',
+      failed: 'Could not load the preview.'
     },
     pickers: {
       status: 'Set status',
@@ -1585,7 +1611,8 @@ export const COPY = {
       partial: (host: string) => `Could not reach ${host}. Its issues are missing from the list.`,
       useFixtures: 'Use sample issues',
       fixturesOn: 'Showing sample issues',
-      fixturesOff: 'Use the real list'
+      fixturesOff: 'Use the real list',
+      mixedProjects: 'Sprints are set per project. Select issues of one project to change them.'
     },
     detail: {
       loading: 'Loading…',
@@ -1616,7 +1643,24 @@ export const COPY = {
       noEstimate: 'No estimate',
       noIteration: 'No iteration',
       noParent: 'No parent',
+      setEstimate: 'Set estimate',
+      estimatePlaceholder: 'Points',
+      clearEstimate: 'Clear estimate',
+      setParent: 'Set parent',
+      clearParent: 'Remove parent',
+      searchParent: 'Search issues',
       unassigned: 'Unassigned',
+      partial: 'Some related items could not be loaded',
+      retry: 'Retry',
+      savedAt: (age: string) => `Showing the last saved copy · updated ${age} ago`,
+      refreshFailed: 'Could not refresh. Showing the last saved copy.',
+      commentActions: 'Comment actions',
+      editComment: 'Edit',
+      deleteComment: 'Delete',
+      deleteCommentTitle: 'Delete this comment?',
+      deleteCommentBody: 'The comment is removed from the work item. This cannot be undone.',
+      saveComment: 'Save',
+      attachFailed: 'Could not attach the file',
       subIssues: 'Sub-issues',
       subIssuesDone: (done: number, total: number) => `${done} of ${total} done`,
       requests: 'Pull requests',
@@ -1648,18 +1692,22 @@ export const COPY = {
               ? `${actor} reassigned this from ${from} to ${to}`
               : `${actor} assigned this to ${to}`
             : `${actor} removed the assignee ${from ?? ''}`.trim(),
-        priority: (actor: string, from: string | null, to: string | null) =>
-          `${actor} changed the priority from ${from ?? 'none'} to ${to ?? 'none'}`,
+        priority: (actor: string, from: string, to: string) =>
+          `${actor} changed priority from ${from} to ${to}`,
         title: (actor: string, from: string | null, to: string | null) =>
           from ? `${actor} renamed this from “${from}” to “${to ?? ''}”` : `${actor} renamed this`,
         iteration: (actor: string, from: string | null, to: string | null) =>
           to
             ? `${actor} moved this to ${to}`
             : `${actor} removed this from ${from ?? 'its iteration'}`,
-        labels: (actor: string, from: string | null, to: string | null) =>
-          `${actor} changed the labels${to ? ` to ${to}` : ''}${from && !to ? ` (was ${from})` : ''}`,
-        other: (actor: string, from: string | null, to: string | null) =>
-          `${actor} changed this${to ? ` to ${to}` : ''}${from && !to ? ` (was ${from})` : ''}`
+        labels: (actor: string, added: string[], removed: string[]) => {
+          const noun = (names: string[]) => (names.length === 1 ? 'label' : 'labels');
+          const parts = [
+            added.length > 0 ? `added ${noun(added)} ${added.join(', ')}` : '',
+            removed.length > 0 ? `removed ${noun(removed)} ${removed.join(', ')}` : ''
+          ].filter(Boolean);
+          return `${actor} ${parts.join(' and ')}`;
+        }
       },
       noActivity: 'Nothing has happened yet.',
       loadFailed: 'Could not load this issue',
@@ -1690,6 +1738,8 @@ export const COPY = {
     errors: {
       update: 'Could not update the issue',
       comment: 'Could not post the comment',
+      editComment: 'Could not change the comment',
+      deleteComment: 'Could not delete the comment',
       link: 'Could not link the work item',
       unlink: 'Could not unlink the work item'
     },

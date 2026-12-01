@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react';
 
-import { Link } from '@tanstack/react-router';
-
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import type { Issue } from '@/lib/bindings.gen';
+import type { Issue, IssuePatch } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
-import { ageSeconds } from '@/lib/issues-model';
+import { ageSeconds, type RowChange } from '@/lib/issues-model';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
@@ -14,9 +12,10 @@ import { COPY } from '@/constants';
 import { LabelPill, PersonAvatar } from '../../-components/issue-chips';
 import { PriorityIcon, StatusIcon } from '../../-components/issue-icons';
 import { IssuePickerContent, type PickerKind } from '../../-components/issue-picker';
+import { EstimateValue, ParentValue } from './issue-estimate-parent';
 
 const VALUE =
-  'flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1 text-left text-[13px] transition-colors outline-none hover:bg-white/6 focus-visible:ring-2 focus-visible:ring-ring/60 data-popup-open:bg-white/8';
+  'flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1 text-left text-[13px] transition-colors outline-none hover:bg-white/6 focus-visible:ring-2 focus-visible:ring-ring/60 data-popup-open:bg-white/8 motion-reduce:transition-none';
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -74,10 +73,12 @@ type Props = {
   parent: Issue | null;
   open: PickerKind | null;
   onOpen: (kind: PickerKind | null) => void;
+  /** An edit made from the sidebar: the patch for the host and how the row looks meanwhile. */
+  onPatch: (patch: IssuePatch, change: RowChange) => void;
 };
 
 /** The properties down the right side. Each value is a button that opens its picker. */
-export function IssueProperties({ issue, parent, open, onOpen }: Props) {
+export function IssueProperties({ issue, parent, open, onOpen, onPatch }: Props) {
   const copy = COPY.issues.detail;
   const set = (kind: PickerKind) => (next: boolean) => onOpen(next ? kind : null);
   const created = ageSeconds(issue.createdAt);
@@ -154,30 +155,10 @@ export function IssueProperties({ issue, parent, open, onOpen }: Props) {
         <span className='flex min-h-8 items-center px-2 text-[13px]'>{issue.kind}</span>
       </Row>
       <Row label={copy.estimate}>
-        <span
-          className={cn(
-            'flex min-h-8 items-center px-2 text-[13px]',
-            issue.estimate === null && 'text-foreground-subtle'
-          )}
-        >
-          {issue.estimate === null ? copy.noEstimate : COPY.issues.estimate(issue.estimate)}
-        </span>
+        <EstimateValue issue={issue} onPatch={onPatch} />
       </Row>
       <Row label={copy.parent}>
-        {parent ? (
-          <Link
-            to='/issues/$instance/$id'
-            params={{ instance: String(parent.instanceId), id: String(parent.id) }}
-            className='flex min-h-8 min-w-0 items-center gap-2 rounded-lg px-2 text-[13px] hover:bg-white/6'
-          >
-            <span className='font-mono text-xs text-foreground-subtle'>{parent.key}</span>
-            <span className='truncate'>{parent.title}</span>
-          </Link>
-        ) : (
-          <span className='flex min-h-8 items-center px-2 text-[13px] text-foreground-subtle'>
-            {copy.noParent}
-          </span>
-        )}
+        <ParentValue issue={issue} parent={parent} onPatch={onPatch} />
       </Row>
       <div className='my-2 h-px bg-white/6' />
       <Row label={copy.created}>

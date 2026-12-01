@@ -1,3 +1,5 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
 import {
   queryOptions,
   useMutation,
@@ -15,7 +17,9 @@ import type {
   IssueComment,
   IssueDetail,
   IssueFilter,
+  IssuePage,
   IssuePatch,
+  IssuePerson,
   LinkedRequest,
   NewIssue
 } from '@/lib/bindings.gen';
@@ -24,25 +28,41 @@ import { commands, describeError } from '@/lib/ipc';
 import {
   fixtureComment,
   fixtureCreate,
+  fixtureDeleteComment,
+  fixtureEditComment,
   fixtureGet,
   fixtureLinkRequest,
   fixtureList,
   fixtureOptions,
+  fixtureRefreshDetail,
+  fixtureRefreshList,
   fixtureRequestIssues,
   fixtureSuggestions,
   fixtureUnlinkRequest,
   fixtureUpdate,
+  fixtureUpload,
   FIXTURE_INSTANCE_ID
 } from '@/lib/issues-fixtures';
-import { applyChange, issueKey, type IssueChange } from '@/lib/issues-model';
+import {
+  appendRows,
+  applyChange,
+  baseFilter,
+  issueKey,
+  narrowFilter,
+  SAVED_STALE_MS,
+  type RowChange
+} from '@/lib/issues-model';
 import { instancesQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 
 import { COPY } from '@/constants';
+import type { IssuesView } from '@/constants/settings';
 
-const LIST_STALE_MS = 60_000;
+/** After a background refresh was tried, the same list is not tried again for this long. */
+const RETRY_GAP_MS = 30_000;
 const OPTIONS_STALE_MS = 10 * 60_000;
+const LINK_STALE_MS = 60_000;
 
 /** Sample issues only exist in development builds, and only while the setting is on. */
 export function useIssueFixtures() {
@@ -79,9 +99,16 @@ function api(fixtures: boolean) {
   if (fixtures) {
     return {
       list: (_instanceId: number, filter: IssueFilter) => fixtureList(filter),
+      refresh: (_instanceId: number, filter: IssueFilter) => fixtureRefreshList(filter),
       get: (_instanceId: number, id: number) => fixtureGet(id),
+      refreshDetail: (_instanceId: number, id: number) => fixtureRefreshDetail(id),
       update: (_instanceId: number, id: number, patch: IssuePatch) => fixtureUpdate(id, patch),
       comment: (_instanceId: number, id: number, body: string) => fixtureComment(id, body),
+      editComment: (_instanceId: number, id: number, commentId: string, body: string) =>
+        fixtureEditComment(id, commentId, body),
+      deleteComment: (_instanceId: number, id: number, commentId: string) =>
+        fixtureDeleteComment(id, commentId),
+      upload: (_instanceId: number, fileName: string) => fixtureUpload(fileName),
       create: (_instanceId: number, issue: NewIssue) => fixtureCreate(issue),
       options: () => fixtureOptions(),
       requestIssues: (_instanceId: number, projectId: number, iid: number) =>
@@ -96,9 +123,15 @@ function api(fixtures: boolean) {
   }
   return {
     list: commands.listIssues,
+    refresh: commands.refreshIssues,
     get: commands.getIssue,
+    refreshDetail: commands.refreshIssue,
     update: commands.updateIssue,
     comment: commands.addIssueComment,
+    editComment: commands.editIssueComment,
+    deleteComment: commands.deleteIssueComment,
+    upload: (instanceId: number, fileName: string, data: string, issueId: number | null) =>
+      commands.uploadIssueAttachment(instanceId, fileName, data, issueId),
     create: commands.createIssue,
     options: commands.listIssueOptions,
     requestIssues: commands.listRequestIssues,
@@ -108,19 +141,24 @@ function api(fixtures: boolean) {
   };
 }
 
+// ---- lists: saved first, read again in the background ----
+
+// A saved list never changes on its own, so the query keeps it for good. The host is asked only by
+// `refreshList`, which the screen calls when the saved copy is old or the user presses Refresh.
 export const issueListQuery = (fixtures: boolean, instanceId: number, filter: IssueFilter) =>
   queryOptions({
     queryKey: queryKeys.issueList(fixtures, instanceId, filter),
     queryFn: () => api(fixtures).list(instanceId, filter),
-    staleTime: LIST_STALE_MS,
-    refetchOnWindowFocus: true
+    staleTime: Infinity,
+    refetchOnWindowFocus: false
   });
 
 export const issueDetailQuery = (fixtures: boolean, instanceId: number, id: number) =>
   queryOptions({
     queryKey: queryKeys.issueDetail(fixtures, instanceId, id),
     queryFn: () => api(fixtures).get(instanceId, id),
-    staleTime: LIST_STALE_MS
+    staleTime: Infinity,
+    refetchOnWindowFocus: false
   });
 
 export const issueOptionsQuery = (fixtures: boolean, instanceId: number, project: string | null) =>
@@ -135,11 +173,6 @@ export function useIssueOptions(instanceId: number, project: string | null, enab
   return useQuery({ ...issueOptionsQuery(fixtures, instanceId, project), enabled });
 }
 
-export function useIssueDetail(instanceId: number, id: number) {
-  const fixtures = useIssueFixtures();
-  return useQuery(issueDetailQuery(fixtures, instanceId, id));
-}
-
 /** The text of a failed command. A host that cannot do issues yet has its own message. */
 export const UNSUPPORTED = /cannot do that yet/i;
 
@@ -147,41 +180,263 @@ export function isUnsupported(error: unknown) {
   return UNSUPPORTED.test(describeError(error));
 }
 
-type Combined = {
-  issues: Issue[];
-  pending: boolean;
-  fetching: boolean;
-  errors: unknown[];
-  answered: number;
+const inFlight = new Map<string, Promise<unknown>>();
+const lastTried = new Map<string, number>();
+
+/** Run a refresh once at a time per key, and remember when it was tried. */
+function once<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const running = inFlight.get(key) as Promise<T> | undefined;
+  if (running) return running;
+  lastTried.set(key, Date.now());
+  const started = run().finally(() => inFlight.delete(key));
+  inFlight.set(key, started);
+  return started;
+}
+
+/** The rows of a refreshed first page, then whatever "load more" added after them. */
+const mergeRefresh = (old: IssuePage | undefined, fresh: IssuePage): IssuePage => {
+  if (!old || old.issues.length <= fresh.issues.length) return fresh;
+  const fresher = new Set(fresh.issues.map(issueKey));
+  const tail = old.issues.slice(fresh.issues.length).filter((row) => !fresher.has(issueKey(row)));
+  return { ...fresh, issues: [...fresh.issues, ...tail] };
 };
+
+/** Read one list from the host and put it in the cache. A failure leaves the saved list in place. */
+async function refreshList(
+  client: QueryClient,
+  fixtures: boolean,
+  instanceId: number,
+  filter: IssueFilter
+) {
+  const key = queryKeys.issueList(fixtures, instanceId, filter);
+  const fresh = await once(JSON.stringify(key), () => api(fixtures).refresh(instanceId, filter));
+  client.setQueryData<IssuePage>(key, (old) => mergeRefresh(old, fresh));
+}
+
+/** Read a saved list again when it is old, unless it was tried a moment ago. */
+const isDue = (key: string, fetchedAt: number | null) =>
+  (fetchedAt === null || Date.now() - fetchedAt > SAVED_STALE_MS) &&
+  Date.now() - (lastTried.get(key) ?? 0) > RETRY_GAP_MS;
+
+type Pages = { pages: Array<IssuePage | undefined>; errors: unknown[] };
 
 // Outside the hook so the same function is used every render and the result is only rebuilt when
 // an answer changes.
-const combineLists = (results: Array<UseQueryResult<Issue[], unknown>>): Combined => ({
-  issues: results.flatMap((result) => result.data ?? []),
-  pending:
-    results.length === 0 || results.every((result) => result.data === undefined && !result.isError),
-  fetching: results.some((result) => result.isFetching),
-  errors: results.map((result) => (result.isError ? (result.error ?? true) : null)),
-  answered: results.filter((result) => result.data !== undefined).length
+const combinePages = (results: Array<UseQueryResult<IssuePage, unknown>>): Pages => ({
+  pages: results.map((result) => result.data),
+  errors: results.map((result) => (result.isError ? (result.error ?? true) : null))
 });
 
-/** Every account's list for one scope, put together. An account that fails keeps its last list. */
-export function useIssueList(scope: string, includeClosed: boolean, focus: number) {
+/**
+ * Every account's list for one scope, put together. The saved list shows first. When it is old it
+ * is read again in the background, and Refresh reads it now. A header chip or a search that the
+ * loaded rows cannot answer on their own (the list is longer than a page) asks the host too.
+ */
+export function useIssueList(
+  scope: IssueFilter['scope'],
+  includeClosed: boolean,
+  focus: number,
+  narrowing: { view: IssuesView; query: string }
+) {
   const fixtures = useIssueFixtures();
   const { instances, loaded } = useIssueInstances();
   const client = useQueryClient();
-  const targets = instances.filter((instance) => focus === 0 || instance.id === focus);
-  const filter: IssueFilter = { scope, query: null, project: null, includeClosed };
-  const combined = useQueries({
-    queries: targets.map((instance) => issueListQuery(fixtures, instance.id, filter)),
-    combine: combineLists
-  });
-  const failures = combined.errors.flatMap((error, index) =>
-    error ? [{ instance: targets[index], error }] : []
+  const targets = useMemo(
+    () => instances.filter((instance) => focus === 0 || instance.id === focus),
+    [instances, focus]
   );
-  const retry = () => client.invalidateQueries({ queryKey: [...queryKeys.issues, 'list'] });
-  return { ...combined, failures, instances, targets, loaded, retry };
+  const base = useMemo(() => baseFilter(scope, includeClosed), [scope, includeClosed]);
+
+  const baseOut = useQueries({
+    queries: targets.map((instance) => issueListQuery(fixtures, instance.id, base)),
+    combine: combinePages
+  });
+  // People seen in the loaded rows: the host filters by sign-in name, the chips keep ids.
+  const people = useMemo(
+    () =>
+      baseOut.pages
+        .flatMap((page) => page?.issues ?? [])
+        .flatMap((issue) => (issue.assignee ? [issue.assignee] : [])),
+    [baseOut]
+  );
+  const narrow = useMemo(
+    () => narrowFilter(base, narrowing.view, narrowing.query, people),
+    [base, narrowing.view, narrowing.query, people]
+  );
+  const narrowOut = useQueries({
+    queries: targets.map((instance, index) => {
+      const page = baseOut.pages[index];
+      const truncated = page !== undefined && page.total > page.issues.length;
+      // Off, it shares the list above, so it costs nothing.
+      return {
+        ...issueListQuery(fixtures, instance.id, narrow && truncated ? narrow : base),
+        enabled: narrow !== null && truncated
+      };
+    }),
+    combine: combinePages
+  });
+
+  const shown = useMemo(
+    () =>
+      targets.map((instance, index) => {
+        const wide = narrow !== null ? narrowOut.pages[index] : undefined;
+        return {
+          instance,
+          filter: wide && narrow ? narrow : base,
+          page: wide ?? baseOut.pages[index],
+          error: baseOut.errors[index]
+        };
+      }),
+    [targets, narrow, narrowOut, baseOut, base]
+  );
+
+  const issues = useMemo(() => shown.flatMap((entry) => entry.page?.issues ?? []), [shown]);
+  const total = shown.reduce((sum, entry) => sum + (entry.page?.total ?? 0), 0);
+  const me: IssuePerson | null = shown.find((entry) => entry.page)?.page?.me ?? null;
+  const times = shown.flatMap((entry) => (entry.page?.fetchedAt ? [entry.page.fetchedAt] : []));
+  const fetchedAt = times.length > 0 ? Math.min(...times) : null;
+  const answered = shown.filter((entry) => entry.page !== undefined).length;
+  const failures = shown.flatMap((entry) =>
+    entry.error ? [{ instance: entry.instance, error: entry.error }] : []
+  );
+  const pending =
+    shown.length === 0 || shown.every((entry) => entry.page === undefined && !entry.error);
+
+  // ---- refresh ----
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState<unknown[]>([]);
+  const shownRef = useRef(shown);
+  useEffect(() => {
+    shownRef.current = shown;
+  });
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    const settled = await Promise.allSettled(
+      shownRef.current.map((entry) =>
+        refreshList(client, fixtures, entry.instance.id, entry.filter)
+      )
+    );
+    setRefreshFailed(
+      settled.flatMap((result) => (result.status === 'rejected' ? [result.reason as unknown] : []))
+    );
+    setRefreshing(false);
+    // A list that never loaded (no saved copy, and the host failed) tries the plain load again.
+    void client.invalidateQueries({
+      queryKey: [...queryKeys.issues, 'list'],
+      predicate: (query) => query.state.status === 'error'
+    });
+  }, [client, fixtures]);
+
+  // A saved copy that is old is read again, without the user asking: when it shows, and when the
+  // window comes back into focus.
+  const dueKey = shown
+    .map((entry) => `${entry.instance.id}:${entry.page?.fetchedAt ?? 'none'}`)
+    .join('|');
+  useEffect(() => {
+    const refreshIfDue = () => {
+      const due = shownRef.current.some(
+        (entry) =>
+          entry.page !== undefined &&
+          isDue(
+            JSON.stringify(queryKeys.issueList(fixtures, entry.instance.id, entry.filter)),
+            entry.page.fetchedAt
+          )
+      );
+      if (due) void refresh();
+    };
+    refreshIfDue();
+    window.addEventListener('focus', refreshIfDue);
+    return () => window.removeEventListener('focus', refreshIfDue);
+  }, [dueKey, fixtures, refresh]);
+
+  // ---- load more ----
+  const [loadingMore, setLoadingMore] = useState(false);
+  const hasMore = shown.some((entry) => entry.page && entry.page.total > entry.page.issues.length);
+  const loadMore = useCallback(async () => {
+    setLoadingMore(true);
+    try {
+      await Promise.all(
+        shownRef.current.map(async (entry) => {
+          const page = entry.page;
+          if (!page || page.total <= page.issues.length) return;
+          const more = await api(fixtures).list(entry.instance.id, {
+            ...entry.filter,
+            offset: page.issues.length
+          });
+          client.setQueryData<IssuePage>(
+            queryKeys.issueList(fixtures, entry.instance.id, entry.filter),
+            (old) =>
+              old && { ...old, issues: appendRows(old.issues, more.issues), total: more.total }
+          );
+        })
+      );
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [client, fixtures]);
+
+  return {
+    issues,
+    total,
+    me,
+    fetchedAt,
+    pending,
+    answered,
+    failures,
+    refreshing,
+    refreshFailed,
+    refresh,
+    loadMore,
+    loadingMore,
+    hasMore,
+    instances,
+    targets,
+    loaded
+  };
+}
+
+// ---- one issue ----
+
+/**
+ * One issue. The saved copy shows first, and an old one is read again in the background. `refresh`
+ * reads it now. A failed read keeps the saved copy and says so.
+ */
+export function useIssueDetail(instanceId: number, id: number) {
+  const fixtures = useIssueFixtures();
+  const client = useQueryClient();
+  const query = useQuery(issueDetailQuery(fixtures, instanceId, id));
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<unknown>(null);
+  const key = queryKeys.issueDetail(fixtures, instanceId, id);
+  const fetchedAt = query.data?.fetchedAt ?? null;
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const fresh = await once(JSON.stringify(key), () =>
+        api(fixtures).refreshDetail(instanceId, id)
+      );
+      client.setQueryData(key, fresh);
+      setRefreshError(null);
+    } catch (error) {
+      setRefreshError(error);
+    } finally {
+      setRefreshing(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, fixtures, instanceId, id]);
+
+  const hasData = query.data !== undefined;
+  useEffect(() => {
+    if (!hasData || !isDue(JSON.stringify(key), fetchedAt)) return;
+    // Started after the render, so the saved copy paints first.
+    const timer = setTimeout(() => void refresh(), 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasData, fetchedAt, refresh]);
+
+  return { ...query, refreshing, refreshError, refresh };
 }
 
 /** Run a change on every copy of one issue the cache holds, in lists and in its own page. */
@@ -191,8 +446,9 @@ function patchCaches(
   change: (issue: Issue) => Issue
 ) {
   const same = (other: Pick<Issue, 'instanceId' | 'id'>) => issueKey(other) === issueKey(issue);
-  client.setQueriesData<Issue[]>({ queryKey: [...queryKeys.issues, 'list'] }, (old) =>
-    old?.map((row) => (same(row) ? change(row) : row))
+  client.setQueriesData<IssuePage>(
+    { queryKey: [...queryKeys.issues, 'list'] },
+    (old) => old && { ...old, issues: old.issues.map((row) => (same(row) ? change(row) : row)) }
   );
   client.setQueriesData<IssueDetail>({ queryKey: [...queryKeys.issues, 'detail'] }, (old) =>
     old
@@ -206,17 +462,7 @@ function patchCaches(
   );
 }
 
-export const EMPTY_PATCH: IssuePatch = {
-  title: null,
-  description: null,
-  state: null,
-  assigneeId: null,
-  priority: null,
-  labels: null,
-  iteration: null
-};
-
-type UpdateVariables = { issue: Issue; patch: Partial<IssuePatch>; change: IssueChange };
+type UpdateVariables = { issue: Issue; patch: IssuePatch; change: RowChange };
 
 /**
  * Changes to issues. A change shows on the row at once and is taken back with an error when the
@@ -227,10 +473,12 @@ export function useIssueActions() {
   const client = useQueryClient();
   const fixtures = useIssueFixtures();
   const { showError } = useShellActions();
+  const detailKey = (issue: Pick<Issue, 'instanceId' | 'id'>) =>
+    queryKeys.issueDetail(fixtures, issue.instanceId, issue.id);
 
   const update = useMutation({
     mutationFn: ({ issue, patch }: UpdateVariables) =>
-      api(fixtures).update(issue.instanceId, issue.id, { ...EMPTY_PATCH, ...patch }),
+      api(fixtures).update(issue.instanceId, issue.id, patch),
     onMutate: async ({ issue, patch, change }) => {
       await client.cancelQueries({ queryKey: queryKeys.issues });
       patchCaches(client, issue, (row) => applyChange(row, change));
@@ -248,21 +496,62 @@ export function useIssueActions() {
       showError(COPY.issues.errors.update, describeError(error));
     },
     onSuccess: (detail, { issue }) => {
-      client.setQueryData(queryKeys.issueDetail(fixtures, issue.instanceId, issue.id), detail);
+      client.setQueryData(detailKey(issue), detail);
       patchCaches(client, issue, () => detail.issue);
     }
   });
 
+  const withComments = (
+    issue: Pick<Issue, 'instanceId' | 'id'>,
+    change: (comments: IssueComment[]) => IssueComment[]
+  ) => {
+    client.setQueryData<IssueDetail>(detailKey(issue), (old) => {
+      if (!old) return old;
+      const comments = change(old.comments);
+      return { ...old, comments, issue: { ...old.issue, commentCount: comments.length } };
+    });
+    patchCaches(client, issue, (row) => {
+      const count = client.getQueryData<IssueDetail>(detailKey(issue))?.comments.length;
+      return count === undefined ? row : { ...row, commentCount: count };
+    });
+  };
+
   const comment = useMutation({
     mutationFn: ({ issue, body }: { issue: Pick<Issue, 'instanceId' | 'id'>; body: string }) =>
       api(fixtures).comment(issue.instanceId, issue.id, body),
-    onSuccess: (created: IssueComment, { issue }) => {
-      client.setQueryData<IssueDetail>(
-        queryKeys.issueDetail(fixtures, issue.instanceId, issue.id),
-        (old) => old && { ...old, comments: [...old.comments, created] }
-      );
-    },
+    onSuccess: (created: IssueComment, { issue }) =>
+      withComments(issue, (comments) => [...comments, created]),
     onError: (error) => showError(COPY.issues.errors.comment, describeError(error))
+  });
+
+  const editComment = useMutation({
+    mutationFn: ({
+      issue,
+      commentId,
+      body
+    }: {
+      issue: Pick<Issue, 'instanceId' | 'id'>;
+      commentId: string;
+      body: string;
+    }) => api(fixtures).editComment(issue.instanceId, issue.id, commentId, body),
+    onSuccess: (changed: IssueComment, { issue }) =>
+      withComments(issue, (comments) =>
+        comments.map((item) => (item.id === changed.id ? changed : item))
+      ),
+    onError: (error) => showError(COPY.issues.errors.editComment, describeError(error))
+  });
+
+  const deleteComment = useMutation({
+    mutationFn: ({
+      issue,
+      commentId
+    }: {
+      issue: Pick<Issue, 'instanceId' | 'id'>;
+      commentId: string;
+    }) => api(fixtures).deleteComment(issue.instanceId, issue.id, commentId),
+    onSuccess: (_done, { issue, commentId }) =>
+      withComments(issue, (comments) => comments.filter((item) => item.id !== commentId)),
+    onError: (error) => showError(COPY.issues.errors.deleteComment, describeError(error))
   });
 
   const create = useMutation({
@@ -272,7 +561,25 @@ export function useIssueActions() {
     onError: (error) => showError(COPY.issues.create.failed, describeError(error))
   });
 
-  return { update, comment, create };
+  return { update, comment, editComment, deleteComment, create };
+}
+
+/**
+ * The upload for an issue editor: the file goes to the organisation's attachment store, and with an
+ * issue number it is attached to that issue too. The editor puts the returned markdown in the text.
+ */
+export function useIssueUpload(instanceId: number, issueId: number | null) {
+  const fixtures = useIssueFixtures();
+  return useCallback(
+    (fileName: string, data: string) =>
+      (api(fixtures).upload as (...args: unknown[]) => Promise<{ markdown: string }>)(
+        instanceId,
+        fileName,
+        data,
+        issueId
+      ),
+    [fixtures, instanceId, issueId]
+  );
 }
 
 // ---- links between requests and issues ----
@@ -286,7 +593,7 @@ export const requestIssuesQuery = (
   queryOptions({
     queryKey: queryKeys.requestIssues(fixtures, instanceId, projectId, iid),
     queryFn: () => api(fixtures).requestIssues(instanceId, projectId, iid),
-    staleTime: LIST_STALE_MS
+    staleTime: LINK_STALE_MS
   });
 
 export const requestSuggestionsQuery = (
@@ -298,7 +605,7 @@ export const requestSuggestionsQuery = (
   queryOptions({
     queryKey: queryKeys.requestSuggestions(fixtures, instanceId, projectId, iid),
     queryFn: () => api(fixtures).suggestions(instanceId, projectId, iid),
-    staleTime: LIST_STALE_MS
+    staleTime: LINK_STALE_MS
   });
 
 /** The issues linked to a request. `enabled` is off for a host that has no issues. */
@@ -438,13 +745,13 @@ export function useIssueSearch(instanceId: number, query: string, enabled: boole
   const fixtures = useIssueFixtures();
   const text = query.trim();
   const number = /^(?:ab)?#?(\d{1,9})$/i.exec(text);
-  const base: IssueFilter = { scope: 'all', query: null, project: null, includeClosed: false };
+  const base = baseFilter('all', false);
   const mine = useQuery({
-    ...issueListQuery(fixtures, instanceId, { ...base, scope: 'assigned' }),
+    ...issueListQuery(fixtures, instanceId, { ...base, scope: 'assigned' as const }),
     enabled
   });
   const recent = useQuery({
-    ...issueListQuery(fixtures, instanceId, { ...base, scope: 'recent' }),
+    ...issueListQuery(fixtures, instanceId, { ...base, scope: 'recent' as const }),
     enabled
   });
   const searching = text !== '' && number === null;
@@ -458,9 +765,9 @@ export function useIssueSearch(instanceId: number, query: string, enabled: boole
     retry: false
   });
   return {
-    mine: mine.data ?? [],
-    recent: recent.data ?? [],
-    found: found.data ?? [],
+    mine: mine.data?.issues ?? [],
+    recent: recent.data?.issues ?? [],
+    found: found.data?.issues ?? [],
     exact: exact.data?.issue ?? null,
     searching: text !== '',
     pending: searching ? found.isPending : number ? exact.isPending : mine.isPending

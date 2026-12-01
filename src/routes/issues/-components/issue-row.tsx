@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 
-import { FaCheck } from 'react-icons/fa';
+import { FaCheck, FaRegComment } from 'react-icons/fa';
 
 import { Input } from '@/components/ui/input';
 import type { Issue } from '@/lib/bindings.gen';
@@ -32,6 +32,10 @@ type Props = {
   /** With anything selected, every row shows its tick so the selection is easy to extend. */
   selecting: boolean;
   editing: boolean;
+  /** The row is assigned to the signed-in person. */
+  mine: boolean;
+  /** Sub-issues among the loaded rows, as done over all. `undefined` when there are none. */
+  progress?: { done: number; total: number };
   onOpen: () => void;
   onSelect: (range: boolean) => void;
   onFocus: () => void;
@@ -65,6 +69,27 @@ function Tick({
   );
 }
 
+/** A small pie and the count of finished sub-issues over all of them, as Linear shows it. */
+function SubIssueProgress({ done, total }: { done: number; total: number }) {
+  const label = COPY.issues.row.subIssues(done, total);
+  return (
+    <span
+      data-tip={label}
+      aria-label={label}
+      className='inline-flex shrink-0 items-center gap-1 text-[11.5px] text-foreground-subtle tabular-nums'
+    >
+      <span
+        aria-hidden
+        className='size-3 rounded-full'
+        style={{
+          background: `conic-gradient(var(--color-info) ${(done / total) * 360}deg, rgba(255,255,255,.14) 0)`
+        }}
+      />
+      {done}/{total}
+    </span>
+  );
+}
+
 /** One issue: priority, number, status, title with its labels, then project, estimate, person, age. */
 export function IssueRow({
   issue,
@@ -72,6 +97,8 @@ export function IssueRow({
   selected,
   selecting,
   editing,
+  mine,
+  progress,
   onOpen,
   onSelect,
   onFocus,
@@ -160,6 +187,17 @@ export function IssueRow({
         ) : (
           <>
             <span className='truncate'>{issue.title}</span>
+            {progress && <SubIssueProgress done={progress.done} total={progress.total} />}
+            {issue.commentCount > 0 && (
+              <span
+                data-tip={COPY.issues.row.comments(issue.commentCount)}
+                aria-label={COPY.issues.row.comments(issue.commentCount)}
+                className='inline-flex shrink-0 items-center gap-1 text-[11.5px] text-foreground-subtle tabular-nums'
+              >
+                <FaRegComment size={10} />
+                {issue.commentCount}
+              </span>
+            )}
             <span className='flex shrink-0 items-center gap-1.5'>
               {shownLabels.map((label) => (
                 <LabelPill key={label.name} label={label} className='hidden @xl:inline-flex' />
@@ -187,7 +225,11 @@ export function IssueRow({
           stop(event);
           onPick('assignee', event.currentTarget);
         }}
-        className='grid size-[22px] place-items-center rounded-full hover:ring-2 hover:ring-white/10'
+        className={cn(
+          'grid size-[22px] place-items-center rounded-full hover:ring-2 hover:ring-white/10',
+          // The person the list is "mine" for gets a quiet ring, so their work stands out.
+          mine && 'ring-2 ring-info/70'
+        )}
       >
         <PersonAvatar person={issue.assignee} instanceId={issue.instanceId} size={20} />
       </button>

@@ -1,4 +1,5 @@
 import type {
+  Field,
   Issue,
   IssueComment,
   IssueDetail,
@@ -6,11 +7,12 @@ import type {
   IssueFilter,
   IssueLabel,
   IssueOptions,
+  IssuePage,
   IssuePatch,
   IssuePerson,
   IssueState,
-  NewIssue,
-  StatusCategory
+  KindStates,
+  NewIssue
 } from '@/lib/bindings.gen';
 
 /** Made-up issues for development builds, so the screens can be built before a host answers. */
@@ -57,6 +59,31 @@ const STATES: IssueState[] = [
 
 const PROJECTS = ['Platform', 'Mobile'];
 const KINDS = ['Bug', 'Task', 'User Story'];
+
+const names = (...wanted: string[]) =>
+  wanted.map((name) => STATES.find((state) => state.name === name)!);
+
+/** Each kind has its own states, as on the host: a bug is never "Approved", a task never "In Review". */
+const STATES_BY_KIND: KindStates[] = [
+  { kind: 'Bug', states: names('New', 'Active', 'Resolved', 'Closed') },
+  { kind: 'Task', states: names('New', 'Active', 'Closed', 'Removed') },
+  {
+    kind: 'User Story',
+    states: names(
+      'New',
+      'Approved',
+      'Committed',
+      'Active',
+      'In Review',
+      'Resolved',
+      'Closed',
+      'Removed'
+    )
+  }
+];
+
+const statesOf = (kind: string) =>
+  STATES_BY_KIND.find((entry) => entry.kind === kind)?.states ?? STATES;
 const ITERATIONS = ['Sprint 41', 'Sprint 42', 'Sprint 43'];
 
 // Title, kind, label names, project index.
@@ -174,7 +201,9 @@ function build(): Fixture[] {
       id,
       key: `#${id}`,
       title,
-      state: state.name,
+      state: statesOf(kind).some((item) => item.name === state.name)
+        ? state.name
+        : statesOf(kind)[0].name,
       category: state.category,
       priority,
       kind,
@@ -183,6 +212,8 @@ function build(): Fixture[] {
       iteration: random() < 0.3 ? null : ITERATIONS[Math.floor(random() * ITERATIONS.length)],
       parentId: parent,
       estimate: random() < 0.35 ? null : [1, 2, 3, 5, 8][Math.floor(random() * 5)],
+      commentCount: 0,
+      childCount: null,
       createdAt: new Date(created).toISOString(),
       updatedAt: new Date(Math.max(created, updated)).toISOString(),
       webUrl: `https://dev.azure.com/example/${PROJECTS[project]}/_workitems/edit/${id}`
@@ -200,37 +231,48 @@ function build(): Fixture[] {
             },
             {
               id: `c-${id}-2`,
-              author: PEOPLE[(PEOPLE.indexOf(author) + 2) % PEOPLE.length],
+              // Some are the signed-in person's own, so Edit and Delete can be tried.
+              author: id % 2 === 0 ? ME : PEOPLE[(PEOPLE.indexOf(author) + 2) % PEOPLE.length],
               body: 'Looking at it now. My guess is the **cache** is not cleared on sign-out.\n\n- check the retry path\n- add a regression test',
               createdAt: new Date(created + 2 * DAY).toISOString(),
               edited: random() < 0.3
             }
           ]
         : [];
+    // The state the row ended in decides its category, so a kind that lacks the drawn state still agrees.
+    const settled = statesOf(kind).find((item) => item.name === issue.state) ?? state;
+    issue.category = settled.category;
+    issue.commentCount = comments.length;
     const events: IssueEvent[] = [
       {
         id: `e-${id}-1`,
         actor: author,
         at: new Date(created + DAY / 2).toISOString(),
-        field: 'state',
-        from: 'New',
-        to: 'Approved'
+        change: { field: 'state', from: 'New', to: 'Active' }
       },
       {
         id: `e-${id}-2`,
         actor: author,
-        at: new Date(created + 3 * DAY).toISOString(),
-        field: 'assignee',
-        from: null,
-        to: person?.name ?? null
+        at: new Date(created + 2.5 * DAY).toISOString(),
+        change: { field: 'labels', added: [labelNames[0]], removed: [] }
       },
       {
         id: `e-${id}-3`,
+        actor: author,
+        at: new Date(created + 3 * DAY).toISOString(),
+        change: { field: 'assignee', from: null, to: person }
+      },
+      {
+        id: `e-${id}-4`,
+        actor: PEOPLE[1],
+        at: new Date(created + 3.5 * DAY).toISOString(),
+        change: { field: 'priority', from: 3, to: 2 }
+      },
+      {
+        id: `e-${id}-5`,
         actor: PEOPLE[1],
         at: new Date(Math.max(created, updated)).toISOString(),
-        field: 'state',
-        from: 'Active',
-        to: state.name
+        change: { field: 'state', from: 'Active', to: issue.state }
       }
     ];
     const description = `## Summary\n\n${title}.\n\n### Steps\n\n1. Open the app\n2. Do the thing\n3. Watch it fail\n\n### Expected\n\nIt works. See \`config.ts\` for the relevant switch.\n`;
@@ -245,7 +287,7 @@ const wait = <T>(value: T, ms = 140) =>
 
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
-function inScope(issue: Issue, scope: string) {
+function inScope(issue: Issue, scope: IssueFilter['scope']) {
   if (scope === 'assigned') return issue.assignee?.id === ME.id;
   if (scope === 'created') return issue.id % 3 === 0;
   if (scope === 'sprint') return issue.iteration === ITERATIONS[1];
@@ -253,24 +295,71 @@ function inScope(issue: Issue, scope: string) {
   return true;
 }
 
-export function fixtureList(filter: IssueFilter) {
+/** The sample list pages at this size, so "Load more" can be tried with a short list. */
+const SAMPLE_PAGE = 24;
+
+/** When the sample list was last "read from the host". The first answer is a few minutes old. */
+let savedAt = Date.now() - 4 * 60_000;
+
+/** Adding `?offline` to the address makes every refresh fail, to see the saved-list hint. */
+const offline = () => new URLSearchParams(window.location.search).has('offline');
+
+/** Adding `?partial` to the address makes the related items of an issue fail to load. */
+const partial = () => new URLSearchParams(window.location.search).has('partial');
+
+function matches(issue: Issue, filter: IssueFilter) {
   const query = filter.query?.trim().toLowerCase() ?? '';
-  const list = rows()
+  return (
+    inScope(issue, filter.scope) &&
+    (filter.includeClosed || !['done', 'canceled'].includes(issue.category)) &&
+    (!filter.project || issue.project === filter.project) &&
+    (filter.states.length === 0 || filter.states.includes(issue.state)) &&
+    (filter.assignees.length === 0 || filter.assignees.includes(issue.assignee?.username ?? '')) &&
+    (filter.labels.length === 0 ||
+      issue.labels.some((label) => filter.labels.includes(label.name))) &&
+    (filter.priorities.length === 0 || filter.priorities.includes(issue.priority)) &&
+    (!query || issue.title.toLowerCase().includes(query))
+  );
+}
+
+function page(filter: IssueFilter): IssuePage {
+  const matching = rows()
     .map((row) => row.issue)
-    .filter(
-      (issue) =>
-        inScope(issue, filter.scope) &&
-        (filter.includeClosed || !['done', 'canceled'].includes(issue.category)) &&
-        (!filter.project || issue.project === filter.project) &&
-        (!query || issue.title.toLowerCase().includes(query))
-    );
-  return wait(clone(list));
+    .filter((issue) => matches(issue, filter));
+  const size = Math.min(filter.limit || SAMPLE_PAGE, SAMPLE_PAGE);
+  return {
+    issues: matching.slice(filter.offset, filter.offset + size),
+    total: matching.length,
+    me: ME,
+    fetchedAt: savedAt
+  };
+}
+
+/** The saved list: it answers at once, with the time of its last refresh. */
+export const fixtureList = (filter: IssueFilter) => wait(clone(page(filter)), 40);
+
+const fail = (ms: number) =>
+  new Promise<never>((_resolve, reject) =>
+    setTimeout(
+      () =>
+        reject({ code: 'network', message: 'Could not reach Azure DevOps. Check your network.' }),
+      ms
+    )
+  );
+
+export function fixtureRefreshList(filter: IssueFilter) {
+  if (offline()) return fail(300);
+  savedAt = Date.now();
+  return wait(clone(page(filter)), 300);
 }
 
 function detailOf(row: Fixture): IssueDetail {
   const all = rows();
   return {
-    issue: row.issue,
+    issue: {
+      ...row.issue,
+      childCount: all.filter((other) => other.issue.parentId === row.issue.id).length
+    },
     description: row.description,
     comments: row.comments,
     events: row.events,
@@ -300,7 +389,10 @@ function detailOf(row: Fixture): IssueDetail {
       .filter((other) => other.issue.parentId === row.issue.id)
       .map((other) => other.issue),
     parent: all.find((other) => other.issue.id === row.issue.parentId)?.issue ?? null,
-    states: STATES
+    states: statesOf(row.issue.kind),
+    me: ME,
+    partial: partial(),
+    fetchedAt: savedAt
   };
 }
 
@@ -310,30 +402,52 @@ const find = (id: number) => {
   return row;
 };
 
-export const fixtureGet = (id: number) => wait(clone(detailOf(find(id))));
+export const fixtureGet = (id: number) => wait(clone(detailOf(find(id))), 40);
+
+export function fixtureRefreshDetail(id: number) {
+  if (offline()) return fail(300);
+  savedAt = Date.now();
+  return wait(clone(detailOf(find(id))), 300);
+}
+
+/** One value of a field: kept, cleared to `empty`, or set. */
+function applyField<T, V>(
+  field: Field<T> | undefined,
+  current: V,
+  empty: V,
+  set: (value: T) => V
+): V {
+  if (!field || field.op === 'keep') return current;
+  return field.op === 'clear' ? empty : set(field.value);
+}
 
 export function fixtureUpdate(id: number, patch: IssuePatch) {
   const row = find(id);
   const issue = row.issue;
-  if (patch.title !== null) issue.title = patch.title;
-  if (patch.description !== null) row.description = patch.description;
-  if (patch.state !== null) {
-    const state = STATES.find((item) => item.name === patch.state);
+  if (patch.title) issue.title = patch.title;
+  if (patch.description != null) row.description = patch.description;
+  if (patch.state) {
+    const state = statesOf(issue.kind).find((item) => item.name === patch.state);
     if (state) {
       issue.state = state.name;
       issue.category = state.category;
     }
   }
-  if (patch.assigneeId !== null) {
-    issue.assignee = PEOPLE.find((person) => person.id === patch.assigneeId) ?? null;
-  }
-  if (patch.priority !== null) issue.priority = patch.priority;
-  if (patch.labels !== null) {
+  issue.assignee = applyField(
+    patch.assigneeId,
+    issue.assignee,
+    null,
+    (personId) => PEOPLE.find((person) => person.id === personId) ?? null
+  );
+  issue.priority = applyField(patch.priority, issue.priority, 0, (value) => value);
+  if (patch.labels) {
     issue.labels = patch.labels
       .map((name) => LABELS.find((label) => label.name === name))
       .filter((label): label is IssueLabel => label !== undefined);
   }
-  if (patch.iteration !== null) issue.iteration = patch.iteration === '' ? null : patch.iteration;
+  issue.iteration = applyField(patch.iteration, issue.iteration, null, (value) => value);
+  issue.estimate = applyField(patch.estimate, issue.estimate, null, (value) => value);
+  issue.parentId = applyField(patch.parentId, issue.parentId, null, (value) => value);
   issue.updatedAt = new Date().toISOString();
   return wait(clone(detailOf(row)), 220);
 }
@@ -348,28 +462,59 @@ export function fixtureComment(id: number, body: string) {
     edited: false
   };
   row.comments.push(comment);
+  row.issue.commentCount = row.comments.length;
   return wait(clone(comment));
+}
+
+export function fixtureEditComment(id: number, commentId: string, body: string) {
+  const comment = find(id).comments.find((item) => item.id === commentId);
+  if (!comment) throw { code: 'notFound', message: `comment ${commentId}` };
+  comment.body = body;
+  comment.edited = true;
+  return wait(clone(comment));
+}
+
+export function fixtureDeleteComment(id: number, commentId: string) {
+  const row = find(id);
+  row.comments = row.comments.filter((item) => item.id !== commentId);
+  row.issue.commentCount = row.comments.length;
+  return wait(null);
+}
+
+/** A sample file "upload": the picture or link points at a made-up address on the sample host. */
+export function fixtureUpload(fileName: string) {
+  const url = `https://dev.azure.com/example/_apis/wit/attachments/sample/${encodeURIComponent(fileName)}`;
+  const picture = /\.(png|jpe?g|gif|webp|svg)$/i.test(fileName);
+  return wait({
+    alt: fileName,
+    url,
+    markdown: picture ? `![${fileName}](${url})` : `[${fileName}](${url})`
+  });
 }
 
 export function fixtureCreate(issue: NewIssue) {
   const id = nextId++;
+  const kindStates = statesOf(issue.kind);
+  const start = kindStates.find((state) => state.name === issue.state) ?? kindStates[0];
   const created: Issue = {
     instanceId: FIXTURE_INSTANCE_ID,
     project: issue.project,
     id,
     key: `#${id}`,
     title: issue.title,
-    state: 'New',
-    category: 'backlog' as StatusCategory,
+    state: start.name,
+    category: start.category,
     priority: issue.priority ?? 0,
     kind: issue.kind,
     assignee: PEOPLE.find((person) => person.id === issue.assigneeId) ?? null,
     labels: issue.labels
       .map((name) => LABELS.find((label) => label.name === name))
       .filter((label): label is IssueLabel => label !== undefined),
-    iteration: null,
-    parentId: null,
+    iteration: issue.iteration ?? null,
+    parentId: issue.parentId ?? null,
     estimate: null,
+    commentCount: 0,
+    childCount: null,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     webUrl: `https://dev.azure.com/example/${issue.project}/_workitems/edit/${id}`
@@ -382,7 +527,7 @@ export const fixtureOptions = (): Promise<IssueOptions> =>
   wait({
     projects: PROJECTS,
     kinds: KINDS,
-    states: STATES,
+    statesByKind: STATES_BY_KIND,
     people: PEOPLE,
     labels: LABELS,
     iterations: ITERATIONS

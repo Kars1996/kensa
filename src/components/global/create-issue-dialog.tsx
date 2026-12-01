@@ -15,8 +15,13 @@ import {
   type CreateIssueRequest
 } from '@/hooks/use-create-issue';
 import { hostTitle } from '@/lib/hosts';
-import { firstStateOf, stateChange } from '@/lib/issues-model';
-import { useIssueActions, useIssueInstances, useIssueOptions } from '@/lib/issues-queries';
+import { firstStateOf, statesOfKind } from '@/lib/issues-model';
+import {
+  useIssueActions,
+  useIssueInstances,
+  useIssueOptions,
+  useIssueUpload
+} from '@/lib/issues-queries';
 import { keysLabel } from '@/lib/shortcuts';
 import { PersonAvatar } from '@/routes/issues/-components/issue-chips';
 import { PriorityIcon } from '@/routes/issues/-components/issue-icons';
@@ -75,7 +80,7 @@ function CreateForm({ request }: { request: CreateIssueRequest }) {
   const copy = COPY.issues.create;
   const navigate = useNavigate();
   const { instances } = useIssueInstances();
-  const { create, update } = useIssueActions();
+  const { create } = useIssueActions();
   const [instanceId, setInstanceId] = useState(request.instanceId ?? instances[0].id);
   const [project, setProject] = useState(request.project ?? '');
   const [kind, setKind] = useState('');
@@ -88,6 +93,8 @@ function CreateForm({ request }: { request: CreateIssueRequest }) {
   const [version, setVersion] = useState(0);
   const [made, setMade] = useState<{ key: string; instanceId: number; id: number } | null>(null);
   const titleRef = useRef<HTMLInputElement>(null);
+  // The issue does not exist yet, so a file only gets an address and is not attached.
+  const upload = useIssueUpload(instanceId, null);
 
   const { data: all } = useIssueOptions(instanceId, null);
   const { data: options } = useIssueOptions(instanceId, project || null, project !== '');
@@ -109,6 +116,11 @@ function CreateForm({ request }: { request: CreateIssueRequest }) {
   const ready = title.trim() !== '' && chosenProject !== '' && !create.isPending;
   const submit = () => {
     if (!ready) return;
+    // The plus of a group asks for that group's first state among the states of this kind. The host
+    // takes it with the create, so no second call is needed.
+    const start = request.category
+      ? firstStateOf(statesOfKind(options ?? all, chosenKind), request.category)
+      : null;
     create.mutate(
       {
         instanceId,
@@ -119,18 +131,14 @@ function CreateForm({ request }: { request: CreateIssueRequest }) {
           description,
           assigneeId,
           priority: priority || null,
-          labels
+          labels,
+          state: start?.name ?? null,
+          iteration: null,
+          parentId: null
         }
       },
       {
         onSuccess: (issue) => {
-          // The host makes a new issue in its first state. The plus of a group asks for another.
-          const target = request.category
-            ? firstStateOf(options?.states ?? all?.states ?? [], request.category)
-            : null;
-          if (target && target.name !== issue.state) {
-            update.mutate({ issue, patch: { state: target.name }, change: stateChange(target) });
-          }
           if (more) {
             setMade({ key: issue.key, instanceId: issue.instanceId, id: issue.id });
             setTitle('');
@@ -201,6 +209,7 @@ function CreateForm({ request }: { request: CreateIssueRequest }) {
         instanceId={instanceId}
         projectId={0}
         projectPath={chosenProject}
+        upload={upload}
         placeholder={copy.descriptionPlaceholder}
         onModEnter={submit}
         className='max-h-56 min-h-28 overflow-y-auto'
