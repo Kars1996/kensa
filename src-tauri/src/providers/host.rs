@@ -37,6 +37,19 @@ impl HostKind {
         self == Self::Gitlab
     }
 
+    /// Whether a comment can hold a suggestion block that the author applies with one click.
+    pub fn suggestions(self) -> bool {
+        self != Self::Azure
+    }
+
+    /// The ways a merge can join the branch, as the names the merge box uses.
+    pub fn merge_strategies(self) -> &'static [&'static str] {
+        match self {
+            Self::Azure => &["merge", "squash", "rebase", "rebaseMerge"],
+            Self::Gitlab | Self::Github => &["merge", "squash"],
+        }
+    }
+
     /// Whether the repository list of the host is kept saved and grouped by owner.
     pub fn repo_owners(self) -> bool {
         self == Self::Github

@@ -106,6 +106,7 @@ function OverviewPage() {
           onMerge={(options) =>
             merge.mutate({
               squash: options.squash,
+              rebase: options.rebase,
               removeSourceBranch: options.removeSourceBranch,
               whenPipelineSucceeds: options.whenPipelineSucceeds,
               sha: data.headSha
@@ -115,9 +116,13 @@ function OverviewPage() {
         <ApprovalBox
           instanceId={instanceId}
           approvals={data.approvals}
+          votes={data.reviewerVotes}
           open={open}
           pending={approve.isPending}
           onApprove={(value) => approve.mutate(value)}
+          onRerequest={
+            open && host.extraVotes ? (person) => rerequest.mutate(person.username) : undefined
+          }
         />
         {workItems && <WorkItemsPanel instanceId={instanceId} projectId={projectId} iid={iid} />}
         {host.projectPickers && (

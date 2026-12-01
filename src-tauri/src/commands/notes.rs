@@ -4,7 +4,9 @@ use tauri::State;
 
 use crate::commands::inbox::{api_for, azure_target, github_target, host_of, user_id_for};
 use crate::error::AppError;
+use crate::providers::azure;
 use crate::providers::github_pulls;
+use crate::providers::gitlab::Person;
 use crate::providers::host::HostKind;
 use crate::providers::azure_pulls;
 use crate::providers::gitlab;
@@ -24,6 +26,9 @@ const REACTIONS: [(&str, &str); 8] = [
     ("confused", "confused"),
     ("rocket", "rocket"),
 ];
+
+/// The only reaction on Azure DevOps. It is its own name, as it is neither a GitLab nor a GitHub one.
+const AZURE_LIKE: &str = "like";
 
 /// One kind of reaction on a comment.
 #[derive(Debug, Clone, Serialize, Type)]
@@ -105,9 +110,11 @@ pub async fn get_reactions(
     note_id: String,
     discussion_id: String,
 ) -> CommandResult<Vec<Reaction>> {
-    // Azure has no reactions in Kensa yet, so there is nothing to read.
-    if host_of(&state, instance_id).await? == HostKind::Azure {
-        return Ok(Vec::new());
+    // Azure has one reaction, a like. The user's own like is named by `like` too, since it is
+    // taken back with the same call.
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        let people = azure_pulls::likes(&target, iid, &discussion_id, &note_id).await?;
+        return Ok(azure_likes(&people, &target.user_id));
     }
     let db = state.db().await?;
     let instance = instances::find(db, instance_id)
@@ -123,6 +130,19 @@ pub async fn get_reactions(
     let api = api_for(&state, instance_id).await?;
     let raw = gitlab::award_emoji(&api, project_id, iid, gitlab_note(&note_id)?).await?;
     Ok(group(raw.into_iter().map(|(id, name, user)| (id, name, user == me))))
+}
+
+/// The like on an Azure comment, with how many gave it and whether the user did.
+fn azure_likes(people: &[Person], me: &str) -> Vec<Reaction> {
+    if people.is_empty() {
+        return Vec::new();
+    }
+    let mine = people.iter().any(|person| person.id == azure::key(me));
+    vec![Reaction {
+        name: AZURE_LIKE.to_owned(),
+        count: people.len() as i32,
+        mine: mine.then(|| AZURE_LIKE.to_owned()),
+    }]
 }
 
 fn group(items: impl Iterator<Item = (String, String, bool)>) -> Vec<Reaction> {
@@ -157,8 +177,11 @@ pub async fn toggle_reaction(
     name: String,
     mine: Option<String>,
 ) -> CommandResult<()> {
-    if azure_target(&state, instance_id, project_id).await?.is_some() {
-        return Err(HostKind::Azure.unsupported());
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        if name != AZURE_LIKE {
+            return Err(AppError::InvalidInput("Azure DevOps only has the like.".to_owned()));
+        }
+        return azure_pulls::set_like(&target, iid, &discussion_id, &note_id, mine.is_none()).await;
     }
     if let Some((token, _, full_name)) = github_target(&state, instance_id, project_id).await? {
         let Some(github) = github_name(&name) else {
@@ -194,6 +217,17 @@ pub async fn get_latest_commenter(
     project_id: i32,
     iid: i32,
 ) -> CommandResult<Option<String>> {
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        let Some((id, name)) = azure_pulls::latest_commenter(&target, iid).await else {
+            return Ok(None);
+        };
+        // The page compares this with the user's sign-in name, so the user's own comment says so.
+        if id.eq_ignore_ascii_case(&target.user_id) {
+            let instance = instances::find(state.db().await?, instance_id).await?;
+            return Ok(instance.map(|item| item.username));
+        }
+        return Ok(Some(name));
+    }
     if host_of(&state, instance_id).await? != HostKind::Gitlab {
         return Ok(None);
     }

@@ -4,6 +4,9 @@ import { instancesQuery } from '@/lib/queries';
 
 export type HostKind = 'gitlab' | 'github' | 'azure';
 
+/** The ways a merge can join the branch. `rebase` fast-forwards, `rebaseMerge` makes a merge commit. */
+export type MergeStrategy = 'merge' | 'squash' | 'rebase' | 'rebaseMerge';
+
 /**
  * What one kind of host is and can do. Every place that used to ask whether a host is GitHub asks
  * this table instead, so a new kind of host is one entry here and not a hunt through the screens.
@@ -29,8 +32,12 @@ export type HostInfo = {
   jobControls: boolean;
   /** A review can also approve with suggestions or reject, as Azure DevOps votes allow. */
   extraVotes: boolean;
-  /** The emoji reactions the host offers on a comment. */
-  reactions: 'gitlab' | 'github' | 'none';
+  /** The reactions the host offers on a comment: any emoji, eight emoji, or one like. */
+  reactions: 'gitlab' | 'github' | 'like' | 'none';
+  /** A comment can hold a suggestion block that the author applies with one click. */
+  suggestions: boolean;
+  /** The ways a merge can join the branch, in the order the merge box lists them. */
+  mergeStrategies: MergeStrategy[];
   /** The repository list is saved and can be grouped by owner. */
   repoOwners: boolean;
   /** Issues or work items can be read. */
@@ -56,6 +63,8 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     jobControls: true,
     extraVotes: false,
     reactions: 'gitlab',
+    suggestions: true,
+    mergeStrategies: ['merge', 'squash'],
     repoOwners: false,
     issues: false,
     issueMark: null
@@ -73,6 +82,8 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     jobControls: false,
     extraVotes: false,
     reactions: 'github',
+    suggestions: true,
+    mergeStrategies: ['merge', 'squash'],
     repoOwners: true,
     issues: false,
     issueMark: null
@@ -89,7 +100,9 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     projectPickers: false,
     jobControls: false,
     extraVotes: true,
-    reactions: 'none',
+    reactions: 'like',
+    suggestions: false,
+    mergeStrategies: ['merge', 'squash', 'rebase', 'rebaseMerge'],
     repoOwners: false,
     issues: true,
     issueMark: '#'

@@ -566,6 +566,28 @@ pub struct MergeRequestDetail {
     pub merge_error: Option<String>,
     /// `None` when the host has no approval feature or the call failed.
     pub approvals: Option<ApprovalState>,
+    /// What each reviewer decided. Only Azure DevOps fills it, since its votes are per person.
+    pub reviewer_votes: Vec<ReviewerVote>,
+}
+
+/// What a reviewer decided, as Azure DevOps stores it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum VoteKind {
+    Approved,
+    ApprovedWithSuggestions,
+    None,
+    Waiting,
+    Rejected,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewerVote {
+    pub person: Person,
+    pub vote: VoteKind,
+    /// A policy asks for this person.
+    pub required: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -717,6 +739,28 @@ pub struct MergeOptions {
     pub when_pipeline_succeeds: bool,
     /// The head commit the user looked at. GitLab refuses if the branch moved since.
     pub sha: String,
+    /// Join by rebasing the branch first. Only hosts that list a rebase strategy accept this.
+    pub rebase: Option<RebaseMode>,
+}
+
+/// How a rebase merge joins the target branch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum RebaseMode {
+    /// Rebase, then fast-forward the target branch.
+    FastForward,
+    /// Rebase, then make a merge commit.
+    Merge,
+}
+
+impl RebaseMode {
+    /// The name the merge box and the host table use for this way to merge.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::FastForward => "rebase",
+            Self::Merge => "rebaseMerge",
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -1102,6 +1146,7 @@ pub async fn merge_request(
         blocking_discussions_resolved: raw.blocking_discussions_resolved,
         remove_source_branch: raw.force_remove_source_branch.unwrap_or(false),
         merge_error: raw.merge_error,
+        reviewer_votes: Vec::new(),
         // A host without approvals (Free tier) answers with an error. That is not a failure here.
         approvals: approvals.ok().map(|approvals| ApprovalState {
             approved: approvals.approved,

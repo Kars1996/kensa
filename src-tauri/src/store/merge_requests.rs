@@ -37,10 +37,33 @@ pub async fn replace(db: &SqlitePool, instance_id: i32, rows: &[MergeRequestRow]
         .await?;
     }
     transaction.commit().await?;
+    remember_projects(db, instance_id, rows).await
+}
+
+/// Keep where each of these requests lives, so one that leaves the inbox can still be opened.
+pub async fn remember_projects(
+    db: &SqlitePool,
+    instance_id: i32,
+    rows: &[MergeRequestRow],
+) -> AppResult<()> {
+    let mut transaction = db.begin().await?;
+    for row in rows {
+        sqlx::query(
+            "INSERT OR REPLACE INTO known_projects (instance_id, project_id, project_path)
+             VALUES (?, ?, ?)",
+        )
+        .bind(instance_id)
+        .bind(row.project_id)
+        .bind(&row.project_path)
+        .execute(&mut *transaction)
+        .await?;
+    }
+    transaction.commit().await?;
     Ok(())
 }
 
-/// The `owner/name` of a cached request, for hosts that address a repository by name.
+/// The `owner/name` of a request, for hosts that address a repository by name. The inbox answers
+/// first. Then come the repositories any list ever showed, such as the past requests.
 pub async fn project_path(
     db: &SqlitePool,
     instance_id: i32,
@@ -53,7 +76,18 @@ pub async fn project_path(
     .bind(project_id)
     .fetch_optional(db)
     .await?;
-    Ok(row
+    if let Some(path) = row
         .and_then(|(json,)| serde_json::from_str::<MergeRequestRow>(&json).ok())
-        .map(|row| row.project_path))
+        .map(|row| row.project_path)
+    {
+        return Ok(Some(path));
+    }
+    let known: Option<(String,)> = sqlx::query_as(
+        "SELECT project_path FROM known_projects WHERE instance_id = ? AND project_id = ?",
+    )
+    .bind(instance_id)
+    .bind(project_id)
+    .fetch_optional(db)
+    .await?;
+    Ok(known.map(|(path,)| path))
 }

@@ -79,7 +79,7 @@ export function CommentComposer({
       onSubmit={() => !pending && send('now')}
       onEscape={onCancel}
       tools={
-        lineText == null
+        lineText == null || !host.suggestions
           ? undefined
           : (insert) => (
               <button

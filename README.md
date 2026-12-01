@@ -115,7 +115,7 @@ Releases must be public, as the updater reads `latest.json` without a token. Thi
 Early, and in daily use on GitLab. GitHub covers the inbox, review pages, comments, reviews and merging, and is thinner elsewhere. Azure DevOps support is new: it was written against the REST 7.1 documentation and its own tests, and has not yet been run against a live organisation, so expect rough edges and please report them. Known gaps:
 
 - GitHub has no draft comments, thread resolving or CI status, and reviewers, assignees and labels cannot be changed
-- Azure DevOps has no draft comments, reactions, suggestions or rebase, comments go out as soon as you post them, and the inbox does not count comments, so new comments on Azure pull requests do not notify
+- Azure DevOps has no draft comments or suggestions, comments go out as soon as you post them, and the rebase button is missing because Azure only rebases while it completes a pull request (pick a rebase merge instead). Comments on Azure pull requests are counted for a few pull requests per sync, so a new comment can take a few syncs to notify on a busy inbox
 - Replies and approvals do not notify yet
 - No conflict resolution in the app. Kensa can rebase and links to GitLab's editor
 - GitHub sign-in is a pasted token, with no device flow
