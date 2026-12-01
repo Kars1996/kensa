@@ -18,8 +18,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { useRepoActions } from '@/hooks/use-repo-actions';
 import { commands, type Contributor } from '@/lib/ipc';
 import { contributorsQuery, statusQuery } from '@/lib/queries';
+import { chosenWorkItems, rememberWorkItems, withWorkItemsLine } from '@/lib/work-items';
 
 import { COPY } from '@/constants';
+
+import { WorkItemLinks } from './work-item-links';
 
 const formatPerson = (person: Contributor) => `${person.name} <${person.email}>`;
 
@@ -160,6 +163,19 @@ export function CommitBox({ repoId }: { repoId: number }) {
   const [summary, setSummary] = useState('');
   const [description, setDescription] = useState('');
   const [coAuthors, setCoAuthors] = useState<string[]>([]);
+  const branchName = status?.branch ?? undefined;
+  // Work items stay chosen across the commits of a branch, so they are kept by repo and branch.
+  const [workItemsFor, setWorkItemsFor] = useState(() => ({
+    key: `${repoId}:${branchName ?? ''}`,
+    ids: chosenWorkItems(repoId, branchName)
+  }));
+  const workItemsKey = `${repoId}:${branchName ?? ''}`;
+  const workItems =
+    workItemsFor.key === workItemsKey ? workItemsFor.ids : chosenWorkItems(repoId, branchName);
+  const setWorkItems = (ids: number[]) => {
+    rememberWorkItems(repoId, branchName, ids);
+    setWorkItemsFor({ key: workItemsKey, ids });
+  };
 
   const stagedCount = status?.staged.length ?? 0;
   const unstagedCount = status?.unstaged.length ?? 0;
@@ -176,7 +192,7 @@ export function CommitBox({ repoId }: { repoId: number }) {
     if (!canCommit) return;
     const send = () =>
       commit.mutate(
-        { summary, description, coAuthors },
+        { summary, description: withWorkItemsLine(description, workItems), coAuthors },
         {
           onSuccess: () => {
             setSummary('');
@@ -232,6 +248,12 @@ export function CommitBox({ repoId }: { repoId: number }) {
           onAdd={(person) => setCoAuthors((list) => [...list, person])}
         />
       </div>
+      <WorkItemLinks
+        repoId={repoId}
+        branch={branchName}
+        chosen={workItems}
+        onChange={setWorkItems}
+      />
       {stagesAll && (
         <p className='text-xs text-foreground-subtle'>
           {COPY.localRepo.commit.stagesAll(unstagedCount)}

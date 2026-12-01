@@ -290,6 +290,11 @@ export const commands = {
 	cherryPickCommit: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cherry_pick_commit", { repoId, sha }, options),
 	/**  The web page of the repo's `origin` on its host, for opening in a browser. */
 	getRepoWebUrl: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_repo_web_url", { repoId }, options),
+	/**
+	 *  The connected Azure DevOps organisation a local repo belongs to, so a commit can be linked to
+	 *  its work items. It is `None` for any other host, and for an organisation that is not connected.
+	 */
+	getRepoWorkItems: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<WorkItemTarget | null>("get_repo_work_items", { repoId }, options),
 	/**  What the security jobs of the latest pipeline found. GitHub has no such reports here. */
 	getPipelineFindings: (instanceId: number, projectId: number, pipelineId: number, options?: InvokeOptions) => __TAURI_INVOKE<Finding[]>("get_pipeline_findings", { instanceId, projectId, pipelineId }, options),
 	/**
@@ -1012,4 +1017,14 @@ export type UploadedFile = {
 	alt?: string,
 	url: string,
 	markdown: string,
+};
+
+/**
+ *  Where the work items of a local repo live: the connected Azure DevOps organisation its `origin`
+ *  points at, and the project and repository in it.
+ */
+export type WorkItemTarget = {
+	instanceId: number,
+	project: string,
+	repo: string,
 };

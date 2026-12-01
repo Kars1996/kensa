@@ -90,6 +90,12 @@ pub async fn origin_web(repo: &Path) -> Option<(String, String)> {
     split_remote(&remote)
 }
 
+/// The organisation, project and repository of the `origin` remote, when it is on Azure DevOps.
+pub async fn origin_azure(repo: &Path) -> Option<(String, String, String)> {
+    let remote = git(repo, &["remote", "get-url", "origin"], &[]).await.ok()?;
+    azure_remote(&remote)
+}
+
 /// Add a worktree for `branch` inside `folder`, in a subfolder named after the branch.
 pub async fn add_worktree(repo: &Path, folder: &Path, branch: &str) -> AppResult<String> {
     let name: String = branch
