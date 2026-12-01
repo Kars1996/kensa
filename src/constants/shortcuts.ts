@@ -12,6 +12,7 @@ export const SHORTCUTS = {
   prevFile: { keys: '[', mac: '[', other: '[' },
   toggleViewed: { keys: 'v', mac: 'V', other: 'V' },
   toggleWhitespace: { keys: 'w', mac: 'W', other: 'W' },
+  cycleLineCount: { keys: 'shift+d', mac: '⇧D', other: 'Shift D' },
   shortcutSheet: { keys: 'shift+slash', mac: '?', other: '?' },
   commandMenu: { keys: 'mod+k', mac: '⌘K', other: 'Ctrl K' },
   issueNext: { keys: 'j', mac: 'J', other: 'J' },

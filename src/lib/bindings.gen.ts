@@ -150,6 +150,14 @@ export const commands = {
 	getMedia: (instanceId: number, projectId: number | null, url: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_media", { instanceId, projectId, url }, options),
 	/**  Save an image to a file the user chose. */
 	saveAsset: (instanceId: number, projectId: number | null, url: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_asset", { instanceId, projectId, url, path }, options),
+	/**
+	 *  Save a picture, video or other file of a request, at one commit, to a path the user chose. The
+	 *  bytes go from the host to the file in the core and never pass through the webview. Returns
+	 *  the size in bytes.
+	 */
+	saveMergeRequestMedia: (instanceId: number, projectId: number, gitRef: string, path: string, dest: string, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("save_merge_request_media", { instanceId, projectId, gitRef, path, dest }, options),
+	/**  Save a file of a repo at one point to a path the user chose. Returns the size in bytes. */
+	saveLocalMedia: (repoId: number, rev: string, path: string, dest: string, options?: InvokeOptions) => __TAURI_INVOKE<number | null>("save_local_media", { repoId, rev, path, dest }, options),
 	getDiscussions: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<Discussion[]>("get_discussions", { instanceId, projectId, iid }, options),
 	/**  Post a comment now. Give `reply_to` to answer in a thread. */
 	postComment: (instanceId: number, projectId: number, iid: number, body: string, replyTo: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("post_comment", { instanceId, projectId, iid, body, replyTo }, options),
@@ -374,6 +382,11 @@ export const commands = {
 	/**  HTTP requests the core made, oldest first. Release builds return none. */
 	getNetworkLog: (options?: InvokeOptions) => __TAURI_INVOKE<HttpEntry[]>("get_network_log", undefined, options),
 	clearNetworkLog: (options?: InvokeOptions) => __TAURI_INVOKE<void>("clear_network_log", undefined, options),
+	/**
+	 *  Add one line from the UI to the dev log, such as a diff that could not be drawn. `detail`
+	 *  marks the line as failed. Release builds keep no log.
+	 */
+	logUiEvent: (kind: string, command: string, detail: string | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("log_ui_event", { kind, command, detail }, options),
 };
 
 /* Types */

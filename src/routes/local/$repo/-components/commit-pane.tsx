@@ -13,7 +13,7 @@ import {
 import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { Private } from '@/components/global/private';
 import { useSetting } from '@/hooks/use-setting';
-import { fileLoader, imageLoader } from '@/lib/file-loader';
+import { fileLoader, mediaSource } from '@/lib/file-loader';
 import { formatAge } from '@/lib/format';
 import { commitDetailQuery, unpushedQuery } from '@/lib/queries';
 import { fullMessage } from '@/lib/work-items';
@@ -33,8 +33,8 @@ export function CommitPane({ repoId, sha }: Props) {
   });
   const { data: unpushed } = useQuery(unpushedQuery(repoId));
   const files = usePatchFiles(data?.patch);
-  const images = useMemo(
-    () => (sha ? imageLoader(repoId, { kind: 'commit', sha }) : undefined),
+  const media = useMemo(
+    () => (sha ? mediaSource(repoId, { kind: 'commit', sha }) : undefined),
     [repoId, sha]
   );
   const loader = useMemo(
@@ -118,7 +118,7 @@ export function CommitPane({ repoId, sha }: Props) {
         group={commit.sha}
         diffStyle={diffStyle}
         loadFiles={loader}
-        loadImage={images}
+        media={media}
       />
     </>
   );

@@ -1,10 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { FaCompress, FaExpand, FaPause, FaPlay, FaVolumeMute, FaVolumeUp } from 'react-icons/fa';
+import {
+  FaCompress,
+  FaDownload,
+  FaExpand,
+  FaPause,
+  FaPlay,
+  FaRegQuestionCircle,
+  FaVolumeMute,
+  FaVolumeUp
+} from 'react-icons/fa';
 
+import { MediaHelp } from '@/components/diff/media-help';
+import { useMediaKeys } from '@/hooks/use-media-keys';
 import { cn } from '@/lib/utils';
 
-const SPEEDS = [1, 1.25, 1.5, 2, 0.5, 0.75];
+import { COPY } from '@/constants';
+
+const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
+// A frame step moves this far. The page cannot read the real frame rate.
+const FRAME = 1 / 30;
 
 function clock(seconds: number) {
   if (!Number.isFinite(seconds)) return '0:00';
@@ -37,13 +52,21 @@ function IconButton({
   );
 }
 
-type Props = { src: string; title?: string; className?: string };
+type Props = {
+  src: string;
+  title?: string;
+  className?: string;
+  /** Adds a download button and the `D` key. */
+  onDownload?: () => void;
+};
 
 /**
- * A video player in the app's own look. Click to play, drag the bar to seek, and use the keys:
- * space, the arrows (5 seconds), M to mute, F for full screen.
+ * A video player in the app's own look. Click to play and drag the bar to seek. The keys work
+ * while the pointer is over the player or it has focus, and press `?` to list them: space or K,
+ * the arrows for seconds and volume, J and L, M, F, `,` and `.` for frames, 0 to 9, `<` and `>`
+ * for speed, Home and End.
  */
-export function VideoPlayer({ src, title, className }: Props) {
+export function VideoPlayer({ src, title, className, onDownload }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -104,27 +127,72 @@ export function VideoPlayer({ src, title, className }: Props) {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void frame.current?.requestFullscreen();
   };
-  const nextSpeed = () => {
-    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+  const applySpeed = (next: number) => {
     setSpeed(next);
     if (video.current) video.current.playbackRate = next;
   };
-
-  const onKey = (event: React.KeyboardEvent) => {
-    const keys: Record<string, () => void> = {
-      ' ': toggle,
-      k: toggle,
-      ArrowLeft: () => seekTo((video.current?.currentTime ?? 0) - 5),
-      ArrowRight: () => seekTo((video.current?.currentTime ?? 0) + 5),
-      m: () => setMuted((value) => !value),
-      f: toggleFull
-    };
-    const action = keys[event.key];
-    if (!action) return;
-    event.preventDefault();
-    action();
-    wake();
+  // Wraps round after the fastest, for the button.
+  const nextSpeed = () => applySpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1);
+  const stepSpeed = (by: number) => {
+    const at = SPEEDS.indexOf(speed);
+    const next = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, at + by))] ?? 1;
+    applySpeed(next);
+    return `${next}×`;
   };
+
+  // A word on the picture for a key that has no control of its own, such as the volume step.
+  const [note, setNote] = useState<string | null>(null);
+  const noteTimer = useRef(0);
+  const say = (text: string) => {
+    setNote(text);
+    window.clearTimeout(noteTimer.current);
+    noteTimer.current = window.setTimeout(() => setNote(null), 900);
+  };
+  useEffect(() => () => window.clearTimeout(noteTimer.current), []);
+  const [help, setHelp] = useState(false);
+
+  /** Runs the key if the player has it. Gives `true` when it did. */
+  const onKey = (event: KeyboardEvent) => {
+    const element = video.current;
+    if (!element) return false;
+    const key = event.key;
+    const now = element.currentTime;
+    const jump = (seconds: number) => {
+      seekTo(now + seconds);
+      say(`${seconds > 0 ? '+' : '−'}${Math.abs(seconds)} s`);
+    };
+    const volume = (by: number) => {
+      element.muted = false;
+      element.volume = Math.max(0, Math.min(1, Math.round((element.volume + by) * 100) / 100));
+      say(`${Math.round(element.volume * 100)}%`);
+    };
+    if (help && key === 'Escape') setHelp(false);
+    else if (key === ' ' || key === 'k' || key === 'K') toggle();
+    else if (key === 'ArrowLeft') jump(event.shiftKey ? -10 : -5);
+    else if (key === 'ArrowRight') jump(event.shiftKey ? 10 : 5);
+    else if (key === 'j' || key === 'J') jump(-10);
+    else if (key === 'l' || key === 'L') jump(10);
+    else if (key === 'ArrowUp') volume(0.1);
+    else if (key === 'ArrowDown') volume(-0.1);
+    else if (key === 'm' || key === 'M') element.muted = !element.muted;
+    else if (key === 'f' || key === 'F') toggleFull();
+    else if ((key === ',' || key === '.') && element.paused) {
+      seekTo(now + (key === '.' ? FRAME : -FRAME));
+      say(key === '.' ? '+1 frame' : '−1 frame');
+    } else if (/^[0-9]$/.test(key) && duration > 0) {
+      seekTo((Number(key) / 10) * duration);
+      say(`${Number(key) * 10}%`);
+    } else if (key === '<') say(stepSpeed(-1));
+    else if (key === '>') say(stepSpeed(1));
+    else if (key === 'Home') seekTo(0);
+    else if (key === 'End') seekTo(duration);
+    else if (key === '?') setHelp((value) => !value);
+    else if ((key === 'd' || key === 'D') && onDownload) onDownload();
+    else return false;
+    wake();
+    return true;
+  };
+  const { props: keyProps } = useMediaKeys(onKey);
 
   if (failed) {
     return (
@@ -139,9 +207,12 @@ export function VideoPlayer({ src, title, className }: Props) {
     <div
       ref={frame}
       tabIndex={0}
-      onKeyDown={onKey}
+      {...keyProps}
       onPointerMove={wake}
-      onPointerLeave={() => playing && setShown(false)}
+      onPointerLeave={() => {
+        keyProps.onPointerLeave();
+        if (playing) setShown(false);
+      }}
       className={cn(
         'group/video relative my-2 inline-block max-w-full overflow-hidden rounded-xl bg-black outline-none ring-1 ring-white/10 focus-visible:ring-2 focus-visible:ring-ring/60',
         full && 'flex h-full w-full items-center justify-center rounded-none',
@@ -179,6 +250,12 @@ export function VideoPlayer({ src, title, className }: Props) {
         onError={() => setFailed(true)}
         className={cn('block max-h-[520px] max-w-full', full && 'max-h-full')}
       />
+      {note && (
+        <span className='pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-md bg-black/70 px-2.5 py-1 font-mono text-xs text-white'>
+          {note}
+        </span>
+      )}
+      {help && <MediaHelp rows={COPY.media.keys.video} onClose={() => setHelp(false)} />}
       {!playing && (
         <button
           type='button'
@@ -274,6 +351,14 @@ export function VideoPlayer({ src, title, className }: Props) {
           >
             {speed}×
           </button>
+          {onDownload && (
+            <IconButton label={COPY.media.download} onClick={onDownload}>
+              <FaDownload size={12} />
+            </IconButton>
+          )}
+          <IconButton label={COPY.imageDiff.help} onClick={() => setHelp((value) => !value)}>
+            <FaRegQuestionCircle size={13} />
+          </IconButton>
           {document.pictureInPictureEnabled && (
             <IconButton
               label='Picture in picture'

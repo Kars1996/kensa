@@ -660,12 +660,97 @@ export const COPY = {
   },
   imageDiff: {
     loading: 'Loading the pictures…',
-    unavailable: 'This picture could not be loaded.',
+    unavailable:
+      'This file could not be previewed. It may be too large. You can still download it.',
     before: 'Before',
     after: 'After',
     slider: 'Drag to compare before and after',
     fade: 'Fade between before and after',
-    modes: { swipe: 'Swipe', side: 'Side by side', fade: 'Fade' }
+    modes: {
+      swipe: 'Swipe',
+      side: 'Side by side',
+      fade: 'Fade',
+      before: 'Before',
+      after: 'After'
+    },
+    zoomIn: 'Zoom in',
+    zoomOut: 'Zoom out',
+    zoomReset: 'Fit to view',
+    zoomLevel: (percent: number) => `${percent}%`,
+    videoFailed: 'This video cannot be played here. You can still download it.',
+    help: 'Keyboard shortcuts',
+    helpClose:
+      'Keys work while the pointer is over the viewer or it has focus. Esc or ? closes this.'
+  },
+  media: {
+    download: 'Download',
+    downloadBefore: 'Download before',
+    downloadAfter: 'Download after',
+    downloadOne: (side: string) => `Download ${side}`,
+    downloading: 'Saving…',
+    saved: (name: string, size: string) => `Saved ${name} (${size})`,
+    saveFailed: 'Could not save the file.',
+    showInFolder: 'Show in folder',
+    revision: (label: string) => `at ${label}`,
+    tooBig: 'This file is too large to preview. Download it to open it.',
+    keysTitle: 'Media shortcuts',
+    keys: {
+      video: [
+        ['Space, K', 'Play or pause'],
+        ['← →', 'Back or forward 5 seconds'],
+        ['Shift ← →, J L', 'Back or forward 10 seconds'],
+        ['↑ ↓', 'Volume'],
+        ['M', 'Mute'],
+        ['F', 'Full screen'],
+        [', .', 'Step one frame when paused'],
+        ['0 to 9', 'Jump to 0 to 90 percent'],
+        ['< >', 'Slower or faster'],
+        ['Home, End', 'Start or end'],
+        ['D', 'Download']
+      ],
+      image: [
+        ['← →, [ ]', 'Swipe, side by side, fade, before, after'],
+        ['+ −', 'Zoom in or out'],
+        ['0', 'Fit to view'],
+        ['← ↑ → ↓', 'Move around when zoomed'],
+        ['D', 'Download the after picture'],
+        ['Shift D', 'Download the before picture']
+      ]
+    }
+  },
+  diffView: {
+    failedTitle: 'Could not draw this diff',
+    failedHint: 'The lines of this file did not fit its changes. The rest of the page still works.',
+    patchFailed: 'Could not read this patch.',
+    showPatch: 'Show raw patch',
+    hidePatch: 'Hide raw patch',
+    copyPatch: 'Copy patch',
+    patchCopied: 'Patch copied',
+    report: 'Report',
+    reportCopied: 'Details copied. Paste them into the issue that opens.',
+    noPatch: 'The patch of this file is not available.'
+  },
+  stat: {
+    views: {
+      implementation: 'Implementation',
+      total: 'Total',
+      tests: 'Tests'
+    },
+    categories: {
+      changes: 'Implementation',
+      tests: 'Tests',
+      dependencies: 'Dependencies',
+      generated: 'Generated',
+      binaries: 'Binaries'
+    },
+    files: (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`,
+    biggest: 'Biggest changes',
+    switchTo: (name: string) => `Click to switch to ${name}`,
+    onlyOne: 'Every changed file counts as implementation.',
+    alsoFilter: 'Also filter the Changes tab',
+    alsoFilterHint: 'Show only the files that the line count is showing.',
+    aria: (view: string, added: number, removed: number) =>
+      `${view}: ${added} lines added, ${removed} lines removed`
   },
   focus: {
     all: 'All accounts',
@@ -1018,7 +1103,6 @@ export const COPY = {
     }
   },
   localRepo: {
-    diffFailed: 'Could not draw this diff.',
     fileMoved: (from: string, to: string) => `Moved from ${from} to ${to} with no other changes.`,
     section: 'Local repositories',
     add: 'Add local repository',
@@ -1747,6 +1831,7 @@ export const COPY = {
       prevFile: 'Previous file in the review',
       toggleViewed: 'Mark the file in view as viewed',
       toggleWhitespace: 'Ignore whitespace changes',
+      cycleLineCount: 'Switch what the line count in the header shows',
       shortcutSheet: 'Show this list',
       devToolbar: 'Show or hide the dev toolbar',
       privacyToggle: 'Turn privacy mode on or off',

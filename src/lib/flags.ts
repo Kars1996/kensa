@@ -71,6 +71,14 @@ export function categoryOf(categories: FileCategory[], path: string) {
   return categories.find((category) => matchesAny(category.patterns, path)) ?? null;
 }
 
+/** The kinds of lines the header counts: real changes, or one of the four categories. */
+export type StatKind = 'changes' | FileCategory['id'];
+
+/** The kind a file counts as. A file in no category is a real change. */
+export function statKind(categories: FileCategory[], path: string): StatKind {
+  return categoryOf(categories, path)?.id ?? 'changes';
+}
+
 /** The rules a change trips. Large-change rules skip tests, dependencies and generated files. */
 export function evaluateFlags(
   rules: FlagRule[],

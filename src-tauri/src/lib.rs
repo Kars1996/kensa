@@ -77,6 +77,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::inbox::get_asset,
         commands::inbox::get_media,
         commands::inbox::save_asset,
+        commands::inbox::save_merge_request_media,
+        commands::local::save_local_media,
         commands::inbox::get_discussions,
         commands::inbox::post_comment,
         commands::inbox::post_diff_comment,
@@ -165,6 +167,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::dev::clear_dev_logs,
         commands::dev::get_network_log,
         commands::dev::clear_network_log,
+        commands::dev::log_ui_event,
     ])
 }
 

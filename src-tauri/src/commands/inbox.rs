@@ -583,19 +583,52 @@ pub async fn get_merge_request_image(
     if let Some(url) = cache::get(db, namespace, &key).await? {
         return Ok(Some(url));
     }
-    let bytes = if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
-        github_pulls::file_bytes(&token, &name, &git_ref, &path).await
-    } else if let Some(target) = azure_target(&state, instance_id, project_id).await? {
-        azure_pulls::file_bytes(&target, &git_ref, &path).await
-    } else {
-        let api = api_for(&state, instance_id).await?;
-        gitlab::repository_file_bytes(&api, project_id, &git_ref, &path).await
-    };
+    let bytes = merge_request_blob(&state, instance_id, project_id, &git_ref, &path).await?;
     let url = bytes.and_then(|bytes| crate::git::diff::image_data_url(&path, &bytes));
-    if let Some(url) = &url {
+    // A long video stays out of the cache. It would fill the cache and load again when needed.
+    if let Some(url) = url.as_ref().filter(|url| url.len() <= crate::git::diff::MAX_CACHED_MEDIA) {
         cache::put(db, namespace, &key, url).await?;
     }
     Ok(url)
+}
+
+/// The bytes of a file at a commit, from whichever host the request lives on.
+async fn merge_request_blob(
+    state: &State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    git_ref: &str,
+    path: &str,
+) -> CommandResult<Option<Vec<u8>>> {
+    Ok(if let Some((token, _, name)) = github_target(state, instance_id, project_id).await? {
+        github_pulls::file_bytes(&token, &name, git_ref, path).await
+    } else if let Some(target) = azure_target(state, instance_id, project_id).await? {
+        azure_pulls::file_bytes(&target, git_ref, path).await
+    } else {
+        let api = api_for(state, instance_id).await?;
+        gitlab::repository_file_bytes(&api, project_id, git_ref, path).await
+    })
+}
+
+/// Save a picture, video or other file of a request, at one commit, to a path the user chose. The
+/// bytes go from the host to the file in the core and never pass through the webview. Returns
+/// the size in bytes.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_merge_request_media(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    git_ref: String,
+    path: String,
+    dest: String,
+) -> CommandResult<f64> {
+    let bytes = merge_request_blob(&state, instance_id, project_id, &git_ref, &path)
+        .await?
+        .ok_or_else(|| AppError::NotFound("that file".to_owned()))?;
+    let size = bytes.len() as f64;
+    tokio::fs::write(&dest, bytes).await?;
+    Ok(size)
 }
 
 /// Merged or closed merge requests of every host. These load live and are not kept.

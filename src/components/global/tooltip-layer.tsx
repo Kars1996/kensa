@@ -1,18 +1,51 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-type Tip = { text: string; x: number; y: number; below: boolean };
+import { TIP_SURFACE, TipKeys } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
+
+type Tip = { text: string; keys: string | null; x: number; top: number; bottom: number };
 
 // Wait this long before the first tip. Moving to a neighbour within `QUICK_MS` shows it at once.
 const DELAY_MS = 450;
 const QUICK_MS = 300;
-const EDGE = 150;
+// The space kept between a tip and the edge of the window.
+const MARGIN = 8;
+
+const KEY_WORDS = new Set([
+  'Ctrl',
+  'Shift',
+  'Alt',
+  'Cmd',
+  'Mod',
+  'Esc',
+  'Enter',
+  'Space',
+  'Tab',
+  'Left',
+  'Right',
+  'Up',
+  'Down'
+]);
+
+/** A shortcut in the last brackets of a tip, such as `Hide files (Ctrl B)`, split from its label. */
+function splitKeys(text: string, keys: string | undefined) {
+  if (keys) return { text, keys };
+  const match = /^(.*\S)\s+\(([^()]{1,24})\)$/s.exec(text);
+  if (!match) return { text, keys: null };
+  const tokens = (match[2] ?? '').split(/[\s+]+/).filter(Boolean);
+  const isKey = (token: string) => KEY_WORDS.has(token) || [...token].length === 1;
+  if (tokens.length > 4 || !tokens.every(isKey)) return { text, keys: null };
+  return { text: match[1] ?? text, keys: tokens.join(' ') };
+}
 
 /**
  * One tooltip for the whole app. Any element with `data-tip` gets it on hover or keyboard focus.
- * A single listener and a single element, so a table of a thousand rows pays nothing for it.
+ * `data-tip-keys` adds key caps. A single listener and a single element, so a table of a thousand
+ * rows pays nothing for it. Rich tips with content use `RichTooltip` from `@/components/ui/tooltip`.
  */
 export function TooltipLayer() {
   const [tip, setTip] = useState<Tip | null>(null);
+  const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let timer = 0;
@@ -26,12 +59,15 @@ export function TooltipLayer() {
       setTip((value) => (value === null ? value : null));
     };
     const show = (element: HTMLElement) => {
-      const text = element.dataset.tip;
-      if (!text) return;
+      const raw = element.dataset.tip;
+      if (!raw) return;
       const rect = element.getBoundingClientRect();
-      const x = Math.min(Math.max(rect.left + rect.width / 2, EDGE), window.innerWidth - EDGE);
-      const below = rect.top < 48;
-      setTip({ text, x, y: below ? rect.bottom + 6 : rect.top - 6, below });
+      setTip({
+        ...splitKeys(raw, element.dataset.tipKeys),
+        x: rect.left + rect.width / 2,
+        top: rect.top - 6,
+        bottom: rect.bottom + 6
+      });
     };
     const target = (event: Event) =>
       event.target instanceof Element ? event.target.closest<HTMLElement>('[data-tip]') : null;
@@ -73,18 +109,32 @@ export function TooltipLayer() {
     };
   }, []);
 
+  // Place the tip once its size is known: above the element when there is room, else below, and
+  // never past the edge of the window.
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!tip || !element) return;
+    const { offsetWidth: width, offsetHeight: height } = element;
+    const left = Math.min(Math.max(tip.x - width / 2, MARGIN), window.innerWidth - width - MARGIN);
+    const above = tip.top - height >= MARGIN || tip.bottom + height > window.innerHeight - MARGIN;
+    element.style.left = `${left}px`;
+    element.style.top = `${above ? tip.top - height : tip.bottom}px`;
+    element.style.visibility = 'visible';
+  }, [tip]);
+
   if (!tip) return null;
   return (
     <div
+      ref={box}
       role='tooltip'
-      style={{
-        left: tip.x,
-        top: tip.y,
-        transform: tip.below ? 'translateX(-50%)' : 'translate(-50%, -100%)'
-      }}
-      className='kensa-tip pointer-events-none fixed z-[90] max-w-[300px] rounded-md bg-[#2A2A28] px-2 py-1 text-xs leading-4 whitespace-pre-line text-foreground shadow-[0_0_0_1px_color-mix(in_srgb,var(--color-white)_10%,transparent),0_8px_24px_rgba(0,0,0,0.45)]'
+      style={{ left: 0, top: 0, visibility: 'hidden' }}
+      className={cn(
+        TIP_SURFACE,
+        'kensa-tip pointer-events-none fixed z-[90] flex w-max max-w-[300px] items-center gap-2 px-2 py-1 [overflow-wrap:anywhere] whitespace-pre-line'
+      )}
     >
-      {tip.text}
+      <span className='min-w-0'>{tip.text}</span>
+      {tip.keys && <TipKeys keys={tip.keys} />}
     </div>
   );
 }

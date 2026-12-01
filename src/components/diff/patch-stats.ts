@@ -3,14 +3,38 @@ import { useMemo } from 'react';
 import { processPatch } from '@pierre/diffs';
 import type { FileDiffMetadata } from '@pierre/diffs';
 
-/** The changed files of a patch, for code that is not a component. */
+import { logDiffProblem } from '@/lib/diff-report';
+
+import { repairPatch } from './patch-repair';
+
+/**
+ * The changed files of a patch, for code that is not a component. The patch is repaired first,
+ * so a marker or a count that a tool got wrong does not stop a file from drawing. A patch that
+ * still cannot be read gives no files and one line in the dev log.
+ */
 export function patchFilesOf(patch: string | undefined) {
-  return patch ? processPatch(patch).files : [];
+  if (!patch) return [];
+  try {
+    return processPatch(repairPatch(patch)).files;
+  } catch (error) {
+    logDiffProblem('(patch)', error, patch);
+    return [];
+  }
 }
 
 /** Read a unified git patch into its changed files. */
 export function usePatchFiles(patch: string | undefined) {
-  return useMemo(() => (patch ? processPatch(patch).files : []), [patch]);
+  return useMemo(() => patchFilesOf(patch), [patch]);
+}
+
+/** The part of a patch that belongs to one file, as written. */
+export function patchOfFile(patch: string, path: string) {
+  return patch.split(/^(?=diff --git )/m).find((part) => {
+    if (!part.startsWith('diff --git ')) return false;
+    const end = part.indexOf('\n');
+    const header = (end === -1 ? part : part.slice(0, end)).replace(/\r$/, '');
+    return header.slice(header.lastIndexOf(' b/') + 3) === path;
+  });
 }
 
 /**

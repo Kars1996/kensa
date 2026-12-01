@@ -1,20 +1,32 @@
 import type { FileDiffContentsLoader } from '@pierre/diffs';
 
-import type { ImageLoader } from '@/components/diff/image-diff';
+import type { MediaSource } from '@/components/diff/media';
 
 import { commands } from './ipc';
 
-/** Give a merge request's pictures to the before and after view. */
-export function mergeRequestImageLoader(
+/** Give a merge request's pictures, videos and files to the viewer, to show and to save. */
+export function mergeRequestMedia(
   instanceId: number,
   projectId: number,
   baseSha: string,
   headSha: string
-): ImageLoader {
-  return (file, side) =>
-    side === 'old'
-      ? commands.getMergeRequestImage(instanceId, projectId, baseSha, file.prevName ?? file.name)
-      : commands.getMergeRequestImage(instanceId, projectId, headSha, file.name);
+): MediaSource {
+  const revision = (side: 'old' | 'new') => (side === 'old' ? baseSha : headSha);
+  const pathOf = (file: { name: string; prevName?: string }, side: 'old' | 'new') =>
+    side === 'old' ? (file.prevName ?? file.name) : file.name;
+  return {
+    load: (file, side) =>
+      commands.getMergeRequestImage(instanceId, projectId, revision(side), pathOf(file, side)),
+    save: async (file, side, dest) =>
+      (await commands.saveMergeRequestMedia(
+        instanceId,
+        projectId,
+        revision(side),
+        pathOf(file, side),
+        dest
+      )) ?? 0,
+    revision: (side) => revision(side).slice(0, 7)
+  };
 }
 
 /** Give a merge request diff both versions of a file, so unchanged lines can expand. */

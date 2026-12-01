@@ -14,6 +14,7 @@ import { Sidebar } from '@/components/global/sidebar';
 import { CollapsedToolbarMac } from '@/components/global/title-bar-mac';
 import { OnboardingControls } from '@/components/global/title-bar-onboarding';
 import { TitleBarWin } from '@/components/global/title-bar-win';
+import { Toaster } from '@/components/global/toaster';
 import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { UpdatePrompt, useAutoUpdate } from '@/components/global/update-prompt';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
@@ -153,6 +154,7 @@ function Shell() {
       <ErrorDialog />
       <UpdatePrompt />
       <TooltipLayer />
+      <Toaster />
       <PrivacyIndicator className={isMac ? 'top-1.5 right-3' : 'top-[10px] right-[150px]'} />
       <AnimatePresence initial={false}>
         {import.meta.env.DEV && devToolbarVisible && <DevToolbar key='dev' />}

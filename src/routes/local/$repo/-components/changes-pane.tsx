@@ -8,7 +8,7 @@ import { fileAnchor, usePatchFiles } from '@/components/diff/patch-stats';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { useRepoActions } from '@/hooks/use-repo-actions';
 import { useSetting } from '@/hooks/use-setting';
-import { fileLoader, imageLoader } from '@/lib/file-loader';
+import { fileLoader, mediaSource } from '@/lib/file-loader';
 import { changesPatchQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
@@ -63,8 +63,8 @@ export function ChangesPane({ repoId, file, source }: Props) {
 
   const stagedLoader = useMemo(() => fileLoader(repoId, { kind: 'staged' }), [repoId]);
   const unstagedLoader = useMemo(() => fileLoader(repoId, { kind: 'unstaged' }), [repoId]);
-  const stagedImages = useMemo(() => imageLoader(repoId, { kind: 'staged' }), [repoId]);
-  const unstagedImages = useMemo(() => imageLoader(repoId, { kind: 'unstaged' }), [repoId]);
+  const stagedMedia = useMemo(() => mediaSource(repoId, { kind: 'staged' }), [repoId]);
+  const unstagedMedia = useMemo(() => mediaSource(repoId, { kind: 'unstaged' }), [repoId]);
 
   // Picking a file in the list scrolls its diff into view.
   useEffect(() => {
@@ -93,7 +93,7 @@ export function ChangesPane({ repoId, file, source }: Props) {
             label={COPY.localRepo.changes.stagedTag}
             diffStyle={diffStyle}
             loadFiles={stagedLoader}
-            loadImage={stagedImages}
+            media={stagedMedia}
             renderActions={renderUnstage}
           />
         </>
@@ -105,7 +105,7 @@ export function ChangesPane({ repoId, file, source }: Props) {
             group='unstaged'
             diffStyle={diffStyle}
             loadFiles={unstagedLoader}
-            loadImage={unstagedImages}
+            media={unstagedMedia}
             renderActions={renderStage}
           />
         </>
