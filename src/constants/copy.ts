@@ -1906,6 +1906,20 @@ export const COPY = {
     }
   },
   issues: {
+    display: {
+      button: 'Display',
+      title: 'Show on issues',
+      reset: 'Back to the defaults',
+      id: 'Number',
+      priority: 'Priority',
+      status: 'Status',
+      labels: 'Labels',
+      parent: 'Parent',
+      iteration: 'Sprint and project',
+      estimate: 'Estimate',
+      assignee: 'Assignee',
+      comments: 'Comment count'
+    },
     title: 'Issues',
     nav: 'Issues',
     back: 'Back to issues',

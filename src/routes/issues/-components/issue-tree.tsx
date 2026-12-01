@@ -62,8 +62,7 @@ function TreeDragRow({
         'rounded-lg touch-none select-none',
         dragged && 'opacity-35',
         drop.holding && 'transition-shadow',
-        drop.over &&
-          'bg-info/[0.12] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-info)_60%,transparent)]'
+        drop.over && 'bg-selected shadow-[inset_0_0_0_1.5px_var(--selected-line)]'
       )}
     >
       {children}

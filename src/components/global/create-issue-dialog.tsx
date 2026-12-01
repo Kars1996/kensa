@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import {
   FaChevronRight,
@@ -31,6 +32,7 @@ import {
 import { useSetting } from '@/hooks/use-setting';
 import type { Issue } from '@/lib/bindings.gen';
 import { canUpload, hostOf, hostTitle } from '@/lib/hosts';
+import { issuesFrom } from '@/lib/issue-cache';
 import { suggestKind } from '@/lib/issue-kind';
 import { firstStateOf, statesOfKind } from '@/lib/issues-model';
 import {
@@ -39,6 +41,7 @@ import {
   useIssueOptions,
   useIssueUpload
 } from '@/lib/issues-queries';
+import { queryKeys } from '@/lib/query-keys';
 import { keysLabel } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 import { ParentPicker } from '@/routes/issues/$instance/-components/issue-estimate-parent';
@@ -128,6 +131,45 @@ function KindList({
 }
 
 /** The form for a new issue. It opens from the `c` key, ⌘K and the plus on a group. */
+/** The project most of the issues already loaded for an account are in, from the saved lists. */
+function mostUsedProject(queryClient: QueryClient, instanceId: number): string {
+  const counts = new Map<string, number>();
+  for (const [, data] of queryClient.getQueriesData({ queryKey: queryKeys.issues })) {
+    for (const issue of issuesFrom(data)) {
+      if (issue.instanceId === instanceId)
+        counts.set(issue.project, (counts.get(issue.project) ?? 0) + 1);
+    }
+  }
+  let best = '';
+  let most = 0;
+  for (const [name, count] of counts) {
+    if (count > most) {
+      best = name;
+      most = count;
+    }
+  }
+  return best;
+}
+
+function suggestedProject(
+  projects: string[],
+  asked: string | undefined,
+  last: { instanceId: number; project: string },
+  instanceId: number,
+  common: string
+): string {
+  const has = (name: string | undefined) =>
+    name !== undefined &&
+    name !== '' &&
+    projects.some((item) => item.toLowerCase() === name.toLowerCase());
+  const pick = (name: string | undefined) =>
+    projects.find((item) => item.toLowerCase() === name?.toLowerCase()) ?? '';
+  if (has(asked)) return pick(asked);
+  if (last.instanceId === instanceId && has(last.project)) return pick(last.project);
+  if (has(common)) return pick(common);
+  return projects[0] ?? '';
+}
+
 export function CreateIssueDialog() {
   const { open, request } = useCreateIssueState();
   const { instances } = useIssueInstances();
@@ -163,6 +205,7 @@ function CreateForm({
   expanded: boolean;
   onToggleExpanded: () => void;
 }) {
+  const queryClient = useQueryClient();
   const copy = COPY.issues.create;
   const navigate = useNavigate();
   const { instances } = useIssueInstances();
@@ -174,9 +217,7 @@ function CreateForm({
         ? last.instanceId
         : instances[0].id)
   );
-  const [project, setProject] = useState(
-    request.project ?? (last.instanceId === instanceId ? last.project : '')
-  );
+  const [project, setProject] = useState('');
   // `null` until the person picks a type or takes the suggestion. Then it stays as it is.
   const [pickedKind, setPickedKind] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -199,10 +240,24 @@ function CreateForm({
   const upload = useIssueUpload(instanceId, null);
 
   const { data: all } = useIssueOptions(instanceId, null);
-  const { data: options } = useIssueOptions(instanceId, project || null, project !== '');
-  const known = options ?? all;
-  const projects = all?.projects ?? [];
-  const chosenProject = project || projects[0] || '';
+  const projects = useMemo(() => all?.projects ?? [], [all]);
+  // The project is chosen for the person: the one asked for, the one last used, the one most of the
+  // loaded issues are in, then the first. Its types, people and states load as soon as it is chosen.
+  const chosenProject =
+    project ||
+    suggestedProject(
+      projects,
+      request.project,
+      last,
+      instanceId,
+      mostUsedProject(queryClient, instanceId)
+    );
+  const { data: options } = useIssueOptions(
+    instanceId,
+    chosenProject || null,
+    chosenProject !== ''
+  );
+  const known = options;
   const kinds = useMemo(() => known?.kinds ?? [], [known]);
   const lastKind =
     last.instanceId === instanceId && last.project === chosenProject ? last.kind : '';
@@ -600,7 +655,7 @@ function CreateForm({
             <button
               type='button'
               onClick={() => changeKind(suggestion)}
-              className='rounded px-1 font-medium text-info outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/60'
+              className='rounded px-1 font-medium text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/60'
             >
               {copy.accept}
             </button>
@@ -632,7 +687,7 @@ function CreateForm({
         <Button
           disabled={!ready}
           onClick={submit}
-          className='h-8 rounded-full bg-info px-3.5 text-[13px] font-medium text-[#0c0c0b] hover:bg-info/85 disabled:opacity-45'
+          className='h-8 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground hover:bg-primary-hover disabled:opacity-45'
         >
           {create.isPending ? copy.creating : copy.submit}
           <kbd className='ml-1 rounded bg-black/15 px-1 font-sans text-[11px]'>

@@ -339,7 +339,7 @@ export function ListOverlay({ moving }: { moving: Issue[] }) {
       <span className='font-mono text-[12px] text-foreground-subtle'>{first.key}</span>
       <span className='truncate'>{first.title}</span>
       {moving.length > 1 && (
-        <span className='absolute -top-2 -right-2 grid min-w-5 place-items-center rounded-full bg-info px-1.5 text-[11px] font-semibold text-[#0c0c0b]'>
+        <span className='absolute -top-2 -right-2 grid min-w-5 place-items-center rounded-full bg-foreground px-1.5 text-[11px] font-semibold text-background'>
           {moving.length}
         </span>
       )}
@@ -376,8 +376,7 @@ function GroupHeader({
       className={cn(
         'group/header flex h-9 w-full items-center gap-2 rounded-lg bg-white/[0.025] pr-2 pl-3 transition-[opacity,box-shadow,background-color] duration-150',
         drop.holding && drop.state === 'ok' && 'bg-white/[0.06]',
-        drop.over &&
-          'bg-info/[0.12] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-info)_60%,transparent)]',
+        drop.over && 'bg-selected shadow-[inset_0_0_0_1.5px_var(--selected-line)]',
         drop.holding && drop.state === 'blocked' && 'opacity-45',
         (drop.refusing || drop.shaking) &&
           'cursor-not-allowed bg-negative/[0.08] shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--color-negative)_55%,transparent)]'
