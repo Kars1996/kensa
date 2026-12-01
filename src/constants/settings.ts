@@ -96,6 +96,7 @@ export const SETTING_DEFAULTS = {
   shortcutPreset: 'default' as 'default' | 'vim' | 'gitlab',
   markViewedOnScroll: false,
   ignoreWhitespace: false,
+  statFiltersChanges: false,
   shortcutOverrides: {} as Record<string, string>,
   categoryBehavior: {
     tests: 'show',

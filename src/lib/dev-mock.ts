@@ -9,6 +9,7 @@ import type {
   RepoOverview
 } from '@/lib/bindings.gen';
 import { checksFixtures, FIXTURE_STAGED, NOT_HANDLED } from '@/lib/dev-mock-checks';
+import { diffFixtures } from '@/lib/dev-mock-diff';
 import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
 
 const person = { id: 1, name: 'Sam Rivera', username: 'sam.rivera@example.com', avatarUrl: null };
@@ -151,6 +152,8 @@ export function installBrowserMock() {
       const payload = (args ?? {}) as { key?: string; value?: string; sha?: string };
       const checks = checksFixtures(command, (args ?? {}) as Record<string, unknown>);
       if (checks !== NOT_HANDLED) return checks;
+      const diff = diffFixtures(command, (args ?? {}) as Record<string, unknown>);
+      if (diff !== NOT_HANDLED) return diff;
       if (command === 'get_settings') return { ...settings };
       if (command === 'set_setting' && payload.key !== undefined) {
         settings[payload.key] = payload.value ?? '';

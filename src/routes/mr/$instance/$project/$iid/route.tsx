@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
-import { PatchTotals } from './-components/overview-panels';
+import { PatchTotals } from './-components/patch-totals';
 import { SubmitReview } from './-components/submit-review';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid')({

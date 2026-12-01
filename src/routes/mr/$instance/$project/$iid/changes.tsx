@@ -28,9 +28,9 @@ import { Segmented } from '@/components/global/segmented';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
 import { useWideScreen } from '@/hooks/use-wide-screen';
-import { categoryOf, evaluateFlags, summarizePatch } from '@/lib/flags';
+import { categoryOf, evaluateFlags, statKind, summarizePatch } from '@/lib/flags';
 import { commands } from '@/lib/ipc';
-import { mergeRequestFileLoader, mergeRequestImageLoader } from '@/lib/mr-file-loader';
+import { mergeRequestFileLoader, mergeRequestMedia } from '@/lib/mr-file-loader';
 import {
   discussionsQuery,
   draftsQuery,
@@ -42,6 +42,7 @@ import {
   rangePatchQuery
 } from '@/lib/queries';
 import { useShortcuts } from '@/lib/shortcuts';
+import { isInStatView, useStatView } from '@/lib/stat-view';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -208,8 +209,13 @@ function ChangesPage() {
           : filter === 'threads'
             ? threadFiles.has(path)
             : categoryOf(categories, path)?.id === filter;
+  // The line count in the header can also narrow the list, when the user turns that on.
+  const statView = useStatView(mrKey);
+  const [statFilters] = useSetting('statFiltersChanges');
+  const inStat = (path: string) =>
+    !statFilters || isInStatView(statView, statKind(categories, path));
   const inFilter = (path: string) =>
-    matchesFilter(path) && path.toLowerCase().includes(query.trim().toLowerCase());
+    matchesFilter(path) && inStat(path) && path.toLowerCase().includes(query.trim().toLowerCase());
   const countIn = (id: string) =>
     files.filter((file) => categoryOf(categories, file.name)?.id === id).length;
   const counts: Record<FileFilter, number> = {
@@ -241,12 +247,16 @@ function ChangesPage() {
   const shownPatch = useMemo(() => {
     if (patch === undefined) return patch;
     const filtered =
-      hidden.size === 0 && filter === 'all' && autoHidden === 0 && query.trim() === ''
+      hidden.size === 0 &&
+      filter === 'all' &&
+      autoHidden === 0 &&
+      query.trim() === '' &&
+      !statFilters
         ? patch
         : filterPatch(patch, (path) => !hidden.has(path) && inFilter(path));
     return ignoreSpace ? ignoreWhitespaceChanges(filtered) : filtered;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patch, hidden, filter, query, flagsByFile, categories, ignoreSpace]);
+  }, [patch, hidden, filter, query, flagsByFile, categories, ignoreSpace, statFilters, statView]);
 
   // The latest values, for the scroll handler and the key shortcuts, which are set up once.
   const live = useRef({ listFiles, isViewed, markViewed, toggleViewed });
@@ -349,9 +359,8 @@ function ChangesPage() {
     [instanceId, projectId, baseSha, loadHead]
   );
 
-  const images = useMemo(
-    () =>
-      loadHead ? mergeRequestImageLoader(instanceId, projectId, baseSha, loadHead) : undefined,
+  const media = useMemo(
+    () => (loadHead ? mergeRequestMedia(instanceId, projectId, baseSha, loadHead) : undefined),
     [instanceId, projectId, baseSha, loadHead]
   );
 
@@ -744,7 +753,7 @@ function ChangesPage() {
               banner={(file) => <FlagBanner key={file.name} flags={flagsByFile.get(file.name)} />}
               diffStyle={diffStyle}
               loadFiles={loader}
-              loadImage={images}
+              media={media}
               notesFor={notesFor}
               renderActions={
                 whole

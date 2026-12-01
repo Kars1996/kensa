@@ -179,10 +179,30 @@ pub async fn read_image_version(
         return Ok(None);
     };
     let url = diff::image_data_url(&path, &bytes);
-    if cacheable && let Some(url) = &url {
+    if cacheable
+        && let Some(url) = url.as_ref().filter(|url| url.len() <= diff::MAX_CACHED_MEDIA)
+    {
         cache::put(state.db().await?, repo_id, &cache_key, url).await?;
     }
     Ok(url)
+}
+
+/// Save a file of a repo at one point to a path the user chose. Returns the size in bytes.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_local_media(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    rev: String,
+    path: String,
+    dest: String,
+) -> CommandResult<f64> {
+    let bytes = diff::read_bytes(&repo_path(&state, repo_id).await?, &rev, &path)
+        .await
+        .ok_or_else(|| AppError::NotFound("that file".to_owned()))?;
+    let size = bytes.len() as f64;
+    tokio::fs::write(&dest, bytes).await?;
+    Ok(size)
 }
 
 /// Stage paths. An empty list stages everything.

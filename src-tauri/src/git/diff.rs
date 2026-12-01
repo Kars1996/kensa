@@ -150,12 +150,34 @@ pub fn image_mime(path: &str) -> Option<&'static str> {
     })
 }
 
-/// A picture as a data URL, or `None` when it is not a picture or is over 12 MB.
+/// The video type for a file name, or `None` when the name is not a video.
+pub fn video_mime(path: &str) -> Option<&'static str> {
+    let extension = path.rsplit('.').next()?.to_lowercase();
+    Some(match extension.as_str() {
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "mov" => "video/quicktime",
+        "ogv" => "video/ogg",
+        _ => return None,
+    })
+}
+
+/// The most bytes of a picture the preview takes. A larger file can still be saved.
+const MAX_IMAGE_BYTES: usize = 12 * 1024 * 1024;
+/// The most bytes of a video the preview takes. A data URL costs a third more in memory.
+const MAX_VIDEO_BYTES: usize = 24 * 1024 * 1024;
+
+/// The longest data URL that goes into the cache. A picture is under it. A long video is not.
+pub const MAX_CACHED_MEDIA: usize = 8 * 1024 * 1024;
+
+/// A picture or a video as a data URL, or `None` when it is neither or is over the preview cap.
 pub fn image_data_url(path: &str, bytes: &[u8]) -> Option<String> {
     use base64::Engine;
-    const MAX_BYTES: usize = 12 * 1024 * 1024;
-    let mime = image_mime(path)?;
-    (!bytes.is_empty() && bytes.len() <= MAX_BYTES).then(|| {
+    let (mime, cap) = match image_mime(path) {
+        Some(mime) => (mime, MAX_IMAGE_BYTES),
+        None => (video_mime(path)?, MAX_VIDEO_BYTES),
+    };
+    (!bytes.is_empty() && bytes.len() <= cap).then(|| {
         format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
     })
 }
@@ -164,4 +186,29 @@ pub fn image_data_url(path: &str, bytes: &[u8]) -> Option<String> {
 pub fn is_immutable_rev(rev: &str) -> bool {
     let hash = rev.strip_suffix('^').unwrap_or(rev);
     hash.len() == 40 && hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+#[cfg(test)]
+mod media_tests {
+    use super::*;
+
+    #[test]
+    fn names_pictures_and_videos() {
+        assert_eq!(image_mime("a/logo.PNG"), Some("image/png"));
+        assert_eq!(video_mime("clip.webm"), Some("video/webm"));
+        assert_eq!(video_mime("clip.MP4"), Some("video/mp4"));
+        assert_eq!(video_mime("notes.txt"), None);
+    }
+
+    #[test]
+    fn makes_a_data_url_for_a_video_and_skips_the_empty_and_the_oversized() {
+        let url = image_data_url("clip.mp4", b"abc").unwrap();
+        assert!(url.starts_with("data:video/mp4;base64,"));
+        assert!(image_data_url("clip.mp4", b"").is_none());
+        assert!(image_data_url("notes.txt", b"abc").is_none());
+        let big = vec![0u8; MAX_IMAGE_BYTES + 1];
+        assert!(image_data_url("a.png", &big).is_none());
+        // A video may be larger than a picture.
+        assert!(image_data_url("a.mp4", &big).is_some());
+    }
 }

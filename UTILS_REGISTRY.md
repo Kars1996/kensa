@@ -132,3 +132,20 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `FilterMenu`, `FilterChips` | `src/routes/issues/-components/issue-filter-menu.tsx` | The Linear-style Filter button with nested submenus, and the removable chips with operators |
 | `IssueTree`, `ParentChip`, `Breadcrumb`, `ParentsContext`, `UndoBar` | `src/routes/issues/-components/` | The parent tree list, the parent chip and the breadcrumb, the provider of known parents, and the undo line after a change |
 | `KindIcon` | `src/routes/issues/-components/issue-icons.tsx` | The glyph of a kind of issue |
+| `repairPatch()`, `hydrationFits()` | `src/components/diff/patch-repair.ts` | Make a git patch safe to draw (misplaced no-newline markers, stripped context lines, wrong counts), and check that two full files fit the hunks before they expand a diff |
+| `DiffBoundary`, `DiffFailed` | `src/components/diff/diff-fallback.tsx` | Catch a drawing error in one file and show the reason, the raw patch, Copy patch and Report |
+| `logDiffProblem()`, `diffDiagnostic()` | `src/lib/diff-report.ts` | Write a failed diff to the dev log once, and make the code-free details to paste into an issue |
+| `toast()`, `Toaster` | `src/components/global/toaster.tsx` | A short message at the bottom of the window with an optional action, such as Show in folder |
+| `TIP_SURFACE`, `TIP_KEY`, `TipKeys`, `RichTooltip` | `src/components/ui/tooltip.tsx` | The one look of every tip, key caps, and a tip with rich content that opens on hover or focus and stays open under the pointer |
+| `MiddleClip` | `src/components/global/middle-clip.tsx` | A path cut in the middle so its start and its file name both show |
+| `useCountTween()` | `src/hooks/use-count-tween.ts` | A number that counts to its new value, for text with tabular digits |
+| `useStatView()`, `setStatView()`, `statViewOrder()`, `nextStatView()`, `isInStatView()` | `src/lib/stat-view.ts` | What the line count in the request header shows (implementation, total, tests), kept per request for the session |
+| `statKind()` | `src/lib/flags.ts` | The kind of lines a file counts as in the header: a real change or one of the four categories |
+| `PatchTotals` | `src/routes/mr/$instance/$project/$iid/-components/patch-totals.tsx` | The line count pill in the request header with its table of categories, biggest files and switch hint |
+| `MediaSource`, `isImagePath()`, `isVideoPath()`, `isDownloadable()`, `mediaFileName()` | `src/components/diff/media.ts` | Load, save and name the pictures, videos and files of a diff |
+| `useMediaDownload()`, `FileDownload` | `src/components/diff/media-download.ts`, `file-download.tsx` | Save one side of a file with the native dialog, and the download button of a file header |
+| `useMediaKeys()`, `MediaHelp` | `src/hooks/use-media-keys.ts`, `src/components/diff/media-help.tsx` | Keys for a viewer while the pointer is over it or it has focus, kept from the page shortcuts, and the panel that lists them |
+| `ImageDiff`, `VideoDiff` | `src/components/diff/image-diff.tsx`, `video-diff.tsx` | The picture or video before and after, with modes, zoom, keys and download |
+| `diffFixtures()` | `src/lib/dev-mock-diff.ts` | A sample request for the `?fixtures` browser mode with every kind of file, a file that cannot hydrate, a picture and a video |
+| `save_merge_request_media()`, `save_local_media()`, `git::diff::video_mime()` | `src-tauri/src/commands/inbox.rs`, `local.rs`, `git/diff.rs` | Copy a file at a commit from the host or the repo to a path the user chose, and name video types |
+| `commands::dev::log_ui_event()` | `src-tauri/src/commands/dev.rs` | Add one line from the UI to the dev log |

@@ -1,4 +1,4 @@
-import { Component, memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { hydratePartialDiff } from '@pierre/diffs';
 import type { FileDiffMetadata, FileDiffContentsLoader } from '@pierre/diffs';
@@ -7,12 +7,18 @@ import { FaChevronRight } from 'react-icons/fa';
 
 import { useSetting } from '@/hooks/use-setting';
 import { useResolvedTheme } from '@/hooks/use-theme';
+import { logDiffProblem } from '@/lib/diff-report';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
-import { ImageDiff, isImagePath, type ImageLoader } from './image-diff';
-import { fileAnchor, fileStats, splitPath, usePatchFiles } from './patch-stats';
+import { DiffBoundary } from './diff-fallback';
+import { FileDownload } from './file-download';
+import { ImageDiff } from './image-diff';
+import { isDownloadable, isImagePath, isVideoPath, type MediaSource } from './media';
+import { hydrationFits } from './patch-repair';
+import { fileAnchor, fileStats, patchOfFile, splitPath, usePatchFiles } from './patch-stats';
+import { VideoDiff } from './video-diff';
 
 // Match the Kōbō tokens. The renderer sets these variables itself, so !important wins.
 const UNSAFE_CSS = `
@@ -74,6 +80,8 @@ type LineMeta = { content: ReactNode };
 
 type SectionProps = {
   file: FileDiffMetadata;
+  /** The whole patch, for the raw view of a file that cannot be drawn. */
+  patch?: string;
   group: string;
   diffStyle: DiffStyle;
   collapsible: boolean;
@@ -88,8 +96,8 @@ type SectionProps = {
   onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
   /** No file header, for a few lines of code inside another card. */
   bare?: boolean;
-  /** Loads a picture before and after, for the slider. */
-  loadImage?: ImageLoader;
+  /** Loads, plays and saves the pictures, videos and files of the diff. */
+  media?: MediaSource;
 };
 
 // The same rules for the light theme: each dark colour swapped for its light counterpart.
@@ -149,22 +157,9 @@ function useNearViewport(ref: React.RefObject<HTMLElement | null>) {
   return near;
 }
 
-/** Catches a drawing error in one file, so a bad diff does not take the whole page down. */
-class DiffBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
-  { failed: boolean }
-> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  render() {
-    return this.state.failed ? this.props.fallback : this.props.children;
-  }
-}
-
 const FileSection = memo(function FileSection({
   file,
+  patch,
   group,
   diffStyle,
   collapsible,
@@ -176,7 +171,7 @@ const FileSection = memo(function FileSection({
   notesFor,
   onLineComment,
   bare,
-  loadImage
+  media
 }: SectionProps) {
   const [open, setOpen] = useState(() => !collapsedFor?.(file));
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -211,15 +206,35 @@ const FileSection = memo(function FileSection({
     if (!near || !needsFiles || !loadFiles) return;
     let current = true;
     loadFiles(file)
-      .then((files) => current && setHydrated(hydratePartialDiff('clone', file, files)))
-      .catch(() => current && setFailed(true));
+      .then((files) => {
+        if (!current) return;
+        // Full files that do not fit the hunks make the renderer throw. This happens when a file
+        // could not be read, or when the old side was read at another commit than the diff used.
+        // Then the patch draws alone, and its unchanged lines cannot expand.
+        if (!hydrationFits(file, files)) {
+          logDiffProblem(
+            file.name,
+            new Error('The full files do not fit the hunks of the patch.'),
+            patchOfFile(patch ?? '', file.name)
+          );
+          setFailed(true);
+          return;
+        }
+        setHydrated(hydratePartialDiff('clone', file, files));
+      })
+      .catch((error: unknown) => {
+        if (!current) return;
+        logDiffProblem(file.name, error, patchOfFile(patch ?? '', file.name));
+        setFailed(true);
+      });
     return () => {
       current = false;
     };
-  }, [near, needsFiles, loadFiles, file]);
+  }, [near, needsFiles, loadFiles, file, patch]);
   const ready = near && (!needsFiles || hydrated !== null || failed);
   const estimate =
     (diffStyle === 'split' ? file.splitLineCount : file.unifiedLineCount) * ROW_HEIGHT;
+  const shownAsMedia = Boolean(media && (isImagePath(file.name) || isVideoPath(file.name)));
   const { dir, name } = splitPath(file.name);
   const stats = fileStats(file);
   const [wrap] = useSetting('diffWrap');
@@ -243,6 +258,9 @@ const FileSection = memo(function FileSection({
       diffStyle,
       overflow: wrap ? 'wrap' : 'scroll',
       disableFileHeader: true,
+      // Let a drawing error reach the boundary of the file. By default the library catches it
+      // and prints its text and stack inside the diff, where nothing else can react to it.
+      disableErrorHandling: true,
       preferredHighlighter: 'highlights',
       enableGutterUtility: Boolean(onLineComment),
       onGutterUtilityClick: (range: { start: number; side?: 'additions' | 'deletions' }) =>
@@ -318,6 +336,11 @@ const FileSection = memo(function FileSection({
               {label}
             </span>
           )}
+          {media && isDownloadable(file) && (
+            <div className='flex items-center pl-1'>
+              <FileDownload file={file} media={media} />
+            </div>
+          )}
           {renderActions && (
             <div className='flex items-center gap-1 pl-2'>{renderActions(file)}</div>
           )}
@@ -326,25 +349,29 @@ const FileSection = memo(function FileSection({
       {!bare && open && banner?.(file)}
       {(open || bare) && (
         <div ref={bodyRef} style={ready ? undefined : { minHeight: estimate }}>
-          {ready && loadImage && isImagePath(file.name) && (
-            <ImageDiff file={file} load={loadImage} />
-          )}
+          {ready && media && isImagePath(file.name) && <ImageDiff file={file} media={media} />}
+          {ready && media && isVideoPath(file.name) && <VideoDiff file={file} media={media} />}
           {ready && moved && (
             <p className='px-4 py-4 text-[13px] text-foreground-muted'>
               {COPY.localRepo.fileMoved(file.prevName ?? '', file.name)}
             </p>
           )}
-          {ready && !moved && !(loadImage && isImagePath(file.name) && file.hunks.length === 0) && (
+          {ready && !moved && !(shownAsMedia && file.hunks.length === 0) && (
             <DiffBoundary
               key={hydrated ? 'hydrated' : 'plain'}
-              fallback={
-                // Drawing with the full file failed, which happens when the two versions do not
-                // match the hunks. Draw the patch alone, which always works.
+              name={file.name}
+              getPatch={() => patchOfFile(patch ?? '', file.name)}
+              retry={() =>
+                // Drawing with the full file failed. Draw the patch alone, which the repair keeps
+                // safe. If that fails too, the fallback with the raw patch shows.
                 hydrated ? (
-                  <FileDiff<LineMeta> fileDiff={file} options={options as never} />
-                ) : (
-                  <p className='px-4 py-6 text-xs text-negative'>{COPY.localRepo.diffFailed}</p>
-                )
+                  <DiffBoundary
+                    name={file.name}
+                    getPatch={() => patchOfFile(patch ?? '', file.name)}
+                  >
+                    <FileDiff<LineMeta> fileDiff={file} options={options as never} />
+                  </DiffBoundary>
+                ) : null
               }
             >
               <FileDiff<LineMeta>
@@ -383,7 +410,7 @@ type Props = {
   /** Called when the user presses the + on a line. Setting it turns the + on. */
   onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
   bare?: boolean;
-  loadImage?: ImageLoader;
+  media?: MediaSource;
 };
 
 /** Render every file of a git patch with @pierre/diffs, each under a slim header. */
@@ -400,29 +427,32 @@ export default function PatchView({
   notesFor,
   onLineComment,
   bare,
-  loadImage
+  media
 }: Props) {
   const files = usePatchFiles(patch);
   return (
-    <div className='flex flex-col'>
-      {files.map((file) => (
-        <FileSection
-          key={`${file.prevName ?? ''}>${file.name}`}
-          file={file}
-          group={group}
-          diffStyle={diffStyle}
-          collapsible={collapsible}
-          loadFiles={loadFiles}
-          renderActions={renderActions}
-          banner={banner}
-          collapsedFor={collapsedFor}
-          label={label}
-          notesFor={notesFor}
-          onLineComment={onLineComment}
-          bare={bare}
-          loadImage={loadImage}
-        />
-      ))}
-    </div>
+    <DiffBoundary name='(diff)' getPatch={() => patch}>
+      <div className='flex flex-col'>
+        {files.map((file) => (
+          <FileSection
+            key={`${file.prevName ?? ''}>${file.name}`}
+            file={file}
+            patch={patch}
+            group={group}
+            diffStyle={diffStyle}
+            collapsible={collapsible}
+            loadFiles={loadFiles}
+            renderActions={renderActions}
+            banner={banner}
+            collapsedFor={collapsedFor}
+            label={label}
+            notesFor={notesFor}
+            onLineComment={onLineComment}
+            bare={bare}
+            media={media}
+          />
+        ))}
+      </div>
+    </DiffBoundary>
   );
 }

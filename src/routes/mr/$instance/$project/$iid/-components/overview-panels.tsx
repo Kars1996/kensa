@@ -13,7 +13,13 @@ import { useRecordFlagHits } from '@/hooks/use-flag-hits';
 import { useSetting } from '@/hooks/use-setting';
 import { useAi } from '@/lib/ai';
 import { prepareDiff, skippedNote } from '@/lib/ai-input';
-import { categoryOf, evaluateFlags, summarizePatch } from '@/lib/flags';
+import {
+  evaluateFlags,
+  statKind,
+  summarizePatch,
+  type FileChange,
+  type StatKind
+} from '@/lib/flags';
 import { formatAge } from '@/lib/format';
 import { describeError } from '@/lib/ipc';
 import {
@@ -50,17 +56,28 @@ export function usePatchSummary({ instanceId, projectId, iid, headSha }: Ids) {
     const files = summarizePatch(patch);
     const flags = evaluateFlags(flagRules, categories, files);
     const lines = { changes: 0, tests: 0, dependencies: 0, generated: 0, binaries: 0 };
+    const empty = () => ({ files: 0, added: 0, removed: 0 });
+    const byKind = {
+      changes: empty(),
+      tests: empty(),
+      dependencies: empty(),
+      generated: empty(),
+      binaries: empty()
+    };
+    const items: Array<FileChange & { kind: StatKind }> = [];
     for (const file of files) {
-      const id = categoryOf(categories, file.path)?.id;
-      const key =
-        id === 'tests' || id === 'dependencies' || id === 'generated' || id === 'binaries'
-          ? id
-          : 'changes';
+      const key = statKind(categories, file.path);
       lines[key] += file.added + file.removed;
+      byKind[key].files += 1;
+      byKind[key].added += file.added;
+      byKind[key].removed += file.removed;
+      items.push({ ...file, kind: key });
     }
     return {
       flags,
       lines,
+      byKind,
+      items,
       files: files.length,
       added: files.reduce((sum, file) => sum + file.added, 0),
       removed: files.reduce((sum, file) => sum + file.removed, 0)
@@ -71,23 +88,6 @@ export function usePatchSummary({ instanceId, projectId, iid, headSha }: Ids) {
     summary ? summary.flags.map((flag) => flag.rule.id) : null
   );
   return summary;
-}
-
-/** The lines added and removed, for the header. It shares the patch request with the other panels. */
-export function PatchTotals(props: Ids) {
-  const summary = usePatchSummary(props);
-  if (!summary) return null;
-  return (
-    <span
-      className='shrink-0 cursor-default font-mono text-[12.5px]'
-      data-tip={LINE_ROWS.filter((row) => summary.lines[row.key] > 0)
-        .map((row) => `${summary.lines[row.key]} ${copy.lineKinds[row.key].toLowerCase()}`)
-        .join(' · ')}
-    >
-      <span className='text-positive'>+{summary.added}</span>
-      <span className='ml-1.5 text-negative'>−{summary.removed}</span>
-    </span>
-  );
 }
 
 function SeverityPill({ severity, count }: { severity: FlagSeverity; count: number }) {

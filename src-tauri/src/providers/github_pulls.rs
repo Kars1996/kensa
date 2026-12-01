@@ -149,6 +149,18 @@ struct GhReview {
     state: String,
 }
 
+/// The part of a branch comparison that names the merge base.
+#[derive(Deserialize)]
+struct GhCompare {
+    #[serde(default)]
+    merge_base_commit: Option<GhCommitSha>,
+}
+
+#[derive(Deserialize)]
+struct GhCommitSha {
+    sha: String,
+}
+
 fn pull_path(full_name: &str, number: i32) -> String {
     format!("repos/{full_name}/pulls/{number}")
 }
@@ -169,6 +181,18 @@ pub async fn pull_detail(
         get::<Vec<GhReview>>(token, &reviews_path)
     );
     let pull = pull?;
+    // The diff of a pull request starts at the merge base, not at the tip of the target branch.
+    // Reading the old side of a file at the tip makes its lines drift from the hunks.
+    let merge_base = get::<GhCompare>(
+        token,
+        &format!("repos/{full_name}/compare/{}...{}?per_page=1", pull.base.sha, pull.head.sha),
+    )
+    .await
+    .ok()
+    .and_then(|compare| compare.merge_base_commit)
+    .map(|commit| commit.sha)
+    .filter(|sha| !sha.is_empty())
+    .unwrap_or_else(|| pull.base.sha.clone());
     // The latest word of each reviewer counts.
     let mut latest: Vec<(GhUser, String)> = Vec::new();
     for review in reviews.unwrap_or_default() {
@@ -232,7 +256,7 @@ pub async fn pull_detail(
         assignees: pull.assignees.into_iter().map(person).collect(),
         head_sha: pull.head.sha,
         merge_status: status,
-        base_sha: pull.base.sha,
+        base_sha: merge_base,
         start_sha: String::new(),
         created_at: pull.created_at,
         pipeline_status: None,
