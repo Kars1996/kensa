@@ -160,13 +160,16 @@ async fn fetch_items(org: &Org, ids: &[i32]) -> AppResult<Vec<Value>> {
     let path = format!("_apis/wit/workitemsbatch?api-version={API_VERSION}");
     let path = path.as_str();
     let calls = ids.chunks(BATCH_SIZE).map(|chunk| async move {
-        let body = json!({ "ids": chunk, "fields": LIST_FIELDS });
+        // `Omit` drops the numbers that are no work item. By default one of them fails the batch.
+        let body = json!({ "ids": chunk, "fields": LIST_FIELDS, "errorPolicy": "Omit" });
         send(org, Method::POST, path, &body).await
     });
     let answers = try_join_all(calls).await?;
     let mut items: Vec<Value> = answers
         .into_iter()
         .flat_map(|answer| answer["value"].as_array().cloned().unwrap_or_default())
+        // An omitted number can come back as `null`.
+        .filter(|item| !item.is_null())
         .collect();
     // The batch answer is in no particular order. The query had the order the user sees.
     let position: HashMap<i32, usize> = ids.iter().enumerate().map(|(at, id)| (*id, at)).collect();

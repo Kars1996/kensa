@@ -16,14 +16,11 @@ use crate::providers::azure::API_VERSION;
 use crate::providers::azure_boards::{Org, get, rows_for, send, send_patch};
 use crate::providers::azure_boards_model::{
     CommitLink, add_artifact_link_operation, artifact_link_index, commit_artifact_url,
-    commit_work_item_ids, mentioned_work_items, pull_request_artifact_url, pull_work_item_ids,
-    remove_relation_operation,
+    commit_work_item_ids, pull_request_artifact_url, pull_work_item_ids, remove_relation_operation,
+    suggestion_candidates,
 };
 use crate::providers::gitlab::percent_encode as encode;
 use crate::providers::issues::{Issue, LinkedCommit};
-
-/// The most mentioned work items Kensa looks up for one pull request.
-const SUGGESTION_CAP: usize = 10;
 
 /// The GUIDs a work item link needs for one repository.
 #[derive(Debug, Clone)]
@@ -80,23 +77,46 @@ pub async fn request_issues(org: &Org, project: &str, repo: &str, iid: i32) -> A
     Ok(rows_for(org, &ids).await)
 }
 
-/// The work items a pull request names in its title or description but is not linked to. Numbers that
-/// are no work item, or that the token cannot read, are left out.
-pub async fn suggested_issues(org: &Org, project: &str, repo: &str, iid: i32) -> AppResult<Vec<Issue>> {
-    let path = format!("{}?api-version={API_VERSION}", pull_path(project, repo, iid));
-    let (pull, linked) = tokio::join!(get(org, &path), linked_ids(org, project, repo, iid));
-    let pull = pull?;
-    let linked = linked?;
-    let text = format!(
-        "{}\n{}",
-        pull["title"].as_str().unwrap_or_default(),
-        pull["description"].as_str().unwrap_or_default()
-    );
-    let ids: Vec<i32> = mentioned_work_items(&text)
+/// The full messages of the commits in a `pullRequests/{id}/commits` answer.
+fn commit_messages(answer: &Value) -> Vec<String> {
+    answer["value"]
+        .as_array()
         .into_iter()
-        .filter(|id| !linked.contains(id))
-        .take(SUGGESTION_CAP)
-        .collect();
+        .flatten()
+        .filter_map(|commit| commit["comment"].as_str().map(str::to_owned))
+        .collect()
+}
+
+async fn pull_commit_messages(org: &Org, project: &str, repo: &str, iid: i32) -> Vec<String> {
+    let path = format!("{}/commits?$top=250&api-version={API_VERSION}", pull_path(project, repo, iid));
+    get(org, &path).await.map(|answer| commit_messages(&answer)).unwrap_or_default()
+}
+
+/// The work items a pull request hints at but is not linked to: the numbers in its title and
+/// description, in its commit messages, and in its source branch name. Numbers
+/// that are no work item, or that the token cannot read, are left out, because the host answers
+/// only for real ones.
+pub async fn suggested_issues(
+    org: &Org,
+    project: &str,
+    repo: &str,
+    iid: i32,
+) -> AppResult<Vec<Issue>> {
+    let path = format!("{}?api-version={API_VERSION}", pull_path(project, repo, iid));
+    let (pull, linked, commits) = tokio::join!(
+        get(org, &path),
+        linked_ids(org, project, repo, iid),
+        pull_commit_messages(org, project, repo, iid)
+    );
+    let pull = pull?;
+    let branch = pull["sourceRefName"].as_str().unwrap_or_default();
+    let ids = suggestion_candidates(
+        pull["title"].as_str().unwrap_or_default(),
+        pull["description"].as_str().unwrap_or_default(),
+        &commits,
+        branch.strip_prefix("refs/heads/").unwrap_or(branch),
+        &linked?,
+    );
     Ok(rows_for(org, &ids).await)
 }
 
@@ -181,6 +201,11 @@ pub async fn link_commit(org: &Org, project: &str, repo: &str, sha: &str, id: i3
     add_link(org, id, &commit_artifact_url(&ids.project_id, &ids.repo_id, sha), "Fixed in Commit").await
 }
 
+pub async fn unlink_commit(org: &Org, project: &str, repo: &str, sha: &str, id: i32) -> AppResult<()> {
+    let ids = repo_ids(org, project, repo).await?;
+    remove_link(org, id, &commit_artifact_url(&ids.project_id, &ids.repo_id, sha)).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -189,6 +214,17 @@ mod tests {
     fn repository_keys_ignore_case() {
         assert_eq!(repo_key("o", "Shop", "Web"), repo_key("o", "shop", "WEB"));
         assert_ne!(repo_key("o", "Shop", "Web"), repo_key("p", "Shop", "Web"));
+    }
+
+    #[test]
+    fn reads_full_commit_messages() {
+        let answer = json!({ "value": [{ "comment": "A
+
+body #3" }, { "commitId": "x" }, { "comment": "B" }] });
+        assert_eq!(commit_messages(&answer), ["A
+
+body #3", "B"]);
+        assert!(commit_messages(&json!({})).is_empty());
     }
 
     #[test]

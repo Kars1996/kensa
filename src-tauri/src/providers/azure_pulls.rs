@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::error::{AppError, AppResult};
 use crate::providers::azure::{self, segment};
+use crate::providers::azure_pull_search::{PullQuery, filter_rows};
 use crate::providers::github_pulls::epoch_secs;
 use crate::providers::gitlab::{
     ApprovalRule, ApprovalState, CommentPosition, Discussion, MergeRequestDetail, MergeRequestRow,
@@ -1627,6 +1628,34 @@ pub async fn reset_vote(target: &Target, number: i32, username: &str) -> AppResu
         .write(Method::PUT, &path, Some(&json!({ "vote": Vote::NoVote.value() })))
         .await
         .map(|_| ())
+}
+
+// ---- search for linking ----
+
+/// Find pull requests of the organisation for the picker that links one to a work item. A number or
+/// an address asks for that one pull request. Words filter the newest hundred, since Azure has no
+/// title search. Nothing here runs unless the user asks for it.
+pub async fn search_pulls(
+    org_url: &str,
+    token: &str,
+    instance_id: i32,
+    query: &PullQuery,
+) -> AppResult<Vec<MergeRequestRow>> {
+    match query {
+        PullQuery::Number(number) => {
+            let path = azure::api(&format!("_apis/git/pullrequests/{number}"), "");
+            match azure::get::<AzPull>(org_url, token, &path).await {
+                Ok(pull) => Ok(vec![row_of(org_url, instance_id, &pull, "", "")]),
+                Err(AppError::NotFound(_)) => Ok(Vec::new()),
+                Err(error) => Err(error),
+            }
+        }
+        PullQuery::Words(words) => {
+            let pulls = list_pulls(org_url, token, "all", "searchCriteria.includeLinks=false", 100).await?;
+            let rows = pulls.iter().map(|pull| row_of(org_url, instance_id, pull, "", "")).collect();
+            Ok(filter_rows(rows, words))
+        }
+    }
 }
 
 #[cfg(test)]

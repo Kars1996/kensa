@@ -228,7 +228,11 @@ export const commands = {
 	listIssueOptions: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IssueOptions>("list_issue_options", { instanceId, project }, options),
 	/**  The issues linked to a request. */
 	listRequestIssues: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<Issue[]>("list_request_issues", { instanceId, projectId, iid }, options),
-	/**  The issues a request names in its title or description but is not linked to. */
+	/**
+	 *  The issues a request names in its title, description, commit messages or source branch but is
+	 *  not linked to. The commit titles that the commits tab keeps hold only the first line, and Kensa
+	 *  writes its `Related work items:` line in the body, so the full messages are fetched.
+	 */
 	suggestRequestIssues: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<Issue[]>("suggest_request_issues", { instanceId, projectId, iid }, options),
 	/**  Link an issue to a request. Linking twice changes nothing. */
 	linkIssueToRequest: (instanceId: number, projectId: number, iid: number, issueId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("link_issue_to_request", { instanceId, projectId, iid, issueId }, options),
@@ -238,6 +242,18 @@ export const commands = {
 	linkCommitToIssue: (instanceId: number, project: string, repo: string, sha: string, issueId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("link_commit_to_issue", { instanceId, project, repo, sha, issueId }, options),
 	/**  The issues linked to a commit. */
 	listIssuesForCommit: (instanceId: number, project: string, repo: string, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<Issue[]>("list_issues_for_commit", { instanceId, project, repo, sha }, options),
+	/**  Remove the link between an issue and a commit. */
+	unlinkCommitFromIssue: (instanceId: number, project: string, repo: string, sha: string, issueId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("unlink_commit_from_issue", { instanceId, project, repo, sha, issueId }, options),
+	/**
+	 *  Find pull requests on the host for linking: a number, an address or words. It asks the host, so
+	 *  the picker calls it only when the user presses the search button.
+	 */
+	searchPullRequests: (instanceId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestRow[]>("search_pull_requests", { instanceId, query }, options),
+	/**
+	 *  Link an issue to a request that is not in the inbox cache, named by its `Project/repo` path as a
+	 *  search result carries it.
+	 */
+	linkIssueToRequestByPath: (instanceId: number, projectPath: string, iid: number, issueId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("link_issue_to_request_by_path", { instanceId, projectPath, iid, issueId }, options),
 	/**  Check a connected host and its token, and report what was found. */
 	getConnectionReport: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionReport>("get_connection_report", { id }, options),
 	/**
