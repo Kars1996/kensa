@@ -3,6 +3,7 @@ export const SHORTCUTS = {
   back: { keys: 'mod+[', mac: '⌘[', other: 'Ctrl [' },
   forward: { keys: 'mod+]', mac: '⌘]', other: 'Ctrl ]' },
   devToolbar: { keys: 'mod+alt+d', mac: '⌘⌥D', other: 'Ctrl Alt D' },
+  privacyToggle: { keys: 'mod+shift+p', mac: '⌘⇧P', other: 'Ctrl Shift P' },
   openWeb: { keys: 'mod+shift+o', mac: '⌘⇧O', other: 'Ctrl Shift O' },
   checkOut: { keys: 'shift+c', mac: '⇧C', other: 'Shift C' },
   filesPanel: { keys: 'mod+b', mac: '⌘B', other: 'Ctrl B' },

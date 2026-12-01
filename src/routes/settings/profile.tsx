@@ -6,6 +6,7 @@ import { appDataDir } from '@tauri-apps/api/path';
 import { openPath } from '@tauri-apps/plugin-opener';
 
 import { Avatar } from '@/components/global/avatar';
+import { Private } from '@/components/global/private';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useProfile } from '@/hooks/use-profile';
@@ -89,8 +90,13 @@ function ProfilePage() {
           {instances.map((instance) => (
             <SettingsRow
               key={instance.id}
-              title={instance.name || instance.username}
-              hint={`${copy.user(instance.username)} · ${instance.baseUrl}`}
+              title={<Private kind='name'>{instance.name || instance.username}</Private>}
+              hint={
+                <>
+                  <Private kind='name'>{copy.user(instance.username)}</Private> ·{' '}
+                  <Private kind='path'>{instance.baseUrl}</Private>
+                </>
+              }
             >
               <Avatar
                 name={instance.name || instance.username}

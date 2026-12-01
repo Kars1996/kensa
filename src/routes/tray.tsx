@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createFileRoute, useSearch } from '@tanstack/react-router';
 import { emit } from '@tauri-apps/api/event';
 
 import markUrl from '@/assets/brand/mark-still.png';
 import { Avatar } from '@/components/global/avatar';
+import { Private } from '@/components/global/private';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { useApplyTheme } from '@/hooks/use-theme';
@@ -13,11 +14,11 @@ import { formatAge } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
 import { commands, type MergeRequestRow } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
-import { inboxQuery, instancesQuery } from '@/lib/queries';
+import { inboxQuery, instancesQuery, settingsQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
 
-export const Route = createFileRoute('/tray')({ component: TrayPopover });
+export const Route = createFileRoute('/tray')({ component: TrayWindow });
 
 const copy = COPY.tray.popover;
 
@@ -25,6 +26,53 @@ function reasonOf(row: MergeRequestRow) {
   if (row.hasConflicts) return { text: COPY.inbox.conflicts, tone: 'text-negative' };
   if (row.reason === 'review') return { text: COPY.inbox.reasons.review, tone: 'text-[#FF8156]' };
   return { text: COPY.inbox.reasons.assigned, tone: 'text-info' };
+}
+
+/** The one route of both tray windows. `?menu` is the small menu a right click opens. */
+function TrayWindow() {
+  const search = useSearch({ strict: false }) as Record<string, unknown>;
+  return 'menu' in search ? <TrayMenu /> : <TrayPopover />;
+}
+
+/** The right-click menu of the tray icon. It is a window, so its focus follows the same rules as the popover. */
+function TrayMenu() {
+  useApplyTheme();
+  const act = async (event: 'tray-snooze-all' | 'tray-pause') => {
+    await emit(event);
+    await commands.hideTray();
+  };
+  const items = [
+    { label: copy.open, run: () => void commands.showMainWindow() },
+    { label: copy.snooze, run: () => void act('tray-snooze-all') },
+    { label: copy.pause, run: () => void act('tray-pause') }
+  ];
+  return (
+    <main
+      role='menu'
+      className='flex h-screen flex-col overflow-hidden bg-card p-1.5 text-foreground ring-1 ring-white/10'
+    >
+      {items.map((item) => (
+        <button
+          key={item.label}
+          type='button'
+          role='menuitem'
+          onClick={item.run}
+          className='flex h-9 w-full items-center rounded-lg px-3 text-left text-[13.5px] transition-colors hover:bg-white/6'
+        >
+          {item.label}
+        </button>
+      ))}
+      <span className='mx-2 my-1 h-px shrink-0 bg-white/8' />
+      <button
+        type='button'
+        role='menuitem'
+        onClick={() => void commands.quitApp()}
+        className='flex h-9 w-full items-center rounded-lg px-3 text-left text-[13.5px] transition-colors hover:bg-white/6'
+      >
+        {copy.quit}
+      </button>
+    </main>
+  );
 }
 
 /**
@@ -53,6 +101,13 @@ function TrayPopover() {
     .filter((row) => (snoozed[`${row.instanceId}:${row.projectId}:${row.iid}`] ?? 0) <= now)
     .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   const hosts = [...new Set(instances.map((instance) => hostOf(instance).label))].join(' · ');
+  // This window lives apart from the main one. Read the settings again each time it comes forward.
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    const refresh = () => void queryClient.invalidateQueries({ queryKey: settingsQuery.queryKey });
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [queryClient]);
   const open = async (row?: MergeRequestRow) => {
     await commands.showMainWindow();
     if (row) {
@@ -99,14 +154,15 @@ function TrayPopover() {
                 <span className='min-w-0 flex-1'>
                   <span className='flex items-center gap-2'>
                     <span className='min-w-0 flex-1 truncate font-mono text-xs text-foreground-muted'>
-                      {row.projectPath.split('/').pop()} {refMark(row.instanceId, row.iid)}
+                      <Private kind='path'>{row.projectPath.split('/').pop()}</Private>{' '}
+                      {refMark(row.instanceId, row.iid)}
                     </span>
                     <span className='text-xs text-foreground-subtle tabular-nums'>
                       {formatAge(toUnixSeconds(row.updatedAt))}
                     </span>
                   </span>
                   <span className='mt-0.5 block truncate text-[14px] font-semibold'>
-                    {row.title}
+                    <Private kind='title'>{row.title}</Private>
                   </span>
                   <span className={`mt-0.5 block truncate text-[13px] ${reason.tone}`}>
                     {reason.text}

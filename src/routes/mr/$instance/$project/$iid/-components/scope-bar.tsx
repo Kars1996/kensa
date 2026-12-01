@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { FaChevronDown, FaChevronLeft, FaChevronRight } from 'react-icons/fa';
 
+import { Private } from '@/components/global/private';
 import {
   Command,
   CommandGroup,
@@ -190,7 +191,9 @@ export function ScopeBar({
                     <span className='w-4 shrink-0 text-right text-xs text-foreground-subtle tabular-nums'>
                       {position + 1}
                     </span>
-                    <span className='min-w-0 flex-1 truncate'>{commit.title}</span>
+                    <span className='min-w-0 flex-1 truncate'>
+                      <Private kind='branch'>{commit.title}</Private>
+                    </span>
                     {newCommits.has(commit.sha) && <Badge>{copy.newBadge}</Badge>}
                     <span className='shrink-0 font-mono text-[11px] text-foreground-subtle'>
                       {commit.shortSha}

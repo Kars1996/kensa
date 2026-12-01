@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FaCheckCircle, FaPlus, FaRedo, FaTimes } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
+import { Private } from '@/components/global/private';
 import {
   Command,
   CommandEmpty,
@@ -94,8 +95,12 @@ export function PeoplePicker({
                         data-checked={chosen.has(member.id)}
                       >
                         <Avatar name={member.name} size={20} />
-                        <span className='min-w-0 flex-1 truncate'>{member.name}</span>
-                        <span className='text-xs text-foreground-subtle'>@{member.username}</span>
+                        <span className='min-w-0 flex-1 truncate'>
+                          <Private kind='name'>{member.name}</Private>
+                        </span>
+                        <span className='text-xs text-foreground-subtle'>
+                          <Private kind='name'>@{member.username}</Private>
+                        </span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -114,7 +119,9 @@ export function PeoplePicker({
           {people.map((person) => (
             <li key={person.username} className='group/person flex items-center gap-2 text-[13px]'>
               <Avatar name={person.name} instanceId={instanceId} src={person.avatarUrl} size={22} />
-              <span className='min-w-0 truncate'>{person.name}</span>
+              <span className='min-w-0 truncate'>
+                <Private kind='name'>{person.name}</Private>
+              </span>
               {approvedBy.includes(person.username) && (
                 <FaCheckCircle
                   size={12}

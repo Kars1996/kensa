@@ -60,6 +60,9 @@ export const COPY = {
       onboarding: 'Preview onboarding'
     },
     badge: 'DEV',
+    badgeTip: (shown: boolean) =>
+      shown ? 'Dev build: hide the dev toolbar' : 'Dev build: show the dev toolbar',
+    badgeFailed: 'A request failed',
     hide: 'hide',
     detail: {
       close: 'Close details',
@@ -676,7 +679,8 @@ export const COPY = {
       empty: 'Nothing is waiting on you.',
       open: 'Open Kensa',
       snooze: 'Snooze all until morning',
-      pause: 'Pause notifications for 1 hour'
+      pause: 'Pause notifications for 1 hour',
+      quit: 'Quit Kensa'
     },
     closeTitle: 'Keep running in the tray when I close the window',
     closeHint:
@@ -1023,6 +1027,7 @@ export const COPY = {
       fileCategories: 'File categories',
       ai: 'AI',
       desktop: 'Desktop',
+      privacy: 'Privacy',
       editor: 'Editor and local repos',
       providers: 'Providers',
       connections: 'Accounts & hosts',
@@ -1313,7 +1318,8 @@ export const COPY = {
       back: 'Go back',
       forward: 'Go forward',
       commandMenu: 'Open the command menu',
-      devToolbar: 'Show or hide the dev toolbar (debug builds)'
+      devToolbar: 'Show or hide the dev toolbar (debug builds)',
+      privacyToggle: 'Turn privacy mode on or off'
     },
     diff: {
       title: 'Diff and review',
@@ -1560,6 +1566,7 @@ export const COPY = {
       toggleWhitespace: 'Ignore whitespace changes',
       shortcutSheet: 'Show this list',
       devToolbar: 'Show or hide the dev toolbar',
+      privacyToggle: 'Turn privacy mode on or off',
       issueNext: 'Issues: next issue',
       issuePrev: 'Issues: previous issue',
       issueSelect: 'Issues: select the issue',
@@ -1926,6 +1933,43 @@ export const COPY = {
       label: 'Sample issues',
       hint: 'Show made-up issues instead of asking the host. Development builds only.'
     }
+  },
+  privacy: {
+    title: 'Privacy',
+    description:
+      'Blur or hide names, titles and other details while you share your screen or work in public.',
+    mode: 'Mode',
+    modeHint:
+      'Blur shows a detail again when you point at it. Hide removes it until you turn privacy off.',
+    modes: { off: 'Off', blur: 'Blur', hide: 'Hide' },
+    scope: 'What to cover',
+    scopeHint: 'Details of these kinds follow the mode. The rest show as normal.',
+    kinds: {
+      name: { title: 'Names and usernames', sample: 'Ada Lovelace' },
+      avatar: { title: 'Avatars', sample: '' },
+      email: { title: 'Email addresses', sample: 'ada@example.com' },
+      path: { title: 'Hosts, repositories and paths', sample: 'platform/payments-api' },
+      title: { title: 'Merge request and issue titles', sample: 'Fix rounding in refunds' },
+      body: { title: 'Descriptions and comments', sample: 'Looks good once the tests pass.' },
+      branch: { title: 'Branch names and commit messages', sample: 'ada/fix-refund-rounding' },
+      secret: {
+        title: 'Tokens, expiry dates and addresses in the dev toolbar',
+        sample: 'glpat-••••'
+      }
+    },
+    blurOnBlur: 'Cover the window when it loses focus',
+    blurOnBlurHint:
+      'Blurs everything while another window is in front, such as a screen sharing tool.',
+    hotkey: 'Shortcut',
+    hotkeyHint: 'Turns privacy mode on as blur, and off again. Change it on the Keyboard page.',
+    preview: 'Preview',
+    previewHint: 'This card shows how your choices look. Point at a blurred detail to read it.',
+    hidden: 'Hidden',
+    hiddenText: '••••••••',
+    indicator: 'Privacy on',
+    indicatorTip: (mode: string) => `Privacy mode is on (${mode}). Click to turn it off.`,
+    notification: { title: 'Kensa', body: 'Something needs your attention' },
+    notificationMany: (count: number) => `${count} requests need your attention`
   },
   errors: {
     unknown: 'Something went wrong.',

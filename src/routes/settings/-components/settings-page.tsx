@@ -45,8 +45,8 @@ export function SettingsGroup({
 }
 
 type RowProps = {
-  title: string;
-  hint?: string;
+  title: ReactNode;
+  hint?: ReactNode;
   children?: ReactNode;
   /** The anchor a search result scrolls to. It is an id in the settings registry. */
   settingId?: string;

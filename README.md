@@ -41,6 +41,7 @@ It is built with **Tauri 2**: a Rust core does the network, git, disk and secret
 - **Work items (Azure DevOps)**: an Issues area for Azure Boards, grouped by status with priority, assignee, labels and sprint. Keyboard first, with pickers for every field, a detail page with comments and history, and saved views. Pull requests list the work items they are linked to, and a pull request or commit can be linked from either side
 - **Local repositories**: staging, commit, push, pull, branches, a history graph, and undo or reword of an unpushed commit. When the repo's `origin` is a connected Azure DevOps organisation, the commit box offers a work item picker (the branch name's number is suggested) and writes `Related work items: #1234` into the message, which Azure reads to link the commit
 - **Quiet notifications**: new review requests, mentions and new comments. Your own comments never notify you
+- **Privacy mode**: blur names, titles, branches and other details until you point at them, or hide them, for screen sharing and shared desks. One shortcut turns it on and off, and notifications stay generic while it is on
 - **Self-updating**: signed updates from GitHub Releases, with a prompt before anything installs
 - **Dev toolbar** in debug builds: network log with bodies, git log, cache, performance, and switches to test notifications and the update prompt
 

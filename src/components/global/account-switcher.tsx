@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { FaCheck, FaChevronDown, FaLayerGroup } from 'react-icons/fa';
 
+import { Private } from '@/components/global/private';
 import { ProviderIcon } from '@/components/global/provider-icon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useFocus } from '@/hooks/use-focus';
@@ -40,7 +41,7 @@ export function AccountSwitcher() {
           <FaLayerGroup size={13} className='text-foreground-subtle' />
         )}
         <span className='min-w-0 flex-1 truncate font-medium'>
-          {current ? nameOf(current) : copy.all}
+          {current ? <Private kind='path'>{nameOf(current)}</Private> : copy.all}
         </span>
         <FaChevronDown size={9} className='text-foreground-subtle' />
       </PopoverTrigger>
@@ -64,9 +65,11 @@ export function AccountSwitcher() {
           >
             <ProviderIcon kind={hostOf(instance).kind} size={16} />
             <span className='min-w-0 flex-1'>
-              <span className='block truncate'>{nameOf(instance)}</span>
+              <span className='block truncate'>
+                <Private kind='path'>{nameOf(instance)}</Private>
+              </span>
               <span className='block truncate text-xs text-foreground-subtle'>
-                @{instance.username}
+                <Private kind='name'>@{instance.username}</Private>
               </span>
             </span>
             {focus === instance.id && <FaCheck size={11} className='text-positive' />}

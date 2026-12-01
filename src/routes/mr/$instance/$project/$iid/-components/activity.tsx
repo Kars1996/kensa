@@ -11,6 +11,7 @@ import {
 } from 'react-icons/fa';
 
 import { PatchView } from '@/components/diff/lazy-patch-view';
+import { Private } from '@/components/global/private';
 import { Segmented } from '@/components/global/segmented';
 import { Button } from '@/components/ui/button';
 import { useReviewActions } from '@/hooks/use-review-actions';
@@ -128,7 +129,7 @@ export function DraftView({
         {copy.pending}
       </span>
       <p className='min-w-0 flex-1 text-[13.5px] leading-5 whitespace-pre-wrap text-foreground-muted'>
-        {draft.body}
+        <Private kind='body'>{draft.body}</Private>
       </p>
       <button
         type='button'
@@ -267,7 +268,10 @@ function TimelineEvent({ discussion }: { discussion: Discussion }) {
         {icon}
       </span>
       <p className='min-w-0 flex-1 pt-1 text-[13.5px] text-foreground-muted'>
-        <span className='text-foreground'>{note.author.name}</span> {eventText(note.body)}
+        <span className='text-foreground'>
+          <Private kind='name'>{note.author.name}</Private>
+        </span>{' '}
+        {eventText(note.body)}
         <span className='text-foreground-subtle'>
           {' '}
           · {formatAge(toUnixSeconds(note.createdAt))}

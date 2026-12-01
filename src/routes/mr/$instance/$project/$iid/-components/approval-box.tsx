@@ -10,6 +10,7 @@ import {
 
 import { Avatar } from '@/components/global/avatar';
 import { Card } from '@/components/global/card';
+import { Private } from '@/components/global/private';
 import { Button } from '@/components/ui/button';
 import type { ApprovalState, ReviewerVote, VoteKind } from '@/lib/ipc';
 
@@ -82,7 +83,9 @@ function VoteList({
             src={entry.person.avatarUrl}
             size={20}
           />
-          <span className='min-w-0 truncate'>{entry.person.name}</span>
+          <span className='min-w-0 truncate'>
+            <Private kind='name'>{entry.person.name}</Private>
+          </span>
           {entry.required && (
             <span className='rounded bg-white/8 px-1.5 py-px text-[10.5px] text-foreground-muted'>
               {copy.required}
@@ -150,9 +153,11 @@ export function ApprovalBox({
                     {rule.kind === 'code_owner' ? copy.codeOwners(rule.name) : rule.name}
                   </div>
                   <div className='truncate text-xs text-foreground-muted'>
-                    {rule.approvedBy.length > 0
-                      ? rule.approvedBy.map((person) => person.name).join(', ')
-                      : rule.eligible.map((person) => person.name).join(', ')}
+                    <Private kind='name'>
+                      {rule.approvedBy.length > 0
+                        ? rule.approvedBy.map((person) => person.name).join(', ')
+                        : rule.eligible.map((person) => person.name).join(', ')}
+                    </Private>
                   </div>
                 </div>
                 <span
@@ -188,7 +193,9 @@ export function ApprovalBox({
                       src={person.avatarUrl}
                       size={20}
                     />
-                    <span className='truncate'>{person.name}</span>
+                    <span className='truncate'>
+                      <Private kind='name'>{person.name}</Private>
+                    </span>
                   </li>
                 ))}
               </ul>

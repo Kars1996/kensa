@@ -8,6 +8,7 @@ import { FaTimes, FaTrash } from 'react-icons/fa';
 import { CachePanel } from '@/components/dev/cache-panel';
 import { FlagsPanel } from '@/components/dev/flags-panel';
 import { PerformancePanel } from '@/components/dev/performance-panel';
+import { Private } from '@/components/global/private';
 import {
   EMPTY_SYNC,
   INBOX_SYNC_KEY,
@@ -20,6 +21,7 @@ import { commands, type HttpEntry, type LogEntry } from '@/lib/ipc';
 import { isMac } from '@/lib/platform';
 import { cacheSizeQuery, devLogsQuery, instancesQuery, networkLogQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
+import { useShell } from '@/lib/shell-context';
 import { cn } from '@/lib/utils';
 import { setDryRun } from '@/routes/onboarding/-components/dry-run';
 
@@ -89,7 +91,9 @@ function Section({ title, headers }: { title: string; headers: Array<[string, st
               <span className='w-[130px] shrink-0 truncate text-foreground-subtle' data-tip={name}>
                 {name}
               </span>
-              <span className='min-w-0 flex-1 break-all text-foreground'>{value}</span>
+              <span className='min-w-0 flex-1 break-all text-foreground'>
+                <Private kind='secret'>{value}</Private>
+              </span>
             </div>
           ))}
         </div>
@@ -114,7 +118,7 @@ function Body({ title, text }: { title: string; text: string | null | undefined 
         </button>
       </div>
       <pre className='max-h-56 overflow-auto rounded-lg bg-well p-2 font-mono text-[11.5px] leading-[18px] whitespace-pre-wrap text-foreground-muted ring-1 ring-white/6'>
-        {text}
+        <Private kind='secret'>{text}</Private>
       </pre>
     </div>
   );
@@ -130,7 +134,7 @@ function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
       <div className='flex items-center gap-2'>
         <span className={cn('font-mono text-xs', statusTone(entry))}>{entry.status || 'err'}</span>
         <span className='min-w-0 flex-1 truncate font-mono text-xs' data-tip={entry.url}>
-          {entry.method} /{entry.path}
+          {entry.method} <Private kind='secret'>/{entry.path}</Private>
         </span>
         <button
           type='button'
@@ -336,7 +340,9 @@ function NetworkTable() {
                 <span className='text-foreground-subtle'>{formatClock(entry.at ?? 0)}</span>
                 <span className='text-[#9CC3FA]'>{entry.method}</span>
                 <span className='min-w-0 truncate text-[#d9d7d1]'>
-                  <span className='text-foreground-subtle'>{entry.host}</span>/{entry.path}
+                  <Private kind='secret'>
+                    <span className='text-foreground-subtle'>{entry.host}</span>/{entry.path}
+                  </Private>
                 </span>
                 <span className={statusTone(entry)}>{entry.status || 'err'}</span>
                 <span className='text-right text-foreground-muted tabular-nums'>
@@ -626,6 +632,36 @@ function IssuesFixturesChip() {
     <Chip active={on} onClick={() => setOn(!on)}>
       {COPY.issues.fixtures.label}
     </Chip>
+  );
+}
+
+/**
+ * A small pill in the bottom right corner of every debug build, so nobody mistakes it for a release.
+ * It stays when the toolbar is hidden. A click shows or hides the toolbar. A red dot says a request failed.
+ */
+export function DevBadge() {
+  const { devToolbarVisible, toggleDevToolbar } = useShell();
+  const { data: requests = [] } = useQuery(networkLogQuery);
+  const failed = requests.some((entry) => entry.status === 0 || entry.status >= 400);
+  return (
+    <button
+      type='button'
+      onClick={toggleDevToolbar}
+      aria-label={COPY.devToolbar.badgeTip(devToolbarVisible)}
+      data-tip={COPY.devToolbar.badgeTip(devToolbarVisible)}
+      // The toolbar publishes its own height. The pill sits above it while it is open.
+      style={{ bottom: 'calc(var(--shell-bottom, 0px) + 8px)' }}
+      className='fixed right-3 z-50 inline-flex h-5 items-center gap-1 rounded-full bg-warning px-2 font-mono text-[10.5px] font-bold text-[#141413] shadow-[0_1px_4px_rgba(0,0,0,.4)] transition-transform hover:scale-105 active:scale-95'
+    >
+      {COPY.devToolbar.badge}
+      {failed && (
+        <span
+          role='img'
+          aria-label={COPY.devToolbar.badgeFailed}
+          className='size-1.5 rounded-full bg-[#E5484D] ring-1 ring-[#141413]/40'
+        />
+      )}
+    </button>
   );
 }
 

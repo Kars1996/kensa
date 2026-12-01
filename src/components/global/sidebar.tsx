@@ -11,6 +11,7 @@ import { AccountSwitcher } from '@/components/global/account-switcher';
 import { Avatar } from '@/components/global/avatar';
 import { CloneDialog } from '@/components/global/clone-dialog';
 import { CustomizeSidebarDialog } from '@/components/global/customize-sidebar';
+import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import {
   Sidebar as SidebarRoot,
@@ -182,7 +183,9 @@ function RepoItem({
           className={NAV_BUTTON_CLASS}
         >
           <FaFolderOpen size={14} />
-          <span>{name}</span>
+          <span>
+            <Private kind='path'>{name}</Private>
+          </span>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </RowMenu>
@@ -389,7 +392,9 @@ function ProfileChip() {
       className='flex h-9 items-center gap-2.5 rounded-lg px-2 text-[13px] text-foreground-muted transition-colors hover:bg-white/4 hover:text-foreground'
     >
       <Avatar name={profile.name} instanceId={profile.instanceId} src={profile.avatar} size={22} />
-      <span className='min-w-0 truncate'>{profile.name}</span>
+      <span className='min-w-0 truncate'>
+        <Private kind='name'>{profile.name}</Private>
+      </span>
     </Link>
   );
 }

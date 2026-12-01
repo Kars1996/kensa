@@ -5,6 +5,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { FaCheck, FaChevronDown, FaRegClock, FaRegComment, FaTimes } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
+import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { useSetting } from '@/hooks/use-setting';
 import { evaluateFlags, summarizePatch } from '@/lib/flags';
@@ -200,14 +201,16 @@ export function TableRow({
             {host.short}
           </span>
           <span className='truncate font-mono text-[12.5px] text-foreground-subtle'>
-            {row.projectPath.split('/').pop()}{' '}
+            <Private kind='path'>{row.projectPath.split('/').pop()}</Private>{' '}
             <span className='text-foreground-muted'>
               {host.mark}
               {row.iid}
             </span>
           </span>
           <span className='flex min-w-0 items-center gap-2'>
-            <span className='truncate text-sm'>{row.title}</span>
+            <span className='truncate text-sm'>
+              <Private kind='title'>{row.title}</Private>
+            </span>
             {row.draft && (
               <span className='shrink-0 rounded-md bg-white/6 px-1.5 py-px text-[11px] text-foreground-muted'>
                 {COPY.inbox.draft}
