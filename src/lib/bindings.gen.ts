@@ -240,6 +240,20 @@ export const commands = {
 	createIssue: (instanceId: number, issue: NewIssue, options?: InvokeOptions) => __TAURI_INVOKE<Issue>("create_issue", { instanceId, issue }, options),
 	/**  What the pickers can offer: projects, kinds, states of each kind, people, labels and sprints. */
 	listIssueOptions: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IssueOptions>("list_issue_options", { instanceId, project }, options),
+	/**
+	 *  Delete an issue. It goes to the recycle bin of the host, and `restore_issue` brings it back. With
+	 *  `destroy` it is deleted for good, which the host may refuse. Saved lists and pages lose it.
+	 */
+	deleteIssue: (instanceId: number, project: string, id: number, destroy: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_issue", { instanceId, project, id, destroy }, options),
+	/**  Bring an issue back from the recycle bin. Saved lists are read again, as it can belong in any. */
+	restoreIssue: (instanceId: number, project: string, id: number, options?: InvokeOptions) => __TAURI_INVOKE<Issue>("restore_issue", { instanceId, project, id }, options),
+	/**  The issues in the recycle bin of one project, or of the first projects of the host. */
+	listDeletedIssues: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<DeletedIssue[]>("list_deleted_issues", { instanceId, project }, options),
+	/**
+	 *  The state, author and reviewers of some pull requests, read from the host. Only a click on
+	 *  "Load PR status" asks for this, so a list never makes a call for each request.
+	 */
+	loadIssueRequests: (instanceId: number, ids: number[], options?: InvokeOptions) => __TAURI_INVOKE<LinkedRequest[]>("load_issue_requests", { instanceId, ids }, options),
 	/**  The issues linked to a request. */
 	listRequestIssues: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<Issue[]>("list_request_issues", { instanceId, projectId, iid }, options),
 	/**
@@ -601,6 +615,18 @@ export type CreatedRequest = {
 	warnings: string[],
 };
 
+/**  An issue that is in the recycle bin of its host. */
+export type DeletedIssue = {
+	instanceId: number,
+	project: string,
+	id: number,
+	key: string,
+	title: string,
+	kind: string,
+	deletedBy: string | null,
+	deletedAt: string,
+};
+
 export type Discussion = {
 	id: string,
 	notes: Note[],
@@ -797,9 +823,9 @@ export type Instance = {
 };
 
 /**
- *  A row of the issue list. `comment_count` is read with every row. `child_count` costs a relation
- *  read per row, so lists leave it `None` and only `get_issue` fills it; the list screens count
- *  sub-issues from the rows they have loaded instead.
+ *  A row of the issue list. `comment_count` is read with every row. `child_count` and the linked
+ *  pull requests come from the relations of the work item, which a list reads with its rows. A row
+ *  that was read without relations leaves them empty.
  */
 export type Issue = {
 	instanceId: number,
@@ -824,6 +850,11 @@ export type Issue = {
 	estimate: number | null,
 	commentCount: number,
 	childCount: number | null,
+	/**  How many pull requests are linked to the issue. */
+	linkedRequests: number,
+	/**  The numbers of those pull requests. They are unique over a host. */
+	requestIds: number[],
+	requestState: RequestState,
 	createdAt: string,
 	updatedAt: string,
 	webUrl: string,
@@ -1014,6 +1045,12 @@ export type LinkedRequest = {
 	iid: number,
 	title: string,
 	webUrl: string,
+	state: RequestState,
+	/**  The repository, written `Project/repo`. */
+	repo: string,
+	author: string | null,
+	draft: boolean,
+	reviewers: ReviewerTally,
 };
 
 export type LocalRepo = {
@@ -1411,12 +1448,27 @@ export type RequestPerson = {
 	username: string,
 };
 
+/**
+ *  The state of the pull requests linked to an issue, as one word. Any open request makes it
+ *  `Open`. Otherwise a merged one makes it `Merged`, and only closed ones make it `Closed`. A row of
+ *  a list knows how many requests it has but not their state, so it says `Unknown` until the state
+ *  is found in the local copies or read for the issue.
+ */
+export type RequestState = "none" | "unknown" | "open" | "merged" | "closed";
+
 /**  What the reviewer decides when sending a review. */
 export type ReviewDecision = "comment" | "approve" | "requestChanges" | 
 /**  Azure DevOps only: approve and say there is something to improve. */
 "approveWithSuggestions" | 
 /**  Azure DevOps only: a stronger no than waiting for the author. */
 "reject";
+
+/**  What the reviewers of a pull request decided, counted. */
+export type ReviewerTally = {
+	approved: number,
+	rejected: number,
+	waiting: number,
+};
 
 export type ReviewerVote = {
 	person: Person,

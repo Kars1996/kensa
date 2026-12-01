@@ -106,6 +106,65 @@ fn replace_in_page(page: &mut IssuePage, issue: &Issue) -> bool {
     }
 }
 
+/// Take a deleted issue out of every saved list, and drop its saved page. Its sub-issues stay, with
+/// no parent, as the host removes the link when it deletes the parent.
+pub async fn remove_issue(db: &SqlitePool, instance_id: i32, id: i32) -> AppResult<()> {
+    for (key, text) in cache::rows_with_prefix(db, namespace(instance_id), LIST_PREFIX).await? {
+        let Ok(mut page) = serde_json::from_str::<IssuePage>(&text) else {
+            continue;
+        };
+        if remove_from_page(&mut page, id) {
+            if let Ok(text) = serde_json::to_string(&page) {
+                cache::put(db, namespace(instance_id), &key, &text).await?;
+            }
+        }
+    }
+    for (key, text) in cache::rows_with_prefix(db, namespace(instance_id), DETAIL_PREFIX).await? {
+        let Ok(mut detail) = serde_json::from_str::<IssueDetail>(&text) else {
+            continue;
+        };
+        if detail.issue.id == id {
+            continue;
+        }
+        if detach_from_detail(&mut detail, id) {
+            if let Ok(text) = serde_json::to_string(&detail) {
+                cache::put(db, namespace(instance_id), &key, &text).await?;
+            }
+        }
+    }
+    cache::delete(db, namespace(instance_id), &detail_key(id)).await
+}
+
+/// Take an issue out of a page, and its children's parent link. False when nothing changed.
+fn remove_from_page(page: &mut IssuePage, id: i32) -> bool {
+    let before = page.issues.len();
+    page.issues.retain(|row| row.id != id);
+    let removed = page.issues.len() < before;
+    let mut detached = false;
+    for row in page.issues.iter_mut().filter(|row| row.parent_id == Some(id)) {
+        row.parent_id = None;
+        detached = true;
+    }
+    if removed {
+        page.total = page.total.saturating_sub(1);
+    }
+    removed || detached
+}
+
+/// Remove a deleted issue from the children and the parent of a saved page. False when nothing
+/// changed.
+fn detach_from_detail(detail: &mut IssueDetail, id: i32) -> bool {
+    let children = detail.children.len();
+    detail.children.retain(|row| row.id != id);
+    let mut changed = detail.children.len() < children;
+    if detail.parent.as_ref().is_some_and(|parent| parent.id == id) {
+        detail.parent = None;
+        detail.issue.parent_id = None;
+        changed = true;
+    }
+    changed
+}
+
 /// Forget the saved lists of a host. A new issue can belong in any of them, and Kensa cannot tell
 /// which, so the next visit reads them again.
 pub async fn drop_lists(db: &SqlitePool, instance_id: i32) -> AppResult<()> {
@@ -154,6 +213,9 @@ mod tests {
             estimate: None,
             comment_count: 0,
             child_count: None,
+            linked_requests: 0,
+            request_ids: Vec::new(),
+            request_state: crate::providers::issues::RequestState::None,
             created_at: String::new(),
             updated_at: String::new(),
             web_url: String::new(),
@@ -218,5 +280,62 @@ mod tests {
         assert_eq!(read.issues[1].title, "Two, renamed");
         drop_lists(&db, 1).await.unwrap();
         assert!(get_page(&db, 1, &first).await.unwrap().is_none());
+    }
+
+    #[test]
+    fn removing_an_issue_from_a_page_detaches_its_children() {
+        let mut saved = page(vec![
+            issue(1, "Parent"),
+            Issue { parent_id: Some(1), ..issue(2, "Child") },
+            Issue { parent_id: Some(9), ..issue(3, "Other child") },
+        ]);
+        assert!(remove_from_page(&mut saved, 1));
+        assert_eq!(saved.issues.len(), 2);
+        assert_eq!(saved.total, 2);
+        assert_eq!(saved.issues[0].parent_id, None);
+        assert_eq!(saved.issues[1].parent_id, Some(9));
+        // A page without the issue or its children does not change.
+        assert!(!remove_from_page(&mut saved, 77));
+    }
+
+    #[tokio::test]
+    async fn a_delete_reaches_saved_lists_and_pages() {
+        let db = pool("deletes").await;
+        let first = filter(IssueScope::All);
+        put_page(&db, 1, &first, &page(vec![issue(1, "One"), Issue { parent_id: Some(1), ..issue(2, "Two") }]))
+            .await
+            .unwrap();
+        let detail = IssueDetail {
+            issue: issue(1, "One"),
+            description: String::new(),
+            comments: Vec::new(),
+            events: Vec::new(),
+            requests: Vec::new(),
+            commits: Vec::new(),
+            children: vec![issue(2, "Two")],
+            parent: None,
+            states: Vec::new(),
+            me: person(),
+            partial: false,
+            fetched_at: 1.0,
+        };
+        put_detail(&db, 1, &detail).await.unwrap();
+        let other = IssueDetail {
+            issue: Issue { parent_id: Some(1), ..issue(2, "Two") },
+            children: Vec::new(),
+            parent: Some(issue(1, "One")),
+            ..detail.clone()
+        };
+        put_detail(&db, 1, &other).await.unwrap();
+
+        remove_issue(&db, 1, 1).await.unwrap();
+
+        let read = get_page(&db, 1, &first).await.unwrap().unwrap();
+        assert_eq!(read.issues.len(), 1);
+        assert_eq!(read.issues[0].parent_id, None);
+        assert!(get_detail(&db, 1, 1).await.unwrap().is_none());
+        let child = get_detail(&db, 1, 2).await.unwrap().unwrap();
+        assert!(child.parent.is_none());
+        assert_eq!(child.issue.parent_id, None);
     }
 }

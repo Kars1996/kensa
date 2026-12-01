@@ -44,9 +44,48 @@ pub struct IssueState {
     pub category: StatusCategory,
 }
 
-/// A row of the issue list. `comment_count` is read with every row. `child_count` costs a relation
-/// read per row, so lists leave it `None` and only `get_issue` fills it; the list screens count
-/// sub-issues from the rows they have loaded instead.
+/// The state of the pull requests linked to an issue, as one word. Any open request makes it
+/// `Open`. Otherwise a merged one makes it `Merged`, and only closed ones make it `Closed`. A row of
+/// a list knows how many requests it has but not their state, so it says `Unknown` until the state
+/// is found in the local copies or read for the issue.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum RequestState {
+    #[default]
+    None,
+    Unknown,
+    Open,
+    Merged,
+    Closed,
+}
+
+impl RequestState {
+    /// How much a state matters when an issue has several requests: open first, then merged.
+    fn rank(self) -> u8 {
+        match self {
+            RequestState::Open => 3,
+            RequestState::Merged => 2,
+            RequestState::Closed => 1,
+            RequestState::Unknown | RequestState::None => 0,
+        }
+    }
+}
+
+/// The one state that stands for several linked requests. `unresolved` counts requests whose state
+/// is not known. Unless one is open, they leave the answer `Unknown`.
+pub fn summarize_states(states: &[RequestState], unresolved: usize) -> RequestState {
+    let best = states.iter().copied().max_by_key(|state| state.rank());
+    match best {
+        Some(RequestState::Open) => RequestState::Open,
+        _ if unresolved > 0 => RequestState::Unknown,
+        Some(state) => state,
+        None => RequestState::None,
+    }
+}
+
+/// A row of the issue list. `comment_count` is read with every row. `child_count` and the linked
+/// pull requests come from the relations of the work item, which a list reads with its rows. A row
+/// that was read without relations leaves them empty.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Issue {
@@ -72,6 +111,11 @@ pub struct Issue {
     pub estimate: Option<f64>,
     pub comment_count: u32,
     pub child_count: Option<u32>,
+    /// How many pull requests are linked to the issue.
+    pub linked_requests: u32,
+    /// The numbers of those pull requests. They are unique over a host.
+    pub request_ids: Vec<i32>,
+    pub request_state: RequestState,
     pub created_at: String,
     pub updated_at: String,
     pub web_url: String,
@@ -114,6 +158,15 @@ pub struct IssueEvent {
     pub change: IssueChange,
 }
 
+/// What the reviewers of a pull request decided, counted.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewerTally {
+    pub approved: u32,
+    pub rejected: u32,
+    pub waiting: u32,
+}
+
 /// A pull request that is linked to an issue.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -124,6 +177,26 @@ pub struct LinkedRequest {
     pub iid: i32,
     pub title: String,
     pub web_url: String,
+    pub state: RequestState,
+    /// The repository, written `Project/repo`.
+    pub repo: String,
+    pub author: Option<String>,
+    pub draft: bool,
+    pub reviewers: ReviewerTally,
+}
+
+/// An issue that is in the recycle bin of its host.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DeletedIssue {
+    pub instance_id: i32,
+    pub project: String,
+    pub id: i32,
+    pub key: String,
+    pub title: String,
+    pub kind: String,
+    pub deleted_by: Option<String>,
+    pub deleted_at: String,
 }
 
 /// A commit that is linked to an issue.
@@ -281,4 +354,57 @@ pub struct NewIssue {
     pub state: Option<String>,
     pub iteration: Option<String>,
     pub parent_id: Option<i32>,
+}
+
+/// Mark the rows that link a request the inbox holds, as that is an open one. `open` is pairs of
+/// host and request number. A row with other, unknown requests stays `Unknown` unless one is open.
+pub fn mark_open_requests(issues: &mut [Issue], open: &[(i32, i32)]) {
+    for issue in issues.iter_mut().filter(|issue| issue.request_state == RequestState::Unknown) {
+        if issue.request_ids.iter().any(|id| open.contains(&(issue.instance_id, *id))) {
+            issue.request_state = RequestState::Open;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(instance_id: i32, ids: &[i32]) -> Issue {
+        Issue {
+            instance_id,
+            project: "P".to_owned(),
+            id: 1,
+            key: "#1".to_owned(),
+            title: String::new(),
+            state: "New".to_owned(),
+            category: StatusCategory::Backlog,
+            priority: 0,
+            kind: "Bug".to_owned(),
+            assignee: None,
+            labels: Vec::new(),
+            iteration: None,
+            parent_id: None,
+            estimate: None,
+            comment_count: 0,
+            child_count: None,
+            linked_requests: ids.len() as u32,
+            request_ids: ids.to_vec(),
+            request_state: if ids.is_empty() { RequestState::None } else { RequestState::Unknown },
+            created_at: String::new(),
+            updated_at: String::new(),
+            web_url: String::new(),
+        }
+    }
+
+    #[test]
+    fn the_inbox_marks_rows_with_an_open_request() {
+        let mut rows = vec![row(1, &[5, 6]), row(2, &[5]), row(1, &[]), row(1, &[9])];
+        mark_open_requests(&mut rows, &[(1, 6)]);
+        assert_eq!(rows[0].request_state, RequestState::Open);
+        // The same number on another host is another request.
+        assert_eq!(rows[1].request_state, RequestState::Unknown);
+        assert_eq!(rows[2].request_state, RequestState::None);
+        assert_eq!(rows[3].request_state, RequestState::Unknown);
+    }
 }

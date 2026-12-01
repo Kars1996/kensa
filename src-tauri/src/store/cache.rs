@@ -68,6 +68,16 @@ pub async fn delete_prefix(db: &SqlitePool, repo_id: i32, prefix: &str) -> AppRe
     Ok(())
 }
 
+/// Delete one row of a folder.
+pub async fn delete(db: &SqlitePool, repo_id: i32, key: &str) -> AppResult<()> {
+    sqlx::query("DELETE FROM blob_cache WHERE repo_id = ? AND key = ?")
+        .bind(repo_id)
+        .bind(key)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 /// Keep only the newest `keep` rows of a folder whose key starts with `prefix`. A kind of data that
 /// has its own small limit, such as saved issue lists, uses this so it cannot crowd out the rest.
 pub async fn prune_prefix(db: &SqlitePool, repo_id: i32, prefix: &str, keep: i64) -> AppResult<()> {

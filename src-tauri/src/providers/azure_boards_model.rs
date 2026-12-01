@@ -6,8 +6,9 @@ use serde_json::{Value, json};
 use crate::providers::azure_markup::{html_to_markdown, markdown_to_html};
 use crate::providers::gitlab::percent_encode;
 use crate::providers::issues::{
-    DEFAULT_PAGE, Field, Issue, IssueChange, IssueComment, IssueEvent, IssueFilter, IssueLabel, IssuePatch,
-    IssuePerson, IssueScope, IssueState, MAX_PAGE, NewIssue, StatusCategory,
+    DEFAULT_PAGE, DeletedIssue, Field, Issue, IssueChange, IssueComment, IssueEvent, IssueFilter,
+    IssueLabel, IssuePatch, IssuePerson, IssueScope, IssueState, MAX_PAGE, NewIssue, RequestState,
+    ReviewerTally, StatusCategory, summarize_states,
 };
 
 /// The fields a list row needs. Asked for by name so a batch answer stays small.
@@ -214,6 +215,9 @@ pub fn issue_from(instance_id: i32, org_url: &str, item: &Value, states: &[Issue
     let fields = &item["fields"];
     let (kind, project) = type_and_project(item);
     let state = fields["System.State"].as_str().unwrap_or_default().to_owned();
+    // A work item read without its relations has none to count.
+    let relations = item["relations"].is_array().then(|| parse_relations(item));
+    let request_ids = relations.as_ref().map(request_ids_of).unwrap_or_default();
     Some(Issue {
         instance_id,
         web_url: web_url(org_url, &project, id),
@@ -231,10 +235,128 @@ pub fn issue_from(instance_id: i32, org_url: &str, item: &Value, states: &[Issue
         parent_id: fields["System.Parent"].as_i64().and_then(|parent| i32::try_from(parent).ok()),
         estimate: estimate_from(fields),
         comment_count: fields["System.CommentCount"].as_u64().map_or(0, |count| count.min(u64::from(u32::MAX)) as u32),
-        child_count: None,
+        child_count: relations.as_ref().map(|found| u32::try_from(found.children.len()).unwrap_or(u32::MAX)),
+        linked_requests: u32::try_from(request_ids.len()).unwrap_or(u32::MAX),
+        request_state: if request_ids.is_empty() { RequestState::None } else { RequestState::Unknown },
+        request_ids,
         created_at: fields["System.CreatedDate"].as_str().unwrap_or_default().to_owned(),
         updated_at: fields["System.ChangedDate"].as_str().unwrap_or_default().to_owned(),
     })
+}
+
+/// The pull request numbers of a set of relations, each once, in the order of the work item.
+fn request_ids_of(relations: &Relations) -> Vec<i32> {
+    let mut ids: Vec<i32> = Vec::new();
+    for link in &relations.pull_requests {
+        if !ids.contains(&link.id) {
+            ids.push(link.id);
+        }
+    }
+    ids
+}
+
+/// The state of a pull request in Azure's words: `active`, `completed` or `abandoned`. A request
+/// whose status is missing counts as open, as that is the only one that can still change.
+pub fn request_state_of(pull: &Value) -> RequestState {
+    match pull["status"].as_str().unwrap_or("active") {
+        "completed" => RequestState::Merged,
+        "abandoned" => RequestState::Closed,
+        _ => RequestState::Open,
+    }
+}
+
+/// What the reviewers of a pull request decided. Azure votes are 10 approved, 5 approved with
+/// suggestions, 0 none, -5 waiting for the author and -10 rejected. A group that stands for many
+/// people is not counted, and neither is a reviewer that is not required and has not voted.
+pub fn reviewer_tally(pull: &Value) -> ReviewerTally {
+    let mut tally = ReviewerTally::default();
+    for reviewer in pull["reviewers"].as_array().into_iter().flatten() {
+        if reviewer["isContainer"].as_bool().unwrap_or(false) {
+            continue;
+        }
+        match reviewer["vote"].as_i64().unwrap_or(0) {
+            vote if vote >= 5 => tally.approved += 1,
+            vote if vote <= -5 => tally.rejected += 1,
+            _ if reviewer["isRequired"].as_bool().unwrap_or(false) => tally.waiting += 1,
+            _ => {}
+        }
+    }
+    tally
+}
+
+/// The state that stands for a work item's requests, from the states that are known and how many
+/// requests there are in all.
+pub fn state_of_requests(known: &[RequestState], total: usize) -> RequestState {
+    summarize_states(known, total.saturating_sub(known.len()))
+}
+
+// ---- delete and restore ----
+
+/// The path that deletes a work item. Without `destroy` Azure moves it to the recycle bin. With
+/// it the item is gone for good, which needs a permission most people do not have.
+pub fn delete_path(project: &str, id: i32, destroy: bool, api_version: &str) -> String {
+    let destroy = if destroy { "destroy=true&" } else { "" };
+    format!(
+        "{}/_apis/wit/workitems/{id}?{destroy}api-version={api_version}",
+        percent_encode(project)
+    )
+}
+
+/// The path of the recycle bin of a project, or of one item in it.
+pub fn recycle_bin_path(project: &str, id: Option<i32>, api_version: &str) -> String {
+    let item = id.map(|id| format!("/{id}")).unwrap_or_default();
+    format!("{}/_apis/wit/recyclebin{item}?api-version={api_version}", percent_encode(project))
+}
+
+/// The path that reads the details of some deleted items at once.
+pub fn recycle_bin_details_path(project: &str, ids: &[i32], api_version: &str) -> String {
+    let ids: Vec<String> = ids.iter().map(i32::to_string).collect();
+    format!(
+        "{}/_apis/wit/recyclebin?ids={}&api-version={api_version}",
+        percent_encode(project),
+        ids.join(",")
+    )
+}
+
+/// The body that takes a work item out of the recycle bin.
+pub fn restore_body() -> Value {
+    json!({ "isDeleted": false })
+}
+
+/// Deleted work items from the recycle bin. The list answer may name only the ids. The answer of a
+/// read by ids has the title, the type and who deleted the item. An entry that cannot be read is
+/// left out.
+pub fn deleted_from(instance_id: i32, project: &str, answer: &Value) -> Vec<DeletedIssue> {
+    let entries = answer["value"].as_array().or_else(|| answer.as_array());
+    entries
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| {
+            let id = entry["id"]
+                .as_i64()
+                .or_else(|| entry["id"].as_str().and_then(|text| text.parse().ok()))
+                .and_then(|id| i32::try_from(id).ok())?;
+            let title = entry["name"]
+                .as_str()
+                .or_else(|| entry["resource"]["fields"]["System.Title"].as_str())?;
+            // Azure names the person with a text or an identity object, as it does elsewhere.
+            let deleted_by = entry["deletedBy"]
+                .as_str()
+                .map(|text| text.split('<').next().unwrap_or(text).trim().to_owned())
+                .or_else(|| entry["deletedBy"]["displayName"].as_str().map(str::to_owned))
+                .filter(|name| !name.is_empty());
+            Some(DeletedIssue {
+                instance_id,
+                project: entry["project"].as_str().unwrap_or(project).to_owned(),
+                id,
+                key: format!("#{id}"),
+                title: title.to_owned(),
+                kind: entry["type"].as_str().unwrap_or_default().to_owned(),
+                deleted_by,
+                deleted_at: entry["deletedDate"].as_str().unwrap_or_default().to_owned(),
+            })
+        })
+        .collect()
 }
 
 /// The description of a work item as Markdown.
@@ -1597,5 +1719,138 @@ mod tests {
         assert!(mentioned_work_items("```\nfix #12\n```\n~~~\n#13\n~~~").is_empty());
         assert!(mentioned_work_items("#0 and #1234567890").is_empty());
         assert_eq!(mentioned_work_items("```\n#1\n```\nafter #2"), [2]);
+    }
+
+    // ---- delete, restore and linked pull requests ----
+
+    #[test]
+    fn delete_goes_to_the_recycle_bin_unless_destroy_is_set() {
+        assert_eq!(
+            delete_path("Shop & Co", 42, false, "7.1"),
+            "Shop%20%26%20Co/_apis/wit/workitems/42?api-version=7.1"
+        );
+        assert_eq!(
+            delete_path("Shop", 42, true, "7.1"),
+            "Shop/_apis/wit/workitems/42?destroy=true&api-version=7.1"
+        );
+    }
+
+    #[test]
+    fn restore_and_recycle_bin_requests_are_built() {
+        assert_eq!(restore_body(), json!({ "isDeleted": false }));
+        assert_eq!(
+            recycle_bin_path("Shop", Some(7), "7.1"),
+            "Shop/_apis/wit/recyclebin/7?api-version=7.1"
+        );
+        assert_eq!(recycle_bin_path("Shop", None, "7.1"), "Shop/_apis/wit/recyclebin?api-version=7.1");
+        assert_eq!(
+            recycle_bin_details_path("Shop", &[3, 9], "7.1"),
+            "Shop/_apis/wit/recyclebin?ids=3,9&api-version=7.1"
+        );
+    }
+
+    #[test]
+    fn reads_deleted_items_from_a_detail_answer() {
+        let answer = json!({ "count": 3, "value": [
+            {
+                "id": 12, "name": "Old login bug", "type": "Bug", "project": "Shop",
+                "deletedBy": "Sam Rivera <sam@example.com>", "deletedDate": "2026-11-30T09:00:00Z"
+            },
+            {
+                "id": "13", "name": "Second", "type": "Task",
+                "deletedBy": { "displayName": "Alex Kim" }, "deletedDate": "2026-11-29T09:00:00Z"
+            },
+            { "id": 14, "code": 200 }
+        ]});
+        let found = deleted_from(1, "Fallback", &answer);
+        // The entry with no title is left out.
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].key, "#12");
+        assert_eq!(found[0].project, "Shop");
+        assert_eq!(found[0].deleted_by.as_deref(), Some("Sam Rivera"));
+        assert_eq!(found[1].id, 13);
+        assert_eq!(found[1].project, "Fallback");
+        assert_eq!(found[1].deleted_by.as_deref(), Some("Alex Kim"));
+        assert!(deleted_from(1, "Shop", &json!({ "count": 0, "value": [] })).is_empty());
+    }
+
+    fn pull_link(id: i32) -> Value {
+        json!({
+            "rel": "ArtifactLink",
+            "url": format!("vstfs:///Git/PullRequestId/proj-guid%2Frepo-guid%2F{id}"),
+            "attributes": { "name": "Pull Request" }
+        })
+    }
+
+    #[test]
+    fn counts_the_linked_pull_requests_of_a_list_row() {
+        let mut item = work_item();
+        item["relations"] = json!([
+            pull_link(5),
+            pull_link(5),
+            pull_link(9),
+            {
+                "rel": "ArtifactLink",
+                "url": "vstfs:///Git/Commit/proj-guid%2Frepo-guid%2Fabc123",
+                "attributes": { "name": "Fixed in Commit" }
+            },
+            { "rel": "System.LinkTypes.Hierarchy-Forward", "url": "https://x/_apis/wit/workItems/50" },
+            { "rel": "System.LinkTypes.Hierarchy-Forward", "url": "https://x/_apis/wit/workItems/51" }
+        ]);
+        let issue = issue_from(1, "https://dev.azure.com/o", &item, &[]).unwrap();
+        // A request linked twice counts once, and a commit is not a request.
+        assert_eq!(issue.linked_requests, 2);
+        assert_eq!(issue.request_ids, [5, 9]);
+        assert_eq!(issue.request_state, RequestState::Unknown);
+        assert_eq!(issue.child_count, Some(2));
+    }
+
+    #[test]
+    fn a_row_read_without_relations_has_no_requests_and_no_child_count() {
+        let issue = issue_from(1, "https://dev.azure.com/o", &work_item(), &[]).unwrap();
+        assert_eq!(issue.linked_requests, 0);
+        assert!(issue.request_ids.is_empty());
+        assert_eq!(issue.request_state, RequestState::None);
+        assert_eq!(issue.child_count, None);
+        let mut empty = work_item();
+        empty["relations"] = json!([]);
+        let issue = issue_from(1, "https://dev.azure.com/o", &empty, &[]).unwrap();
+        assert_eq!(issue.request_state, RequestState::None);
+        assert_eq!(issue.child_count, Some(0));
+    }
+
+    #[test]
+    fn maps_the_status_of_a_pull_request() {
+        assert_eq!(request_state_of(&json!({ "status": "active" })), RequestState::Open);
+        assert_eq!(request_state_of(&json!({ "status": "completed" })), RequestState::Merged);
+        assert_eq!(request_state_of(&json!({ "status": "abandoned" })), RequestState::Closed);
+        assert_eq!(request_state_of(&json!({})), RequestState::Open);
+    }
+
+    #[test]
+    fn one_state_stands_for_many_requests() {
+        use RequestState::*;
+        assert_eq!(state_of_requests(&[], 0), None);
+        assert_eq!(state_of_requests(&[Closed, Merged], 2), Merged);
+        assert_eq!(state_of_requests(&[Closed, Open, Merged], 3), Open);
+        assert_eq!(state_of_requests(&[Closed], 1), Closed);
+        // A request that is not known leaves the answer open to doubt, unless one is open.
+        assert_eq!(state_of_requests(&[Merged], 2), Unknown);
+        assert_eq!(state_of_requests(&[Open], 2), Open);
+        assert_eq!(state_of_requests(&[], 2), Unknown);
+    }
+
+    #[test]
+    fn tallies_the_reviewers_of_a_pull_request() {
+        let pull = json!({ "reviewers": [
+            { "displayName": "A", "vote": 10 },
+            { "displayName": "B", "vote": 5 },
+            { "displayName": "C", "vote": -10 },
+            { "displayName": "D", "vote": 0, "isRequired": true },
+            { "displayName": "E", "vote": 0 },
+            { "displayName": "Team", "vote": 0, "isRequired": true, "isContainer": true }
+        ]});
+        assert_eq!(reviewer_tally(&pull), ReviewerTally { approved: 2, rejected: 1, waiting: 1 });
+        assert_eq!(reviewer_tally(&json!({})), ReviewerTally::default());
     }
 }
