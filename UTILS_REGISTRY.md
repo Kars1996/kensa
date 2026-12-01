@@ -2,7 +2,6 @@
 
 Check here before you write a helper. Add every shared util, hook, constant and Rust helper.
 
-<<<<<<< HEAD
 | Name                                                  | Location                                 | Purpose                                                                       |
 | ----------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------- |
 | `cn()`                                                | `src/lib/utils.ts`                       | Merge Tailwind class names                                                    |
@@ -17,7 +16,6 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `git::repo::inspect()`                                | `src-tauri/src/git/repo.rs`              | Find a repo root, name and remotes from any path inside it                    |
 | `azure::api()`, `azure::segment()`                    | `src-tauri/src/providers/azure.rs`       | Add the API version to a path, and make a name safe for a path                |
 | `azure_pulls::build_patch()`                          | `src-tauri/src/providers/azure_pulls.rs` | Build a git patch from the two sides of each file, as Azure has no patch call |
-=======
 | Name                                                       | Location                                         | Purpose                                                                          |
 | ---------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------- |
 | `cn()`                                                     | `src/lib/utils.ts`                               | Merge Tailwind class names                                                       |
@@ -35,4 +33,3 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `openCreateIssue()`                                        | `src/hooks/use-create-issue.ts`                  | Open the create-issue dialog from a key, a menu or a group header                |
 | `StatusIcon`, `PriorityIcon`                               | `src/routes/issues/-components/issue-icons.tsx`  | The status circle and the priority bars of an issue                              |
 | `IssuePickerContent`, `ChoiceList`                         | `src/routes/issues/-components/issue-picker.tsx` | Searchable pickers for status, priority, assignee, labels and iteration          |
->>>>>>> 4e230f1 (feat: issue model, queries, sample data and copy for the Issues area)
