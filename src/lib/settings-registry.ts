@@ -2,6 +2,7 @@ import type { IconType } from 'react-icons';
 import {
   FaBell,
   FaCode,
+  FaCodeBranch,
   FaCog,
   FaEyeSlash,
   FaFlag,
@@ -13,7 +14,7 @@ import {
   FaColumns
 } from 'react-icons/fa';
 
-import { COPY } from '@/constants';
+import { COPY, PR_COPY } from '@/constants';
 import { DARK_DIFF_THEMES, LIGHT_DIFF_THEMES } from '@/constants/diff-themes';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
@@ -36,6 +37,7 @@ export type SettingsPageId =
   | 'flags'
   | 'categories'
   | 'ai'
+  | 'pullRequests'
   | 'editor'
   | 'connections'
   | 'general'
@@ -118,6 +120,24 @@ export const SETTINGS_PAGES: SettingsPageInfo[] = [
     group: nav.review,
     icon: FaMagic,
     keywords: ['model', 'llm', 'claude', 'openai', 'assistant']
+  },
+  {
+    id: 'pullRequests',
+    path: '/settings/pull-requests',
+    title: nav.pullRequests,
+    description: pages.pullRequests,
+    group: nav.review,
+    icon: FaCodeBranch,
+    keywords: [
+      'merge request',
+      'pr',
+      'mr',
+      'pull request',
+      'create',
+      'draft',
+      'reviewers',
+      'template'
+    ]
   },
   {
     id: 'editor',
@@ -220,6 +240,7 @@ const editor = COPY.settings.editor;
 const connections = COPY.settings.connections;
 const categories = COPY.settings.categories;
 const flags = COPY.settings.flags;
+const pr = PR_COPY.settings;
 
 const KINDS = ['review', 'rereview', 'mention', 'comments'] as const;
 const DESKTOP_KEY = {
@@ -717,7 +738,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['check', 'try', 'connection', 'works'],
     page: 'ai'
   }),
-  ...(['guide', 'summary', 'jobs', 'review'] as const).map((feature) =>
+  ...(['guide', 'summary', 'jobs', 'review', 'prDescription'] as const).map((feature) =>
     toggleIn('aiFeatures', feature, true, {
       id: `ai-feature-${feature}`,
       title: ai.features[feature].title,
@@ -740,6 +761,145 @@ export const SETTING_ENTRIES: SettingEntry[] = [
       page: 'ai'
     }
   ),
+  // Pull requests
+  choice(
+    'prTargetStrategy',
+    (['default', 'last'] as const).map((value) => ({ value, label: pr.targetOptions[value] })),
+    {
+      id: 'pr-target',
+      title: pr.target,
+      hint: pr.targetHint,
+      keywords: [
+        'branch',
+        'base',
+        'main',
+        'default branch',
+        'last used',
+        'pull request',
+        'merge request'
+      ],
+      page: 'pullRequests'
+    }
+  ),
+  choice(
+    'prTitleFrom',
+    (['commit', 'branch', 'workItem'] as const).map((value) => ({
+      value,
+      label: pr.titleOptions[value]
+    })),
+    {
+      id: 'pr-title-from',
+      title: pr.titleFrom,
+      hint: pr.titleFromHint,
+      keywords: ['title', 'commit', 'branch name', 'work item', 'prefill', 'autofill'],
+      page: 'pullRequests'
+    }
+  ),
+  toggle('prUseTemplate', {
+    id: 'pr-template',
+    title: pr.template,
+    hint: pr.templateHint,
+    keywords: ['template', 'pull_request_template', 'description', 'checklist'],
+    page: 'pullRequests'
+  }),
+  toggle('prDraftDefault', {
+    id: 'pr-draft',
+    title: pr.draft,
+    hint: pr.draftHint,
+    keywords: ['draft', 'wip', 'work in progress', 'pull request', 'merge request'],
+    page: 'pullRequests'
+  }),
+  toggle('prDeleteSource', {
+    id: 'pr-delete-source',
+    title: pr.deleteSource,
+    hint: pr.deleteSourceHint,
+    keywords: ['delete branch', 'remove source branch', 'merge', 'cleanup'],
+    page: 'pullRequests'
+  }),
+  toggle('prSquash', {
+    id: 'pr-squash',
+    title: pr.squash,
+    hint: pr.squashHint,
+    keywords: ['squash', 'merge', 'commits', 'one commit'],
+    page: 'pullRequests'
+  }),
+  action(
+    {
+      id: 'pr-reviewers',
+      title: pr.reviewers,
+      hint: pr.reviewersHint,
+      keywords: ['reviewers', 'people', 'default reviewers', 'team', 'project'],
+      page: 'pullRequests'
+    },
+    'prDefaultReviewers'
+  ),
+  toggle('prAutoAssign', {
+    id: 'pr-auto-assign',
+    title: pr.autoAssign,
+    hint: pr.autoAssignHint,
+    keywords: ['assignee', 'assign me', 'myself', 'owner'],
+    page: 'pullRequests'
+  }),
+  toggle('prLinkWorkItems', {
+    id: 'pr-link-work',
+    title: pr.linkWorkItems,
+    hint: pr.linkWorkItemsHint,
+    keywords: ['work item', 'azure boards', 'link', 'branch name', 'ticket', 'issue'],
+    page: 'pullRequests'
+  }),
+  choice(
+    'prOpenIn',
+    (['kensa', 'browser'] as const).map((value) => ({ value, label: pr.openOptions[value] })),
+    {
+      id: 'pr-open-in',
+      title: pr.openIn,
+      hint: pr.openInHint,
+      keywords: ['after create', 'open', 'browser', 'kensa', 'navigate'],
+      page: 'pullRequests'
+    }
+  ),
+  toggle('prAutoDescription', {
+    id: 'pr-ai-auto',
+    title: pr.aiAuto,
+    hint: pr.aiAutoHint,
+    keywords: ['ai', 'automatic', 'draft', 'description', 'tokens', 'cost'],
+    page: 'pullRequests'
+  }),
+  choice(
+    'prAiStyle',
+    (['concise', 'detailed', 'template'] as const).map((value) => ({
+      value,
+      label: pr.aiStyleOptions[value]
+    })),
+    {
+      id: 'pr-ai-style',
+      title: pr.aiStyle,
+      hint: pr.aiStyleHint,
+      keywords: ['ai', 'concise', 'detailed', 'template only', 'description', 'length'],
+      page: 'pullRequests'
+    }
+  ),
+  text('prAiLanguage', {
+    id: 'pr-ai-language',
+    title: pr.aiLanguage,
+    hint: pr.aiLanguageHint,
+    keywords: ['ai', 'language', 'english', 'translate', 'description'],
+    page: 'pullRequests'
+  }),
+  toggle('prAiTestPlan', {
+    id: 'pr-ai-test-plan',
+    title: pr.aiTestPlan,
+    hint: pr.aiTestPlanHint,
+    keywords: ['ai', 'test plan', 'tests', 'description'],
+    page: 'pullRequests'
+  }),
+  toggle('prAiNoFileList', {
+    id: 'pr-ai-no-files',
+    title: pr.aiNoFiles,
+    hint: pr.aiNoFilesHint,
+    keywords: ['ai', 'file list', 'paths', 'description'],
+    page: 'pullRequests'
+  }),
   // Editor and local repos
   choice(
     'editor',

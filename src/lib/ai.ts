@@ -6,7 +6,7 @@ import { useSetting } from '@/hooks/use-setting';
 import { commands } from '@/lib/ipc';
 import { read, write } from '@/lib/notify';
 
-export type AiFeature = 'guide' | 'summary' | 'jobs' | 'review' | 'checks';
+export type AiFeature = 'guide' | 'summary' | 'jobs' | 'review' | 'checks' | 'prDescription';
 
 const CACHE_LIMIT = 40;
 

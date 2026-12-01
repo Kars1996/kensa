@@ -60,6 +60,15 @@ export type HostInfo = {
   uploads: UploadSupport;
   /** The largest upload Kensa lets through, in MB. `null` leaves the limit to the host. */
   uploadLimitMb: number | null;
+  /** What a new request can set when it is created. The Rust side has the same flags in `host.rs`. */
+  create: {
+    labels: boolean;
+    assignee: boolean;
+    /** Squash and delete the source branch. GitHub takes these when the request is merged. */
+    mergeOptions: boolean;
+    /** Work items are linked by the host on creation. Others get a `Closes #n` line instead. */
+    workItems: boolean;
+  };
 };
 
 export const HOSTS: Record<HostKind, HostInfo> = {
@@ -83,7 +92,8 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     issueMark: null,
     fileComments: true,
     uploads: 'native',
-    uploadLimitMb: null
+    uploadLimitMb: null,
+    create: { labels: true, assignee: true, mergeOptions: true, workItems: false }
   },
   github: {
     kind: 'github',
@@ -105,7 +115,8 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     issueMark: null,
     fileComments: true,
     uploads: 'repo',
-    uploadLimitMb: 25
+    uploadLimitMb: 25,
+    create: { labels: true, assignee: true, mergeOptions: false, workItems: false }
   },
   azure: {
     kind: 'azure',
@@ -128,7 +139,8 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     fileComments: true,
     uploads: 'native',
     // The limit of work item attachments. Pull request attachments state none, so this is a guard.
-    uploadLimitMb: 130
+    uploadLimitMb: 130,
+    create: { labels: false, assignee: false, mergeOptions: true, workItems: true }
   }
 };
 

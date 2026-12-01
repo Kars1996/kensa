@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
+import { openCreatePr } from '@/hooks/use-create-pr';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useRepoActions } from '@/hooks/use-repo-actions';
 import type { GitRun, ParsedChecks, RunState } from '@/lib/bindings.gen';
@@ -31,7 +32,7 @@ import { commands } from '@/lib/ipc';
 import { hooksQuery, statusQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { COPY, PR_COPY } from '@/constants';
 
 import { ChecksAi } from './checks-ai';
 import { LocationList, OutputLog, StepList } from './checks-log';
@@ -284,7 +285,11 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
             </p>
           )}
           {result?.outcome === 'passed' && (
-            <PassedSummary result={result} onOpenPr={() => actions.openPullRequest.mutate()} />
+            <PassedSummary
+              result={result}
+              onCreatePr={() => openCreatePr({ repoId })}
+              onOpenPr={() => actions.openPullRequest.mutate()}
+            />
           )}
           {parsed && parsed.steps.length > 0 && <StepList steps={parsed.steps} />}
           {failed && parsed && parsed.locations.length > 0 && (
@@ -434,7 +439,15 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
 }
 
 /** What a finished operation did, in a sentence or two. */
-function PassedSummary({ result, onOpenPr }: { result: GitRun; onOpenPr: () => void }) {
+function PassedSummary({
+  result,
+  onCreatePr,
+  onOpenPr
+}: {
+  result: GitRun;
+  onCreatePr: () => void;
+  onOpenPr: () => void;
+}) {
   const lines: string[] = [];
   if (result.op === 'commit' && result.sha) lines.push(copy.committed(result.sha.slice(0, 7)));
   if (result.op === 'push' && result.remote && result.branch) {
@@ -447,9 +460,14 @@ function PassedSummary({ result, onOpenPr }: { result: GitRun; onOpenPr: () => v
     <div className='flex flex-wrap items-center gap-x-3 gap-y-1.5'>
       <p className='text-[13px] leading-5 text-foreground-muted'>{lines.join(' ')}</p>
       {result.op === 'push' && (
-        <Button variant='secondary' size='sm' onClick={onOpenPr}>
-          {copy.actions.openPullRequest}
-        </Button>
+        <>
+          <Button size='sm' onClick={onCreatePr}>
+            {PR_COPY.command}
+          </Button>
+          <Button variant='secondary' size='sm' onClick={onOpenPr}>
+            {copy.actions.openPullRequest}
+          </Button>
+        </>
       )}
     </div>
   );

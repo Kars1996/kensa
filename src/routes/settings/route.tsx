@@ -87,6 +87,13 @@ function SettingsLayout() {
           <Link to='/settings/ai' activeProps={{ className: 'active' }} className={NAV_ITEM}>
             {nav.ai}
           </Link>
+          <Link
+            to='/settings/pull-requests'
+            activeProps={{ className: 'active' }}
+            className={NAV_ITEM}
+          >
+            {nav.pullRequests}
+          </Link>
           <Heading>{nav.desktop}</Heading>
           <Link to='/settings/privacy' activeProps={{ className: 'active' }} className={NAV_ITEM}>
             {nav.privacy}

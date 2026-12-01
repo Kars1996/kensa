@@ -1,4 +1,5 @@
 export { COPY } from './copy';
+export { PR_COPY } from './copy-pr';
 export { SHORTCUT_PRESETS, SHORTCUTS } from './shortcuts';
 
 export const SIDEBAR_WIDTH = 232;

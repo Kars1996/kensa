@@ -33,6 +33,7 @@ export const SHORTCUTS = {
   issueLeft: { keys: 'h', mac: 'H', other: 'H' },
   issueRight: { keys: 'shift+l', mac: '⇧L', other: 'Shift L' },
   issueMoveLeft: { keys: 'alt+left', mac: '⌥←', other: 'Alt Left' },
+  createPullRequest: { keys: 'mod+alt+p', mac: '⌘⌥P', other: 'Ctrl Alt P' },
   issueMoveRight: { keys: 'alt+right', mac: '⌥→', other: 'Alt Right' }
 } as const;
 
