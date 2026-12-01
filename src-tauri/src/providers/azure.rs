@@ -178,7 +178,11 @@ pub(crate) async fn send_typed(
             "Azure DevOps rejected the token. Check that it is current and has the scopes Kensa needs."
                 .to_owned()
         }
-        404 => "Azure DevOps did not find that.".to_owned(),
+        // Azure says what it could not find, such as a project or a work item type.
+        404 => match message_of(&bytes) {
+            Some(detail) => format!("Azure DevOps did not find that: {detail}"),
+            None => "Azure DevOps did not find that.".to_owned(),
+        },
         other if signed_out => format!("Azure DevOps answered with a sign-in page ({other})."),
         // Azure explains a refusal in its own words, such as which policy blocks a merge.
         other => message_of(&bytes).unwrap_or_else(|| format!("Azure DevOps answered with {other}.")),

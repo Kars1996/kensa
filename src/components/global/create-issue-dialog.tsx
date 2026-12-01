@@ -253,7 +253,13 @@ function CreateForm({
     }
   };
 
-  const ready = title.trim() !== '' && chosenProject !== '' && !create.isPending && uploading === 0;
+  // The type comes from the project, so Create waits until the project's types have loaded.
+  const ready =
+    title.trim() !== '' &&
+    chosenProject !== '' &&
+    kind !== '' &&
+    !create.isPending &&
+    uploading === 0;
   const submit = () => {
     if (!ready) return;
     create.mutate(

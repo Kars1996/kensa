@@ -1116,7 +1116,13 @@ export const COPY = {
       panel: 'Show the checks panel',
       panelHint: 'While a commit or push runs. A failure always shows it.',
       always: 'Always',
-      failure: 'Only on failure'
+      failure: 'Only on failure',
+      pushSound: 'Play a sound when a push succeeds',
+      pushSoundHint:
+        'Pushes that run checks can take a minute, so you can look away. It uses the sound chosen under Notifications and stays quiet while paused or in quiet hours.',
+      soundOff: 'Off',
+      soundChecks: 'When checks ran',
+      soundAlways: 'Every push'
     }
   },
   localRepo: {

@@ -589,21 +589,71 @@ pub async fn create_issue(org: &Org, issue: &NewIssue) -> AppResult<Issue> {
     if issue.title.trim().is_empty() {
         return Err(AppError::InvalidInput("Give the issue a title.".to_owned()));
     }
+    // The type is checked against the project first. A missing project or type would otherwise
+    // come back as a bare "not found" from the create call, which says nothing about what to fix.
+    let kind = resolve_kind(org, &issue.project, &issue.kind).await?;
     let path = format!(
         "{}/_apis/wit/workitems/${}?api-version={API_VERSION}",
         encode(&issue.project),
-        encode(&issue.kind)
+        encode(&kind)
     );
     let mut issue = issue.clone();
     if let Some(person) = issue.assignee_id.as_deref().filter(|person| is_identity_id(person)) {
         issue.assignee_id = Some(resolved_assignee(org, &issue.project, person).await);
     }
+    // A new item starts in the first state of its type. Asking for another one in the same call is
+    // refused by many processes, so it is set afterwards and a refusal only leaves the default.
+    let wanted_state = issue.state.take().filter(|state| !state.is_empty());
     let item = send_patch(org, Method::POST, &path, &create_operations(&issue, &org.url)).await?;
+    let id = item["id"].as_i64();
+    let current = item["fields"]["System.State"].as_str().unwrap_or_default().to_owned();
+    if let (Some(state), Some(id)) = (wanted_state, id) {
+        if !state.eq_ignore_ascii_case(&current) {
+            let patch = IssuePatch { state: Some(state), ..IssuePatch::default() };
+            if update_issue(org, id as i32, &patch).await.is_ok() {
+                return fetched_issue(org, id as i32).await;
+            }
+        }
+    }
     issues_from_items(org, &[item])
         .await
         .into_iter()
         .next()
         .ok_or_else(|| AppError::Network("Azure DevOps sent a work item Kensa could not read.".to_owned()))
+}
+
+/// The work item type to create, matched to the ones the project has. A type the project does not
+/// have is named in the error together with the ones it does.
+async fn resolve_kind(org: &Org, project: &str, kind: &str) -> AppResult<String> {
+    let path = format!("{}/_apis/wit/workitemtypes?api-version={API_VERSION}", encode(project));
+    let answer = match get(org, &path).await {
+        Ok(answer) => answer,
+        Err(AppError::NotFound(_)) => {
+            return Err(AppError::InvalidInput(format!(
+                "Azure DevOps has no project named \"{project}\" that this token can see. Pick another project."
+            )));
+        }
+        Err(error) => return Err(error),
+    };
+    let kinds = names_of(&answer, "name");
+    if let Some(found) = kinds.iter().find(|name| name.eq_ignore_ascii_case(kind)) {
+        return Ok(found.clone());
+    }
+    if kind.is_empty() {
+        if let Some(first) = kinds.first() {
+            return Ok(first.clone());
+        }
+    }
+    Err(AppError::InvalidInput(format!(
+        "{project} has no work item type \"{kind}\". It has: {}.",
+        kinds.join(", ")
+    )))
+}
+
+/// One work item as an issue row, read again after a change.
+async fn fetched_issue(org: &Org, id: i32) -> AppResult<Issue> {
+    let detail = get_issue(org, id).await?;
+    Ok(detail.issue)
 }
 
 // ---- pickers ----
