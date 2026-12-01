@@ -272,3 +272,38 @@ export function linkIssueMentions(source: string): string {
     })
     .join('\n');
 }
+
+/**
+ * The work item numbers a text names with `#123` or `AB#123`, in the order they first appear, with
+ * the same rules as `linkIssueMentions`. A commit message is read this way, with no host call.
+ */
+export function mentionedWorkItems(source: string): number[] {
+  const found: number[] = [];
+  let fenced = false;
+  for (const line of source.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      fenced = !fenced;
+      continue;
+    }
+    if (fenced) continue;
+    line.split(PROTECTED).forEach((part, index) => {
+      if (index % 2 === 1) return;
+      for (const match of part.matchAll(MENTION)) {
+        const id = Number(match[3]);
+        if (id > 0 && !found.includes(id)) found.push(id);
+      }
+    });
+  }
+  return found;
+}
+
+/**
+ * The pull request number in what a user types or pastes: `123`, `!123` or an Azure address that
+ * ends in `/pullrequest/123`. Anything else is words to search for. The core checks that an
+ * address belongs to the connected organisation.
+ */
+export function pullRequestNumber(text: string): number | null {
+  const match = /^!?(\d{1,9})$/.exec(text.trim()) ?? /\/pullrequest\/(\d{1,9})(?![\d])/i.exec(text);
+  const number = match ? Number(match[1]) : 0;
+  return number > 0 ? number : null;
+}

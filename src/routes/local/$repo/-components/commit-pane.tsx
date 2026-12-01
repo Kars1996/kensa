@@ -14,9 +14,12 @@ import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { useSetting } from '@/hooks/use-setting';
 import { fileLoader, imageLoader } from '@/lib/file-loader';
 import { formatAge } from '@/lib/format';
-import { commitDetailQuery } from '@/lib/queries';
+import { commitDetailQuery, unpushedQuery } from '@/lib/queries';
+import { fullMessage } from '@/lib/work-items';
 
 import { COPY } from '@/constants';
+
+import { CommitWorkItems } from './commit-work-items';
 
 type Props = { repoId: number; sha?: string };
 
@@ -27,6 +30,7 @@ export function CommitPane({ repoId, sha }: Props) {
     ...commitDetailQuery(repoId, sha ?? ''),
     enabled: Boolean(sha)
   });
+  const { data: unpushed } = useQuery(unpushedQuery(repoId));
   const files = usePatchFiles(data?.patch);
   const images = useMemo(
     () => (sha ? imageLoader(repoId, { kind: 'commit', sha }) : undefined),
@@ -60,6 +64,15 @@ export function CommitPane({ repoId, sha }: Props) {
             {commit.body}
           </p>
         )}
+        {/* Without the list of unpushed commits nothing is known, and the host is not asked. */}
+        <CommitWorkItems
+          repoId={repoId}
+          sha={commit.sha}
+          message={fullMessage(commit)}
+          pushed={
+            unpushed !== undefined && !unpushed.commits.some((item) => item.sha === commit.sha)
+          }
+        />
         <p className='mt-2.5 flex items-center gap-3 text-xs text-foreground-muted'>
           <span>{COPY.localRepo.fileCount(files.length)}</span>
           <span className='font-mono'>

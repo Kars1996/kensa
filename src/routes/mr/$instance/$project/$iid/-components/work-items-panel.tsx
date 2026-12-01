@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { FaPlus, FaTimes } from 'react-icons/fa';
 
 import { Card } from '@/components/global/card';
+import { WorkItemPicker } from '@/components/global/work-item-picker';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Issue } from '@/lib/bindings.gen';
@@ -20,8 +21,6 @@ import { PersonAvatar } from '@/routes/issues/-components/issue-chips';
 import { PriorityIcon, StatusIcon } from '@/routes/issues/-components/issue-icons';
 
 import { COPY } from '@/constants';
-
-import { WorkItemPicker } from './work-item-picker';
 
 type Ids = { instanceId: number; projectId: number; iid: number };
 

@@ -17,6 +17,14 @@ export const queryKeys = {
     ['issues', 'request', fixtures, instanceId, projectId, iid] as const,
   requestSuggestions: (fixtures: boolean, instanceId: number, projectId: number, iid: number) =>
     ['issues', 'suggestions', fixtures, instanceId, projectId, iid] as const,
+  commitIssues: (
+    fixtures: boolean,
+    instanceId: number,
+    project: string,
+    repo: string,
+    sha: string
+  ) => ['issues', 'commit', fixtures, instanceId, project, repo, sha] as const,
+  repoWorkItems: (repoId: number) => ['repo-work-items', repoId] as const,
   asset: (instanceId: number, projectId: number, url: string) =>
     ['asset', instanceId, projectId, url] as const,
   discussions: (instanceId: number, projectId: number, iid: number) =>

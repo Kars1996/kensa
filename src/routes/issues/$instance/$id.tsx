@@ -99,7 +99,7 @@ function IssuePage() {
           <Button variant='secondary' onClick={() => void refetch()}>
             {COPY.issues.states.retry}
           </Button>
-          <Button variant='ghost' render={<Link to='/issues' />}>
+          <Button variant='ghost' nativeButton={false} render={<Link to='/issues' />}>
             {COPY.issues.back}
           </Button>
         </div>

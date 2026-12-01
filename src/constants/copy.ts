@@ -918,12 +918,6 @@ export const COPY = {
       workItems: {
         label: 'Work items',
         add: 'Link a work item',
-        find: 'Number or title…',
-        searching: 'Searching Azure DevOps…',
-        none: 'No work items match.',
-        assignedToYou: 'Assigned to you',
-        results: 'Results',
-        linkNumber: (id: string) => `Link work item #${id}`,
         remove: (id: number) => `Unlink work item ${id}`,
         fromBranch: 'The branch name mentions this work item.'
       },
@@ -973,6 +967,17 @@ export const COPY = {
       cancel: 'Cancel'
     },
     history: {
+      workItems: {
+        title: 'Work items',
+        link: 'Link to work item',
+        linkTitle: 'Link to a work item',
+        pushed: 'The commit is pushed, so the link is saved on the work item.',
+        unpushed:
+          'The commit is not pushed yet, so Azure cannot link it. #id is added to the message instead, and Azure links it when you push.',
+        pushFirst: 'Push this commit to link it, or write #id in its message.',
+        unlink: (key: string) => `Unlink ${key}`,
+        fromMessage: 'Named in the commit message'
+      },
       editTitle: 'Edit commit message',
       editBody:
         'Changes the message of your last commit. It has not been pushed, so nobody else has it.',
@@ -981,6 +986,7 @@ export const COPY = {
         copyHash: 'Copy commit hash',
         copyMessage: 'Copy message',
         editMessage: 'Edit message…',
+        linkWorkItem: 'Link to work item…',
         undo: 'Undo this commit (keep the changes)'
       },
       search: 'Search by message, author, hash or branch',
@@ -1698,6 +1704,13 @@ export const COPY = {
       linkRequest: 'Link pull request',
       searchRequests: 'Search pull requests',
       noRequestsToLink: 'No other pull requests to link',
+      noRequestsHere: 'No cached pull request matches.',
+      inInbox: 'In your inbox',
+      fromAzure: 'From Azure DevOps',
+      searchAzure: (text: string) => `Search Azure DevOps for "${text}"`,
+      lookUpAzure: (text: string) => `Look up ${text} on Azure DevOps`,
+      searchingAzure: 'Searching Azure DevOps…',
+      noAzureResults: 'Azure DevOps has no pull request for that.',
       unlinkRequest: 'Unlink pull request',
       commits: 'Commits',
       openOnWeb: 'Open on the web',
@@ -1771,7 +1784,14 @@ export const COPY = {
       editComment: 'Could not change the comment',
       deleteComment: 'Could not delete the comment',
       link: 'Could not link the work item',
-      unlink: 'Could not unlink the work item'
+      unlink: 'Could not unlink the work item',
+      searchRequests: 'Could not search Azure DevOps'
+    },
+    mention: {
+      check: 'Check this work item',
+      checking: 'Checking…',
+      notFound: (id: number) => `No work item #${id} found`,
+      open: (id: number) => `Open work item #${id}`
     },
     links: {
       title: 'Work items',

@@ -1,8 +1,133 @@
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 
+import type {
+  CommitInfo,
+  Graph,
+  GraphRow,
+  Instance,
+  MergeRequestDetail,
+  RepoOverview
+} from '@/lib/bindings.gen';
+import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
+
+const person = { id: 1, name: 'Sam Rivera', username: 'sam.rivera@example.com', avatarUrl: null };
+
+const INSTANCE: Instance = {
+  id: FIXTURE_INSTANCE_ID,
+  kind: 'azure',
+  baseUrl: 'https://dev.azure.com/example',
+  version: '',
+  username: person.username,
+  name: person.name,
+  avatarUrl: null,
+  caPath: null,
+  pollFocusedSecs: 0,
+  pollBackgroundSecs: 0
+};
+
+/** A request whose description names a work item the samples hold (#1242) and one they do not. */
+const REQUEST: MergeRequestDetail = {
+  row: {
+    instanceId: FIXTURE_INSTANCE_ID,
+    projectId: 7777,
+    iid: 311,
+    title: 'Rate limit the public API (#1242)',
+    projectPath: 'Shop/web',
+    author: person,
+    sourceBranch: 'feat/1242-rate-limit',
+    targetBranch: 'main',
+    draft: false,
+    hasConflicts: false,
+    comments: 0,
+    webUrl: 'https://dev.azure.com/example/Shop/_git/web/pullrequest/311',
+    updatedAt: '2026-10-02T09:00:00Z',
+    reason: 'mine',
+    reviewing: false,
+    mentioned: false,
+    headSha: 'abc1234'
+  },
+  autoMerge: false,
+  filesChanged: 3,
+  linesAdded: 40,
+  linesRemoved: 8,
+  description: 'Adds a limit per token.\n\nFixes #1242. Related to #9999, which may not exist.',
+  state: 'opened',
+  labels: [],
+  reviewers: [],
+  assignees: [],
+  headSha: 'abc1234',
+  mergeStatus: 'can_be_merged',
+  baseSha: 'def5678',
+  startSha: 'def5678',
+  createdAt: '2026-10-01T09:00:00Z',
+  pipelineStatus: null,
+  milestone: null,
+  squash: false,
+  blockingDiscussionsResolved: true,
+  removeSourceBranch: false,
+  mergeError: null,
+  approvals: null,
+  reviewerVotes: []
+};
+
+const commit = (sha: string, summary: string, body = ''): CommitInfo => ({
+  sha,
+  shortSha: sha.slice(0, 7),
+  summary,
+  body,
+  author: person.name,
+  committedAt: 1_790_000_000
+});
+
+const COMMITS: CommitInfo[] = [
+  commit('c3d4e5f6a1b2', 'Rate limit the public API per token', 'Related work items: #1242, #9999'),
+  commit('b2c3d4e5f6a1', 'Add the token bucket (#1403)'),
+  commit('a1b2c3d4e5f6', 'Tidy the settings page')
+];
+
+const row = (item: CommitInfo, lane: number, head = false): GraphRow => ({
+  sha: item.sha,
+  shortSha: item.shortSha,
+  parents: [],
+  author: item.author,
+  committedAt: item.committedAt,
+  summary: item.summary,
+  refs: head ? [{ name: 'feat/1242-rate-limit', kind: 'head' }] : [],
+  lane,
+  laneCount: 1,
+  edges: [{ kind: 'pass', from: lane, to: lane }]
+});
+
+const GRAPH: Graph = {
+  rows: COMMITS.map((item, index) => row(item, 0, index === 0)),
+  maxLanes: 1,
+  truncated: false
+};
+
+/** The first commit is not pushed, the others are. */
+const OVERVIEW: RepoOverview = {
+  status: {
+    branch: 'feat/1242-rate-limit',
+    upstream: 'origin/main',
+    ahead: 1,
+    behind: 0,
+    staged: [],
+    unstaged: []
+  },
+  unpushed: {
+    branch: 'feat/1242-rate-limit',
+    range: 'upstream',
+    base: 'origin/main',
+    commits: [COMMITS[0]],
+    truncated: false
+  },
+  branches: [{ name: 'feat/1242-rate-limit', current: true, remoteOnly: false }]
+};
+
 /**
  * Development only. Opening the app in a plain browser with `?fixtures` in the address gives the
- * shell just enough of a core to draw the Issues screens on sample data. Settings live in memory.
+ * shell just enough of a core to draw the Issues screens, one request page and one local repo on
+ * sample data. Settings live in memory.
  */
 const SAMPLE_ME = {
   id: 'p-me',
@@ -19,7 +144,7 @@ export function installBrowserMock() {
   mockWindows('main');
   mockIPC(
     (command, args) => {
-      const payload = (args ?? {}) as { key?: string; value?: string };
+      const payload = (args ?? {}) as { key?: string; value?: string; sha?: string };
       if (command === 'get_settings') return { ...settings };
       if (command === 'set_setting' && payload.key !== undefined) {
         settings[payload.key] = payload.value ?? '';
@@ -30,6 +155,18 @@ export function installBrowserMock() {
       if (command === 'list_issues' || command === 'refresh_issues') {
         return { issues: [], total: 0, me: SAMPLE_ME, fetchedAt: Date.now() };
       }
+      if (command === 'list_instances') return [INSTANCE];
+      if (command === 'get_merge_request') return REQUEST;
+      if (command === 'list_local_repos') return [{ id: 1, path: 'C:/work/web', name: 'web' }];
+      if (command === 'get_graph') return GRAPH;
+      if (command === 'get_repo_overview') return OVERVIEW;
+      if (command === 'get_commit_detail') {
+        const found = COMMITS.find((item) => item.sha === payload.sha) ?? COMMITS[0];
+        return { commit: found, patch: '' };
+      }
+      if (command === 'get_repo_work_items') return null;
+      if (/patch$/.test(command)) return '';
+      if (command.includes('pipeline')) return null;
       if (command.startsWith('plugin:event|listen')) return 0;
       if (command.startsWith('plugin:')) return null;
       return [];

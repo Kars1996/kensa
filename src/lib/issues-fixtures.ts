@@ -12,6 +12,8 @@ import type {
   IssuePerson,
   IssueState,
   KindStates,
+  LinkedRequest,
+  MergeRequestRow,
   NewIssue
 } from '@/lib/bindings.gen';
 
@@ -353,6 +355,23 @@ export function fixtureRefreshList(filter: IssueFilter) {
   return wait(clone(page(filter)), 300);
 }
 
+// What the issue pages show as linked pull requests. A link made on screen replaces the made-up ones.
+const linkedRequests = new Map<number, LinkedRequest[]>();
+
+const requestsOf = (row: Fixture): LinkedRequest[] =>
+  linkedRequests.get(row.issue.id) ??
+  (row.issue.id % 4 === 0
+    ? [
+        {
+          instanceId: 0,
+          projectId: 0,
+          iid: 311,
+          title: `Fix: ${row.issue.title}`,
+          webUrl: 'https://dev.azure.com/example/Platform/_git/api/pullrequest/311'
+        }
+      ]
+    : []);
+
 function detailOf(row: Fixture): IssueDetail {
   const all = rows();
   return {
@@ -363,18 +382,7 @@ function detailOf(row: Fixture): IssueDetail {
     description: row.description,
     comments: row.comments,
     events: row.events,
-    requests:
-      row.issue.id % 4 === 0
-        ? [
-            {
-              instanceId: 0,
-              projectId: 0,
-              iid: 311,
-              title: `Fix: ${row.issue.title}`,
-              webUrl: 'https://dev.azure.com/example/Platform/_git/api/pullrequest/311'
-            }
-          ]
-        : [],
+    requests: requestsOf(row),
     commits:
       row.issue.id % 3 === 0
         ? [
@@ -559,17 +567,86 @@ export function fixtureSuggestions(projectId: number, iid: number) {
   return wait(clone(linked.includes(suggested.id) ? [] : [suggested]));
 }
 
-export function fixtureLinkRequest(projectId: number, iid: number, issueId: number) {
+export function fixtureLinkRequest(
+  projectId: number,
+  iid: number,
+  issueId: number,
+  request?: LinkedRequest
+) {
+  if (request) {
+    const others = requestsOf(find(issueId)).filter(
+      (item) => !(item.projectId === projectId && item.iid === iid)
+    );
+    linkedRequests.set(issueId, [...others, request]);
+  }
   const linked = linkedIds(projectId, iid);
   if (!linked.includes(issueId)) requestLinks.set(requestKey(projectId, iid), [...linked, issueId]);
   return wait(null);
 }
 
 export function fixtureUnlinkRequest(projectId: number, iid: number, issueId: number) {
+  const left = requestsOf(find(issueId)).filter(
+    (item) => !(item.projectId === projectId && item.iid === iid)
+  );
+  linkedRequests.set(issueId, left);
   const linked = linkedIds(projectId, iid);
   requestLinks.set(
     requestKey(projectId, iid),
     linked.filter((id) => id !== issueId)
   );
   return wait(null);
+}
+
+// ---- links from commits and pull request search ----
+
+const commitLinks = new Map<string, number[]>();
+
+export const fixtureCommitIssues = (sha: string) =>
+  wait(clone(issuesOf(commitLinks.get(sha) ?? [])));
+
+export function fixtureLinkCommit(sha: string, issueId: number) {
+  const linked = commitLinks.get(sha) ?? [];
+  if (!linked.includes(issueId)) commitLinks.set(sha, [...linked, issueId]);
+  return wait(null);
+}
+
+export function fixtureUnlinkCommit(sha: string, issueId: number) {
+  commitLinks.set(
+    sha,
+    (commitLinks.get(sha) ?? []).filter((id) => id !== issueId)
+  );
+  return wait(null);
+}
+
+/** What a search on the host could answer: two requests that are not in the inbox. */
+export function fixtureSearchRequests(query: string): Promise<MergeRequestRow[]> {
+  const text = query.trim();
+  const row = (iid: number, title: string, branch: string): MergeRequestRow => ({
+    instanceId: FIXTURE_INSTANCE_ID,
+    projectId: 7777,
+    iid,
+    title,
+    projectPath: 'Shop/web',
+    author: { id: 1, name: ME.name, username: ME.username, avatarUrl: null },
+    sourceBranch: branch,
+    targetBranch: 'main',
+    draft: false,
+    hasConflicts: false,
+    comments: 0,
+    webUrl: `https://dev.azure.com/example/Shop/_git/web/pullrequest/${iid}`,
+    updatedAt: '2026-10-02T09:00:00Z',
+    reason: '',
+    reviewing: false,
+    mentioned: false,
+    headSha: ''
+  });
+  if (/^!?\d+$/.test(text)) {
+    return wait([
+      row(Number(text.replace('!', '')), `Pull request ${text.replace('!', '')}`, 'feat/lookup')
+    ]);
+  }
+  return wait([
+    row(311, `Older change about ${text}`, 'feat/older'),
+    row(298, `Another change about ${text}`, 'fix/another')
+  ]);
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { FaCodeBranch, FaPlus, FaTimes } from 'react-icons/fa';
+import { FaCodeBranch, FaPlus, FaSearch, FaTimes } from 'react-icons/fa';
 import { FaCodeCommit } from 'react-icons/fa6';
 
 import { Card } from '@/components/global/card';
@@ -18,7 +18,13 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Issue, LinkedCommit, LinkedRequest, MergeRequestRow } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
-import { useIssueFixtures, useIssueInstances, useRequestLinks } from '@/lib/issues-queries';
+import { pullRequestNumber } from '@/lib/issues-model';
+import {
+  useIssueFixtures,
+  useIssueInstances,
+  useRequestLinks,
+  useRequestSearch
+} from '@/lib/issues-queries';
 import { inboxQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
@@ -82,7 +88,41 @@ export function SubIssues({ children: issues }: { children: Issue[] }) {
   );
 }
 
-/** Pull requests the user can link: the cached ones of this host that are not linked yet. */
+const sameRequest = (a: MergeRequestRow, b: MergeRequestRow) =>
+  a.projectId === b.projectId && a.iid === b.iid;
+
+function RequestItem({
+  row,
+  onPick,
+  forceMount
+}: {
+  row: MergeRequestRow;
+  onPick: (row: MergeRequestRow) => void;
+  forceMount?: boolean;
+}) {
+  return (
+    <CommandItem
+      value={`${row.iid} ${row.title} ${row.projectPath} ${row.projectId}`}
+      forceMount={forceMount}
+      onSelect={() => onPick(row)}
+      className='gap-2.5 py-1.5'
+    >
+      <FaCodeBranch size={12} className='shrink-0 text-foreground-subtle' />
+      <span className='w-10 shrink-0 font-mono text-xs text-foreground-subtle'>{row.iid}</span>
+      <span className='min-w-0 flex-1 truncate'>{row.title}</span>
+      <span className='max-w-24 shrink-0 truncate text-xs text-foreground-subtle'>
+        {row.projectPath}
+      </span>
+    </CommandItem>
+  );
+}
+
+/**
+ * Pull requests the user can link. The list is the cached ones of this host that are not linked
+ * yet, newest first, and typing filters it with no network call. A footer action asks the host
+ * for more: words, a number such as `!123`, or a pasted address. Its answer shows below, labelled
+ * as coming from the host.
+ */
 function RequestPicker({
   instanceId,
   linked,
@@ -90,41 +130,80 @@ function RequestPicker({
 }: {
   instanceId: number;
   linked: LinkedRequest[];
-  onPick: (row: MergeRequestRow) => void;
+  /** `found` is true for a request that came from the host and not from the cache. */
+  onPick: (row: MergeRequestRow, found: boolean) => void;
 }) {
   const copy = COPY.issues.detail;
   const fixtures = useIssueFixtures();
   const { data: rows = [] } = useQuery(inboxQuery);
+  const search = useRequestSearch(instanceId);
+  const [query, setQuery] = useState('');
+  const [asked, setAsked] = useState('');
+  const isLinked = (row: MergeRequestRow) =>
+    linked.some((item) => item.projectId === row.projectId && item.iid === row.iid);
   // Sample issues have no real host, so any cached request stands in for one of its own.
-  const free = rows.filter(
-    (row) =>
-      (fixtures || row.instanceId === instanceId) &&
-      !linked.some((item) => item.projectId === row.projectId && item.iid === row.iid)
+  const cached = rows
+    .filter((row) => (fixtures || row.instanceId === instanceId) && !isLinked(row))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const found = (search.data ?? []).filter(
+    (row) => !isLinked(row) && !cached.some((known) => sameRequest(known, row))
   );
+  const text = query.trim();
+  const number = pullRequestNumber(text);
+  const ask = () => {
+    setAsked(text);
+    search.mutate(text);
+  };
   return (
     <Command>
-      <CommandInput placeholder={copy.searchRequests} />
+      <CommandInput value={query} onValueChange={setQuery} placeholder={copy.searchRequests} />
       <CommandList>
-        <CommandEmpty>{copy.noRequestsToLink}</CommandEmpty>
-        <CommandGroup>
-          {free.map((row) => (
+        <CommandEmpty>{text === '' ? copy.noRequestsToLink : copy.noRequestsHere}</CommandEmpty>
+        {cached.length > 0 && (
+          <CommandGroup heading={copy.inInbox}>
+            {cached.map((row) => (
+              <RequestItem
+                key={`${row.instanceId}:${row.projectId}:${row.iid}`}
+                row={row}
+                onPick={(picked) => onPick(picked, false)}
+              />
+            ))}
+          </CommandGroup>
+        )}
+        {(search.isPending || search.isSuccess) && (
+          <CommandGroup heading={copy.fromAzure} forceMount>
+            {search.isPending && (
+              <p className='px-2 py-2 text-[13px] text-foreground-subtle'>{copy.searchingAzure}</p>
+            )}
+            {search.isSuccess && found.length === 0 && (
+              <p className='px-2 py-2 text-[13px] text-foreground-subtle'>{copy.noAzureResults}</p>
+            )}
+            {found.map((row) => (
+              <RequestItem
+                key={`${row.instanceId}:${row.projectId}:${row.iid}`}
+                row={row}
+                forceMount
+                onPick={(picked) => onPick(picked, true)}
+              />
+            ))}
+          </CommandGroup>
+        )}
+        {text !== '' && (
+          <CommandGroup forceMount>
             <CommandItem
-              key={`${row.instanceId}:${row.projectId}:${row.iid}`}
-              value={`${row.iid} ${row.title} ${row.projectPath}`}
-              onSelect={() => onPick(row)}
+              value='__search-azure__'
+              forceMount
+              disabled={search.isPending && asked === text}
+              onSelect={ask}
               className='gap-2.5 py-1.5'
             >
-              <FaCodeBranch size={12} className='shrink-0 text-foreground-subtle' />
-              <span className='w-10 shrink-0 font-mono text-xs text-foreground-subtle'>
-                {row.iid}
-              </span>
-              <span className='min-w-0 flex-1 truncate'>{row.title}</span>
-              <span className='max-w-24 shrink-0 truncate text-xs text-foreground-subtle'>
-                {row.projectPath}
+              <FaSearch size={11} className='shrink-0 text-foreground-subtle' />
+              <span className='min-w-0 flex-1 truncate'>
+                {number === null ? copy.searchAzure(text) : copy.lookUpAzure(`!${number}`)}
               </span>
             </CommandItem>
-          ))}
-        </CommandGroup>
+          </CommandGroup>
+        )}
       </CommandList>
     </Command>
   );
@@ -159,9 +238,11 @@ export function LinkedRequests({
   };
   const mark = (request: LinkedRequest) =>
     hostOf(instances.find((instance) => instance.id === request.instanceId)).mark;
-  const pick = (row: MergeRequestRow) => {
+  const pick = (row: MergeRequestRow, found: boolean) => {
     setPicking(false);
     link.mutate({
+      // A request from the host may not be in the inbox cache, so the core is told where it is.
+      projectPath: found ? row.projectPath : undefined,
       instanceId: issue.instanceId,
       projectId: row.projectId,
       iid: row.iid,
