@@ -24,6 +24,7 @@ export const SHORTCUTS = {
   issueLabels: { keys: 'l', mac: 'L', other: 'L' },
   issueEdit: { keys: 'e', mac: 'E', other: 'E' },
   issueSearch: { keys: '/', mac: '/', other: '/' },
+  issueFilter: { keys: 'f', mac: 'F', other: 'F' },
   issueRefresh: { keys: 'r', mac: 'R', other: 'R' },
   issuePeek: { keys: 'space', mac: 'Space', other: 'Space' },
   issueView: { keys: 'v', mac: 'V', other: 'V' },

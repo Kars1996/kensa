@@ -17,6 +17,7 @@ import type { Issue, StatusCategory } from '@/lib/bindings.gen';
 import { hostOf, hostTitle } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
 import { boardColumns, isColumnHidden, pinColumn, sharedProject } from '@/lib/issues-board';
+import { completeView } from '@/lib/issues-filter';
 import {
   childProgress,
   CLOSED_CATEGORIES,
@@ -42,13 +43,8 @@ import { DEFAULT_ISSUES_VIEW, type IssuesView } from '@/constants/settings';
 
 import { FixturesButton } from './-components/fixtures-button';
 import { BoardMoveKeys, BoardOverlay, BoardSkeleton, IssueBoard } from './-components/issue-board';
-import {
-  ClosedToggle,
-  IssueFilters,
-  ScopeSwitch,
-  ViewsMenu,
-  ViewSwitch
-} from './-components/issue-filters';
+import { FilterChips, FilterMenu } from './-components/issue-filter-menu';
+import { ClosedToggle, ScopeSwitch, ViewsMenu, ViewSwitch } from './-components/issue-filters';
 import {
   flatten,
   IssueList,
@@ -98,7 +94,9 @@ function IssuesPage() {
   const navigate = useNavigate();
   const { keys, label } = useShortcuts();
   const fixtures = useIssueFixtures();
-  const [view, setView] = useSetting('issuesView');
+  const [storedView, setView] = useSetting('issuesView');
+  // A view saved before a filter existed has no value for it.
+  const view = completeView(storedView);
   const [collapsed, setCollapsed] = useSetting('issuesCollapsed');
   const [layout, setLayout] = useSetting('issuesLayout');
   const [pins, setPins] = useSetting('issuesBoardHidden');
@@ -112,6 +110,7 @@ function IssuesPage() {
   // The loaded rows are filtered at once. A long list also asks the host once typing pauses.
   const hostQuery = useDebounced(query, 350);
   const [peeking, setPeeking] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [focusedKey, setFocusedKey] = useState<string | null>(listMemory.focusedKey);
   const [picked, setSelected] = useState<Set<string>>(() => new Set(listMemory.selected));
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -303,6 +302,7 @@ function IssuesPage() {
     whenIdle
   );
   useHotkeys(keys('issueSearch'), () => searchRef.current?.focus(), whenIdle);
+  useHotkeys(keys('issueFilter'), () => setFilterOpen(true), whenIdle);
   useHotkeys(keys('issueRefresh'), () => void list.refresh(), whenIdle);
   useHotkeys(
     keys('issuePeek'),
@@ -490,7 +490,7 @@ function IssuesPage() {
             <ViewsMenu
               view={view}
               saved={saved}
-              onApply={changeView}
+              onApply={(next) => changeView(completeView(next))}
               onSave={saveView}
               onDelete={(id) => setSaved(saved.filter((item) => item.id !== id))}
             />
@@ -507,7 +507,14 @@ function IssuesPage() {
           </div>
           <div className='mt-4 flex flex-wrap items-center gap-2 pb-2.5'>
             <ScopeSwitch value={view.scope} onChange={(scope) => changeView({ ...view, scope })} />
-            <IssueFilters view={view} issues={scoped} onChange={changeView} />
+            <FilterMenu
+              view={view}
+              issues={scoped}
+              open={filterOpen}
+              onOpenChange={setFilterOpen}
+              onChange={changeView}
+            />
+            <FilterChips view={view} issues={scoped} onChange={changeView} />
             <span className='flex-1' />
             <ClosedToggle
               checked={view.showClosed}

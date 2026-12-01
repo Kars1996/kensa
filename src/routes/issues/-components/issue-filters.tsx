@@ -2,7 +2,6 @@ import { useState } from 'react';
 
 import { FaBookmark, FaChevronDown, FaTimes } from 'react-icons/fa';
 
-import { FilterChip } from '@/components/global/filter-chip';
 import { Segmented } from '@/components/global/segmented';
 import { Toggle } from '@/components/global/toggle';
 import { Button } from '@/components/ui/button';
@@ -22,114 +21,10 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import type { Issue } from '@/lib/bindings.gen';
-import { distinct, UNASSIGNED, viewIsFiltered } from '@/lib/issues-model';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 import { DEFAULT_ISSUES_VIEW, type IssuesView, type SavedIssuesView } from '@/constants/settings';
-
-type Option = { value: string; label: string };
-
-/** The shared filter list wants words. This one keeps the ids (or numbers) and shows the words. */
-function MappedChip({
-  label,
-  options,
-  selected,
-  onChange
-}: {
-  label: string;
-  options: Option[];
-  selected: string[];
-  onChange: (values: string[]) => void;
-}) {
-  const byLabel = new Map(options.map((option) => [option.label, option.value]));
-  const byValue = new Map(options.map((option) => [option.value, option.label]));
-  return (
-    <FilterChip
-      label={label}
-      options={options.map((option) => option.label)}
-      selected={selected.flatMap((value) => byValue.get(value) ?? [])}
-      onChange={(labels) => onChange(labels.flatMap((name) => byLabel.get(name) ?? []))}
-    />
-  );
-}
-
-/** The five chips. Their choices come from the issues in this scope, so none is ever empty. */
-export function IssueFilters({
-  view,
-  issues,
-  onChange
-}: {
-  view: IssuesView;
-  issues: Issue[];
-  onChange: (view: IssuesView) => void;
-}) {
-  const copy = COPY.issues.filters;
-  const set = <K extends keyof IssuesView>(key: K, value: IssuesView[K]) =>
-    onChange({ ...view, [key]: value });
-  const people = new Map<string, string>();
-  for (const issue of issues) {
-    if (issue.assignee) people.set(issue.assignee.id, issue.assignee.name);
-  }
-  const labels = distinct(issues.flatMap((issue) => issue.labels.map((label) => label.name)));
-  const states = distinct(issues.map((issue) => issue.state));
-  const projects = distinct(issues.map((issue) => issue.project));
-  return (
-    <>
-      <MappedChip
-        label={copy.status}
-        options={states.map((value) => ({ value, label: value }))}
-        selected={view.status}
-        onChange={(values) => set('status', values)}
-      />
-      <MappedChip
-        label={copy.priority}
-        options={[1, 2, 3, 4, 0].map((value) => ({
-          value: String(value),
-          label: COPY.issues.priorities[value]
-        }))}
-        selected={view.priority.map(String)}
-        onChange={(values) => set('priority', values.map(Number))}
-      />
-      <MappedChip
-        label={copy.assignee}
-        options={[
-          { value: UNASSIGNED, label: copy.unassigned },
-          ...[...people].map(([value, label]) => ({ value, label }))
-        ]}
-        selected={view.assignee}
-        onChange={(values) => set('assignee', values)}
-      />
-      <MappedChip
-        label={copy.label}
-        options={labels.map((value) => ({ value, label: value }))}
-        selected={view.labels}
-        onChange={(values) => set('labels', values)}
-      />
-      {projects.length > 1 && (
-        <MappedChip
-          label={copy.project}
-          options={projects.map((value) => ({ value, label: value }))}
-          selected={view.projects}
-          onChange={(values) => set('projects', values)}
-        />
-      )}
-      {viewIsFiltered(view) && (
-        <button
-          type='button'
-          onClick={() =>
-            onChange({ ...DEFAULT_ISSUES_VIEW, scope: view.scope, showClosed: view.showClosed })
-          }
-          className='inline-flex h-8 items-center gap-1.5 rounded-[10px] px-2 text-[13px] text-foreground-subtle transition-colors hover:text-foreground'
-        >
-          <FaTimes size={10} />
-          {COPY.issues.states.clearFilters}
-        </button>
-      )}
-    </>
-  );
-}
 
 export function ScopeSwitch({
   value,

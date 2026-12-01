@@ -1760,6 +1760,7 @@ export const COPY = {
       issueLabels: 'Issues: set labels',
       issueEdit: 'Issues: rename the issue',
       issueSearch: 'Issues: search the list',
+      issueFilter: 'Issues: open the filter menu',
       issueRefresh: 'Issues: refresh the list',
       issuePeek: 'Issues: peek at the issue',
       issueView: 'Issues: switch between list and board',
@@ -1816,6 +1817,33 @@ export const COPY = {
       label: 'Label',
       project: 'Project',
       unassigned: 'Unassigned'
+    },
+    filterMenu: {
+      button: 'Filter',
+      add: 'Add filter…',
+      none: 'No filter matches',
+      clear: 'Clear filters',
+      remove: (field: string) => `Remove the ${field} filter`,
+      change: (field: string) => `Change the ${field} filter`,
+      operators: { is: 'is', isNot: 'is not', anyOf: 'is any of', noneOf: 'is none of' },
+      within: 'is within',
+      fields: {
+        status: 'Status',
+        assignee: 'Assignee',
+        priority: 'Priority',
+        labels: 'Labels',
+        projects: 'Project',
+        kinds: 'Type',
+        iterations: 'Iteration',
+        updated: 'Updated'
+      },
+      updated: {
+        any: 'Any time',
+        '1d': 'Last day',
+        '7d': 'Last 7 days',
+        '30d': 'Last 30 days',
+        '90d': 'Last 90 days'
+      }
     },
     search: 'Search issues',
     searchHint: 'Search by title, number or label',

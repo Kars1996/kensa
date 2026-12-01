@@ -16,6 +16,13 @@ export type IssuesView = {
   assignee: string[];
   labels: string[];
   projects: string[];
+  /** Types of issue, such as Bug or Epic. */
+  kinds: string[];
+  iterations: string[];
+  /** Only what changed within this long. */
+  updated: 'any' | '1d' | '7d' | '30d' | '90d';
+  /** The fields whose chip reads "is not": the issues that have none of the chosen values. */
+  exclude: string[];
   showClosed: boolean;
 };
 
@@ -26,6 +33,10 @@ export const DEFAULT_ISSUES_VIEW: IssuesView = {
   assignee: [],
   labels: [],
   projects: [],
+  kinds: [],
+  iterations: [],
+  updated: 'any',
+  exclude: [],
   showClosed: false
 };
 
