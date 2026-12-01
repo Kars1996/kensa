@@ -1,3 +1,5 @@
+import { reducedMotionNow } from '@/lib/display';
+
 const FLASH_MS = 1800;
 const TRIES = 40;
 const TRY_MS = 50;
@@ -20,7 +22,7 @@ export function revealSetting(anchor: string): () => void {
       if (++tries < TRIES) look = setTimeout(find, TRY_MS);
       return;
     }
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm = reducedMotionNow();
     row.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
     row.removeAttribute('data-flash');
     // Reading the layout makes the animation start again when the same row is shown twice.

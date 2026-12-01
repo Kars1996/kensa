@@ -67,8 +67,8 @@
 }
 
 @theme inline {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --font-sans: var(--ui-font, 'Geist Variable', ui-sans-serif, system-ui, sans-serif);
+  --font-mono: var(--user-mono, 'Geist Mono Variable', ui-monospace, monospace);
   --font-heading: var(--font-sans);
 
   --color-background: var(--background);
@@ -233,7 +233,7 @@
   border-radius: 4px;
   background: var(--secondary);
   padding: 1px 4px;
-  font-family: 'Geist Mono Variable', ui-monospace, monospace;
+  font-family: var(--user-mono, 'Geist Mono Variable', ui-monospace, monospace);
   font-size: 12.5px;
 }
 .kensa-editor .ProseMirror pre {
@@ -497,11 +497,9 @@ body {
     transform: scale(0.992);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .kensa-arrive [data-slot='sidebar-container'],
-  .kensa-arrive [data-slot='sidebar-inset'] {
-    animation: none;
-  }
+html[data-motion='reduce'] .kensa-arrive [data-slot='sidebar-container'],
+html[data-motion='reduce'] .kensa-arrive [data-slot='sidebar-inset'] {
+  animation: none;
 }
 
 /* Privacy mode. The provider sets data-privacy on the root. Blurred details show again on hover or focus. */
@@ -522,10 +520,8 @@ html[data-privacy-away] body {
   filter: blur(18px);
   transition: filter 120ms ease;
 }
-@media (prefers-reduced-motion: reduce) {
-  .kensa-private {
-    transition: none;
-  }
+html[data-motion='reduce'] .kensa-private {
+  transition: none;
 }
 
 /* A setting found by search or the command menu: its row lights up, then settles. */
@@ -539,9 +535,30 @@ html[data-privacy-away] body {
   animation: kensa-setting-flash 1.8s ease-out;
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--color-info) 55%, transparent);
 }
-@media (prefers-reduced-motion: reduce) {
-  [data-setting-id][data-flash] {
-    animation: none;
-    background-color: color-mix(in srgb, var(--color-info) 14%, transparent);
-  }
+html[data-motion='reduce'] [data-setting-id][data-flash] {
+  animation: none;
+  background-color: color-mix(in srgb, var(--color-info) 14%, transparent);
+}
+
+/* The Reduce motion setting. The root gets data-motion="reduce" when the setting or the system asks. */
+html[data-motion='reduce'] *,
+html[data-motion='reduce'] *::before,
+html[data-motion='reduce'] *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+/* The Density setting. Tables and lists read the row height from here. */
+:root {
+  --row-h: 38px;
+}
+html[data-density='compact'] {
+  --row-h: 31px;
+}
+
+/* The UI font setting. Geist is the default. */
+html[data-ui-font='system'] {
+  --ui-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }

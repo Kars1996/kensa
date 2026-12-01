@@ -14,6 +14,10 @@ export const commands = {
 	getCacheBreakdown: (options?: InvokeOptions) => __TAURI_INVOKE<CacheBreakdown>("get_cache_breakdown", undefined, options),
 	/**  Delete cached diffs and file versions. They load again from git when needed. */
 	clearCache: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_cache", undefined, options),
+	/**  Write the settings export to a file the user picked in the save dialog. */
+	writeSettingsFile: (path: string, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("write_settings_file", { path, contents }, options),
+	/**  Read a settings file the user picked in the open dialog. */
+	readSettingsFile: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("read_settings_file", { path }, options),
 	listLocalRepos: (options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo[]>("list_local_repos", undefined, options),
 	/**  Add the repo that contains `path`. A known repo is returned as it is. */
 	addLocalRepo: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo>("add_local_repo", { path }, options),

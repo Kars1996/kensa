@@ -47,6 +47,7 @@ import { hostTitle } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { asArray, issuesFrom } from '@/lib/issue-cache';
 import { useIssueInstances } from '@/lib/issues-queries';
+import { parseScope, stepBack, type PaletteScope } from '@/lib/palette-scope';
 import {
   instancesQuery,
   localReposQuery,
@@ -193,8 +194,14 @@ function OpenPullDialog({
 
 /** The ⌘K menu: jump to a screen or a local repo, or run an action. */
 export function CommandMenu() {
-  const { commandMenuOpen, setCommandMenuOpen, toggleSidebar, toggleDevToolbar, addLocalRepo } =
-    useShell();
+  const {
+    commandMenuOpen,
+    setCommandMenuOpen,
+    commandMenuScope,
+    toggleSidebar,
+    toggleDevToolbar,
+    addLocalRepo
+  } = useShell();
   const navigate = useNavigate();
   const { showError } = useShellActions();
   const { keys, label } = useShortcuts();
@@ -207,6 +214,32 @@ export function CommandMenu() {
   const [query, setQuery] = useState('');
   // A choice setting, such as the theme, shows its options in place of the normal list.
   const [choiceFor, setChoiceFor] = useState<SettingEntry | null>(null);
+  // The scope narrows the menu to settings. A key opens it there, or a typed prefix puts it there.
+  // `override` is set once the person types a prefix or leaves the scope, and beats the key's scope.
+  const [override, setOverride] = useState<PaletteScope | null>(null);
+  const scope = override ?? commandMenuScope;
+  const scopeOrigin = override === 'settings' ? 'typed' : 'opened';
+  const scoped = scope === 'settings';
+  const changeQuery = (text: string) => {
+    if (!scoped && !choiceFor) {
+      const parsed = parseScope(text);
+      if (parsed.scoped) {
+        setOverride('settings');
+        setQuery(parsed.rest);
+        return;
+      }
+    }
+    setQuery(text);
+  };
+  // Escape goes back one level at a time: the options of a setting, then the scope, then closed.
+  const stepBackOrClose = (): boolean => {
+    const step = stepBack({ choiceOpen: choiceFor !== null, scope, scopeOrigin });
+    if (step === 'leave-choice') setChoiceFor(null);
+    else if (step === 'leave-scope') setOverride('all');
+    else return false;
+    setQuery('');
+    return true;
+  };
   const [status, setStatus] = useState('');
   const statusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const announce = (text: string) => {
@@ -309,9 +342,16 @@ export function CommandMenu() {
     enabled: Boolean(current && current.state === 'opened')
   });
 
+  // Close the menu and forget what was typed, so the next time it opens clean.
+  const closeMenu = () => {
+    setCommandMenuOpen(false);
+    setQuery('');
+    setChoiceFor(null);
+    setOverride(null);
+  };
   // Close first so the menu is gone before the action runs.
   const run = (action: () => void) => () => {
-    setCommandMenuOpen(false);
+    closeMenu();
     action();
   };
 
@@ -319,42 +359,62 @@ export function CommandMenu() {
     <>
       <CommandDialog
         open={commandMenuOpen}
-        onOpenChange={(open) => {
-          setCommandMenuOpen(open);
-          if (!open) {
-            setQuery('');
-            setChoiceFor(null);
+        onOpenChange={(open, details) => {
+          // Escape steps back a level before it closes the menu.
+          if (!open && details.reason === 'escape-key' && stepBackOrClose()) {
+            details.cancel();
+            return;
           }
+          if (open) setCommandMenuOpen(true);
+          else closeMenu();
         }}
         title={COPY.titleBar.search}
         description={COPY.commandMenu.placeholder}
       >
         <CommandInput
           value={query}
-          onValueChange={setQuery}
+          onValueChange={changeQuery}
           placeholder={
             choiceFor
               ? COPY.commandMenu.settings.choose(choiceFor.title)
-              : COPY.commandMenu.placeholder
+              : scoped
+                ? COPY.commandMenu.settings.scopePlaceholder
+                : COPY.commandMenu.placeholder
           }
           onKeyDown={(event) => {
-            // Backspace on an empty box steps back out of a list of options.
-            if (choiceFor && event.key === 'Backspace' && query === '') setChoiceFor(null);
+            // Backspace on an empty box steps back out of a list of options, or out of the scope.
+            if (event.key !== 'Backspace' || query !== '') return;
+            if (choiceFor) setChoiceFor(null);
+            else if (scoped) setOverride('all');
           }}
         />
+        {scoped && (
+          <div className='flex items-center gap-2 border-b border-line-subtle px-4 py-1.5 text-xs text-foreground-subtle'>
+            <span className='rounded bg-surface-3 px-1.5 py-0.5 text-[11px] text-foreground-muted'>
+              {COPY.commandMenu.settings.scopeLabel}
+            </span>
+            {choiceFor && (
+              <>
+                <span aria-hidden>›</span>
+                <span className='text-foreground-muted'>{choiceFor.title}</span>
+              </>
+            )}
+          </div>
+        )}
         <CommandList>
-          <CommandEmpty>{COPY.commandMenu.empty}</CommandEmpty>
+          {!scoped && <CommandEmpty>{COPY.commandMenu.empty}</CommandEmpty>}
           <CommandSettings
             query={query}
+            scope={scope}
             choiceFor={choiceFor}
             onChoiceFor={(entry) => {
               setChoiceFor(entry);
               setQuery('');
             }}
-            onClose={() => setCommandMenuOpen(false)}
+            onClose={closeMenu}
             announce={announce}
           />
-          {!choiceFor && (
+          {!choiceFor && !scoped && (
             <>
               {onMergeRequest && current && (
                 <CommandGroup heading={COPY.commandMenu.onThis(current.row.iid)}>
@@ -560,10 +620,18 @@ export function CommandMenu() {
             <Key>↵</Key> {COPY.commandMenu.run}
           </span>
           <span>
-            <Key>Esc</Key> {COPY.commandMenu.close}
+            <Key>Esc</Key>{' '}
+            {choiceFor || (scoped && scopeOrigin === 'typed')
+              ? COPY.commandMenu.settings.stepBack
+              : COPY.commandMenu.close}
           </span>
           <span className='ml-auto' role='status' aria-live='polite'>
-            {status || COPY.commandMenu.shortcutsHint}
+            {status ||
+              (scoped
+                ? COPY.commandMenu.settings.scopeFooter
+                : query === ''
+                  ? COPY.commandMenu.settings.scopeTip
+                  : COPY.commandMenu.shortcutsHint)}
           </span>
         </div>
       </CommandDialog>

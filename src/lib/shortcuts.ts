@@ -18,8 +18,36 @@ const SYMBOLS: Record<string, [string, string]> = {
   left: ['←', 'Left'],
   right: ['→', 'Right'],
   space: ['Space', 'Space'],
-  enter: ['↵', 'Enter']
+  enter: ['↵', 'Enter'],
+  comma: [',', ','],
+  equal: ['=', '='],
+  minus: ['-', '-']
 };
+
+/** Keys the hotkey library reads by name, because the character would split or confuse its text. */
+const KEY_NAMES: Record<string, string> = {
+  arrowup: 'up',
+  arrowdown: 'down',
+  arrowleft: 'left',
+  arrowright: 'right',
+  ' ': 'space',
+  ',': 'comma',
+  '=': 'equal',
+  '+': 'equal',
+  '-': 'minus'
+};
+
+/** Whether a key press is the web view's print shortcut: Ctrl or Cmd with P, and no Shift or Alt. */
+export function isPrintKey(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>
+) {
+  return (
+    (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey &&
+    event.key.toLowerCase() === 'p'
+  );
+}
 
 /** A key combination such as `mod+shift+o` as the text a person reads on this system. */
 export function keysLabel(keys: string) {
@@ -34,19 +62,50 @@ export function keysLabel(keys: string) {
 export function keysFromEvent(event: KeyboardEvent) {
   const key = event.key.toLowerCase();
   if (['control', 'meta', 'shift', 'alt'].includes(key)) return null;
-  const names: Record<string, string> = {
-    arrowup: 'up',
-    arrowdown: 'down',
-    arrowleft: 'left',
-    arrowright: 'right',
-    ' ': 'space'
-  };
   const parts = [];
   if (isMac ? event.metaKey : event.ctrlKey) parts.push('mod');
   if (event.altKey) parts.push('alt');
   if (event.shiftKey) parts.push('shift');
-  parts.push(names[key] ?? key);
+  parts.push(KEY_NAMES[key] ?? key);
   return parts.join('+');
+}
+
+export type ShortcutScope = 'global' | 'repo' | 'review' | 'issues';
+
+const REPO_SHORTCUTS: ShortcutId[] = ['createPullRequest', 'push', 'pull', 'focusCommit'];
+const REVIEW_SHORTCUTS: ShortcutId[] = [
+  'openWeb',
+  'checkOut',
+  'filesPanel',
+  'approve',
+  'nextFile',
+  'prevFile',
+  'toggleViewed',
+  'commentOnFile',
+  'toggleWhitespace',
+  'cycleLineCount'
+];
+
+/** Where a shortcut works. Two shortcuts may share a key when they work on different screens. */
+export function shortcutScope(id: ShortcutId): ShortcutScope {
+  if (id.startsWith('issue')) return 'issues';
+  if (REPO_SHORTCUTS.includes(id)) return 'repo';
+  if (REVIEW_SHORTCUTS.includes(id)) return 'review';
+  return 'global';
+}
+
+/** The shortcuts that share a key with `id` on a screen they both work on. */
+export function conflictsOf(
+  id: ShortcutId,
+  ids: ShortcutId[],
+  keysOf: (id: ShortcutId) => string
+): ShortcutId[] {
+  const mine = shortcutScope(id);
+  return ids.filter((other) => {
+    if (other === id || keysOf(other) !== keysOf(id)) return false;
+    const theirs = shortcutScope(other);
+    return mine === 'global' || theirs === 'global' || mine === theirs;
+  });
 }
 
 /** Each shortcut's keys and label, with the user's own choices applied over the defaults. */

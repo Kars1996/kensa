@@ -71,7 +71,7 @@ function NotificationsPage() {
   const [soundName, setSoundName] = useSetting('notifySoundName');
   return (
     <SettingsPage title={copy.title} description={copy.description}>
-      <SettingsGroup>
+      <SettingsGroup title={COPY.settings.groups.alerts}>
         <div className='grid grid-cols-[minmax(0,1fr)_72px_72px_72px] gap-2 px-4 py-2 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
           <span />
           <span className='text-center'>{copy.channels.desktop}</span>
@@ -82,7 +82,7 @@ function NotificationsPage() {
           <MatrixRow key={kind} kind={kind} />
         ))}
       </SettingsGroup>
-      <SettingsGroup>
+      <SettingsGroup title={COPY.settings.groups.delivery}>
         <SettingsRow settingId='sound-name' title={copy.soundName} hint={copy.soundNameHint}>
           <SelectField
             aria-label={copy.soundName}

@@ -1,24 +1,23 @@
-const UNITS: Array<[string, number]> = [
-  ['y', 31_536_000],
-  ['mo', 2_592_000],
-  ['d', 86_400],
-  ['h', 3_600],
-  ['m', 60]
-];
+import { formatMoment, relativeAge } from '@/lib/display';
 
-/** Short age such as `2 d` or `5 h`, from Unix seconds. */
 /** A full commit hash cut to the six characters people read. Other text is left alone. */
 export function shortenHashes(text: string) {
   return text.replace(/\b[0-9a-f]{40}\b/g, (hash) => hash.slice(0, 6));
 }
 
+/** Short age such as `2 d` or `5 h`, from Unix seconds. It stays relative, for use in "2 d ago". */
 export function formatAge(unixSeconds: number | null, now = Date.now()) {
-  if (unixSeconds === null) return '';
-  const seconds = Math.max(0, Math.floor(now / 1000 - unixSeconds));
-  for (const [label, size] of UNITS) {
-    if (seconds >= size) return `${Math.floor(seconds / size)} ${label}`;
-  }
-  return 'now';
+  return unixSeconds === null ? '' : relativeAge(unixSeconds, now);
+}
+
+/** A moment as the person chose to read it in Settings: relative, absolute or both. */
+export function formatWhen(unixSeconds: number | null, now = Date.now()) {
+  return unixSeconds === null ? '' : formatMoment(unixSeconds, undefined, now);
+}
+
+/** Like `formatWhen`, with words round the relative part, such as "2 d ago". */
+export function formatAgo(unixSeconds: number | null, wrap: (age: string) => string) {
+  return unixSeconds === null ? '' : formatMoment(unixSeconds, wrap);
 }
 
 export function formatBytes(bytes: number) {

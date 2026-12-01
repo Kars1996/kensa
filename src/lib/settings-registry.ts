@@ -8,6 +8,7 @@ import {
   FaFlag,
   FaKeyboard,
   FaMagic,
+  FaPalette,
   FaPlug,
   FaTags,
   FaUser,
@@ -41,7 +42,8 @@ export type SettingsPageId =
   | 'editor'
   | 'connections'
   | 'general'
-  | 'privacy';
+  | 'privacy'
+  | 'appearance';
 
 export type SettingsPageInfo = {
   id: SettingsPageId;
@@ -156,6 +158,15 @@ export const SETTINGS_PAGES: SettingsPageInfo[] = [
     group: nav.providers,
     icon: FaPlug,
     keywords: ['gitlab', 'github', 'azure', 'token', 'login', 'host', 'connection']
+  },
+  {
+    id: 'appearance',
+    path: '/settings/appearance',
+    title: nav.appearance,
+    description: pages.appearance,
+    group: nav.general,
+    icon: FaPalette,
+    keywords: ['zoom', 'scale', 'density', 'compact', 'motion', 'font', 'date', 'time', 'look']
   },
   {
     id: 'general',
@@ -318,7 +329,181 @@ const categoryEntries: SettingEntry[] = (
 
 const sizes = ['11', '12', '12.5', '13', '14', '15', '16'];
 
+const look = COPY.settings.appearance;
+const shell = COPY.settings.shell;
+
+/** Settings of the shell: size, density, motion, fonts, dates, startup, window and your data. */
+const shellEntries: SettingEntry[] = [
+  choice(
+    'uiScale',
+    [90, 95, 100, 105, 110, 115, 120, 125].map((value) => ({
+      value,
+      label: look.scaleValue(value)
+    })),
+    {
+      id: 'ui-scale',
+      title: look.scale,
+      hint: look.scaleHint,
+      keywords: ['zoom', 'size', 'bigger', 'smaller', 'scale', 'magnify', 'text size', 'dpi'],
+      page: 'appearance'
+    }
+  ),
+  choice(
+    'density',
+    (['comfortable', 'compact'] as const).map((value) => ({
+      value,
+      label: look.densities[value]
+    })),
+    {
+      id: 'density',
+      title: look.density,
+      hint: look.densityHint,
+      keywords: ['compact', 'rows', 'spacing', 'padding', 'tight', 'dense', 'table'],
+      page: 'appearance'
+    }
+  ),
+  choice(
+    'reduceMotion',
+    (['system', 'on', 'off'] as const).map((value) => ({ value, label: look.motions[value] })),
+    {
+      id: 'reduce-motion',
+      title: look.motion,
+      hint: look.motionHint,
+      keywords: ['animation', 'animations', 'motion', 'transition', 'accessibility', 'calm'],
+      page: 'appearance'
+    }
+  ),
+  choice(
+    'uiFont',
+    (['geist', 'system'] as const).map((value) => ({ value, label: look.uiFonts[value] })),
+    {
+      id: 'ui-font',
+      title: look.uiFont,
+      hint: look.uiFontHint,
+      keywords: ['font', 'typeface', 'geist', 'system font', 'text'],
+      page: 'appearance'
+    }
+  ),
+  text('monoFont', {
+    id: 'mono-font',
+    title: look.monoFont,
+    hint: look.monoFontHint,
+    keywords: ['font', 'monospace', 'code', 'diff', 'typeface', 'jetbrains', 'fira', 'consolas'],
+    page: 'appearance'
+  }),
+  choice(
+    'dateFormat',
+    (['relative', 'absolute', 'both'] as const).map((value) => ({
+      value,
+      label: look.dateFormats[value]
+    })),
+    {
+      id: 'date-format',
+      title: look.dateFormat,
+      hint: look.dateFormatHint,
+      keywords: ['date', 'age', 'ago', 'time', 'relative', 'absolute', 'timestamp'],
+      page: 'appearance'
+    }
+  ),
+  choice(
+    'timeFormat',
+    (['auto', '12', '24'] as const).map((value) => ({ value, label: look.timeFormats[value] })),
+    {
+      id: 'time-format',
+      title: look.timeFormat,
+      hint: look.timeFormatHint,
+      keywords: ['12 hour', '24 hour', 'clock', 'am pm', 'time'],
+      page: 'appearance'
+    }
+  ),
+  toggle('spellcheck', {
+    id: 'spellcheck',
+    title: look.spellcheck,
+    hint: look.spellcheckHint,
+    keywords: ['spelling', 'spell check', 'typo', 'editor', 'comment', 'underline'],
+    page: 'appearance'
+  }),
+  choice(
+    'startPage',
+    (['inbox', 'issues', 'last'] as const).map((value) => ({
+      value,
+      label: shell.startPages[value]
+    })),
+    {
+      id: 'start-page',
+      title: shell.startPage,
+      hint: shell.startPageHint,
+      keywords: ['home', 'startup', 'open on', 'launch', 'landing', 'inbox', 'issues', 'last page'],
+      page: 'general'
+    }
+  ),
+  toggle('sidebarStartsCollapsed', {
+    id: 'sidebar-collapsed',
+    title: shell.sidebarCollapsed,
+    hint: shell.sidebarCollapsedHint,
+    keywords: ['sidebar', 'hide', 'collapse', 'startup', 'panel'],
+    page: 'general'
+  }),
+  toggle('alwaysOnTop', {
+    id: 'always-on-top',
+    title: shell.alwaysOnTop,
+    hint: shell.alwaysOnTopHint,
+    keywords: ['pin', 'float', 'topmost', 'window', 'above'],
+    page: 'general'
+  }),
+  ...(import.meta.env.DEV
+    ? [
+        toggle('showDevBadge', {
+          id: 'dev-badge',
+          title: shell.devBadge,
+          hint: shell.devBadgeHint,
+          keywords: ['debug', 'developer', 'dev toolbar', 'badge'],
+          page: 'general'
+        })
+      ]
+    : []),
+  toggle('confirmDestructive', {
+    id: 'confirm-destructive',
+    title: shell.confirmDestructive,
+    hint: shell.confirmDestructiveHint,
+    keywords: [
+      'confirm',
+      'ask',
+      'discard',
+      'delete',
+      'warning',
+      'dialog',
+      'are you sure',
+      'safety'
+    ],
+    page: 'general'
+  }),
+  action({
+    id: 'export-settings',
+    title: shell.export,
+    hint: shell.exportHint,
+    keywords: ['backup', 'save', 'json', 'download', 'settings file'],
+    page: 'general'
+  }),
+  action({
+    id: 'import-settings',
+    title: shell.import,
+    hint: shell.importHint,
+    keywords: ['restore', 'load', 'json', 'settings file', 'migrate'],
+    page: 'general'
+  }),
+  action({
+    id: 'reset-settings',
+    title: shell.reset,
+    hint: shell.resetHint,
+    keywords: ['defaults', 'restore', 'clear', 'factory', 'start over'],
+    page: 'general'
+  })
+];
+
 export const SETTING_ENTRIES: SettingEntry[] = [
+  // Shell and appearance
+  ...shellEntries,
   // General
   action({
     id: 'sidebar-customize',

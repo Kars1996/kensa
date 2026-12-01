@@ -16,7 +16,7 @@ import { Segmented } from '@/components/global/segmented';
 import { Button } from '@/components/ui/button';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { addedLines, codeAround, miniPatch, windowRows } from '@/lib/diff-context';
-import { formatAge, shortenHashes } from '@/lib/format';
+import { formatWhen, shortenHashes } from '@/lib/format';
 import { commands, type Discussion, type DraftNote, type Note } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
 import {
@@ -279,7 +279,7 @@ function TimelineEvent({ discussion }: { discussion: Discussion }) {
         {eventText(note.body)}
         <span className='text-foreground-subtle'>
           {' '}
-          · {formatAge(toUnixSeconds(note.createdAt))}
+          · {formatWhen(toUnixSeconds(note.createdAt))}
         </span>
       </p>
     </div>

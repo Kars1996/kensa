@@ -14,7 +14,7 @@ import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { Private } from '@/components/global/private';
 import { useSetting } from '@/hooks/use-setting';
 import { fileLoader, mediaSource } from '@/lib/file-loader';
-import { formatAge } from '@/lib/format';
+import { formatWhen } from '@/lib/format';
 import { commitDetailQuery, unpushedQuery } from '@/lib/queries';
 import { fullMessage } from '@/lib/work-items';
 
@@ -61,7 +61,7 @@ export function CommitPane({ repoId, sha }: Props) {
         </h2>
         <p className='mt-0.5 font-mono text-xs text-foreground-subtle'>
           {commit.shortSha} · <Private kind='name'>{commit.author}</Private> ·{' '}
-          {formatAge(commit.committedAt)}
+          {formatWhen(commit.committedAt)}
         </p>
         {commit.body && (
           <p className='mt-3 text-[13px] leading-5 whitespace-pre-wrap text-foreground-muted'>

@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { SelectField } from '@/components/ui/select';
-import { formatAge } from '@/lib/format';
+import { formatWhen } from '@/lib/format';
 import type { MrCommit, MrVersion } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
 import { cn } from '@/lib/utils';
@@ -40,7 +40,7 @@ type Props = {
   onChange: (scope: Scope) => void;
 };
 
-const when = (iso: string) => formatAge(toUnixSeconds(iso));
+const when = (iso: string) => formatWhen(toUnixSeconds(iso));
 
 function Badge({ children }: { children: string }) {
   return (

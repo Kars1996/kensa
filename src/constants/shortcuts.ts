@@ -34,7 +34,14 @@ export const SHORTCUTS = {
   issueRight: { keys: 'shift+l', mac: '⇧L', other: 'Shift L' },
   issueMoveLeft: { keys: 'alt+left', mac: '⌥←', other: 'Alt Left' },
   createPullRequest: { keys: 'mod+alt+p', mac: '⌘⌥P', other: 'Ctrl Alt P' },
-  issueMoveRight: { keys: 'alt+right', mac: '⌥→', other: 'Alt Right' }
+  issueMoveRight: { keys: 'alt+right', mac: '⌥→', other: 'Alt Right' },
+  push: { keys: 'mod+p', mac: '⌘P', other: 'Ctrl P' },
+  pull: { keys: 'mod+shift+l', mac: '⌘⇧L', other: 'Ctrl Shift L' },
+  focusCommit: { keys: 'mod+alt+c', mac: '⌘⌥C', other: 'Ctrl Alt C' },
+  settingsSearch: { keys: 'mod+comma', mac: '⌘,', other: 'Ctrl ,' },
+  zoomIn: { keys: 'mod+equal', mac: '⌘=', other: 'Ctrl =' },
+  zoomOut: { keys: 'mod+minus', mac: '⌘-', other: 'Ctrl -' },
+  zoomReset: { keys: 'mod+0', mac: '⌘0', other: 'Ctrl 0' }
 } as const;
 
 /** Sets of keys that replace the defaults. A user's own choices go on top of the chosen set. */

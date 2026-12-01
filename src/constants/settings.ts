@@ -73,6 +73,26 @@ export const DEFAULT_PRIVACY_SCOPE: Record<PrivateKind, boolean> = {
 /** Every saved setting with its default. The value is stored as JSON. */
 export const SETTING_DEFAULTS = {
   sidebarWidth: SIDEBAR_WIDTH,
+  // Shell and appearance
+  /** The page zoom in percent, 90 to 125. */
+  uiScale: 100,
+  density: 'comfortable' as 'comfortable' | 'compact',
+  /** `system` follows the operating system. */
+  reduceMotion: 'system' as 'system' | 'on' | 'off',
+  uiFont: 'geist' as 'geist' | 'system',
+  /** A font family for code and diffs. Empty uses Geist Mono. */
+  monoFont: '',
+  dateFormat: 'relative' as 'relative' | 'absolute' | 'both',
+  timeFormat: 'auto' as 'auto' | '12' | '24',
+  spellcheck: true,
+  startPage: 'inbox' as 'inbox' | 'issues' | 'last',
+  sidebarStartsCollapsed: false,
+  /** The master switch for the questions that come before a discard or a delete. */
+  confirmDestructive: true,
+  alwaysOnTop: false,
+  showDevBadge: true,
+  /** The ids of the settings changed last, newest first. The command menu lists them. */
+  settingsRecent: [] as string[],
   localReposOpen: true,
   repoListWidth: 320,
   diffStyle: 'unified' as 'unified' | 'split',

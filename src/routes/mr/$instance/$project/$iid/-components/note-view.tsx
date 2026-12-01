@@ -19,7 +19,7 @@ import {
 } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { glyphOf } from '@/lib/emoji';
-import { formatAge } from '@/lib/format';
+import { formatAgo } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError, type Note } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
@@ -289,7 +289,7 @@ export function NoteView({ note, discussionId, context }: Props) {
                 </span>
               )}
               <span className='text-xs text-foreground-subtle'>
-                {formatAge(toUnixSeconds(note.createdAt))} ago
+                {formatAgo(toUnixSeconds(note.createdAt), (age) => `${age} ago`)}
               </span>
             </div>
             {editing ? (

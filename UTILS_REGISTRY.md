@@ -178,3 +178,19 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `GUIDE_SCHEMA`, `REVIEW_SCHEMA`, `PR_DRAFT_SCHEMA` | `src/lib/ai-schemas.ts` | The one JSON Schema of each answer Kensa asks a model for, with its TypeScript type. Add a schema here before a new feature asks for JSON |
 | `AI_TOKENS` | `src/constants/ai.ts` | The most output tokens each AI feature may ask for |
 | `ai_structured::strictify()`, `*_body()`, `parse_anthropic()`, `parse_openai()`, `parse_claude_envelope()`, `rejects_*()` | `src-tauri/src/commands/ai_structured.rs` | Build the request of each provider for a structured answer (forced tool, `output_config`, `response_format`, agent schema flag), rewrite a schema for strict mode, read replies and agent envelopes, and spot an unsupported mode |
+
+## Shell and settings (shell-settings change)
+
+| Name | Location | Purpose |
+| ---- | -------- | ------- |
+| `formatWhen()`, `formatAgo()` | `src/lib/format.ts` | Show a moment as the Dates setting says: relative, absolute or both |
+| `relativeAge()`, `absoluteDate()`, `formatMoment()`, `setDatePreferences()` | `src/lib/display.ts` | Date text helpers behind `formatWhen()` |
+| `clampScale()`, `stepScale()`, `listRowHeight()`, `cleanFontFamily()`, `resolveReducedMotion()` | `src/lib/display.ts` | Pure helpers for zoom, density, fonts and motion |
+| `useApplyDisplay()` | `src/hooks/use-apply-display.ts` | Put zoom, density, motion, fonts, spell check, dates and always-on-top on the page |
+| `useReduceMotion()` | `src/hooks/use-reduce-motion.ts` | Whether motion is cut down (setting plus system) |
+| `isPrintKey()`, `conflictsOf()`, `shortcutScope()` | `src/lib/shortcuts.ts` | Print key check, and shortcut conflicts by screen |
+| `parseScope()`, `stepBack()` | `src/lib/palette-scope.ts` | Command menu scope prefix and Escape levels |
+| `noteRecentSetting()`, `recentIds()` | `src/lib/settings-recent.ts` | Track the settings changed last |
+| `buildExport()`, `parseImport()`, `resettableKeys()` | `src/lib/settings-io.ts` | Settings export, import and reset |
+| `startTarget()` | `src/lib/start-page.ts` | The page Kensa opens on |
+| `write_settings_file`, `read_settings_file` | `src-tauri/src/commands/settings.rs` | Save and load a settings JSON file |

@@ -1155,6 +1155,8 @@ export const COPY = {
       fetching: 'Fetching…',
       pulling: 'Pulling…',
       pushing: 'Pushing…',
+      nothingToPush: 'Nothing to push',
+      nothingToPull: 'Nothing to pull',
       createPr: 'Create pull request',
       noRemote: 'This repo has no remote to open a pull request on.',
       behind: (count: number) => `${count} behind`,
@@ -1302,6 +1304,16 @@ export const COPY = {
     title: 'Settings',
     back: 'Back to reviews',
     soon: 'Soon',
+    groups: {
+      you: 'You',
+      accounts: 'Signed in',
+      device: 'This device',
+      alerts: 'Alerts',
+      delivery: 'Delivery',
+      look: 'How code looks',
+      reviewing: 'While reviewing'
+    },
+    searchHint: 'Search settings…',
     nav: {
       overview: 'All settings',
       account: 'Account',
@@ -1319,14 +1331,20 @@ export const COPY = {
       editor: 'Editor and local repos',
       providers: 'Providers',
       connections: 'Accounts & hosts',
+      appearance: 'Appearance',
       general: 'General'
     },
     overview: {
       title: 'Settings',
-      description: 'Everything you can change in Kensa. Pick a page, or search for one setting.',
+      description:
+        'Everything you can change in Kensa. Pick a page, or search for one setting from the command menu.',
+      recent: 'Recently changed',
+      suggested: 'Suggested',
+      noRecent: 'Settings you change will show here.',
       open: 'Open',
       pages: {
         profile: 'Your name, your picture and the accounts you are signed in with.',
+        appearance: 'Interface size, density, motion, fonts, and how dates and times read.',
         notifications: 'Which events show a pop-up, a dot or a sound, and when Kensa stays quiet.',
         keyboard: 'Choose a set of shortcuts, and change any single shortcut.',
         diff: 'How changes look, and how a review behaves: layout, theme, font and viewed marks.',
@@ -1369,24 +1387,85 @@ export const COPY = {
       trayIs: (on: boolean) => `Close to tray: ${on ? 'on' : 'off'}`,
       updatesIs: (on: boolean) => `Updates: ${on ? 'automatic' : 'by hand'}`,
       versionIs: (version: string) => `Version ${version}`,
-      privacyIs: (name: string) => `Private mode: ${name}`
+      privacyIs: (name: string) => `Private mode: ${name}`,
+      scaleIs: (percent: number) => `Size ${percent}%`
     },
     privacyTitle: 'Private mode',
     privacyModes: { off: 'Off', blur: 'Blur', hide: 'Hide' },
     search: {
-      placeholder: 'Search settings',
-      label: 'Search all settings',
-      hint: 'Press / to search',
-      empty: 'No setting matches.',
-      emptyHelp:
-        'Try one word, such as "theme", "sound" or "key". Check the spelling, or pick a page from the list.',
-      pageIn: (page: string) => `in ${page}`,
-      move: 'Move',
-      go: 'Go to setting',
-      clear: 'Clear',
       on: 'On',
-      off: 'Off',
-      resultsCount: (count: number) => `${count} ${count === 1 ? 'setting' : 'settings'} found`
+      off: 'Off'
+    },
+    appearance: {
+      title: 'Appearance',
+      description: 'Size, spacing, motion, fonts and how dates read, everywhere in Kensa.',
+      nav: 'Appearance',
+      displayGroup: 'Display',
+      scale: 'Interface size',
+      scaleHint:
+        'Zoom the whole app from 90% to 125%. Ctrl or Cmd with = and - change it, with 0 to reset.',
+      scaleValue: (percent: number) => `${percent}%`,
+      density: 'Density',
+      densityHint: 'Compact makes rows in lists and tables shorter, so more fit on screen.',
+      densities: { comfortable: 'Comfortable', compact: 'Compact' },
+      motion: 'Reduce motion',
+      motionHint: 'Cut down animations. System follows the setting of your operating system.',
+      motions: { system: 'Follow system', on: 'On', off: 'Off' },
+      fontsGroup: 'Fonts',
+      uiFont: 'Interface font',
+      uiFontHint: 'Geist, or the font your operating system uses for its own windows.',
+      uiFonts: { geist: 'Geist', system: 'System font' },
+      monoFont: 'Code font',
+      monoFontHint:
+        'A font family for code, diffs and hashes, such as "JetBrains Mono". Leave it empty for Geist Mono.',
+      monoFontPlaceholder: 'Geist Mono',
+      datesGroup: 'Dates and times',
+      dateFormat: 'Show dates as',
+      dateFormatHint:
+        'How ages show in lists and on comments. A date inside a sentence changes too.',
+      dateFormats: { relative: 'Relative (2 d)', absolute: 'Date and time', both: 'Both' },
+      timeFormat: 'Clock',
+      timeFormatHint: 'The clock for dates and times. Automatic follows your system.',
+      timeFormats: { auto: 'Automatic', '12': '12-hour', '24': '24-hour' },
+      writingGroup: 'Writing',
+      spellcheck: 'Check spelling',
+      spellcheckHint: 'Underline misspelt words in text fields and comment boxes.'
+    },
+    shell: {
+      startGroup: 'Startup',
+      startPage: 'Start page',
+      startPageHint: 'The screen Kensa opens on.',
+      startPages: { inbox: 'Review requests', issues: 'Issues', last: 'Where I left off' },
+      sidebarCollapsed: 'Start with the sidebar hidden',
+      sidebarCollapsedHint:
+        'The sidebar is closed when Kensa opens. Press the sidebar key to show it.',
+      windowGroup: 'Window',
+      alwaysOnTop: 'Keep the window on top',
+      alwaysOnTopHint: 'Kensa stays above other windows.',
+      devBadge: 'Show the DEV badge',
+      devBadgeHint: 'The small badge in debug builds that opens the dev toolbar.',
+      safetyGroup: 'Safety',
+      confirmDestructive: 'Ask before destructive actions',
+      confirmDestructiveHint:
+        'Show a question before a discard or a delete. Off makes these actions run at once.',
+      dataGroup: 'Your settings',
+      export: 'Export settings',
+      exportHint: 'Save your settings as a JSON file. Accounts, tokens and caches are not in it.',
+      exportButton: 'Export…',
+      exported: (count: number) => `Exported ${count} settings`,
+      import: 'Import settings',
+      importHint: 'Load a settings file made by Export. It replaces the settings it contains.',
+      importButton: 'Import…',
+      imported: (count: number) => `Imported ${count} settings`,
+      importFailed: 'That file is not a Kensa settings file.',
+      reset: 'Reset all settings',
+      resetHint: 'Put every setting back to its default. Accounts and local repositories stay.',
+      resetButton: 'Reset…',
+      resetTitle: 'Reset all settings?',
+      resetBody: 'Every setting goes back to its default. This cannot be undone.',
+      resetConfirm: 'Reset settings',
+      resetDone: 'Settings reset',
+      cancel: 'Cancel'
     },
     ai: {
       title: 'AI',
@@ -1611,6 +1690,16 @@ export const COPY = {
       pressKeys: 'Press the new keys. Escape cancels.',
       recording: 'Press keys…',
       taken: (name: string) => `Already used for: ${name}`,
+      sharedWith: (names: string) => `Shares its key with: ${names}`,
+      groups: {
+        global: 'Everywhere',
+        repo: 'Local repositories',
+        review: 'Reviewing',
+        issues: 'Issues'
+      },
+      noMatch: 'No shortcut matches.',
+      printNote:
+        'Kensa never opens the print dialog. Ctrl or Cmd with P is for Push, and the web view cannot print on it.',
       defaultsNote: (palette: string) =>
         `Click a shortcut to change it. The command menu is ${palette} by default.`,
       description: 'Every shortcut in Kensa. The command menu searches the same list.',
@@ -1740,7 +1829,9 @@ export const COPY = {
       cacheHint:
         'Diffs and file versions kept on disk so repeat visits are instant. Kensa keeps the cache under 512 MB.',
       clearCache: 'Clear cache',
-      cleared: 'Cleared'
+      cleared: 'Cleared',
+      updatesGroup: 'Updates',
+      storageGroup: 'Storage'
     },
     soonPage: {
       flagRules: 'Flag rules arrive in milestone 3.',
@@ -1835,7 +1926,18 @@ export const COPY = {
       openIt: 'Open',
       change: 'Change',
       moveHint: 'Enter changes a setting here',
-      choiceHint: 'Enter picks an option'
+      choiceHint: 'Enter picks an option',
+      scopePlaceholder: 'Search settings…',
+      scopeLabel: 'Settings',
+      scopeFooter: 'Searching settings',
+      scopeTip: 'Type s and a space, or a comma, to search only settings',
+      recent: 'Recently changed',
+      toggles: '↵ turns it on or off',
+      chooses: '↵ shows the options',
+      opens: '↵ opens the page',
+      stepBack: 'Back',
+      noResults: 'No setting matches. Try one word, such as "theme", "sound" or "key".',
+      allSettings: 'All settings pages'
     },
     empty: 'Nothing matches.',
     goTo: 'Go to',
@@ -1887,7 +1989,14 @@ export const COPY = {
       issueLeft: 'Issues: board, go to the column on the left',
       issueRight: 'Issues: board, go to the column on the right',
       issueMoveLeft: 'Issues: board, move the card one column left',
-      issueMoveRight: 'Issues: board, move the card one column right'
+      issueMoveRight: 'Issues: board, move the card one column right',
+      push: 'Push the branch (in a local repository)',
+      pull: 'Pull, or fetch when nothing is behind (in a local repository)',
+      focusCommit: 'Go to the commit summary (in a local repository)',
+      settingsSearch: 'Search settings',
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      zoomReset: 'Reset the zoom'
     },
     onThis: (iid: number) => `On !${iid}`,
     openPipeline: 'Open the pipeline',

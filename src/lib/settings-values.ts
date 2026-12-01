@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import { read, write } from '@/lib/notify';
+import { noteRecentEntry } from '@/lib/settings-recent';
 import type { SettingEntry } from '@/lib/settings-registry';
 import { syncCloseToTray } from '@/lib/tray';
 
@@ -61,6 +62,7 @@ export function writeEntry(client: QueryClient, entry: SettingEntry, value: unkn
   // The key is only known at run time, and the registry check keeps its value type right.
   (write as (client: QueryClient, key: SettingKey, value: unknown) => void)(client, key, next);
   SIDE_EFFECTS[key]?.(next);
+  noteRecentEntry(client, entry.id);
 }
 
 /** The words that show a value, such as "On" or the name of the chosen option. */

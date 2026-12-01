@@ -23,6 +23,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::settings::get_cache_size,
         commands::settings::get_cache_breakdown,
         commands::settings::clear_cache,
+        commands::settings::write_settings_file,
+        commands::settings::read_settings_file,
         commands::local::list_local_repos,
         commands::local::add_local_repo,
         commands::local::remove_local_repo,

@@ -58,3 +58,37 @@ pub async fn get_cache_breakdown(
 pub async fn clear_cache(state: State<'_, AppState>) -> Result<(), AppError> {
     crate::store::cache::clear_all(state.db().await?).await
 }
+
+/// The biggest settings file Kensa reads. A real one is a few kilobytes.
+const SETTINGS_FILE_MAX_BYTES: u64 = 2 * 1024 * 1024;
+
+fn checked_json_path(path: &str) -> Result<std::path::PathBuf, AppError> {
+    let path = std::path::PathBuf::from(path);
+    let is_json = path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("json"));
+    if is_json {
+        Ok(path)
+    } else {
+        Err(AppError::InvalidInput("A settings file must end in .json.".into()))
+    }
+}
+
+/// Write the settings export to a file the user picked in the save dialog.
+#[tauri::command]
+#[specta::specta]
+pub async fn write_settings_file(path: String, contents: String) -> Result<(), AppError> {
+    std::fs::write(checked_json_path(&path)?, contents)?;
+    Ok(())
+}
+
+/// Read a settings file the user picked in the open dialog.
+#[tauri::command]
+#[specta::specta]
+pub async fn read_settings_file(path: String) -> Result<String, AppError> {
+    let path = checked_json_path(&path)?;
+    if std::fs::metadata(&path)?.len() > SETTINGS_FILE_MAX_BYTES {
+        return Err(AppError::InvalidInput("That file is too big to be a settings file.".into()));
+    }
+    Ok(std::fs::read_to_string(path)?)
+}

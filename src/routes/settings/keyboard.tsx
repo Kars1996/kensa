@@ -6,7 +6,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SelectField } from '@/components/ui/select';
 import { useSetting } from '@/hooks/use-setting';
-import { keysFromEvent, keysLabel, useShortcuts, type ShortcutId } from '@/lib/shortcuts';
+import {
+  conflictsOf,
+  keysFromEvent,
+  keysLabel,
+  shortcutScope,
+  useShortcuts,
+  type ShortcutId,
+  type ShortcutScope
+} from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
 import { COPY, SHORTCUTS } from '@/constants';
@@ -15,9 +23,11 @@ import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings
 
 export const Route = createFileRoute('/settings/keyboard')({ component: KeyboardPage });
 
-const IDS = (Object.keys(COPY.commandMenu.shortcutNames) as ShortcutId[]).filter(
+const NAMES = COPY.commandMenu.shortcutNames;
+const IDS = (Object.keys(NAMES) as ShortcutId[]).filter(
   (id) => id !== 'devToolbar' || import.meta.env.DEV
 );
+const SCOPES: ShortcutScope[] = ['global', 'repo', 'review', 'issues'];
 
 function KeyboardPage() {
   const copy = COPY.settings.keyboard;
@@ -41,9 +51,9 @@ function KeyboardPage() {
       }
       const combo = keysFromEvent(event);
       if (!combo) return;
-      const taken = IDS.find((id) => id !== recording && keys(id) === combo);
-      if (taken) {
-        setConflict(copy.taken(COPY.commandMenu.shortcutNames[taken]));
+      const taken = conflictsOf(recording, IDS, (id) => (id === recording ? combo : keys(id)));
+      if (taken.length > 0) {
+        setConflict(copy.taken(taken.map((id) => NAMES[id]).join(', ')));
         return;
       }
       setOverrides({ ...overrides, [recording]: combo });
@@ -54,7 +64,19 @@ function KeyboardPage() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [recording, keys, overrides, setOverrides, copy]);
 
+  // A match is on the name of the action, the keys as shown, or the words of the screen it is for.
+  const needle = query.trim().toLowerCase();
+  const matches = (id: ShortcutId) =>
+    needle === '' ||
+    NAMES[id].toLowerCase().includes(needle) ||
+    label(id).toLowerCase().replace(/\s/g, '').includes(needle.replace(/\s/g, '')) ||
+    copy.groups[shortcutScope(id)].toLowerCase().includes(needle);
+
   const customised = Object.keys(overrides).length > 0;
+  const shown = SCOPES.map((scope) => ({
+    scope,
+    ids: IDS.filter((id) => shortcutScope(id) === scope && matches(id))
+  })).filter((group) => group.ids.length > 0);
   return (
     <SettingsPage
       title={copy.title}
@@ -84,54 +106,58 @@ function KeyboardPage() {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={copy.search}
+        aria-label={copy.search}
         className='max-w-xs'
       />
-      <SettingsGroup>
-        {IDS.filter((id) =>
-          COPY.commandMenu.shortcutNames[id].toLowerCase().includes(query.trim().toLowerCase())
-        ).map((id) => {
-          const active = recording === id;
-          return (
-            <SettingsRow
-              key={id}
-              settingId={`shortcut-${id}`}
-              title={COPY.commandMenu.shortcutNames[id]}
-              hint={active ? (conflict ?? copy.pressKeys) : undefined}
-            >
-              {overrides[id] && !active && (
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  onClick={() => {
-                    const next = { ...overrides };
-                    delete next[id];
-                    setOverrides(next);
-                  }}
-                >
-                  {copy.reset}
-                </Button>
-              )}
-              <button
-                type='button'
-                onClick={() => {
-                  setConflict(null);
-                  setRecording(active ? null : id);
-                }}
-                data-tip={copy.change}
-                className={cn(
-                  'min-w-16 rounded-md bg-secondary px-2.5 py-1 font-mono text-xs text-foreground-muted transition-colors hover:text-foreground',
-                  active && 'text-foreground ring-1 ring-info',
-                  overrides[id] && !active && 'text-foreground'
+      {shown.length === 0 && <p className='text-[13px] text-foreground-subtle'>{copy.noMatch}</p>}
+      {shown.map(({ scope, ids }) => (
+        <SettingsGroup key={scope} title={copy.groups[scope]}>
+          {ids.map((id) => {
+            const active = recording === id;
+            const shares = conflictsOf(id, IDS, keys);
+            const hint = active
+              ? (conflict ?? copy.pressKeys)
+              : shares.length > 0
+                ? copy.sharedWith(shares.map((other) => NAMES[other]).join(', '))
+                : undefined;
+            return (
+              <SettingsRow key={id} settingId={`shortcut-${id}`} title={NAMES[id]} hint={hint}>
+                {overrides[id] && !active && (
+                  <Button
+                    variant='ghost'
+                    size='sm'
+                    onClick={() => {
+                      const next = { ...overrides };
+                      delete next[id];
+                      setOverrides(next);
+                    }}
+                  >
+                    {copy.reset}
+                  </Button>
                 )}
-              >
-                {active ? copy.recording : label(id)}
-              </button>
-            </SettingsRow>
-          );
-        })}
-      </SettingsGroup>
+                <button
+                  type='button'
+                  onClick={() => {
+                    setConflict(null);
+                    setRecording(active ? null : id);
+                  }}
+                  data-tip={copy.change}
+                  className={cn(
+                    'min-w-16 rounded-md bg-secondary px-2.5 py-1 font-mono text-xs text-foreground-muted transition-colors hover:text-foreground',
+                    active && 'text-foreground ring-1 ring-info',
+                    overrides[id] && !active && 'text-foreground',
+                    shares.length > 0 && !active && 'ring-1 ring-warning/70'
+                  )}
+                >
+                  {active ? copy.recording : label(id)}
+                </button>
+              </SettingsRow>
+            );
+          })}
+        </SettingsGroup>
+      ))}
       <p className='text-xs text-foreground-subtle'>
-        {copy.defaultsNote(keysLabel(SHORTCUTS.commandMenu.keys))}
+        {copy.defaultsNote(keysLabel(SHORTCUTS.commandMenu.keys))} {copy.printNote}
       </p>
     </SettingsPage>
   );

@@ -6,6 +6,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { CustomizeSidebarDialog } from '@/components/global/customize-sidebar';
 import { Toggle } from '@/components/global/toggle';
 import { Button } from '@/components/ui/button';
+import { SelectField } from '@/components/ui/select';
 import { useSetting } from '@/hooks/use-setting';
 import { formatBytes } from '@/lib/format';
 import { commands } from '@/lib/ipc';
@@ -16,6 +17,7 @@ import { checkForUpdates, useUpdateState } from '@/lib/updater';
 
 import { COPY } from '@/constants';
 
+import { SettingsDataGroup } from './-components/settings-data';
 import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings-page';
 
 export const Route = createFileRoute('/settings/general')({ component: GeneralPage });
@@ -47,9 +49,37 @@ function GeneralPage() {
       await queryClient.invalidateQueries({ queryKey: queryKeys.cacheSize });
     }
   });
+  const [startPage, setStartPage] = useSetting('startPage');
+  const [sidebarStartsCollapsed, setSidebarStartsCollapsed] = useSetting('sidebarStartsCollapsed');
+  const [alwaysOnTop, setAlwaysOnTop] = useSetting('alwaysOnTop');
+  const [showDevBadge, setShowDevBadge] = useSetting('showDevBadge');
+  const [confirmDestructive, setConfirmDestructive] = useSetting('confirmDestructive');
+  const shell = COPY.settings.shell;
   return (
     <SettingsPage title={copy.title} description={copy.description}>
-      <SettingsGroup>
+      <SettingsGroup title={shell.startGroup}>
+        <SettingsRow settingId='start-page' title={shell.startPage} hint={shell.startPageHint}>
+          <SelectField
+            aria-label={shell.startPage}
+            value={startPage}
+            onValueChange={setStartPage}
+            options={(['inbox', 'issues', 'last'] as const).map((value) => ({
+              value,
+              label: shell.startPages[value]
+            }))}
+          />
+        </SettingsRow>
+        <SettingsRow
+          settingId='sidebar-collapsed'
+          title={shell.sidebarCollapsed}
+          hint={shell.sidebarCollapsedHint}
+        >
+          <Toggle
+            checked={sidebarStartsCollapsed}
+            onChange={setSidebarStartsCollapsed}
+            label={shell.sidebarCollapsed}
+          />
+        </SettingsRow>
         <SettingsRow
           settingId='sidebar-customize'
           title={COPY.sidebar.customize.title}
@@ -59,9 +89,71 @@ function GeneralPage() {
             {COPY.sidebar.customize.open}
           </Button>
         </SettingsRow>
+        <SettingsRow
+          settingId='start-at-login'
+          title={COPY.autostart.title}
+          hint={COPY.autostart.hint}
+        >
+          <Toggle checked={startAtLogin} onChange={changeAutostart} label={COPY.autostart.title} />
+        </SettingsRow>
+        <SettingsRow
+          settingId='start-minimized'
+          title={COPY.tray.minimizedTitle}
+          hint={COPY.tray.minimizedHint}
+        >
+          <Toggle
+            checked={startMinimized}
+            onChange={(value) => {
+              setStartMinimized(value);
+              if (startAtLogin) void commands.setAutostart(true, value);
+            }}
+            label={COPY.tray.minimizedTitle}
+          />
+        </SettingsRow>
       </SettingsGroup>
       <CustomizeSidebarDialog open={customizing} onOpenChange={setCustomizing} />
-      <SettingsGroup>
+      <SettingsGroup title={shell.windowGroup}>
+        <SettingsRow
+          settingId='close-to-tray'
+          title={COPY.tray.closeTitle}
+          hint={COPY.tray.closeHint}
+        >
+          <Toggle
+            checked={closeToTray}
+            onChange={(value) => {
+              setCloseToTray(value);
+              syncCloseToTray(value);
+            }}
+            label={COPY.tray.closeTitle}
+          />
+        </SettingsRow>
+        <SettingsRow
+          settingId='always-on-top'
+          title={shell.alwaysOnTop}
+          hint={shell.alwaysOnTopHint}
+        >
+          <Toggle checked={alwaysOnTop} onChange={setAlwaysOnTop} label={shell.alwaysOnTop} />
+        </SettingsRow>
+        {import.meta.env.DEV && (
+          <SettingsRow settingId='dev-badge' title={shell.devBadge} hint={shell.devBadgeHint}>
+            <Toggle checked={showDevBadge} onChange={setShowDevBadge} label={shell.devBadge} />
+          </SettingsRow>
+        )}
+      </SettingsGroup>
+      <SettingsGroup title={shell.safetyGroup}>
+        <SettingsRow
+          settingId='confirm-destructive'
+          title={shell.confirmDestructive}
+          hint={shell.confirmDestructiveHint}
+        >
+          <Toggle
+            checked={confirmDestructive}
+            onChange={setConfirmDestructive}
+            label={shell.confirmDestructive}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title={copy.updatesGroup}>
         <SettingsRow
           settingId='app-version'
           title={copy.version}
@@ -87,44 +179,11 @@ function GeneralPage() {
             {update.phase === 'checking' ? COPY.update.checking : COPY.update.check}
           </Button>
         </SettingsRow>
-        <SettingsRow
-          settingId='start-at-login'
-          title={COPY.autostart.title}
-          hint={COPY.autostart.hint}
-        >
-          <Toggle checked={startAtLogin} onChange={changeAutostart} label={COPY.autostart.title} />
-        </SettingsRow>
-        <SettingsRow
-          settingId='close-to-tray'
-          title={COPY.tray.closeTitle}
-          hint={COPY.tray.closeHint}
-        >
-          <Toggle
-            checked={closeToTray}
-            onChange={(value) => {
-              setCloseToTray(value);
-              syncCloseToTray(value);
-            }}
-            label={COPY.tray.closeTitle}
-          />
-        </SettingsRow>
-        <SettingsRow
-          settingId='start-minimized'
-          title={COPY.tray.minimizedTitle}
-          hint={COPY.tray.minimizedHint}
-        >
-          <Toggle
-            checked={startMinimized}
-            onChange={(value) => {
-              setStartMinimized(value);
-              if (startAtLogin) void commands.setAutostart(true, value);
-            }}
-            label={COPY.tray.minimizedTitle}
-          />
-        </SettingsRow>
         <SettingsRow settingId='auto-update' title={COPY.update.auto} hint={COPY.update.autoHint}>
           <Toggle checked={autoUpdate} onChange={setAutoUpdate} label={COPY.update.auto} />
         </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title={copy.storageGroup}>
         <SettingsRow settingId='clear-cache' title={copy.cache} hint={copy.cacheHint}>
           <span className='text-xs text-foreground-muted tabular-nums'>
             {size === undefined ? '…' : formatBytes(size ?? 0)}
@@ -139,6 +198,7 @@ function GeneralPage() {
           </Button>
         </SettingsRow>
       </SettingsGroup>
+      <SettingsDataGroup />
     </SettingsPage>
   );
 }

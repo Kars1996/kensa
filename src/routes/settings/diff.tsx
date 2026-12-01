@@ -51,7 +51,7 @@ function DiffSettingsPage() {
           collapsible={false}
         />
       </div>
-      <SettingsGroup>
+      <SettingsGroup title={COPY.settings.groups.look}>
         <SettingsRow settingId='diff-layout' title={copy.layout} hint={copy.layoutHint}>
           <Segmented
             value={diffStyle}
@@ -152,7 +152,7 @@ function DiffSettingsPage() {
           <Toggle checked={wrap} onChange={setWrap} label={copy.wrap} />
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup>
+      <SettingsGroup title={COPY.settings.groups.reviewing}>
         <SettingsRow settingId='auto-split' title={copy.autoSplit} hint={copy.autoSplitHint}>
           <Toggle checked={autoSplit} onChange={setAutoSplit} label={copy.autoSplit} />
         </SettingsRow>

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Issue, IssuePatch } from '@/lib/bindings.gen';
-import { formatAge } from '@/lib/format';
+import { formatAgo } from '@/lib/format';
 import { ageSeconds, type RowChange } from '@/lib/issues-model';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
@@ -163,12 +163,12 @@ export function IssueProperties({ issue, parent, open, onOpen, onPatch }: Props)
       <div className='my-2 h-px bg-white/6' />
       <Row label={copy.created}>
         <span className='flex min-h-8 items-center px-2 text-[13px] text-foreground-muted'>
-          {created === null ? '' : COPY.issues.ago(formatAge(created))}
+          {created === null ? '' : formatAgo(created, COPY.issues.ago)}
         </span>
       </Row>
       <Row label={copy.updated}>
         <span className='flex min-h-8 items-center px-2 text-[13px] text-foreground-muted'>
-          {updated === null ? '' : COPY.issues.ago(formatAge(updated))}
+          {updated === null ? '' : formatAgo(updated, COPY.issues.ago)}
         </span>
       </Row>
     </aside>

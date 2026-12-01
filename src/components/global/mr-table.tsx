@@ -11,7 +11,7 @@ import { RowCheckbox } from '@/components/global/selection-bar';
 import type { ClickModifiers } from '@/hooks/use-range-selection';
 import { useSetting } from '@/hooks/use-setting';
 import { evaluateFlags, summarizePatch } from '@/lib/flags';
-import { formatAge } from '@/lib/format';
+import { formatWhen } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
@@ -213,7 +213,7 @@ export function TableRow({
           aria-selected={selection?.selected}
           className={cn(
             TABLE_COLUMNS,
-            'h-[38px] w-full items-center rounded-lg px-2.5 text-left row-hover',
+            'h-(--row-h) w-full items-center rounded-lg px-2.5 text-left row-hover',
             selection?.selected && 'bg-selected hover:bg-selected'
           )}
         >
@@ -272,7 +272,7 @@ export function TableRow({
               snooze && 'group-hover/row:invisible'
             )}
           >
-            {formatAge(toUnixSeconds(row.updatedAt))}
+            {formatWhen(toUnixSeconds(row.updatedAt))}
           </span>
           <Avatar
             name={row.author.name}

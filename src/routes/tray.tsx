@@ -10,7 +10,7 @@ import { Private } from '@/components/global/private';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { useApplyTheme } from '@/hooks/use-theme';
-import { formatAge } from '@/lib/format';
+import { formatWhen } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
 import { commands, type MergeRequestRow } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
@@ -158,7 +158,7 @@ function TrayPopover() {
                       {refMark(row.instanceId, row.iid)}
                     </span>
                     <span className='text-xs text-foreground-subtle tabular-nums'>
-                      {formatAge(toUnixSeconds(row.updatedAt))}
+                      {formatWhen(toUnixSeconds(row.updatedAt))}
                     </span>
                   </span>
                   <span className='mt-0.5 block truncate text-[14px] font-semibold'>

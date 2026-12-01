@@ -20,7 +20,7 @@ import {
   type FileChange,
   type StatKind
 } from '@/lib/flags';
-import { formatAge } from '@/lib/format';
+import { formatWhen } from '@/lib/format';
 import { describeError } from '@/lib/ipc';
 import {
   mergeRequestCommitsQuery,
@@ -329,7 +329,7 @@ export function CommitsPanel({
           </span>
           <span className='font-mono text-xs text-foreground-subtle'>{commit.shortSha}</span>
           <span className='w-[50px] text-right text-xs text-foreground-muted'>
-            {formatAge(Math.floor(Date.parse(commit.committedAt) / 1000))}
+            {formatWhen(Math.floor(Date.parse(commit.committedAt) / 1000))}
           </span>
         </div>
       ))}
