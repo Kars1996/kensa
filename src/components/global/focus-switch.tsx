@@ -1,5 +1,6 @@
 import { Segmented } from '@/components/global/segmented';
 import { useFocus } from '@/hooks/use-focus';
+import { hostTitle } from '@/lib/hosts';
 
 import { COPY } from '@/constants';
 
@@ -17,8 +18,7 @@ export function FocusSwitch() {
         { value: '0', label: COPY.focus.everything },
         ...instances.map((instance) => ({
           value: String(instance.id),
-          label:
-            instance.kind === 'github' ? 'GitHub' : instance.baseUrl.replace(/^https?:\/\//, ''),
+          label: hostTitle(instance),
           title: `@${instance.username}`
         }))
       ]}

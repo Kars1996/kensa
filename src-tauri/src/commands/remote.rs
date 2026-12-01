@@ -8,6 +8,7 @@ use crate::providers::remote::{self, RemoteRepo};
 use crate::providers::{github, gitlab};
 use crate::secrets;
 use crate::state::AppState;
+use crate::providers::host::HostKind;
 use crate::store::cache;
 use crate::store::instances;
 use crate::store::local_repos::{self, LocalRepo};
@@ -85,6 +86,10 @@ pub async fn list_remote_repos(
     let instance = find_instance(&state, instance_id).await?;
     let owner = owner.filter(|owner| !owner.is_empty());
     let needle = query.trim().to_lowercase();
+    if HostKind::of(&instance.kind) == HostKind::Azure {
+        // The Azure repository list arrives with the Azure provider.
+        return Ok(Vec::new());
+    }
     if instance.kind == "github" {
         let all = github_repos(&state, instance_id, false).await?;
         return Ok(all
@@ -119,7 +124,7 @@ pub async fn list_remote_owners(
     instance_id: i32,
 ) -> CommandResult<Vec<OwnerCount>> {
     let instance = find_instance(&state, instance_id).await?;
-    if instance.kind != "github" {
+    if !HostKind::of(&instance.kind).repo_owners() {
         return Ok(Vec::new());
     }
     let mut counts: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
@@ -138,7 +143,7 @@ pub async fn list_remote_owners(
 #[specta::specta]
 pub async fn warm_remote_repos(state: State<'_, AppState>, instance_id: i32) -> CommandResult<u32> {
     let instance = find_instance(&state, instance_id).await?;
-    if instance.kind != "github" {
+    if !HostKind::of(&instance.kind).repo_owners() {
         return Ok(0);
     }
     Ok(github_repos(&state, instance_id, false).await?.len() as u32)
@@ -160,6 +165,9 @@ pub async fn search_people(
             continue;
         };
         // A host that is down or refuses the search only leaves its people out.
+        if HostKind::of(&instance.kind) == HostKind::Azure {
+            continue;
+        }
         let hits = if instance.kind == "github" {
             github::search_people(&token, &query).await
         } else {
@@ -208,7 +216,7 @@ pub async fn clone_repo(
         let on_host = url.starts_with(&instance.base_url)
             || (instance.kind == "github" && url.starts_with("https://github.com/"));
         if on_host {
-            let user = if instance.kind == "github" { "x-access-token" } else { "oauth2" };
+            let user = HostKind::of(&instance.kind).clone_user();
             login = Some((user.to_owned(), secrets::read_token(id)?));
         }
     }
@@ -240,7 +248,7 @@ pub async fn refresh_remote_repos(
     instance_id: i32,
 ) -> CommandResult<u32> {
     let instance = find_instance(&state, instance_id).await?;
-    if instance.kind != "github" {
+    if !HostKind::of(&instance.kind).repo_owners() {
         return Ok(0);
     }
     Ok(github_repos(&state, instance_id, true).await?.len() as u32)

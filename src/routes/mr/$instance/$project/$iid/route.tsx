@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { useGuideOnOpen } from '@/hooks/use-guide-on-open';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useRefMark } from '@/hooks/use-ref-mark';
+import { hostOf } from '@/lib/hosts';
 import { markRead } from '@/lib/notify';
 import { instancesQuery, mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -69,7 +70,7 @@ function MergeRequestLayout() {
   const { data: commits } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
   const row = data?.row;
   useGuideOnOpen(instanceId, projectId, iid, data?.headSha ?? '');
-  const github = instances.find((item) => item.id === instanceId)?.kind === 'github';
+  const host = hostOf(instances.find((item) => item.id === instanceId));
   const { update } = useMergeRequestActions(instanceId, projectId, iid);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
@@ -92,10 +93,8 @@ function MergeRequestLayout() {
     <div className='flex min-h-0 flex-1 flex-col'>
       <header className='flex h-[52px] shrink-0 items-center gap-2.5 px-5 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
         <span className='inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-[7px] bg-[#1F1F1D] px-2 text-xs text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'>
-          <span
-            className={cn('size-1.5 rounded-full', github ? 'bg-foreground' : 'bg-[#FC6D26]')}
-          />
-          {github ? 'GitHub' : 'GitLab'}
+          <span className={cn('size-1.5 rounded-full', host.dot)} />
+          {host.label}
         </span>
         <Link
           to='/inbox'
@@ -181,7 +180,7 @@ function MergeRequestLayout() {
             <button
               type='button'
               onClick={() => void openUrl(row.webUrl)}
-              data-tip={github ? COPY.mr.openOnGithub : COPY.mr.openInGitlab}
+              data-tip={COPY.mr.openOnHost(host.label)}
               aria-label={COPY.mr.openInGitlab}
               className={ICON_BUTTON}
             >

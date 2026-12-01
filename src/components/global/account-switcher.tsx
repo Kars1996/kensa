@@ -5,14 +5,14 @@ import { FaCheck, FaChevronDown, FaLayerGroup } from 'react-icons/fa';
 import { ProviderIcon } from '@/components/global/provider-icon';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useFocus } from '@/hooks/use-focus';
+import { hostOf, hostTitle } from '@/lib/hosts';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
 const copy = COPY.focus;
 
-const nameOf = (instance: { name: string; username: string; baseUrl: string; kind: string }) =>
-  instance.kind === 'github' ? 'GitHub' : instance.baseUrl.replace(/^https?:\/\//, '');
+const nameOf = hostTitle;
 
 /**
  * Pick which account the lists show: all of them together, or one on its own. It only appears with
@@ -35,7 +35,7 @@ export function AccountSwitcher() {
         )}
       >
         {current ? (
-          <ProviderIcon kind={current.kind === 'github' ? 'github' : 'gitlab'} size={16} />
+          <ProviderIcon kind={hostOf(current).kind} size={16} />
         ) : (
           <FaLayerGroup size={13} className='text-foreground-subtle' />
         )}
@@ -62,7 +62,7 @@ export function AccountSwitcher() {
             onClick={() => choose(instance.id)}
             className='flex h-10 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] transition-colors hover:bg-white/6'
           >
-            <ProviderIcon kind={instance.kind === 'github' ? 'github' : 'gitlab'} size={16} />
+            <ProviderIcon kind={hostOf(instance).kind} size={16} />
             <span className='min-w-0 flex-1'>
               <span className='block truncate'>{nameOf(instance)}</span>
               <span className='block truncate text-xs text-foreground-subtle'>

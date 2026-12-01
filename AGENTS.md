@@ -46,8 +46,8 @@ Kensa is a desktop app for reviewing code: merge requests on self-managed GitLab
 - A web app or mobile app.
 - A hosted service, team accounts or shared cloud settings. Team rules travel through `.kensa.yml` in the repo.
 - AI features beyond what the AI section of the canvas marks as later. Flags stay rule-based.
-- Replacing GitLab or GitHub for anything that is not review: issues, wikis, CI configuration.
-- Bitbucket, Gitea or Azure DevOps.
+- Replacing GitLab, GitHub or Azure DevOps for anything that is not review or reading and working through issues: wikis, CI configuration, boards setup.
+- Bitbucket or Gitea. Azure DevOps Services (dev.azure.com) is supported; Azure DevOps Server is not.
 - Code-signed, notarised builds.
 
 ## Scope and features

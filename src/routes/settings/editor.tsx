@@ -12,6 +12,7 @@ import { Toggle } from '@/components/global/toggle';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useSetting } from '@/hooks/use-setting';
+import { hostOf, type HostKind } from '@/lib/hosts';
 import { commands, type LocalRepo } from '@/lib/ipc';
 import { inboxQuery, instancesQuery, localReposQuery, statusQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
@@ -125,7 +126,7 @@ function ProjectRow({
   onRemove
 }: {
   name: string;
-  kind: 'gitlab' | 'github';
+  kind: HostKind;
   repo: LocalRepo | null | undefined;
   /** The folder was chosen by hand and its remote is another address. */
   mismatch?: boolean;
@@ -142,13 +143,8 @@ function ProjectRow({
   return (
     <div className='grid grid-cols-[44px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5'>
       <span className='inline-flex items-center gap-1.5 font-mono text-[11px] text-foreground-muted'>
-        <span
-          className={cn(
-            'size-1.5 rounded-full',
-            kind === 'github' ? 'bg-foreground' : 'bg-[#FC6D26]'
-          )}
-        />
-        {kind === 'github' ? 'GH' : 'GL'}
+        <span className={cn('size-1.5 rounded-full', hostOf({ kind }).dot)} />
+        {hostOf({ kind }).short}
       </span>
       <span className='truncate text-[13.5px] font-medium'>{name}</span>
       <span className='truncate font-mono text-xs text-foreground-muted'>{repo?.path ?? '—'}</span>
@@ -252,9 +248,13 @@ function EditorPage() {
   /** The address to clone a project from, and to give its remote. */
   const urlOf = (row: (typeof projects)[number]) => {
     const instance = instances.find((item) => item.id === row.instanceId);
-    return instance?.kind === 'github'
-      ? `https://github.com/${row.projectPath}.git`
-      : `${instance?.baseUrl ?? ''}/${row.projectPath}.git`;
+    if (instance?.kind === 'github') return `https://github.com/${row.projectPath}.git`;
+    if (instance?.kind === 'azure') {
+      // An Azure repository is written project/repository.
+      const [project = '', ...rest] = row.projectPath.split('/');
+      return `${instance.baseUrl}/${encodeURIComponent(project)}/_git/${encodeURIComponent(rest.join('/') || project)}`;
+    }
+    return `${instance?.baseUrl ?? ''}/${row.projectPath}.git`;
   };
   // A clone found by its remote wins. Otherwise the folder the user pointed at, if it is still known.
   const resolved = projects.map((row, index) => {
@@ -379,7 +379,7 @@ function EditorPage() {
               <ProjectRow
                 key={projectKey(row)}
                 name={row.projectPath}
-                kind={instance?.kind === 'github' ? 'github' : 'gitlab'}
+                kind={hostOf(instance).kind}
                 repo={state?.pending ? undefined : (state?.repo ?? null)}
                 mismatch={state?.mismatch}
                 onClone={() => setCloning(urlOf(row))}

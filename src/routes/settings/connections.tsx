@@ -2,12 +2,21 @@ import { useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { FaChevronDown } from 'react-icons/fa';
 
+import { ProviderIcon } from '@/components/global/provider-icon';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu';
 import { instancesQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
 
+import { AddAzureDialog } from './-components/add-azure-dialog';
 import { AddGithubDialog } from './-components/add-github-dialog';
 import { AddGitlabDialog } from './-components/add-gitlab-dialog';
 import { ConnectionCard } from './-components/connection-card';
@@ -20,6 +29,7 @@ function ConnectionsPage() {
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const [addingGithub, setAddingGithub] = useState(false);
+  const [addingAzure, setAddingAzure] = useState(false);
   const { data: instances = [] } = useQuery(instancesQuery);
   return (
     <SettingsPage
@@ -34,12 +44,26 @@ function ConnectionsPage() {
           >
             {COPY.onboarding.runAgain}
           </Button>
-          <Button variant='secondary' size='sm' onClick={() => setAddingGithub(true)}>
-            {copy.addGithub}
-          </Button>
-          <Button size='sm' onClick={() => setAdding(true)}>
-            {copy.addGitlab}
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger render={<Button size='sm' />}>
+              {copy.addConnection}
+              <FaChevronDown size={9} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end' className='w-52'>
+              <DropdownMenuItem onClick={() => setAdding(true)}>
+                <ProviderIcon kind='gitlab' size={14} />
+                {copy.addGitlab}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setAddingGithub(true)}>
+                <ProviderIcon kind='github' size={14} />
+                {copy.addGithub}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setAddingAzure(true)}>
+                <ProviderIcon kind='azure' size={14} />
+                {copy.addAzure}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       }
     >
@@ -54,6 +78,7 @@ function ConnectionsPage() {
       )}
       <AddGitlabDialog open={adding} onOpenChange={setAdding} />
       <AddGithubDialog open={addingGithub} onOpenChange={setAddingGithub} />
+      <AddAzureDialog open={addingAzure} onOpenChange={setAddingAzure} />
     </SettingsPage>
   );
 }

@@ -10,6 +10,7 @@ import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { useApplyTheme } from '@/hooks/use-theme';
 import { formatAge } from '@/lib/format';
+import { hostOf } from '@/lib/hosts';
 import { commands, type MergeRequestRow } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
 import { inboxQuery, instancesQuery } from '@/lib/queries';
@@ -51,9 +52,7 @@ function TrayPopover() {
     .filter((row) => row.reason === 'review' || row.reason === 'assigned')
     .filter((row) => (snoozed[`${row.instanceId}:${row.projectId}:${row.iid}`] ?? 0) <= now)
     .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
-  const hosts = [
-    ...new Set(instances.map((instance) => (instance.kind === 'github' ? 'GitHub' : 'GitLab')))
-  ].join(' · ');
+  const hosts = [...new Set(instances.map((instance) => hostOf(instance).label))].join(' · ');
   const open = async (row?: MergeRequestRow) => {
     await commands.showMainWindow();
     if (row) {

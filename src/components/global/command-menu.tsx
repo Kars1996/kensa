@@ -30,6 +30,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { useFocus, useInboxRows } from '@/hooks/use-focus';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
+import { hostTitle } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import {
   instancesQuery,
@@ -327,11 +328,7 @@ export function CommandMenu() {
                   <Action
                     key={instance.id}
                     icon={<FaPlay />}
-                    label={COPY.focus.focusOn(
-                      instance.kind === 'github'
-                        ? 'GitHub'
-                        : instance.baseUrl.replace(/^https?:\/\//, '')
-                    )}
+                    label={COPY.focus.focusOn(hostTitle(instance))}
                     onSelect={run(() => setFocus(instance.id))}
                   />
                 ))}

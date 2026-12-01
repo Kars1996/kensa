@@ -9,6 +9,7 @@ import { RowMenu } from '@/components/global/row-menu';
 import { useSetting } from '@/hooks/use-setting';
 import { evaluateFlags, summarizePatch } from '@/lib/flags';
 import { formatAge } from '@/lib/format';
+import { hostOf } from '@/lib/hosts';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
 import { instancesQuery, mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
@@ -138,7 +139,7 @@ export function TableRow({
 }) {
   const { ref, seen } = useSeen();
   const { data: instances = [] } = useQuery(instancesQuery);
-  const github = instances.find((item) => item.id === row.instanceId)?.kind === 'github';
+  const host = hostOf(instances.find((item) => item.id === row.instanceId));
   const { data } = useQuery({
     ...mergeRequestQuery(row.instanceId, row.projectId, row.iid),
     enabled: seen
@@ -195,15 +196,13 @@ export function TableRow({
           )}
         >
           <span className='inline-flex items-center gap-[5px] font-mono text-[11px] text-foreground-muted'>
-            <span
-              className={cn('size-1.5 rounded-full', github ? 'bg-foreground' : 'bg-[#FC6D26]')}
-            />
-            {github ? 'GH' : 'GL'}
+            <span className={cn('size-1.5 rounded-full', host.dot)} />
+            {host.short}
           </span>
           <span className='truncate font-mono text-[12.5px] text-foreground-subtle'>
             {row.projectPath.split('/').pop()}{' '}
             <span className='text-foreground-muted'>
-              {github ? '#' : '!'}
+              {host.mark}
               {row.iid}
             </span>
           </span>
