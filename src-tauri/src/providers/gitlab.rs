@@ -254,6 +254,18 @@ impl Api {
         self.request(method, path, body.as_ref()).await.map(|_| ())
     }
 
+    /// A write whose answer is read as JSON, such as the merge request a create returns.
+    pub async fn send_json(
+        &self,
+        method: Method,
+        path: &str,
+        body: serde_json::Value,
+    ) -> AppResult<serde_json::Value> {
+        let (bytes, _) = self.request(method, path, Some(&body)).await?;
+        serde_json::from_slice(&bytes)
+            .map_err(|_| AppError::Network("GitLab sent an answer Kensa could not read.".to_owned()))
+    }
+
     /// An image from GitLab: an avatar, or a picture in a description or a comment.
     /// The token goes only to the instance host. Gravatar pictures load with no token.
     /// Any other host gives `None`, so a hostile comment cannot make Kensa call it.

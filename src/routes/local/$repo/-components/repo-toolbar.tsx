@@ -3,7 +3,16 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { openPath } from '@tauri-apps/plugin-opener';
-import { FaCheck, FaChevronDown, FaCodeBranch, FaEllipsisH, FaPlus, FaTrash } from 'react-icons/fa';
+import { useHotkeys } from 'react-hotkeys-hook';
+import {
+  FaCheck,
+  FaChevronDown,
+  FaCodeBranch,
+  FaEllipsisH,
+  FaPlus,
+  FaRegArrowAltCircleUp,
+  FaTrash
+} from 'react-icons/fa';
 
 import { EditorIcon } from '@/components/global/editor-icon';
 import { Private } from '@/components/global/private';
@@ -33,6 +42,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { openCreatePr } from '@/hooks/use-create-pr';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useRemoteLink } from '@/hooks/use-remote-link';
 import { isDirtySwitchError, useRepoActions } from '@/hooks/use-repo-actions';
@@ -42,8 +52,9 @@ import { commands, describeError, type Branch } from '@/lib/ipc';
 import { branchesQuery, localReposQuery, statusQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
+import { useShortcuts } from '@/lib/shortcuts';
 
-import { COPY } from '@/constants';
+import { COPY, PR_COPY } from '@/constants';
 
 import { DiffStyleToggle } from './diff-style-toggle';
 import { NewBranchDialog } from './new-branch-dialog';
@@ -92,11 +103,13 @@ function ConfirmDialog({
 function BranchRow({
   branch,
   onSwitch,
-  onDelete
+  onDelete,
+  onCreatePr
 }: {
   branch: Branch;
   onSwitch: () => void;
   onDelete?: () => void;
+  onCreatePr?: () => void;
 }) {
   return (
     <CommandItem value={branch.name} onSelect={onSwitch} className='group/branch gap-2'>
@@ -106,6 +119,20 @@ function BranchRow({
       <span className='min-w-0 flex-1 truncate'>
         <Private kind='branch'>{branch.name}</Private>
       </span>
+      {onCreatePr && (
+        <button
+          type='button'
+          aria-label={PR_COPY.fromBranchMenu}
+          data-tip={PR_COPY.fromBranchMenu}
+          onClick={(event) => {
+            event.stopPropagation();
+            onCreatePr();
+          }}
+          className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-white/10 hover:text-foreground group-hover/branch:grid'
+        >
+          <FaRegArrowAltCircleUp size={10} />
+        </button>
+      )}
       {onDelete && (
         <button
           type='button'
@@ -172,6 +199,10 @@ function BranchPicker({ repoId }: { repoId: number }) {
                     branch={branch}
                     onSwitch={() => (branch.current ? setOpen(false) : switchTo(branch.name))}
                     onDelete={branch.current ? undefined : () => setDeleting(branch.name)}
+                    onCreatePr={() => {
+                      setOpen(false);
+                      openCreatePr({ repoId, source: branch.name });
+                    }}
                   />
                 ))}
               </CommandGroup>
@@ -309,6 +340,13 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
   const openInEditor = useOpenInEditor(repoId);
   const remote = useRemoteLink(repoId);
   const [editor] = useSetting('editor');
+  const { data: status } = useQuery(statusQuery(repoId));
+  const { keys, label } = useShortcuts();
+  // The branch is on the host and has nothing left to push: a request is the next step.
+  const published = status !== undefined && status.upstream !== null && status.ahead === 0;
+  useHotkeys(keys('createPullRequest'), () => openCreatePr({ repoId }), {
+    preventDefault: true
+  });
 
   const remove = useMutation({
     mutationFn: () => commands.removeLocalRepo(repoId),
@@ -330,10 +368,10 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
       <PullButton repoId={repoId} />
       <PushButton repoId={repoId} />
       <Button
-        variant='secondary'
+        variant={published ? 'default' : 'secondary'}
         size='sm'
-        disabled={openPullRequest.isPending}
-        onClick={() => openPullRequest.mutate()}
+        data-tip={keys('createPullRequest') && label('createPullRequest')}
+        onClick={() => openCreatePr({ repoId })}
       >
         {COPY.localRepo.toolbar.createPr}
       </Button>
@@ -352,6 +390,12 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
             )}
           </DropdownMenuItem>
           {remote.url && <DropdownMenuItem onClick={remote.open}>{remote.label}</DropdownMenuItem>}
+          <DropdownMenuItem
+            disabled={openPullRequest.isPending}
+            onClick={() => openPullRequest.mutate()}
+          >
+            {PR_COPY.openOnWeb}
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => repo && void openPath(repo.path)}>
             {COPY.editorOpen.openFolder}
           </DropdownMenuItem>

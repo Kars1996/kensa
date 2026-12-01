@@ -38,6 +38,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { openCreateIssue } from '@/hooks/use-create-issue';
+import { openCreatePr } from '@/hooks/use-create-pr';
 import { useFocus, useInboxRows } from '@/hooks/use-focus';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
@@ -58,7 +59,7 @@ import { useShellActions } from '@/lib/shell-context';
 import { useShell } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
 
-import { COPY } from '@/constants';
+import { COPY, PR_COPY } from '@/constants';
 
 /** Every issue any list has loaded, once each, the newest change first. */
 function readCachedIssues(client: QueryClient): Issue[] {
@@ -230,6 +231,7 @@ export function CommandMenu() {
     instance?: string;
     project?: string;
     iid?: string;
+    repo?: string;
   };
   const onMergeRequest = params.instance && params.project && params.iid;
   const { data: commits = [] } = useQuery({
@@ -509,6 +511,14 @@ export function CommandMenu() {
                     label={COPY.issues.command.create}
                     shortcut={label('issueCreate')}
                     onSelect={run(() => openCreateIssue())}
+                  />
+                )}
+                {params.repo && !Number.isNaN(Number(params.repo)) && (
+                  <Action
+                    icon={<FaCodeBranch />}
+                    label={PR_COPY.command}
+                    shortcut={label('createPullRequest')}
+                    onSelect={run(() => openCreatePr({ repoId: Number(params.repo) }))}
                   />
                 )}
                 {instances.some((instance) => instance.kind === 'azure') && (

@@ -1051,7 +1051,7 @@ export const COPY = {
       pullRebase: 'Pull with rebase',
       setUpstream: 'Set upstream and push',
       forceLease: 'Force push with lease…',
-      openPullRequest: 'Open pull request',
+      openPullRequest: 'Open in browser',
       raiseTimeout: 'Change the time limit',
       explain: 'Explain and suggest a fix',
       explaining: 'Reading the output…',
@@ -1314,6 +1314,7 @@ export const COPY = {
       flagRules: 'Flag rules',
       fileCategories: 'File categories',
       ai: 'AI',
+      pullRequests: 'Pull requests',
       desktop: 'Desktop',
       privacy: 'Privacy',
       editor: 'Editor and local repos',
@@ -1332,6 +1333,7 @@ export const COPY = {
         diff: 'How changes look, and how a review behaves: layout, theme, font and viewed marks.',
         flags: 'The rules that flag risky changes, such as migrations or edits to CI.',
         categories: 'Which kinds of file are shown, collapsed or hidden.',
+        pullRequests: 'What the create pull request dialog fills in, and what it does by default.',
         ai: 'Bring your own model for guides and summaries. Off until you turn it on.',
         editor:
           'The editor Kensa opens files in, your local clones, and how a branch is checked out.',
@@ -1452,6 +1454,10 @@ export const COPY = {
         jobs: {
           title: 'Explain a failed job',
           hint: 'Reads the end of a failed job log and says what most likely broke.'
+        },
+        prDescription: {
+          title: 'Pull request description',
+          hint: 'Writes the title and description of a new pull request from the commits and the diff, filling in your template. You review it before anything is created.'
         },
         checks: {
           title: 'Explain a failed hook or push',
@@ -1844,6 +1850,7 @@ export const COPY = {
     shortcutSheet: 'Keyboard shortcuts',
     shortcutNames: {
       commandMenu: 'Search and run commands',
+      createPullRequest: 'Create a pull request for this repository',
       toggleSidebar: 'Show or hide the sidebar',
       filesPanel: 'Show or hide the file list',
       back: 'Go back',

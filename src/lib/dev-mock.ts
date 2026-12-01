@@ -11,6 +11,7 @@ import type {
 import { checksFixtures, FIXTURE_STAGED, NOT_HANDLED } from '@/lib/dev-mock-checks';
 import { diffFixtures } from '@/lib/dev-mock-diff';
 import { fileCommentFixtures } from '@/lib/dev-mock-files';
+import { NOT_PR, prFixtures, prInstances } from '@/lib/dev-mock-pr';
 import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
 
 const person = { id: 1, name: 'Sam Rivera', username: 'sam.rivera@example.com', avatarUrl: null };
@@ -151,6 +152,8 @@ export function installBrowserMock() {
   mockIPC(
     (command, args) => {
       const payload = (args ?? {}) as { key?: string; value?: string; sha?: string };
+      const requests = prFixtures(command, (args ?? {}) as Record<string, unknown>);
+      if (requests !== NOT_PR) return requests;
       const checks = checksFixtures(command, (args ?? {}) as Record<string, unknown>);
       if (checks !== NOT_HANDLED) return checks;
       const diff = diffFixtures(command, (args ?? {}) as Record<string, unknown>);
@@ -167,7 +170,7 @@ export function installBrowserMock() {
       if (command === 'list_issues' || command === 'refresh_issues') {
         return { issues: [], total: 0, me: SAMPLE_ME, fetchedAt: Date.now() };
       }
-      if (command === 'list_instances') return [INSTANCE];
+      if (command === 'list_instances') return [INSTANCE, ...prInstances()];
       if (command === 'get_merge_request') return REQUEST;
       if (command === 'list_local_repos') return [{ id: 1, path: 'C:/work/web', name: 'web' }];
       if (command === 'get_graph') return GRAPH;

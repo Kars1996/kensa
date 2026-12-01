@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { DevBadge, DevToolbar } from '@/components/dev/dev-toolbar';
 import { CommandMenu } from '@/components/global/command-menu';
 import { CreateIssueDialog } from '@/components/global/create-issue-dialog';
+import { CreatePrDialog } from '@/components/global/create-pr-dialog';
 import { ErrorDialog } from '@/components/global/error-dialog';
 import { LightboxProvider } from '@/components/global/lightbox';
 import { PrivacyIndicator, PrivacyProvider, usePrivacyShortcut } from '@/components/global/private';
@@ -151,6 +152,7 @@ function Shell() {
       )}
       <CommandMenu />
       <CreateIssueDialog />
+      <CreatePrDialog />
       <ErrorDialog />
       <UpdatePrompt />
       <TooltipLayer />

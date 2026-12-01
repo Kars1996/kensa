@@ -156,3 +156,11 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `FileNotes` | `src/routes/mr/$instance/$project/$iid/-components/file-notes.tsx` | The threads, pending comments and comment box of a whole file, at the top of the file in the diff |
 | `uploads::Payload`, `upload_azure_pull()`, `upload_github_repo()`, `repo_path()`, `repo_link()` | `src-tauri/src/providers/uploads.rs` | Send a file from memory or disk, attach it to an Azure pull request, or commit it to a GitHub branch; the path and link of a stored file |
 | `HostKind::file_comments()`, `HostKind::uploads()` | `src-tauri/src/providers/host.rs` | The same host table as `hosts.ts` for comments on a whole file and for uploads |
+| `git::templates::discover()` | `src-tauri/src/git/templates.rs` | Find the pull request templates a repo keeps on disk for one kind of host, the default first |
+| `pr_create::gitlab_body()`, `github_body()`, `azure_body()`, `NewRequest::for_host()`, `is_existing_request()` | `src-tauri/src/providers/pr_create.rs` | Build the create request of each host, clear what a host cannot take, and spot a refusal for a request that exists |
+| `commands::pull_requests::*` | `src-tauri/src/commands/pull_requests.rs` | Context, branches, templates, commits of a range, people, labels, create and find-existing for a pull request |
+| `openCreatePr()`, `CreatePrDialog` | `src/hooks/use-create-pr.ts`, `src/components/global/create-pr-dialog.tsx` | Open the create pull request dialog from the toolbar, a push result, a branch row or ⌘K |
+| `deriveTitle()`, `withClosingLine()`, `startTarget()`, `startTemplate()`, `draftKey()`, `parsePrDraft()` | `src/lib/pr-create.ts` | Title, description, closing line, target branch and cache key rules of the create dialog |
+| `buildPrPrompt()`, `PR_SYSTEM` | `src/lib/ai-pr.ts` | What the model sees when it writes a pull request title and description |
+| `prContextQuery()` and the other `pr*Query()` | `src/lib/pr-queries.ts` | Query options for the create dialog |
+| `HOSTS[kind].create` | `src/lib/hosts.ts` | What a new request can set on each host: labels, assignee, merge options, work items |

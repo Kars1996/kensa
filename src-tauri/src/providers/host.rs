@@ -79,6 +79,22 @@ impl HostKind {
         }
     }
 
+    /// Labels can be set when a request is created. Azure DevOps has no such labels.
+    pub fn create_labels(self) -> bool {
+        self != Self::Azure
+    }
+
+    /// A request can name an assignee when it is created. Azure DevOps has no assignee.
+    pub fn create_assignee(self) -> bool {
+        self != Self::Azure
+    }
+
+    /// The merge options (squash, delete the source branch) can be set when a request is created.
+    /// GitHub takes them at merge time only.
+    pub fn create_merge_options(self) -> bool {
+        self != Self::Github
+    }
+
     /// The user name a clone over HTTPS signs in with. The token is the password.
     pub fn clone_user(self) -> &'static str {
         match self {

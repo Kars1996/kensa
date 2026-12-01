@@ -6,7 +6,7 @@ import { useSetting } from '@/hooks/use-setting';
 import { instancesQuery, localReposQuery } from '@/lib/queries';
 import type { SettingsPageId, SettingsPageInfo } from '@/lib/settings-registry';
 
-import { COPY } from '@/constants';
+import { COPY, PR_COPY } from '@/constants';
 
 import { SettingsPage } from './-components/settings-page';
 import { SettingsSearch } from './-components/settings-search';
@@ -40,6 +40,8 @@ function useHighlights(): Record<SettingsPageId, string[]> {
   const [closeToTray] = useSetting('closeToTray');
   const [autoUpdate] = useSetting('autoUpdate');
   const [privacy] = useSetting('privacyMode');
+  const [prStrategy] = useSetting('prTargetStrategy');
+  const [prDraft] = useSetting('prDraftDefault');
 
   const accounts = copy.accounts(instances.length);
   const name = profileName || instances[0]?.name || instances[0]?.username || '';
@@ -66,6 +68,10 @@ function useHighlights(): Record<SettingsPageId, string[]> {
       copy.hiddenCount(Object.values(behavior).filter((value) => value === 'hide').length)
     ],
     ai: [aiEnabled ? copy.aiOn(settings.ai.providers[provider]) : copy.aiOff],
+    pullRequests: [
+      PR_COPY.settings.targetOptions[prStrategy],
+      prDraft ? PR_COPY.settings.draftsOn : PR_COPY.settings.draftsOff
+    ],
     editor: [
       copy.editorIs(editor === 'custom' ? settings.editor.custom : COPY.editorOpen.names[editor]),
       copy.checkoutIs(

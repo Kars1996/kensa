@@ -42,6 +42,9 @@ export const DEFAULT_ISSUES_VIEW: IssuesView = {
 
 export type SavedIssuesView = { id: string; name: string; view: IssuesView };
 
+/** A reviewer saved as a default. `id` is what the host takes: a user id, a login or an identity id. */
+export type PrPerson = { id: string; name: string; username: string };
+
 /** What privacy mode can cover. Each kind has a switch on the Privacy page. */
 export const PRIVATE_KINDS = [
   'name',
@@ -113,10 +116,14 @@ export const SETTING_DEFAULTS = {
   aiBaseUrl: '',
   aiMaxLines: 4000,
   aiAutoGuide: 'off' as 'off' | 'open' | 'review' | 'all',
-  aiFeatures: { guide: true, summary: true, jobs: true, review: true, checks: true } as Record<
-    string,
-    boolean
-  >,
+  aiFeatures: {
+    guide: true,
+    summary: true,
+    jobs: true,
+    review: true,
+    checks: true,
+    prDescription: true
+  } as Record<string, boolean>,
   aiCache: {} as Record<string, string>,
   guideReviewed: {} as Record<string, string[]>,
   focusInstance: 0,
@@ -177,7 +184,27 @@ export const SETTING_DEFAULTS = {
   /** GitHub has no API for attachments. When on, Kensa commits an uploaded file to the repository. */
   uploadsGithubRepo: false,
   /** The branch that holds those files. Rust makes it from the default branch when it is missing. */
-  uploadsGithubBranch: 'kensa-uploads'
+  uploadsGithubBranch: 'kensa-uploads',
+  /** Pull requests: which branch the dialog aims at, and what it fills in. */
+  prTargetStrategy: 'default' as 'default' | 'last',
+  /** The target branch last used, by `instance:project`. */
+  prLastTarget: {} as Record<string, string>,
+  prDraftDefault: false,
+  prTitleFrom: 'commit' as 'commit' | 'branch' | 'workItem',
+  prUseTemplate: true,
+  prDeleteSource: false,
+  prSquash: false,
+  /** Reviewers added to a new request, by `instance` for a host and `instance:project` for one project. */
+  prDefaultReviewers: {} as Record<string, PrPerson[]>,
+  prAutoAssign: false,
+  prLinkWorkItems: true,
+  prOpenIn: 'kensa' as 'kensa' | 'browser',
+  prAiStyle: 'detailed' as 'concise' | 'detailed' | 'template',
+  prAiLanguage: 'English',
+  prAiTestPlan: false,
+  prAiNoFileList: true,
+  /** Draft the title and description with the model as soon as the dialog opens. */
+  prAutoDescription: false
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;
