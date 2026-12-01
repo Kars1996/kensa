@@ -1609,6 +1609,11 @@ export const COPY = {
       subIssuesDone: (done: number, total: number) => `${done} of ${total} done`,
       requests: 'Pull requests',
       noRequests: 'No pull requests are linked',
+      linkRequest: 'Link pull request',
+      searchRequests: 'Search pull requests',
+      noRequestsToLink: 'No other pull requests to link',
+      unlinkRequest: 'Unlink pull request',
+      commits: 'Commits',
       openOnWeb: 'Open on the web',
       copyLink: 'Copy link',
       copyKey: 'Copy number',
@@ -1672,7 +1677,25 @@ export const COPY = {
     },
     errors: {
       update: 'Could not update the issue',
-      comment: 'Could not post the comment'
+      comment: 'Could not post the comment',
+      link: 'Could not link the work item',
+      unlink: 'Could not unlink the work item'
+    },
+    links: {
+      title: 'Work items',
+      add: 'Add work item',
+      none: 'No work items are linked yet.',
+      suggested: 'Suggested from the description',
+      linkSuggestion: (key: string) => `Link ${key}`,
+      unlink: (key: string) => `Unlink ${key}`,
+      search: 'Search by title or number',
+      mine: 'Assigned to me',
+      recent: 'Recent',
+      results: 'Results',
+      loading: 'Loading…',
+      empty: 'No work items found',
+      loadFailed: 'Could not load the work items',
+      open: (key: string) => `Open ${key}`
     },
     command: {
       goTo: 'Go to Issues',

@@ -1,6 +1,6 @@
 [package]
 name = "kensa"
-version = "0.2.34"
+version = "0.2.35"
 description = "Local-first code review for GitLab and GitHub"
 authors = ["Kars"]
 edition = "2024"
