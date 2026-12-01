@@ -48,7 +48,7 @@ function AutoMerge({ instanceId, projectId, iid }: Props) {
     <label
       data-tip={detail.autoMerge || canTurnOn ? copy.autoMergeHint : copy.autoMergeUnavailable}
       className={cn(
-        'inline-flex h-8 items-center gap-2.5 rounded-[10px] px-3 text-[13px] text-foreground-muted ring-1 ring-white/8',
+        'inline-flex h-8 items-center gap-2.5 rounded-[10px] px-3 text-[13px] text-foreground-muted ring-1 ring-line',
         !detail.autoMerge && !canTurnOn && 'opacity-60'
       )}
     >
@@ -218,7 +218,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
                   return (
                     <li
                       key={item.id}
-                      className='grid grid-cols-[110px_minmax(0,1fr)_28px] items-start gap-3 py-2 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)] last:shadow-none'
+                      className='grid grid-cols-[110px_minmax(0,1fr)_28px] items-start gap-3 py-2 edge-b last:shadow-none'
                     >
                       <span className='truncate pt-0.5 font-mono text-xs text-foreground-subtle'>
                         {place
@@ -234,7 +234,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
                           onClick={() => setOpen(false)}
                           data-tip={copy.showComment}
                           aria-label={copy.showComment}
-                          className='grid size-7 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
+                          className='grid size-7 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-surface-2 hover:text-foreground'
                         >
                           <FaRegEdit size={12} />
                         </Link>
@@ -258,7 +258,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
                   aria-checked={chosen}
                   onClick={() => setDecision(option.value)}
                   className={cn(
-                    'flex items-start gap-3 rounded-xl px-3.5 py-3 text-left ring-1 ring-white/8 transition-colors hover:bg-white/3',
+                    'flex items-start gap-3 rounded-xl px-3.5 py-3 text-left ring-1 ring-line transition-colors hover:bg-surface-1',
                     chosen && option.tone
                   )}
                 >
@@ -270,7 +270,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
                       chosen && option.value === 'comment' && 'bg-foreground ring-foreground'
                     )}
                   >
-                    {chosen && <span className='size-2 rounded-full bg-[#141413]' />}
+                    {chosen && <span className='size-2 rounded-full bg-well' />}
                   </span>
                   <span className='min-w-0'>
                     <span
@@ -295,7 +295,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
             </p>
             <Button disabled={submit.isPending || empty} onClick={send}>
               {submit.isPending ? copy.submitting : copy.submit}
-              <kbd className='ml-1 rounded bg-black/10 px-1 font-sans text-[11px] text-[#141413]'>
+              <kbd className='ml-1 rounded bg-black/10 px-1 font-sans text-[11px] text-background'>
                 ⌘↵
               </kbd>
             </Button>
@@ -325,7 +325,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
           >
             <FaCheck size={10} />
             {copy.approveNow}
-            <kbd className='ml-0.5 rounded bg-black/10 px-1 font-sans text-[11px] text-[#141413]'>
+            <kbd className='ml-0.5 rounded bg-black/10 px-1 font-sans text-[11px] text-background'>
               {shortcutLabelFor('approve')}
             </kbd>
           </Button>

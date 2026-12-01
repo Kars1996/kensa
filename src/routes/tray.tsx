@@ -24,7 +24,7 @@ const copy = COPY.tray.popover;
 
 function reasonOf(row: MergeRequestRow) {
   if (row.hasConflicts) return { text: COPY.inbox.conflicts, tone: 'text-negative' };
-  if (row.reason === 'review') return { text: COPY.inbox.reasons.review, tone: 'text-[#FF8156]' };
+  if (row.reason === 'review') return { text: COPY.inbox.reasons.review, tone: 'text-flag' };
   return { text: COPY.inbox.reasons.assigned, tone: 'text-info' };
 }
 
@@ -49,7 +49,7 @@ function TrayMenu() {
   return (
     <main
       role='menu'
-      className='flex h-screen flex-col overflow-hidden bg-card p-1.5 text-foreground ring-1 ring-white/10'
+      className='flex h-screen flex-col overflow-hidden bg-card p-1.5 text-foreground ring-1 ring-line-strong'
     >
       {items.map((item) => (
         <button
@@ -57,17 +57,17 @@ function TrayMenu() {
           type='button'
           role='menuitem'
           onClick={item.run}
-          className='flex h-9 w-full items-center rounded-lg px-3 text-left text-[13.5px] transition-colors hover:bg-white/6'
+          className='flex h-9 w-full items-center rounded-lg px-3 text-left text-[13.5px] transition-colors hover:bg-surface-2'
         >
           {item.label}
         </button>
       ))}
-      <span className='mx-2 my-1 h-px shrink-0 bg-white/8' />
+      <span className='mx-2 my-1 h-px shrink-0 bg-surface-3' />
       <button
         type='button'
         role='menuitem'
         onClick={() => void commands.quitApp()}
-        className='flex h-9 w-full items-center rounded-lg px-3 text-left text-[13.5px] transition-colors hover:bg-white/6'
+        className='flex h-9 w-full items-center rounded-lg px-3 text-left text-[13.5px] transition-colors hover:bg-surface-2'
       >
         {copy.quit}
       </button>
@@ -123,7 +123,7 @@ function TrayPopover() {
     await commands.hideTray();
   };
   return (
-    <main className='flex h-screen flex-col overflow-hidden bg-card text-foreground ring-1 ring-white/10'>
+    <main className='flex h-screen flex-col overflow-hidden bg-card text-foreground ring-1 ring-line-strong'>
       <header className='flex h-14 shrink-0 items-center gap-3 px-4'>
         <img src={markUrl} alt='' className='size-7 rounded-lg' draggable={false} />
         <h1 className='text-[15px] font-semibold'>{copy.title}</h1>
@@ -142,7 +142,7 @@ function TrayPopover() {
               <button
                 type='button'
                 onClick={() => void open(row)}
-                className='flex w-full gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-white/6'
+                className='flex w-full gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface-2'
               >
                 <Avatar
                   name={row.author.name}
@@ -173,7 +173,7 @@ function TrayPopover() {
           );
         })}
       </ul>
-      <nav className='shrink-0 border-t border-white/8 p-2'>
+      <nav className='shrink-0 border-t border-line p-2'>
         {[
           { label: copy.open, run: () => void open() },
           { label: copy.snooze, run: () => void act('tray-snooze-all') },
@@ -183,7 +183,7 @@ function TrayPopover() {
             key={item.label}
             type='button'
             onClick={item.run}
-            className='flex h-10 w-full items-center rounded-lg px-3 text-left text-[14px] transition-colors hover:bg-white/6'
+            className='flex h-10 w-full items-center rounded-lg px-3 text-left text-[14px] transition-colors hover:bg-surface-2'
           >
             {item.label}
           </button>

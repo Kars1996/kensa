@@ -60,7 +60,7 @@ export function UpdatePrompt() {
           </div>
         </div>
         {notes.length > 0 && update.phase !== 'error' && (
-          <ul className='mx-6 mb-4 flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-xl bg-well p-3.5 text-[13px] leading-5 text-foreground-muted ring-1 ring-white/7'>
+          <ul className='mx-6 mb-4 flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-xl bg-well p-3.5 text-[13px] leading-5 text-foreground-muted ring-1 ring-line'>
             {notes.map((line) => (
               <li key={line} className='flex gap-2'>
                 <span className='text-foreground-subtle'>•</span>

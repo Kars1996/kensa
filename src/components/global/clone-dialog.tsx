@@ -119,7 +119,7 @@ export function CloneDialog({
           <div className='flex gap-2'>
             <SelectField
               aria-label={copy.host}
-              className='h-9'
+              label={copy.host}
               value={host?.id ?? 0}
               onValueChange={(id) => {
                 setHostId(id);
@@ -133,7 +133,7 @@ export function CloneDialog({
             {owners.length > 1 && (
               <SelectField
                 aria-label={copy.owner}
-                className='h-9'
+                label={copy.ownerLabel}
                 value={owner}
                 onValueChange={setOwner}
                 options={[
@@ -155,7 +155,7 @@ export function CloneDialog({
           </div>
         )}
         {instances.length > 0 && (
-          <ul className='max-h-52 overflow-y-auto rounded-lg bg-well ring-1 ring-white/7'>
+          <ul className='max-h-52 overflow-y-auto rounded-lg bg-well ring-1 ring-line'>
             {repos.length === 0 && (
               <li className='px-3 py-4 text-center text-xs text-foreground-subtle'>
                 {isFetching ? copy.searching : copy.none}
@@ -167,8 +167,8 @@ export function CloneDialog({
                   type='button'
                   onClick={() => setUrl(repo.httpUrl)}
                   className={cn(
-                    'flex w-full flex-col px-3 py-2 text-left transition-colors hover:bg-white/4',
-                    url === repo.httpUrl && 'bg-white/6'
+                    'flex w-full flex-col px-3 py-2 text-left transition-colors hover:bg-surface-1',
+                    url === repo.httpUrl && 'bg-surface-2'
                   )}
                 >
                   <span className='text-[13px]'>{repo.fullName}</span>

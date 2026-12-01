@@ -129,7 +129,7 @@ function ConnectedCardBody({ name, line, detail }: { name: string; line: string;
       initial={{ opacity: 0, y: 10, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-      className='flex items-center gap-3 rounded-xl bg-card p-3.5 ring-1 ring-white/8'
+      className='flex items-center gap-3 rounded-xl bg-card p-3.5 ring-1 ring-line'
     >
       <span className='grid size-9 place-items-center rounded-full bg-positive/15 text-positive'>
         <FaCheck size={13} />
@@ -209,7 +209,7 @@ function ConnectStep() {
         />
       ) : (
         <>
-          <div className='inline-flex gap-0.5 self-start rounded-[10px] bg-well p-[3px] ring-1 ring-white/7'>
+          <div className='inline-flex gap-0.5 self-start rounded-[10px] bg-well p-[3px] ring-1 ring-line'>
             {(['self', 'com'] as const).map((value) => (
               <button
                 key={value}
@@ -217,8 +217,7 @@ function ConnectStep() {
                 onClick={() => setHosted(value)}
                 className={cn(
                   'h-[28px] rounded-[7px] px-3.5 text-[13px] font-medium text-foreground-muted transition-colors hover:text-foreground',
-                  hosted === value &&
-                    'bg-secondary text-foreground shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
+                  hosted === value && 'bg-secondary text-foreground ring-1 ring-line-subtle'
                 )}
               >
                 {copy.hosted[value]}

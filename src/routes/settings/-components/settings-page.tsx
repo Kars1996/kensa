@@ -20,27 +20,44 @@ export function SettingsPage({ title, description, actions, children }: PageProp
   );
 }
 
-/** A group of rows on one panel, like the design's settings cards. */
+/**
+ * A group of rows on one panel, like the design's settings cards. A `title` puts a small heading
+ * above the panel and a `description` a line under it, so a long page reads in sections.
+ */
 export function SettingsGroup({
   children,
   className,
-  settingId
+  settingId,
+  title,
+  description
 }: {
   children: ReactNode;
   className?: string;
   /** The anchor a search result scrolls to. */
   settingId?: string;
+  title?: string;
+  description?: string;
 }) {
-  return (
+  const panel = (
     <div
       data-setting-id={settingId}
       className={cn(
-        'divide-y divide-white/6 overflow-hidden rounded-[14px] bg-white/[0.035] ring-1 ring-white/8',
+        'surface-card divide-y divide-line-subtle overflow-hidden rounded-[14px]',
         className
       )}
     >
       {children}
     </div>
+  );
+  if (!title) return panel;
+  return (
+    <section className='flex flex-col gap-2'>
+      <div className='px-1'>
+        <h2 className='text-xs font-medium text-foreground-subtle'>{title}</h2>
+        {description && <p className='mt-0.5 text-xs text-foreground-subtle'>{description}</p>}
+      </div>
+      {panel}
+    </section>
   );
 }
 
@@ -59,7 +76,11 @@ export function SettingsRow({ title, hint, children, settingId }: RowProps) {
         <p className='text-[13px] font-medium'>{title}</p>
         {hint && <p className='mt-0.5 text-xs leading-4 text-foreground-subtle'>{hint}</p>}
       </div>
-      {children}
+      {children && (
+        <div className='flex shrink-0 items-center justify-end gap-2 [&_[data-slot=select-trigger]]:min-w-44'>
+          {children}
+        </div>
+      )}
     </div>
   );
 }

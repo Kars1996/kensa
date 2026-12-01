@@ -193,7 +193,7 @@ function PreferencesStep() {
           </Card>
         </div>
       </Section>
-      <div className='flex items-center gap-4 rounded-xl bg-card px-4 py-3.5 ring-1 ring-white/8'>
+      <div className='flex items-center gap-4 rounded-xl bg-card px-4 py-3.5 ring-1 ring-line'>
         <div className='min-w-0 flex-1'>
           <p className='text-[13.5px] font-medium'>{copy.editor}</p>
           <p className='mt-0.5 text-xs text-foreground-subtle'>{copy.editorHint}</p>
@@ -208,7 +208,7 @@ function PreferencesStep() {
           }))}
         />
       </div>
-      <div className='flex items-center gap-4 rounded-xl bg-card px-4 py-3.5 ring-1 ring-white/8'>
+      <div className='flex items-center gap-4 rounded-xl bg-card px-4 py-3.5 ring-1 ring-line'>
         <p className='flex-1 text-[13.5px] font-medium'>{COPY.settings.diff.wrap}</p>
         <Toggle checked={wrap} onChange={setWrap} label={COPY.settings.diff.wrap} />
       </div>

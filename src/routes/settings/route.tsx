@@ -13,7 +13,7 @@ export const Route = createFileRoute('/settings')({ component: SettingsLayout })
 
 const NAV_ITEM = cn(
   'flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] text-foreground-muted transition-colors',
-  'hover:bg-white/4 hover:text-foreground',
+  'hover:bg-surface-1 hover:text-foreground',
   '[&.active]:bg-sidebar-active [&.active]:font-medium [&.active]:text-foreground',
   '[&.active]:shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_4%,transparent)]'
 );
@@ -33,18 +33,18 @@ function SettingsLayout() {
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
       {!onOverview && (
-        <div className='shrink-0 px-3 py-2.5 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+        <div className='shrink-0 px-3 py-2.5 edge-b'>
           <SettingsSearch className='mx-auto w-full max-w-[520px]' />
         </div>
       )}
       <div className='flex min-h-0 flex-1'>
         <nav
           aria-label={COPY.settings.title}
-          className='flex w-[232px] shrink-0 flex-col overflow-y-auto p-3 shadow-[inset_-1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
+          className='flex w-[232px] shrink-0 flex-col overflow-y-auto p-3 edge-r'
         >
           <Link
             to='/inbox'
-            className='mb-1 flex h-8 items-center rounded-lg px-2.5 text-[13px] text-foreground-muted transition-colors hover:bg-white/4 hover:text-foreground'
+            className='mb-1 flex h-8 items-center rounded-lg px-2.5 text-[13px] text-foreground-muted transition-colors hover:bg-surface-1 hover:text-foreground'
           >
             ← {COPY.settings.back}
           </Link>

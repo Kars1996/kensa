@@ -9,6 +9,7 @@ import { CachePanel } from '@/components/dev/cache-panel';
 import { FlagsPanel } from '@/components/dev/flags-panel';
 import { PerformancePanel } from '@/components/dev/performance-panel';
 import { Private } from '@/components/global/private';
+import { SyncStatus } from '@/components/global/sync-status';
 import {
   EMPTY_SYNC,
   INBOX_SYNC_KEY,
@@ -112,12 +113,12 @@ function Body({ title, text }: { title: string; text: string | null | undefined 
         <button
           type='button'
           onClick={() => void navigator.clipboard.writeText(text)}
-          className='rounded px-1.5 text-[11px] text-foreground-subtle hover:bg-white/6 hover:text-foreground'
+          className='rounded px-1.5 text-[11px] text-foreground-subtle hover:bg-surface-2 hover:text-foreground'
         >
           {COPY.devToolbar.detail.copy}
         </button>
       </div>
-      <pre className='max-h-56 overflow-auto rounded-lg bg-well p-2 font-mono text-[11.5px] leading-[18px] whitespace-pre-wrap text-foreground-muted ring-1 ring-white/6'>
+      <pre className='max-h-56 overflow-auto rounded-lg bg-well p-2 font-mono text-[11.5px] leading-[18px] whitespace-pre-wrap text-foreground-muted ring-1 ring-line-subtle'>
         <Private kind='secret'>{text}</Private>
       </pre>
     </div>
@@ -130,7 +131,7 @@ function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
     ([name, value]) => name === 'ratelimit-remaining' && value === '0'
   );
   return (
-    <aside className='flex w-[440px] shrink-0 flex-col gap-3 overflow-y-auto p-3 shadow-[inset_1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+    <aside className='flex w-[440px] shrink-0 flex-col gap-3 overflow-y-auto p-3 edge-l'>
       <div className='flex items-center gap-2'>
         <span className={cn('font-mono text-xs', statusTone(entry))}>{entry.status || 'err'}</span>
         <span className='min-w-0 flex-1 truncate font-mono text-xs' data-tip={entry.url}>
@@ -140,13 +141,13 @@ function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
           type='button'
           aria-label={copy.close}
           onClick={onClose}
-          className='grid size-5 place-items-center rounded text-foreground-subtle hover:bg-white/8 hover:text-foreground'
+          className='grid size-5 place-items-center rounded text-foreground-subtle hover:bg-surface-3 hover:text-foreground'
         >
           <FaTimes size={10} />
         </button>
       </div>
       {entry.error && (
-        <div className='rounded-lg bg-negative/10 px-2.5 py-2 text-xs leading-[18px] text-[#F7B5C0]'>
+        <div className='rounded-lg bg-negative/10 px-2.5 py-2 text-xs leading-[18px] text-negative'>
           {entry.error}
           {limited && ` ${copy.rateLimited}`}
         </div>
@@ -176,14 +177,14 @@ function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
         <button
           type='button'
           onClick={() => void navigator.clipboard.writeText(curlFor(entry))}
-          className='h-6.5 rounded-md bg-secondary px-2.5 text-[12px] transition-colors hover:bg-[#2d2d2b]'
+          className='h-6.5 rounded-md bg-secondary px-2.5 text-[12px] transition-colors hover:bg-secondary-hover'
         >
           {copy.copyCurl}
         </button>
         <button
           type='button'
           onClick={() => void navigator.clipboard.writeText(entry.url)}
-          className='h-6.5 rounded-md px-2.5 text-[12px] text-foreground-muted transition-colors hover:bg-white/6 hover:text-foreground'
+          className='h-6.5 rounded-md px-2.5 text-[12px] text-foreground-muted transition-colors hover:bg-surface-2 hover:text-foreground'
         >
           {copy.copyUrl}
         </button>
@@ -254,14 +255,14 @@ function NetworkTable() {
   return (
     <div className='flex min-h-0 flex-1'>
       <div className='flex min-w-0 flex-1 flex-col'>
-        <div className='flex h-7 shrink-0 items-center gap-1 px-2 text-[11.5px] shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+        <div className='flex h-7 shrink-0 items-center gap-1 px-2 text-[11.5px] edge-b'>
           {picked.size === 0 ? (
             <>
               <span className='px-1 text-foreground-subtle'>{COPY.devToolbar.selectHint}</span>
               <button
                 type='button'
                 onClick={() => setPicked(new Set(requests.map((entry) => entry.id)))}
-                className='h-5 rounded px-2 text-foreground-muted hover:bg-white/6 hover:text-foreground'
+                className='h-5 rounded px-2 text-foreground-muted hover:bg-surface-2 hover:text-foreground'
               >
                 {COPY.devToolbar.selectAll}
               </button>
@@ -269,7 +270,7 @@ function NetworkTable() {
                 <button
                   type='button'
                   onClick={() => setPicked(new Set(failed.map((entry) => entry.id)))}
-                  className='h-5 rounded px-2 text-negative hover:bg-white/6'
+                  className='h-5 rounded px-2 text-negative hover:bg-surface-2'
                 >
                   {COPY.devToolbar.selectFailed(failed.length)}
                 </button>
@@ -281,21 +282,21 @@ function NetworkTable() {
               <button
                 type='button'
                 onClick={() => copy(false)}
-                className='h-5 rounded bg-white/8 px-2 text-foreground hover:bg-white/12'
+                className='h-5 rounded bg-surface-3 px-2 text-foreground hover:bg-surface-3'
               >
                 {copied ? COPY.devToolbar.copied : COPY.devToolbar.copySummary}
               </button>
               <button
                 type='button'
                 onClick={() => copy(true)}
-                className='h-5 rounded px-2 text-foreground-muted hover:bg-white/6 hover:text-foreground'
+                className='h-5 rounded px-2 text-foreground-muted hover:bg-surface-2 hover:text-foreground'
               >
                 {COPY.devToolbar.copyWithBodies}
               </button>
               <button
                 type='button'
                 onClick={() => setPicked(new Set())}
-                className='h-5 rounded px-2 text-foreground-muted hover:bg-white/6 hover:text-foreground'
+                className='h-5 rounded px-2 text-foreground-muted hover:bg-surface-2 hover:text-foreground'
               >
                 {COPY.devToolbar.clearSelection}
               </button>
@@ -305,7 +306,7 @@ function NetworkTable() {
         <div
           className={cn(
             NETWORK_GRID,
-            'h-6.5 shrink-0 items-center px-3 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
+            'h-6.5 shrink-0 items-center px-3 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase edge-b'
           )}
         >
           <span>{columns.time}</span>
@@ -332,14 +333,14 @@ function NetworkTable() {
                 data-tip={entry.error ?? `${entry.host}${entry.path}`}
                 className={cn(
                   NETWORK_GRID,
-                  'h-6.5 w-full items-center border-b border-white/4 px-3 text-left font-mono text-[11.5px] transition-colors hover:bg-white/4',
-                  entry.id === selectedId && 'bg-white/6',
+                  'h-6.5 w-full items-center border-b border-line-subtle px-3 text-left font-mono text-[11.5px] transition-colors hover:bg-surface-1',
+                  entry.id === selectedId && 'bg-surface-2',
                   picked.has(entry.id) && 'bg-info/12 shadow-[inset_2px_0_0_var(--color-info)]'
                 )}
               >
                 <span className='text-foreground-subtle'>{formatClock(entry.at ?? 0)}</span>
                 <span className='text-[#9CC3FA]'>{entry.method}</span>
-                <span className='min-w-0 truncate text-[#d9d7d1]'>
+                <span className='min-w-0 truncate text-foreground'>
                   <Private kind='secret'>
                     <span className='text-foreground-subtle'>{entry.host}</span>/{entry.path}
                   </Private>
@@ -370,13 +371,13 @@ function formatClock(ms: number) {
 
 function LogRow({ entry }: { entry: LogEntry }) {
   return (
-    <div className='border-b border-white/4 px-3 py-1 font-mono text-[11.5px] leading-[18px]'>
+    <div className='border-b border-line-subtle px-3 py-1 font-mono text-[11.5px] leading-[18px]'>
       <div className='flex items-center gap-2.5'>
         <span className='text-foreground-subtle'>{formatClock(entry.at ?? 0)}</span>
         <span className={entry.ok ? 'text-positive' : 'text-negative'}>
           {entry.ok ? 'ok' : 'fail'}
         </span>
-        <span className='min-w-0 flex-1 truncate text-[#d9d7d1]'>{entry.command}</span>
+        <span className='min-w-0 flex-1 truncate text-foreground'>{entry.command}</span>
         <span className='text-foreground-muted tabular-nums'>
           {Math.round(entry.durationMs ?? 0)} ms
         </span>
@@ -427,20 +428,13 @@ function SyncPanel() {
   const { data: instances = [] } = useQuery(instancesQuery);
   return (
     <div className='min-h-0 flex-1 overflow-y-auto p-3'>
-      <div className='mb-2 flex items-center gap-3'>
-        <button
-          type='button'
-          disabled={sync.running || instances.length === 0}
-          onClick={() => void refreshInbox(queryClient, true)}
-          className='h-6.5 rounded-md bg-secondary px-2.5 text-[12px] transition-colors hover:bg-[#2d2d2b] disabled:opacity-50'
-        >
-          {sync.running ? COPY.devToolbar.syncing : COPY.devToolbar.syncNow}
-        </button>
-        <span className='text-xs text-foreground-subtle'>
-          {sync.at === null
-            ? COPY.devToolbar.empty.sync
-            : COPY.devToolbar.lastSync(formatAge(sync.at / 1000))}
-        </span>
+      <div className='mb-2 flex items-center justify-end'>
+        <SyncStatus
+          at={sync.at}
+          running={sync.running}
+          errors={sync.errors}
+          onRefresh={() => void refreshInbox(queryClient, true)}
+        />
       </div>
       {instances.map((instance) => (
         <Stat
@@ -475,9 +469,9 @@ function DevDrawer({ tab, onTab, onClose, onClear }: DrawerProps) {
       animate={{ height: DEV_DRAWER_HEIGHT, opacity: 1 }}
       exit={{ height: 0, opacity: 0 }}
       transition={{ duration: 0.28, ease: EASE }}
-      className='mx-2 mt-1.5 flex shrink-0 flex-col overflow-hidden rounded-t-xl rounded-b-sm bg-well ring-1 ring-white/8'
+      className='mx-2 mt-1.5 flex shrink-0 flex-col overflow-hidden rounded-t-xl rounded-b-sm bg-well ring-1 ring-line'
     >
-      <div className='flex h-9.5 shrink-0 items-center gap-1 px-2 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+      <div className='flex h-9.5 shrink-0 items-center gap-1 px-2 edge-b'>
         {TABS.map((id) => (
           <button
             key={id}
@@ -496,7 +490,7 @@ function DevDrawer({ tab, onTab, onClose, onClear }: DrawerProps) {
           type='button'
           aria-label={COPY.devToolbar.clear}
           onClick={onClear}
-          className='grid size-6.5 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
+          className='grid size-6.5 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-surface-2 hover:text-foreground'
         >
           <FaTrash size={11} />
         </button>
@@ -504,7 +498,7 @@ function DevDrawer({ tab, onTab, onClose, onClear }: DrawerProps) {
           type='button'
           aria-label={COPY.devToolbar.closeDrawer}
           onClick={onClose}
-          className='grid size-6.5 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
+          className='grid size-6.5 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-surface-2 hover:text-foreground'
         >
           <FaTimes size={12} />
         </button>
@@ -552,8 +546,8 @@ function Chip({ children, tone = 'muted', active, onClick }: ChipProps) {
   const className = cn(
     'inline-flex h-[22px] items-center gap-1.5 rounded-md px-2 font-mono text-[11.5px] whitespace-nowrap transition-colors',
     TONE[tone],
-    onClick && 'hover:bg-white/6',
-    active && 'bg-white/8 ring-1 ring-white/8'
+    onClick && 'hover:bg-surface-2',
+    active && 'bg-surface-3 ring-1 ring-line'
   );
   return onClick ? (
     <button type='button' onClick={onClick} className={className}>
@@ -651,14 +645,14 @@ export function DevBadge() {
       data-tip={COPY.devToolbar.badgeTip(devToolbarVisible)}
       // The toolbar publishes its own height. The pill sits above it while it is open.
       style={{ bottom: 'calc(var(--shell-bottom, 0px) + 8px)' }}
-      className='fixed right-3 z-50 inline-flex h-5 items-center gap-1 rounded-full bg-warning px-2 font-mono text-[10.5px] font-bold text-[#141413] shadow-[0_1px_4px_rgba(0,0,0,.4)] transition-transform hover:scale-105 active:scale-95'
+      className='fixed right-3 z-50 inline-flex h-5 items-center gap-1 rounded-full bg-warning px-2 font-mono text-[10.5px] font-bold text-background shadow-[0_1px_4px_rgba(0,0,0,.4)] transition-transform hover:scale-105 active:scale-95'
     >
       {COPY.devToolbar.badge}
       {failed && (
         <span
           role='img'
           aria-label={COPY.devToolbar.badgeFailed}
-          className='size-1.5 rounded-full bg-[#E5484D] ring-1 ring-[#141413]/40'
+          className='size-1.5 rounded-full bg-negative ring-1 ring-background/40'
         />
       )}
     </button>
@@ -666,7 +660,7 @@ export function DevBadge() {
 }
 
 function Divider() {
-  return <span className='mx-0.75 h-3 w-px bg-white/9' />;
+  return <span className='mx-0.75 h-3 w-px bg-surface-3' />;
 }
 
 /**
@@ -761,7 +755,7 @@ export function DevToolbar() {
         <Chip onClick={() => toggle('flags')}>{STATS.flags} flags</Chip>
         <span className='flex-1' />
         <Chip>
-          <kbd className='rounded bg-[#2a2a28] px-1.5 text-[11px] text-foreground-muted'>
+          <kbd className='kbd-chip'>
             {isMac ? SHORTCUTS.devToolbar.mac : SHORTCUTS.devToolbar.other}
           </kbd>{' '}
           {COPY.devToolbar.hide}

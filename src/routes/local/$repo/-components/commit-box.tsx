@@ -91,7 +91,7 @@ function CoAuthorPicker({
       <PopoverTrigger
         aria-label={COPY.localRepo.commit.addCoAuthor}
         data-tip={COPY.localRepo.commit.addCoAuthor}
-        className='grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors outline-none hover:bg-white/8 hover:text-foreground'
+        className='grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors outline-none hover:bg-surface-3 hover:text-foreground'
       >
         <FaPlus size={10} />
       </PopoverTrigger>
@@ -240,7 +240,7 @@ export function CommitBox({ repoId }: { repoId: number }) {
   };
 
   return (
-    <div className='flex flex-col gap-2 border-t border-white/6 p-2.5'>
+    <div className='flex flex-col gap-2 border-t border-line-subtle p-2.5'>
       <Input
         value={summary}
         onChange={(event) => setSummary(event.target.value)}

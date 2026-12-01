@@ -73,7 +73,7 @@ export function FileFilterMenu({ query, onQuery, filter, onFilter, counts, patte
           render={
             <div
               className={cn(
-                'flex h-9 items-center gap-2 rounded-[10px] bg-white/4 px-2.5 ring-1 ring-white/8 transition-shadow',
+                'flex h-9 items-center gap-2 rounded-[10px] bg-surface-1 px-2.5 ring-1 ring-line transition-shadow',
                 open && 'ring-ring/60'
               )}
             />
@@ -99,7 +99,7 @@ export function FileFilterMenu({ query, onQuery, filter, onFilter, counts, patte
               <FaTimes size={10} />
             </button>
           ) : (
-            <kbd className='grid h-5 min-w-5 place-items-center rounded bg-white/8 px-1 font-sans text-[11px] text-foreground-muted'>
+            <kbd className='grid h-5 min-w-5 place-items-center rounded bg-surface-3 px-1 font-sans text-[11px] text-foreground-muted'>
               F
             </kbd>
           )}
@@ -120,8 +120,8 @@ export function FileFilterMenu({ query, onQuery, filter, onFilter, counts, patte
                   type='button'
                   onClick={() => choose(id)}
                   className={cn(
-                    'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-[13.5px] transition-colors hover:bg-white/6',
-                    filter === id && 'bg-white/6'
+                    'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-[13.5px] transition-colors hover:bg-surface-2',
+                    filter === id && 'bg-surface-2'
                   )}
                 >
                   <span className='text-foreground-subtle'>{icon}</span>
@@ -133,7 +133,7 @@ export function FileFilterMenu({ query, onQuery, filter, onFilter, counts, patte
               </li>
             ))}
           </ul>
-          <div className='h-px bg-white/7' />
+          <div className='h-px bg-surface-2' />
           <p className='px-4 pt-3 pb-1.5 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
             {copy.categories}
           </p>
@@ -144,8 +144,8 @@ export function FileFilterMenu({ query, onQuery, filter, onFilter, counts, patte
                   type='button'
                   onClick={() => choose(id)}
                   className={cn(
-                    'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-[13.5px] transition-colors hover:bg-white/6',
-                    filter === id && 'bg-white/6'
+                    'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-[13.5px] transition-colors hover:bg-surface-2',
+                    filter === id && 'bg-surface-2'
                   )}
                 >
                   <span className='text-foreground-subtle'>{icon}</span>
@@ -157,7 +157,7 @@ export function FileFilterMenu({ query, onQuery, filter, onFilter, counts, patte
               </li>
             ))}
           </ul>
-          <div className='h-px bg-white/7' />
+          <div className='h-px bg-surface-2' />
           <Link
             to='/settings/categories'
             onClick={() => setOpen(false)}

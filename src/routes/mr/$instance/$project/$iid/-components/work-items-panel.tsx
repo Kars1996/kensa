@@ -56,7 +56,7 @@ function AddButton({
         <PopoverTrigger
           aria-label={copy.add}
           data-tip={copy.add}
-          className='grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors outline-none hover:bg-white/8 hover:text-foreground'
+          className='grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors outline-none hover:bg-surface-3 hover:text-foreground'
         >
           <FaPlus size={10} />
         </PopoverTrigger>
@@ -78,7 +78,7 @@ function AddButton({
 function ItemRow({ issue, onUnlink }: { issue: Issue; onUnlink: () => void }) {
   const navigate = useNavigate();
   return (
-    <li className='group/item flex items-center rounded-lg transition-colors hover:bg-white/5'>
+    <li className='group/item flex items-center rounded-lg transition-colors hover:bg-surface-1'>
       <button
         type='button'
         aria-label={copy.open(issue.key)}
@@ -101,7 +101,7 @@ function ItemRow({ issue, onUnlink }: { issue: Issue; onUnlink: () => void }) {
         aria-label={copy.unlink(issue.key)}
         data-tip={copy.unlink(issue.key)}
         onClick={onUnlink}
-        className='mr-1 grid size-6 shrink-0 place-items-center rounded-md text-foreground-subtle opacity-0 transition-opacity outline-none group-hover/item:opacity-100 hover:bg-white/8 hover:text-foreground focus-visible:opacity-100'
+        className='mr-1 grid size-6 shrink-0 place-items-center rounded-md text-foreground-subtle opacity-0 transition-opacity outline-none group-hover/item:opacity-100 hover:bg-surface-3 hover:text-foreground focus-visible:opacity-100'
       >
         <FaTimes size={10} />
       </button>
@@ -151,7 +151,7 @@ export function WorkItemsPanel({ instanceId, projectId, iid }: Ids) {
         </div>
       )}
       {suggestions.length > 0 && (
-        <div className='mt-1 flex flex-col gap-1.5 px-2.5 pt-2 pb-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,.07)]'>
+        <div className='mt-1 flex flex-col gap-1.5 px-2.5 pt-2 pb-1.5 edge-t'>
           <h3 className='text-xs font-medium text-foreground-subtle'>{copy.suggested}</h3>
           <ul className='flex flex-wrap gap-1.5'>
             {suggestions.map((issue) => (
@@ -161,7 +161,7 @@ export function WorkItemsPanel({ instanceId, projectId, iid }: Ids) {
                   aria-label={copy.linkSuggestion(issue.key)}
                   data-tip={copy.linkSuggestion(issue.key)}
                   onClick={() => add(issue)}
-                  className='inline-flex h-6 max-w-full items-center gap-1.5 rounded-full bg-white/6 pr-2.5 pl-2 text-[12px] text-foreground-muted transition-colors hover:bg-white/10 hover:text-foreground'
+                  className='inline-flex h-6 max-w-full items-center gap-1.5 rounded-full bg-surface-2 pr-2.5 pl-2 text-[12px] text-foreground-muted transition-colors hover:bg-surface-3 hover:text-foreground'
                 >
                   <FaPlus size={8} className='shrink-0 text-foreground-subtle' />
                   <span className='shrink-0 font-mono'>{issue.key}</span>

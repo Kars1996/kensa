@@ -27,7 +27,7 @@ function Progress({ current }: { current: number }) {
     <div className='absolute top-[22px] left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2.5'>
       <div className='flex gap-1.5'>
         {STEPS.map((step, index) => (
-          <span key={step} className='h-[3px] w-11 overflow-hidden rounded-sm bg-white/14'>
+          <span key={step} className='h-[3px] w-11 overflow-hidden rounded-sm bg-surface-3'>
             <motion.span
               className='block h-full origin-left rounded-sm'
               style={{

@@ -18,7 +18,7 @@ type NotifyKey = Extract<SettingKey, 'notifyReviewRequests' | 'notifyReReviews' 
 function NotifyRow({ setting, title }: { setting: NotifyKey; title: string }) {
   const [value, setValue] = useOnboardingSetting(setting);
   return (
-    <div className='flex items-center gap-4 border-b border-white/6 px-4 py-3 last:border-b-0'>
+    <div className='flex items-center gap-4 border-b border-line-subtle px-4 py-3 last:border-b-0'>
       <p className='flex-1 text-[13.5px]'>{title}</p>
       <Toggle checked={value} onChange={setValue} label={title} />
     </div>
@@ -42,11 +42,11 @@ function FlagsStep() {
         if (!isDryRun()) setDone(Date.now());
       }}
     >
-      <div className='rounded-xl bg-card ring-1 ring-white/8'>
+      <div className='rounded-xl bg-card ring-1 ring-line'>
         {rules.map((rule) => (
           <div
             key={rule.id}
-            className='flex items-center gap-4 border-b border-white/6 px-4 py-3 last:border-b-0'
+            className='flex items-center gap-4 border-b border-line-subtle px-4 py-3 last:border-b-0'
           >
             <div className='min-w-0 flex-1'>
               <p className='text-[13.5px] font-medium'>{rule.name}</p>
@@ -68,7 +68,7 @@ function FlagsStep() {
       </div>
       <div>
         <p className='mb-2 text-[13px] font-medium'>{copy.notify}</p>
-        <div className='rounded-xl bg-card ring-1 ring-white/8'>
+        <div className='rounded-xl bg-card ring-1 ring-line'>
           <NotifyRow setting='notifyReviewRequests' title={notifications.reviewRequests} />
           <NotifyRow setting='notifyReReviews' title={notifications.reReviews} />
           <NotifyRow setting='notifyReplies' title={notifications.replies} />

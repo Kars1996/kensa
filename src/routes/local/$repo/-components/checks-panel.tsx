@@ -221,7 +221,7 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
   return (
     <section
       aria-label={copy.ops[op]}
-      className='flex max-h-[60%] shrink-0 flex-col border-t border-white/8 bg-background shadow-[0_-8px_24px_rgba(0,0,0,0.25)]'
+      className='flex max-h-[60%] shrink-0 flex-col border-t border-line bg-background shadow-[0_-8px_24px_rgba(0,0,0,0.25)]'
     >
       <div className='flex h-10 shrink-0 items-center gap-2.5 px-3'>
         <span className='grid size-5 shrink-0 place-items-center'>{toneIcon}</span>
@@ -245,7 +245,7 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
           aria-label={open ? copy.actions.collapse : copy.actions.expand}
           data-tip={open ? copy.actions.collapse : copy.actions.expand}
           onClick={() => setPanelOpen(repoId, !open)}
-          className='grid size-7 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
+          className='grid size-7 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-surface-2 hover:text-foreground'
         >
           {open ? <FaChevronDown size={11} /> : <FaChevronUp size={11} />}
         </button>
@@ -255,7 +255,7 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
             aria-label={copy.actions.close}
             data-tip={copy.actions.close}
             onClick={() => dismissRun(repoId)}
-            className='grid size-7 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-white/6 hover:text-foreground'
+            className='grid size-7 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-surface-2 hover:text-foreground'
           >
             <FaTimes size={12} />
           </button>
@@ -275,7 +275,7 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
             </p>
           )}
           {kind === 'identity' && (
-            <pre className='rounded-[10px] bg-well px-3 py-2 font-mono text-[12px] ring-1 ring-white/6'>
+            <pre className='rounded-[10px] bg-well px-3 py-2 font-mono text-[12px] ring-1 ring-line-subtle'>
               {copy.identityCommands}
             </pre>
           )}
@@ -394,7 +394,7 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
                 {copy.after.title}
               </span>
               <p className='text-xs text-foreground-subtle'>{copy.after.hint}</p>
-              <pre className='overflow-x-auto rounded-[10px] bg-white/[0.035] px-3 py-2 font-mono text-[12px] ring-1 ring-white/8'>
+              <pre className='overflow-x-auto rounded-[10px] bg-surface-1 px-3 py-2 font-mono text-[12px] ring-1 ring-line'>
                 {result.postOutput}
               </pre>
             </div>

@@ -2,12 +2,13 @@ import { useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { FaPlus } from 'react-icons/fa';
 
-import { FilterChip } from '@/components/global/filter-chip';
+import { FilterChip, FilterToggle } from '@/components/global/filter-chip';
 import { FocusSwitch } from '@/components/global/focus-switch';
+import { useMrSelection } from '@/components/global/mr-selection';
 import { TableGroup, TableHeader } from '@/components/global/mr-table';
 import { Segmented } from '@/components/global/segmented';
+import { InboxSyncStatus } from '@/components/global/sync-status';
 import { Button } from '@/components/ui/button';
 import { useFocus, useInboxRows } from '@/hooks/use-focus';
 import { EMPTY_SYNC, INBOX_SYNC_KEY, type InboxSyncState } from '@/hooks/use-inbox-sync';
@@ -16,7 +17,6 @@ import { useSnooze } from '@/hooks/use-snooze';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { instancesQuery, pastMergeRequestsQuery } from '@/lib/queries';
 import { useShellActions } from '@/lib/shell-context';
-import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
@@ -66,23 +66,6 @@ function InboxPage() {
     staleTime: Infinity
   });
   const copy = COPY.inbox;
-
-  if (hostsLoaded && instances.length === 0) {
-    return (
-      <section className='grid flex-1 place-items-center p-8'>
-        <div className='flex max-w-sm flex-col items-center gap-3 text-center'>
-          <h1 className='text-[17px] font-semibold tracking-tight'>{copy.notConnectedTitle}</h1>
-          <p className='text-[13px] leading-5 text-foreground-muted'>{copy.notConnectedBody}</p>
-          <div className='mt-1 flex gap-2'>
-            <Button render={<Link to='/settings/connections' />}>{copy.connect}</Button>
-            <Button variant='secondary' onClick={addLocalRepo}>
-              {COPY.localRepo.add}
-            </Button>
-          </div>
-        </div>
-      </section>
-    );
-  }
 
   const repoName = (row: MergeRequestRow) => row.projectPath;
   const keep = (row: MergeRequestRow) =>
@@ -138,6 +121,24 @@ function InboxPage() {
   const loading =
     (shows(copy.views.merged) && merged.isPending) ||
     (shows(copy.views.closed) && closed.isPending);
+  const { selection, bar } = useMrSelection(oldestFirst);
+
+  if (hostsLoaded && instances.length === 0) {
+    return (
+      <section className='grid flex-1 place-items-center p-8'>
+        <div className='flex max-w-sm flex-col items-center gap-3 text-center'>
+          <h1 className='text-[17px] font-semibold tracking-tight'>{copy.notConnectedTitle}</h1>
+          <p className='text-[13px] leading-5 text-foreground-muted'>{copy.notConnectedBody}</p>
+          <div className='mt-1 flex gap-2'>
+            <Button render={<Link to='/settings/connections' />}>{copy.connect}</Button>
+            <Button variant='secondary' onClick={addLocalRepo}>
+              {COPY.localRepo.add}
+            </Button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const empty = (
     <div className='px-4 py-12 text-center'>
@@ -155,11 +156,7 @@ function InboxPage() {
         <span className='text-sm text-foreground-subtle tabular-nums'>{needsCount}</span>
         <span className='flex-1' />
         <FocusSwitch />
-        {sync.errors.length > 0 && (
-          <span className='text-xs text-negative' data-tip={sync.errors.join(' · ')}>
-            {copy.syncFailed}
-          </span>
-        )}
+        <InboxSyncStatus />
       </div>
       <div className='mt-4 flex items-center gap-2 pb-2.5'>
         <Seg
@@ -190,24 +187,18 @@ function InboxPage() {
             selected={authors}
             onChange={setAuthors}
           />
-          <button
-            type='button'
-            onClick={() => setConflictsOnly((value) => !value)}
-            className={cn(
-              'inline-flex h-8 items-center gap-2 rounded-[10px] bg-[#1A1A19] pr-3 pl-2.5 text-[13.5px] text-foreground-muted shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] transition-colors hover:text-foreground',
-              conflictsOnly && 'text-foreground'
-            )}
-          >
-            <FaPlus size={10} className='text-foreground-subtle' />
-            {copy.filters.conflictsOnly}
-          </button>
+          <FilterToggle
+            label={copy.filters.conflictsOnly}
+            active={conflictsOnly}
+            onToggle={() => setConflictsOnly((value) => !value)}
+          />
         </>
       </div>
     </div>
   );
 
   return (
-    <section className='flex min-h-0 flex-1 flex-col'>
+    <section className='relative flex min-h-0 flex-1 flex-col'>
       {header}
       <TableHeader />
       <div className='flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-6 pb-6'>
@@ -226,6 +217,7 @@ function InboxPage() {
                 active: snooze.isSnoozed(row),
                 toggle: () => snooze.toggle(row)
               })}
+              selection={selection}
             />
           ))
         )}
@@ -242,6 +234,7 @@ function InboxPage() {
           </p>
         )}
       </div>
+      {bar}
     </section>
   );
 }

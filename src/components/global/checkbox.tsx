@@ -29,8 +29,8 @@ export function Checkbox({ checked, onChange, label, className, tip }: Props) {
       />
       <span
         className={cn(
-          'grid size-4 place-items-center rounded-[5px] text-[#141413] transition-colors',
-          'shadow-[inset_0_0_0_1px_rgba(255,255,255,.16)] peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
+          'grid size-4 place-items-center rounded-[5px] text-background transition-colors',
+          'ring-1 ring-line-strong peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
           checked && 'bg-foreground shadow-none'
         )}
       >

@@ -163,7 +163,7 @@ export function CommandSettings({ query, choiceFor, onChoiceFor, onClose, announ
                 <span className='min-w-0 flex-1 truncate'>{entry.title}</span>
                 <span className='shrink-0 text-xs text-foreground-subtle'>{page?.title}</span>
                 {(control.kind === 'toggle' || control.kind === 'choice') && (
-                  <span className='shrink-0 rounded bg-white/8 px-1.5 py-0.5 text-[11px] text-foreground-muted'>
+                  <span className='shrink-0 rounded bg-surface-3 px-1.5 py-0.5 text-[11px] text-foreground-muted'>
                     {valueOf(entry)}
                   </span>
                 )}

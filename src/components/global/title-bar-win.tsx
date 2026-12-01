@@ -24,13 +24,11 @@ export function TitleBarWin() {
       <button
         type='button'
         onClick={() => setCommandMenuOpen(true)}
-        className='flex h-7 w-[440px] shrink items-center gap-2 rounded-lg bg-inset px-2.5 text-[13px] text-foreground-subtle ring-1 ring-white/8'
+        className='flex h-7 w-[440px] shrink items-center gap-2 rounded-lg bg-inset px-2.5 text-[13px] text-foreground-subtle ring-1 ring-line'
       >
         <FaSearch size={12} />
         <span className='flex-1 text-left'>{COPY.titleBar.searchPlaceholder}</span>
-        <kbd className='rounded bg-[#2a2a28] px-1.5 text-[11px] text-foreground-muted'>
-          {modKey} K
-        </kbd>
+        <kbd className='kbd-chip'>{modKey} K</kbd>
       </button>
       <div data-tauri-drag-region className='mx-1 h-full flex-1' />
       <WindowControlsWin />

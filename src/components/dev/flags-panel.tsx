@@ -26,7 +26,7 @@ function Button({
       type='button'
       onClick={onClick}
       className={cn(
-        'h-6.5 rounded-md bg-secondary px-2.5 text-[12px] transition-colors hover:bg-[#2d2d2b]',
+        'h-6.5 rounded-md bg-secondary px-2.5 text-[12px] transition-colors hover:bg-secondary-hover',
         tone === 'danger' && 'text-negative'
       )}
     >

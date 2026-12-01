@@ -96,8 +96,8 @@ export function SettingsSearch({
     <div className={cn('relative', className)}>
       <div
         className={cn(
-          'flex items-center gap-2 rounded-xl bg-white/[0.045] px-3 ring-1 ring-white/8 transition-[box-shadow,background-color]',
-          'focus-within:bg-white/6 focus-within:ring-2 focus-within:ring-ring/60',
+          'flex items-center gap-2 rounded-xl bg-surface-1 px-3 ring-1 ring-line transition-[box-shadow,background-color]',
+          'focus-within:bg-surface-2 focus-within:ring-2 focus-within:ring-ring/60',
           size === 'large' ? 'h-11' : 'h-9'
         )}
       >
@@ -154,7 +154,7 @@ export function SettingsSearch({
             <FaTimes size={11} />
           </button>
         ) : (
-          <kbd className='rounded bg-white/8 px-1.5 py-0.5 font-sans text-[11px] text-foreground-subtle'>
+          <kbd className='rounded bg-surface-3 px-1.5 py-0.5 font-sans text-[11px] text-foreground-subtle'>
             /
           </kbd>
         )}
@@ -163,7 +163,7 @@ export function SettingsSearch({
         <div
           // Pressing a result must not blur the box first, or the list closes before the click.
           onMouseDown={(event) => event.preventDefault()}
-          className='absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-[14px] bg-popover shadow-xl ring-1 ring-white/10'
+          className='absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden rounded-[14px] bg-popover shadow-xl ring-1 ring-line-strong'
         >
           {hits.length === 0 ? (
             <div className='flex flex-col gap-3 p-4'>
@@ -180,7 +180,7 @@ export function SettingsSearch({
                       reset();
                       openPage(page);
                     }}
-                    className='rounded-lg bg-white/6 px-2.5 py-1 text-xs text-foreground-muted transition-colors hover:bg-white/10 hover:text-foreground'
+                    className='rounded-lg bg-surface-2 px-2.5 py-1 text-xs text-foreground-muted transition-colors hover:bg-surface-3 hover:text-foreground'
                   >
                     {page.title}
                   </button>
@@ -212,7 +212,7 @@ export function SettingsSearch({
                       onClick={() => go(entry)}
                       className={cn(
                         'flex cursor-default items-center gap-3 rounded-lg px-3 py-2',
-                        index === current && 'bg-white/7'
+                        index === current && 'bg-surface-2'
                       )}
                     >
                       <div className='min-w-0 flex-1'>
@@ -226,7 +226,7 @@ export function SettingsSearch({
                         )}
                       </div>
                       {value && (
-                        <span className='shrink-0 rounded bg-white/6 px-1.5 py-0.5 text-[11px] text-foreground-muted'>
+                        <span className='shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-foreground-muted'>
                           {value}
                         </span>
                       )}
@@ -237,7 +237,7 @@ export function SettingsSearch({
                   );
                 })}
               </ul>
-              <div className='flex items-center gap-4 border-t border-white/7 px-4 py-2 text-xs text-foreground-subtle'>
+              <div className='flex items-center gap-4 border-t border-line px-4 py-2 text-xs text-foreground-subtle'>
                 <span>↑ ↓ {copy.move}</span>
                 <span>↵ {copy.go}</span>
                 <span className='ml-auto'>Esc {copy.clear}</span>

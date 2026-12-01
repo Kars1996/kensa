@@ -142,7 +142,7 @@ function BranchRow({
             event.stopPropagation();
             onDelete();
           }}
-          className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-white/10 hover:text-negative group-hover/branch:grid'
+          className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-surface-3 hover:text-negative group-hover/branch:grid'
         >
           <FaTrash size={9} />
         </button>
@@ -178,7 +178,7 @@ function BranchPicker({ repoId }: { repoId: number }) {
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
-          className='flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors outline-none hover:bg-white/6 aria-expanded:bg-white/8'
+          className='flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors outline-none hover:bg-surface-2 aria-expanded:bg-surface-3'
           aria-label={COPY.localRepo.toolbar.currentBranch}
         >
           <FaCodeBranch size={12} className='text-foreground-subtle' />
@@ -357,7 +357,7 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
   });
 
   return (
-    <header className='flex h-11 shrink-0 items-center gap-2 px-3 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+    <header className='flex h-11 shrink-0 items-center gap-2 px-3 edge-b'>
       <h1 className='max-w-[200px] truncate text-[13px] font-semibold' data-tip={repo?.path}>
         {repo?.name}
       </h1>
@@ -378,7 +378,7 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={COPY.localRepo.more}
-          className='grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors outline-none hover:bg-white/6 hover:text-foreground'
+          className='grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors outline-none hover:bg-surface-2 hover:text-foreground'
         >
           <FaEllipsisH size={12} />
         </DropdownMenuTrigger>

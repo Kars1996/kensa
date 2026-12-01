@@ -116,7 +116,7 @@ function SidebarItem({ to, icon: Icon, label, count, attention, pageId, onCustom
           {attention && (
             <span
               aria-label={COPY.sidebar.unread}
-              className='size-2 shrink-0 rounded-full bg-[#E5394F] shadow-[0_0_0_2px_var(--sidebar)]'
+              className='size-2 shrink-0 rounded-full bg-negative shadow-[0_0_0_2px_var(--sidebar)]'
             />
           )}
           {badge === 'count' && count !== undefined && count > 0 && (
@@ -247,7 +247,7 @@ function LocalRepos({ onCustomize }: { onCustomize: () => void }) {
             data-tip={COPY.clone.open}
             aria-label={COPY.clone.open}
             onClick={() => setCloning(true)}
-            className='grid size-5 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-white/8 hover:text-foreground'
+            className='grid size-5 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-surface-3 hover:text-foreground'
           >
             <FaCloudDownloadAlt size={10} />
           </button>
@@ -256,7 +256,7 @@ function LocalRepos({ onCustomize }: { onCustomize: () => void }) {
             data-tip={COPY.localRepo.add}
             aria-label={COPY.localRepo.add}
             onClick={addLocalRepo}
-            className='mr-1 grid size-5 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-white/8 hover:text-foreground'
+            className='mr-1 grid size-5 place-items-center rounded-md text-foreground-subtle opacity-0 transition-[opacity,background-color,color] outline-none group-focus-within/section:opacity-100 group-hover/section:opacity-100 hover:bg-surface-3 hover:text-foreground'
           >
             <FaPlus size={9} />
           </button>
@@ -362,14 +362,14 @@ function SyncStatus() {
     instances.length === 0
       ? COPY.sidebar.notSynced
       : failed
-        ? COPY.inbox.syncFailed
+        ? COPY.sync.failed
         : sync.running || sync.at === null
           ? COPY.inbox.refreshing
-          : COPY.inbox.synced(formatAge(sync.at / 1000));
+          : COPY.sync.ago(formatAge(sync.at / 1000));
   return (
     <div
       data-tip={sync.errors.join(' · ')}
-      className='flex h-8 items-center gap-2 rounded-lg bg-[#141413] px-2.5 text-xs text-foreground-muted ring-1 ring-white/5'
+      className='flex h-8 items-center gap-2 rounded-lg bg-well px-2.5 text-xs text-foreground-muted ring-1 ring-line-subtle'
     >
       <span
         className={cn(
@@ -389,7 +389,7 @@ function ProfileChip() {
   return (
     <Link
       to='/settings/profile'
-      className='flex h-9 items-center gap-2.5 rounded-lg px-2 text-[13px] text-foreground-muted transition-colors hover:bg-white/4 hover:text-foreground'
+      className='flex h-9 items-center gap-2.5 rounded-lg px-2 text-[13px] text-foreground-muted transition-colors hover:bg-surface-1 hover:text-foreground'
     >
       <Avatar name={profile.name} instanceId={profile.instanceId} src={profile.avatar} size={22} />
       <span className='min-w-0 truncate'>

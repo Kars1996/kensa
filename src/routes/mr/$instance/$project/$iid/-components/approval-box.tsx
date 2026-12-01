@@ -31,10 +31,10 @@ type Props = {
 const copy = COPY.mr.approvals;
 
 const VOTE_COLOR: Record<VoteKind, string> = {
-  approved: '#5CC98A',
-  approvedWithSuggestions: '#5CC98A',
+  approved: 'var(--positive)',
+  approvedWithSuggestions: 'var(--positive)',
   none: 'var(--color-foreground-subtle)',
-  waiting: '#F2B46B',
+  waiting: 'var(--warning)',
   rejected: 'var(--color-negative)'
 };
 
@@ -87,7 +87,7 @@ function VoteList({
             <Private kind='name'>{entry.person.name}</Private>
           </span>
           {entry.required && (
-            <span className='rounded bg-white/8 px-1.5 py-px text-[10.5px] text-foreground-muted'>
+            <span className='rounded bg-surface-3 px-1.5 py-px text-[10.5px] text-foreground-muted'>
               {copy.required}
             </span>
           )}
@@ -98,7 +98,7 @@ function VoteList({
               aria-label={copy.rerequest}
               data-tip={copy.rerequest}
               onClick={() => onRerequest(entry.person)}
-              className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-white/8 hover:text-foreground group-hover/vote:grid'
+              className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-surface-3 hover:text-foreground group-hover/vote:grid'
             >
               <FaRedo size={9} />
             </button>
@@ -143,9 +143,12 @@ export function ApprovalBox({
             return (
               <div
                 key={`${rule.kind}:${rule.name}`}
-                className='flex min-h-10 items-center gap-2.5 py-1.5 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)]'
+                className='flex min-h-10 items-center gap-2.5 py-1.5 edge-b'
               >
-                <span style={{ color: met ? '#5CC98A' : '#F2B46B' }} className='grid'>
+                <span
+                  style={{ color: met ? 'var(--positive)' : 'var(--warning)' }}
+                  className='grid'
+                >
                   {rule.kind === 'code_owner' ? <FaShieldAlt size={14} /> : <FaRegUser size={13} />}
                 </span>
                 <div className='min-w-0 flex-1'>
@@ -161,7 +164,7 @@ export function ApprovalBox({
                   </div>
                 </div>
                 <span
-                  style={{ color: met ? '#5CC98A' : '#F2B46B' }}
+                  style={{ color: met ? 'var(--positive)' : 'var(--warning)' }}
                   className='text-xs tabular-nums'
                 >
                   {copy.ofTotal(rule.approvedBy.length, rule.approvalsRequired)}

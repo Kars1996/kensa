@@ -21,7 +21,7 @@ const copy = COPY.privacy;
 function PreviewCard() {
   const kinds = copy.kinds;
   return (
-    <div className='rounded-[14px] bg-white/[0.035] p-4 ring-1 ring-white/8'>
+    <div className='rounded-[14px] bg-surface-1 p-4 ring-1 ring-line'>
       <div className='flex items-start gap-3'>
         <Avatar name={kinds.name.sample} size={32} />
         <div className='min-w-0 flex-1'>
@@ -77,9 +77,7 @@ function PrivacyPage() {
           <Toggle checked={blurOnBlur} onChange={setBlurOnBlur} label={copy.blurOnBlur} />
         </SettingsRow>
         <SettingsRow title={copy.hotkey} hint={copy.hotkeyHint}>
-          <kbd className='rounded bg-[#2a2a28] px-2 py-0.5 text-xs text-foreground-muted'>
-            {label('privacyToggle')}
-          </kbd>
+          <kbd className='kbd-chip py-0.5 px-2 text-xs'>{label('privacyToggle')}</kbd>
         </SettingsRow>
       </SettingsGroup>
       <section>

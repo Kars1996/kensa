@@ -106,7 +106,7 @@ export function CachePanel() {
           type='button'
           disabled={size === 0}
           onClick={clear}
-          className='mt-3 h-6.5 rounded-md bg-secondary px-2.5 text-[12px] transition-colors hover:bg-[#2d2d2b] disabled:opacity-50'
+          className='mt-3 h-6.5 rounded-md bg-secondary px-2.5 text-[12px] transition-colors hover:bg-secondary-hover disabled:opacity-50'
         >
           {COPY.settings.general.clearCache}
         </button>

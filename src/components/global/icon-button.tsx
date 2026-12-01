@@ -12,8 +12,8 @@ export function IconButton({ active, label, className, children, ...props }: Pro
       data-tip={label}
       className={cn(
         'grid size-[26px] place-items-center rounded-lg text-foreground-subtle transition-colors',
-        'hover:bg-white/6 hover:text-foreground disabled:opacity-50 disabled:hover:bg-transparent',
-        active && 'bg-white/6 text-foreground',
+        'hover:bg-surface-2 hover:text-foreground disabled:opacity-50 disabled:hover:bg-transparent',
+        active && 'bg-surface-2 text-foreground',
         className
       )}
       {...props}

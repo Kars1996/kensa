@@ -114,7 +114,7 @@ function Shell() {
           initial={{ opacity: 0, scale: 0.99 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className='relative m-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] ring-1 ring-white/6'
+          className='relative m-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] ring-1 ring-line-subtle'
         >
           <OnboardingControls />
           <Outlet />
@@ -140,7 +140,7 @@ function Shell() {
           <Sidebar />
           <SidebarInset
             className={cn(
-              'mr-2 mb-2 min-w-0 flex-1 overflow-hidden rounded-[14px] bg-inset ring-1 ring-white/6',
+              'mr-2 mb-2 min-w-0 flex-1 overflow-hidden rounded-[14px] bg-inset ring-1 ring-line-subtle',
               isMac && 'mt-2',
               sidebarCollapsed && 'ml-2'
             )}

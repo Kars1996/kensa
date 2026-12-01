@@ -33,7 +33,7 @@ function Button({
           ? 'cursor-not-allowed opacity-30'
           : danger
             ? 'hover:bg-[#c42b1c] hover:text-white'
-            : 'hover:bg-white/8 hover:text-foreground'
+            : 'hover:bg-surface-3 hover:text-foreground'
       )}
     >
       <svg width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='currentColor'>

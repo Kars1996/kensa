@@ -14,7 +14,7 @@ import { ChecksPanel } from './checks-panel';
 const TAB_CLASS = cn(
   'inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium text-foreground-muted transition-colors',
   'hover:text-foreground',
-  '[&.active]:bg-secondary [&.active]:text-foreground [&.active]:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
+  '[&.active]:bg-secondary [&.active]:text-foreground [&.active]:ring-1 ring-line-subtle'
 );
 
 function Tabs({ repoId }: { repoId: number }) {
@@ -22,7 +22,7 @@ function Tabs({ repoId }: { repoId: number }) {
   const count = status ? status.staged.length + status.unstaged.length : 0;
   const params = { repo: String(repoId) };
   return (
-    <div className='flex gap-0.5 rounded-[10px] bg-well p-[3px] ring-1 ring-white/7'>
+    <div className='flex gap-0.5 rounded-[10px] bg-well p-[3px] ring-1 ring-line'>
       <Link
         to='/local/$repo/changes'
         params={params}
@@ -106,7 +106,7 @@ export function RepoSplit({ repoId, list, children }: Props) {
           }}
           className='group/handle absolute inset-y-0 -right-1 z-20 w-2 cursor-col-resize touch-none'
         >
-          <span className='absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white/6 transition-colors duration-150 group-hover/handle:bg-white/20 group-active/handle:bg-info/60' />
+          <span className='absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-surface-2 transition-colors duration-150 group-hover/handle:bg-white/20 group-active/handle:bg-info/60' />
         </div>
       </aside>
       <div className='flex min-w-0 flex-1 flex-col'>

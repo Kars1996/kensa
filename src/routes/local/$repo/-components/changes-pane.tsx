@@ -18,7 +18,7 @@ import { groupOf, type FileSource } from './sources';
 type Props = { repoId: number; file?: string; source?: FileSource };
 
 const ACTION_CLASS =
-  'grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/10 hover:text-foreground';
+  'grid size-6 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-surface-3 hover:text-foreground';
 
 /** Every change in the working tree in one scrolling list, staged first. */
 export function ChangesPane({ repoId, file, source }: Props) {

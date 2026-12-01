@@ -85,7 +85,7 @@ export function CommitPane({ repoId, sha }: Props) {
           </span>
         </p>
         {files.length > 1 && (
-          <ul className='mt-3 max-h-40 overflow-y-auto rounded-lg bg-well p-1 ring-1 ring-white/7'>
+          <ul className='mt-3 max-h-40 overflow-y-auto rounded-lg bg-well p-1 ring-1 ring-line'>
             {files.map((file) => {
               const stats = fileStats(file);
               const { dir, name } = splitPath(file.name);
@@ -94,7 +94,7 @@ export function CommitPane({ repoId, sha }: Props) {
                   <button
                     type='button'
                     onClick={() => scrollToFile(fileAnchor(commit.sha, file.name))}
-                    className='flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-white/5'
+                    className='flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-surface-1'
                   >
                     <span className='min-w-0 flex-1 truncate'>
                       <span className='font-medium'>{name}</span>

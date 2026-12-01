@@ -144,7 +144,7 @@ function GuidePage() {
   const next = steps[index + 1];
   return (
     <div className='flex min-h-0 flex-1'>
-      <aside className='flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto p-4 shadow-[inset_-1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+      <aside className='flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto p-4 edge-r'>
         <p className='text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
           {copy.allSteps}
         </p>
@@ -155,7 +155,7 @@ function GuidePage() {
                 type='button'
                 onClick={() => setSelected(position)}
                 className={cn(
-                  'flex w-full items-start gap-3 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-white/4',
+                  'flex w-full items-start gap-3 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-surface-1',
                   position === index && 'bg-secondary'
                 )}
               >
@@ -168,7 +168,7 @@ function GuidePage() {
             </li>
           ))}
         </ol>
-        <div className='mt-1 flex flex-col gap-2 border-t border-white/6 pt-3'>
+        <div className='mt-1 flex flex-col gap-2 border-t border-line-subtle pt-3'>
           {drafted ? (
             <SparkLabel onDismiss={() => ai.forget(guideKey(mrKey))}>
               {copy.draftedBy(ai.model)}
@@ -227,11 +227,11 @@ function GuidePage() {
                 instanceId={instanceId}
                 projectId={projectId}
                 projectPath={detail.row.projectPath}
-                className='text-[14.5px] leading-6 text-[#D9D7D1]'
+                className='text-[14.5px] leading-6 text-foreground'
               />
             )}
             {step.caveat && (
-              <div className='rounded-[10px] bg-warning/8 px-3.5 py-2.5 text-[13.5px] leading-5 text-[#E8C48F]'>
+              <div className='rounded-[10px] bg-warning/8 px-3.5 py-2.5 text-[13.5px] leading-5 text-warning'>
                 <Markdown
                   source={step.caveat}
                   instanceId={instanceId}
@@ -247,7 +247,7 @@ function GuidePage() {
                 return (
                   <li
                     key={file.name}
-                    className='inline-flex h-8 items-center gap-2 rounded-lg bg-white/4 px-2.5 text-[13px] ring-1 ring-white/7'
+                    className='inline-flex h-8 items-center gap-2 rounded-lg bg-surface-1 px-2.5 text-[13px] ring-1 ring-line'
                   >
                     <FaRegFileAlt size={11} className='text-foreground-subtle' />
                     <span className='font-medium'>{name}</span>
@@ -262,7 +262,7 @@ function GuidePage() {
                 );
               })}
             </ul>
-            <div className='overflow-hidden rounded-[14px] ring-1 ring-white/8'>
+            <div className='overflow-hidden rounded-[14px] ring-1 ring-line'>
               {stepPatch ? (
                 <PatchView
                   key={step.id}

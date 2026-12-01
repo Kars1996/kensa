@@ -38,9 +38,9 @@ type Ids = { instanceId: number; projectId: number; iid: number; headSha: string
 const copy = COPY.mr.overview;
 
 const SEVERITY: Record<FlagSeverity, { color: string; label: string }> = {
-  review: { color: '#FF8156', label: copy.severity.review },
-  block: { color: '#F28B9B', label: copy.severity.block },
-  'heads-up': { color: '#F2B46B', label: copy.severity['heads-up'] }
+  review: { color: 'var(--flag)', label: copy.severity.review },
+  block: { color: 'var(--destructive)', label: copy.severity.block },
+  'heads-up': { color: 'var(--warning)', label: copy.severity['heads-up'] }
 };
 
 /** The patch is read once per head commit, so this shares the request with the Changes tab. */
@@ -162,7 +162,7 @@ export function SummaryPanel({ instanceId, projectId, iid, headSha }: Ids) {
           instanceId={instanceId}
           projectId={projectId}
           projectPath={detail?.row.projectPath ?? ''}
-          className='text-[14.5px] leading-6 text-[#D9D7D1]'
+          className='text-[14.5px] leading-6 text-foreground'
         />
       ) : (
         <div className='flex items-center gap-3'>
@@ -212,7 +212,7 @@ export function FlaggedPanel(props: Ids) {
         return (
           <div
             key={flag.rule.id}
-            className='grid min-h-[42px] grid-cols-[22px_170px_minmax(0,1fr)_auto] items-center gap-3 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)] last:shadow-none'
+            className='grid min-h-[42px] grid-cols-[22px_170px_minmax(0,1fr)_auto] items-center gap-3 edge-b last:shadow-none'
           >
             <span style={{ color }} className='grid'>
               <FaRegFlag size={13} />
@@ -231,10 +231,10 @@ export function FlaggedPanel(props: Ids) {
 
 const LINE_ROWS = [
   { key: 'changes', color: '#F2F1EE' },
-  { key: 'tests', color: '#5CC98A' },
-  { key: 'dependencies', color: '#6EA8F7' },
-  { key: 'generated', color: '#B16CEA' },
-  { key: 'binaries', color: '#85837D' }
+  { key: 'tests', color: 'var(--positive)' },
+  { key: 'dependencies', color: 'var(--info)' },
+  { key: 'generated', color: 'var(--merged)' },
+  { key: 'binaries', color: 'var(--subtle-foreground)' }
 ] as const;
 
 /** How many lines are real changes, and how many are tests, lockfiles and generated files. */
@@ -346,11 +346,11 @@ export function CommitsPanel({
 }
 
 const STAGE_TONE: Record<string, string> = {
-  success: '#5CC98A',
-  failed: '#F28B9B',
-  running: '#6EA8F7',
-  pending: '#F2B46B',
-  manual: '#F2B46B'
+  success: 'var(--positive)',
+  failed: 'var(--destructive)',
+  running: 'var(--info)',
+  pending: 'var(--warning)',
+  manual: 'var(--warning)'
 };
 
 function seconds(total: number) {
@@ -378,24 +378,24 @@ export function PipelinePanel({ instanceId, projectId, iid, headSha }: Ids) {
       <div className='flex items-center'>
         {stages.map((stage, index) => {
           const status = worst(stage.jobs);
-          const color = STAGE_TONE[status] ?? '#85837D';
+          const color = STAGE_TONE[status] ?? 'var(--subtle-foreground)';
           const bad = stage.jobs.filter((job) => job === 'failed').length;
           return (
             <div key={stage.name} className='flex flex-1 flex-col items-center gap-2'>
               <div className='flex w-full items-center'>
                 <span
-                  className={cn('h-0.5 flex-1', index === 0 ? 'bg-transparent' : 'bg-[#2E2E2B]')}
+                  className={cn('h-0.5 flex-1', index === 0 ? 'bg-transparent' : 'bg-surface-3')}
                 />
                 <span
                   style={{ background: color }}
-                  className='grid size-[22px] place-items-center rounded-full text-[#0c0c0b]'
+                  className='grid size-[22px] place-items-center rounded-full text-black'
                 >
                   {status === 'success' ? <FaCheck size={10} /> : <FaExclamation size={10} />}
                 </span>
                 <span
                   className={cn(
                     'h-0.5 flex-1',
-                    index === stages.length - 1 ? 'bg-transparent' : 'bg-[#2E2E2B]'
+                    index === stages.length - 1 ? 'bg-transparent' : 'bg-surface-3'
                   )}
                 />
               </div>
@@ -407,7 +407,7 @@ export function PipelinePanel({ instanceId, projectId, iid, headSha }: Ids) {
           );
         })}
       </div>
-      <div className='mt-3.5 flex items-center gap-2 pt-3 text-xs text-foreground-muted shadow-[inset_0_1px_0_rgba(255,255,255,.06)]'>
+      <div className='mt-3.5 flex items-center gap-2 pt-3 text-xs text-foreground-muted edge-t'>
         <span className='font-mono'>#{pipeline.id}</span>
         {total > 0 && <span>· {seconds(total)}</span>}
         {headSha && (

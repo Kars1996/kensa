@@ -77,7 +77,7 @@ function ReposStep() {
         {folders.map((folder) => (
           <span
             key={folder}
-            className='inline-flex h-7 items-center gap-1.5 rounded-lg bg-card px-2.5 font-mono text-xs ring-1 ring-white/8'
+            className='inline-flex h-7 items-center gap-1.5 rounded-lg bg-card px-2.5 font-mono text-xs ring-1 ring-line'
           >
             {folder}
             <button
@@ -93,13 +93,13 @@ function ReposStep() {
         <button
           type='button'
           onClick={() => void addFolder()}
-          className='inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs text-foreground-muted ring-1 ring-white/8 transition-colors hover:text-foreground'
+          className='inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs text-foreground-muted ring-1 ring-line transition-colors hover:text-foreground'
         >
           <FaPlus size={9} />
           {copy.addFolder}
         </button>
       </div>
-      <div className='max-h-[260px] overflow-y-auto rounded-xl bg-card ring-1 ring-white/8'>
+      <div className='max-h-[260px] overflow-y-auto rounded-xl bg-card ring-1 ring-line'>
         {found === null ? (
           <p className='px-4 py-8 text-center text-[13px] text-foreground-subtle'>
             {copy.searching}
@@ -115,12 +115,12 @@ function ReposStep() {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: Math.min(index, 12) * 0.03, duration: 0.3 }}
-              className='flex w-full items-center gap-3 border-b border-white/6 px-3.5 py-2.5 text-left transition-colors last:border-b-0 hover:bg-white/3'
+              className='flex w-full items-center gap-3 border-b border-line-subtle px-3.5 py-2.5 text-left transition-colors last:border-b-0 hover:bg-surface-1'
             >
               <span
                 className={cn(
                   'grid size-4 shrink-0 place-items-center rounded ring-1 ring-white/25 transition-colors',
-                  picked.has(repo.path) && 'bg-info text-[#0c0c0b] ring-0'
+                  picked.has(repo.path) && 'bg-info text-black ring-0'
                 )}
               >
                 {picked.has(repo.path) && <FaCheck size={8} />}

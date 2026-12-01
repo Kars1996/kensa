@@ -7,6 +7,8 @@ import { FaCheck, FaChevronDown, FaRegClock, FaRegComment, FaTimes } from 'react
 import { Avatar } from '@/components/global/avatar';
 import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
+import { RowCheckbox } from '@/components/global/selection-bar';
+import type { ClickModifiers } from '@/hooks/use-range-selection';
 import { useSetting } from '@/hooks/use-setting';
 import { evaluateFlags, summarizePatch } from '@/lib/flags';
 import { formatAge } from '@/lib/format';
@@ -17,6 +19,13 @@ import { instancesQuery, mergeRequestPatchQuery, mergeRequestQuery } from '@/lib
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
+
+/** What a table needs to show and change the selection of its rows. */
+export type RowSelection = {
+  isSelected: (row: MergeRequestRow) => boolean;
+  /** Returns `true` when the click was a selection click. `force` toggles with no modifier. */
+  onSelect: (row: MergeRequestRow, event: ClickModifiers, force?: boolean) => boolean;
+};
 
 export const rowKey = (row: MergeRequestRow) => `${row.instanceId}:${row.projectId}:${row.iid}`;
 
@@ -51,17 +60,17 @@ function useSeen() {
 }
 
 const CI_STYLE: Record<string, string> = {
-  success: 'bg-positive text-[#0c0c0b]',
-  failed: 'bg-negative text-[#0c0c0b]',
-  running: 'bg-info text-[#0c0c0b]',
-  pending: 'bg-warning text-[#0c0c0b]',
-  canceled: 'bg-foreground-subtle text-[#0c0c0b]',
-  manual: 'bg-foreground-subtle text-[#0c0c0b]'
+  success: 'bg-positive text-black',
+  failed: 'bg-negative text-black',
+  running: 'bg-info text-black',
+  pending: 'bg-warning text-black',
+  canceled: 'bg-foreground-subtle text-black',
+  manual: 'bg-foreground-subtle text-black'
 };
 
 function CiDot({ status }: { status: string | null }) {
   if (!status) return <span className='text-center text-xs text-foreground-subtle'>—</span>;
-  const style = CI_STYLE[status] ?? 'bg-foreground-subtle text-[#0c0c0b]';
+  const style = CI_STYLE[status] ?? 'bg-foreground-subtle text-black';
   return (
     <span
       data-tip={status}
@@ -110,7 +119,7 @@ function SizeCell({
       className='inline-flex items-center gap-1.5 text-xs tabular-nums'
       data-tip={COPY.inbox.filesChanged(files)}
     >
-      <span className='grid size-4 place-items-center rounded bg-white/7 text-[10px] font-medium text-foreground-muted'>
+      <span className='grid size-4 place-items-center rounded bg-surface-2 text-[10px] font-medium text-foreground-muted'>
         {size}
       </span>
       {added !== null && removed !== null ? (
@@ -130,11 +139,14 @@ export function TableRow({
   row,
   onOpen,
   badges,
-  snooze
+  snooze,
+  selection
 }: {
   row: MergeRequestRow;
   onOpen: () => void;
   badges?: ReactNode;
+  /** Shift and Ctrl or Cmd clicks select the row, and a checkbox shows on hover. */
+  selection?: { selected: boolean; onSelect: (event: ClickModifiers, force?: boolean) => boolean };
   /** Shows the snooze button on hover. */
   snooze?: { active: boolean; toggle: () => void };
 }) {
@@ -190,13 +202,28 @@ export function TableRow({
       <div ref={ref} className='group/row relative'>
         <button
           type='button'
-          onClick={onOpen}
+          onClick={(event) => {
+            if (selection?.onSelect(event)) return;
+            onOpen();
+          }}
+          // Shift-click would otherwise select the text between two rows.
+          onMouseDown={(event) => {
+            if (event.shiftKey) event.preventDefault();
+          }}
+          aria-selected={selection?.selected}
           className={cn(
             TABLE_COLUMNS,
-            'h-[38px] w-full items-center rounded-lg px-2.5 text-left transition-colors hover:bg-[#1F1F1D]'
+            'h-[38px] w-full items-center rounded-lg px-2.5 text-left row-hover',
+            selection?.selected && 'bg-selected hover:bg-selected'
           )}
         >
-          <span className='inline-flex items-center gap-[5px] font-mono text-[11px] text-foreground-muted'>
+          <span
+            className={cn(
+              'inline-flex items-center gap-[5px] font-mono text-[11px] text-foreground-muted',
+              selection && 'group-hover/row:opacity-0',
+              selection?.selected && 'opacity-0'
+            )}
+          >
             <span className={cn('size-1.5 rounded-full', host.dot)} />
             {host.short}
           </span>
@@ -211,11 +238,7 @@ export function TableRow({
             <span className='truncate text-sm'>
               <Private kind='title'>{row.title}</Private>
             </span>
-            {row.draft && (
-              <span className='shrink-0 rounded-md bg-white/6 px-1.5 py-px text-[11px] text-foreground-muted'>
-                {COPY.inbox.draft}
-              </span>
-            )}
+            {row.draft && <span className='chip shrink-0'>{COPY.inbox.draft}</span>}
             {row.hasConflicts && (
               <span className='shrink-0 rounded-md bg-negative/12 px-1.5 py-px text-[11px] text-negative'>
                 {COPY.inbox.conflictsShort}
@@ -264,11 +287,21 @@ export function TableRow({
             data-tip={snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
             aria-label={snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
             onClick={snooze.toggle}
-            className='absolute top-1/2 right-[46px] hidden h-6 -translate-y-1/2 items-center gap-1.5 rounded-md bg-[#262624] px-2 text-xs text-foreground-muted group-hover/row:inline-flex hover:text-foreground'
+            className='absolute top-1/2 right-[46px] hidden h-6 -translate-y-1/2 items-center gap-1.5 rounded-md bg-secondary px-2 text-xs text-foreground-muted group-hover/row:inline-flex hover:bg-secondary-hover hover:text-foreground'
           >
             <FaRegClock size={11} />
             {snooze.active ? COPY.inbox.unsnooze : COPY.inbox.snooze}
           </button>
+        )}
+        {selection && (
+          <RowCheckbox
+            checked={selection.selected}
+            onToggle={(event) => selection.onSelect(event, true)}
+            className={cn(
+              'absolute top-1/2 left-[17px] -translate-y-1/2',
+              selection.selected ? 'opacity-100' : 'opacity-0 group-hover/row:opacity-100'
+            )}
+          />
         )}
       </div>
     </RowMenu>
@@ -281,12 +314,14 @@ export function TableGroup({
   rows,
   onOpen,
   badgesFor,
-  snoozeFor
+  snoozeFor,
+  selection
 }: {
   title: string;
   rows: MergeRequestRow[];
   onOpen: (row: MergeRequestRow) => void;
   badgesFor?: (row: MergeRequestRow) => ReactNode;
+  selection?: RowSelection;
   snoozeFor?: (row: MergeRequestRow) => { active: boolean; toggle: () => void };
 }) {
   const [open, setOpen] = useState(true);
@@ -297,7 +332,7 @@ export function TableGroup({
         type='button'
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className='flex h-[30px] items-center gap-2 rounded-lg bg-[#1A1A19] px-2.5 text-[13px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_5%,transparent)]'
+        className='flex h-[30px] items-center gap-2 rounded-lg bg-control px-2.5 text-[13px] ring-1 ring-line-subtle'
       >
         <FaChevronDown
           size={10}
@@ -318,6 +353,12 @@ export function TableGroup({
               onOpen={() => onOpen(row)}
               badges={badgesFor?.(row)}
               snooze={snoozeFor?.(row)}
+              selection={
+                selection && {
+                  selected: selection.isSelected(row),
+                  onSelect: (event, force) => selection.onSelect(row, event, force)
+                }
+              }
             />
           ))}
         </div>

@@ -103,10 +103,10 @@ function PageCard({
     <button
       type='button'
       onClick={onOpen}
-      className='group flex min-w-0 flex-col gap-3 rounded-[14px] bg-white/[0.035] p-4 text-left ring-1 ring-white/8 transition-[background-color,box-shadow] outline-none hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-ring/60'
+      className='group flex min-w-0 flex-col gap-3 rounded-[14px] bg-surface-1 p-4 text-left ring-1 ring-line transition-[background-color,box-shadow] outline-none hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring/60'
     >
       <span className='flex items-center gap-3'>
-        <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-white/6 text-foreground-muted transition-colors group-hover:text-foreground'>
+        <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-surface-2 text-foreground-muted transition-colors group-hover:text-foreground'>
           <Icon size={14} />
         </span>
         <span className='text-[14px] font-medium'>{page.title}</span>
@@ -116,7 +116,7 @@ function PageCard({
         {highlights.map((line) => (
           <span
             key={line}
-            className='rounded-md bg-white/6 px-2 py-0.5 text-[11.5px] text-foreground-muted'
+            className='rounded-md bg-surface-2 px-2 py-0.5 text-[11.5px] text-foreground-muted'
           >
             {line}
           </span>
