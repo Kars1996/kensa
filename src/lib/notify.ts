@@ -78,6 +78,13 @@ export function pruneLocalState(queryClient: QueryClient, rows: MergeRequestRow[
   }
 }
 
+/** Put the unread dot back on requests, so they stand out again. */
+export function markUnread(queryClient: QueryClient, keys: string[]) {
+  const current = read(queryClient, 'unread');
+  const next = [...current, ...keys.filter((key) => !current.includes(key))];
+  if (next.length !== current.length) write(queryClient, 'unread', next);
+}
+
 export function markAllRead(queryClient: QueryClient) {
   if (read(queryClient, 'unread').length > 0) write(queryClient, 'unread', []);
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { FaPlus } from 'react-icons/fa';
 
+import { pickerClass } from '@/components/global/picker-pill';
 import {
   Command,
   CommandEmpty,
@@ -22,6 +23,29 @@ type FilterChipProps = {
   onChange: (selected: string[]) => void;
 };
 
+/** A filter that is on or off, drawn like a `FilterChip`. */
+export function FilterToggle({
+  label,
+  active,
+  onToggle
+}: {
+  label: string;
+  active: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type='button'
+      aria-pressed={active}
+      onClick={onToggle}
+      className={pickerClass('md', cn('gap-2', active && 'text-foreground ring-selected-line'))}
+    >
+      <FaPlus size={10} className='text-foreground-subtle' />
+      {label}
+    </button>
+  );
+}
+
 /** A filter button like the design's: a plus, the name, and a list to tick. */
 export function FilterChip({ label, options, selected, onChange }: FilterChipProps) {
   const [open, setOpen] = useState(false);
@@ -32,10 +56,7 @@ export function FilterChip({ label, options, selected, onChange }: FilterChipPro
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        className={cn(
-          'inline-flex h-8 items-center gap-2 rounded-[10px] bg-[#1A1A19] pr-3 pl-2.5 text-[13.5px] text-foreground-muted shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] transition-colors outline-none hover:text-foreground',
-          selected.length > 0 && 'text-foreground'
-        )}
+        className={pickerClass('md', cn('gap-2', selected.length > 0 && 'text-foreground'))}
       >
         <FaPlus size={10} className='text-foreground-subtle' />
         {label}
