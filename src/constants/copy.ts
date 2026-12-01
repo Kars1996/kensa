@@ -1421,6 +1421,10 @@ export const COPY = {
       otherModel: 'Another model…',
       modelPlaceholder: 'Model name',
       modelDefault: 'Default',
+      structured: 'Structured output',
+      structuredHint:
+        'How Kensa asks for answers it must read, such as the guide, the review and the pull request text. Automatic uses what your provider enforces: a tool call, a JSON schema or the schema flag of an agent. Prompt only asks in words, for a provider that misbehaves.',
+      structuredOptions: { automatic: 'Automatic', prompt: 'Prompt only' },
       test: 'Test it',
       testHint: 'Sends one short question and shows the answer.',
       testing: 'Asking…',

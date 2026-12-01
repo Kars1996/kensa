@@ -731,6 +731,20 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['sonnet', 'opus', 'haiku', 'gpt', 'llm', 'name'],
     page: 'ai'
   }),
+  choice(
+    'aiStructured',
+    (['automatic', 'prompt'] as const).map((value) => ({
+      value,
+      label: ai.structuredOptions[value]
+    })),
+    {
+      id: 'ai-structured',
+      title: ai.structured,
+      hint: ai.structuredHint,
+      keywords: ['json', 'schema', 'structured output', 'tool call', 'prompt only', 'format'],
+      page: 'ai'
+    }
+  ),
   action({
     id: 'ai-test',
     title: ai.test,

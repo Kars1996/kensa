@@ -11,7 +11,7 @@ import { useSetting } from '@/hooks/use-setting';
 import { useAi } from '@/lib/ai';
 import { commands, describeError } from '@/lib/ipc';
 
-import { COPY } from '@/constants';
+import { AI_TOKENS, COPY } from '@/constants';
 
 import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings-page';
 
@@ -46,6 +46,7 @@ function AiPage() {
   const [baseUrl, setBaseUrl] = useSetting('aiBaseUrl');
   const [features, setFeatures] = useSetting('aiFeatures');
   const [auto, setAuto] = useSetting('aiAutoGuide');
+  const [structured, setStructured] = useSetting('aiStructured');
   const [key, setKey] = useState('');
   const { data: keySaved = false } = useQuery({
     queryKey: ['ai-key-saved'],
@@ -64,7 +65,9 @@ function AiPage() {
     }
   });
   const clearKey = useMutation({ mutationFn: () => commands.aiClearKey(), onSuccess: refreshKey });
-  const test = useMutation({ mutationFn: () => ai.complete(copy.testSystem, copy.testPrompt) });
+  const test = useMutation({
+    mutationFn: () => ai.complete(copy.testSystem, copy.testPrompt, AI_TOKENS.test)
+  });
   const usesKey = provider === 'anthropic' || provider === 'openai';
   const listed = SUGGESTED[provider] ?? [];
   const inList = listed.some((item) => item.id === model);
@@ -223,6 +226,17 @@ function AiPage() {
             options={(['off', 'open', 'review', 'all'] as const).map((id) => ({
               value: id,
               label: copy.autoOptions[id]
+            }))}
+          />
+        </SettingsRow>
+        <SettingsRow settingId='ai-structured' title={copy.structured} hint={copy.structuredHint}>
+          <SelectField
+            aria-label={copy.structured}
+            value={structured}
+            onValueChange={setStructured}
+            options={(['automatic', 'prompt'] as const).map((id) => ({
+              value: id,
+              label: copy.structuredOptions[id]
             }))}
           />
         </SettingsRow>

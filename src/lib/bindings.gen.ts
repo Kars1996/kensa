@@ -320,9 +320,15 @@ export const commands = {
 	aiAgents: (options?: InvokeOptions) => __TAURI_INVOKE<AgentInfo[]>("ai_agents", undefined, options),
 	/**
 	 *  Ask the chosen model one question and return its answer as text. Nothing is posted anywhere.
-	 *  The call shows in the dev toolbar: an API request in the network log, an agent run in the logs.
+	 *  `max_tokens` caps the length of the answer. The call shows in the dev toolbar.
 	 */
-	aiComplete: (config: AiConfig, system: string, prompt: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("ai_complete", { config, system, prompt }, options),
+	aiComplete: (config: AiConfig, system: string, prompt: string, maxTokens: number | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("ai_complete", { config, system, prompt, maxTokens }, options),
+	/**
+	 *  Ask the chosen model for a JSON answer that matches a JSON Schema, using the strongest way the
+	 *  provider offers. `schema` is JSON text. `attempt` is 2 when the webview asks again after a wrong
+	 *  answer, so the dev toolbar can show it. Nothing is posted anywhere.
+	 */
+	aiCompleteJson: (config: AiConfig, system: string, prompt: string, schemaName: string, jsonSchema: string, maxTokens: number | null, attempt: number, options?: InvokeOptions) => __TAURI_INVOKE<JsonReply>("ai_complete_json", { config, system, prompt, schemaName, jsonSchema, maxTokens, attempt }, options),
 	/**  The local repo whose `origin` is this project on this host, if there is one. */
 	matchLocalRepo: (host: string, projectPath: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo | null>("match_local_repo", { host, projectPath }, options),
 	/**  Point the repo's `origin` at another address. A repo with no `origin` gets one. */
@@ -431,6 +437,8 @@ export type AiConfig = {
 	model: string,
 	/**  For `openai`: the address of the endpoint. Empty means OpenAI itself. */
 	baseUrl: string,
+	/**  Settings, AI, Structured output: "Prompt only". Ask for JSON in words and skip API enforcement. */
+	promptOnly?: boolean,
 };
 
 /**  Error sent to the UI as `{ code, message }`. */
@@ -963,6 +971,16 @@ export type IssueScope = "assigned" | "created" | "sprint" | "recent" | "all";
 export type IssueState = {
 	name: string,
 	category: StatusCategory,
+};
+
+/**  An answer that should be JSON, and how it was asked for. */
+export type JsonReply = {
+	/**  The model's JSON as text. The webview checks it against the schema. */
+	text: string,
+	/**  `tool`, `output_schema`, `json_schema`, `json_object`, `prompt` or `agent-schema`. */
+	mode: string,
+	/**  A step was asked again: more tokens, another mode, or a corrected answer. */
+	retried: boolean,
 };
 
 /**  The states of one kind of issue. */

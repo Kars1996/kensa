@@ -114,6 +114,7 @@ export const SETTING_DEFAULTS = {
   aiProvider: 'anthropic' as 'anthropic' | 'openai' | 'claude-code' | 'codex',
   aiModel: 'claude-sonnet-5-5',
   aiBaseUrl: '',
+  aiStructured: 'automatic' as 'automatic' | 'prompt',
   aiMaxLines: 4000,
   aiAutoGuide: 'off' as 'off' | 'open' | 'review' | 'all',
   aiFeatures: {

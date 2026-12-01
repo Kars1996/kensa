@@ -10,7 +10,7 @@ import { buildChecksPrompt, CHECKS_SYSTEM, checksKey } from '@/lib/ai-checks';
 import type { GitRun, ParsedChecks } from '@/lib/bindings.gen';
 import { describeError } from '@/lib/ipc';
 
-import { COPY } from '@/constants';
+import { AI_TOKENS, COPY } from '@/constants';
 
 const copy = COPY.gitChecks;
 
@@ -94,7 +94,7 @@ export function ChecksAi({
     setError(null);
     try {
       const prompt = await buildChecksPrompt({ repoId, run, parsed, staged, hooks });
-      ai.remember(key, await ai.complete(CHECKS_SYSTEM, prompt));
+      ai.remember(key, await ai.complete(CHECKS_SYSTEM, prompt, AI_TOKENS.checks));
     } catch (failure) {
       setError(describeError(failure));
     } finally {

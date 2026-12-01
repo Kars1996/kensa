@@ -1,4 +1,5 @@
 pub mod ai;
+pub mod ai_structured;
 pub mod attention;
 pub mod autostart;
 pub mod dev;

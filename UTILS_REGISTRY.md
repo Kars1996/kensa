@@ -160,7 +160,7 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `pr_create::gitlab_body()`, `github_body()`, `azure_body()`, `NewRequest::for_host()`, `is_existing_request()` | `src-tauri/src/providers/pr_create.rs` | Build the create request of each host, clear what a host cannot take, and spot a refusal for a request that exists |
 | `commands::pull_requests::*` | `src-tauri/src/commands/pull_requests.rs` | Context, branches, templates, commits of a range, people, labels, create and find-existing for a pull request |
 | `openCreatePr()`, `CreatePrDialog` | `src/hooks/use-create-pr.ts`, `src/components/global/create-pr-dialog.tsx` | Open the create pull request dialog from the toolbar, a push result, a branch row or ⌘K |
-| `deriveTitle()`, `withClosingLine()`, `startTarget()`, `startTemplate()`, `draftKey()`, `parsePrDraft()` | `src/lib/pr-create.ts` | Title, description, closing line, target branch and cache key rules of the create dialog |
+| `deriveTitle()`, `withClosingLine()`, `startTarget()`, `startTemplate()`, `draftKey()`, `toPrDraft()` | `src/lib/pr-create.ts` | Title, description, closing line, target branch and cache key rules of the create dialog |
 | `buildPrPrompt()`, `PR_SYSTEM` | `src/lib/ai-pr.ts` | What the model sees when it writes a pull request title and description |
 | `prContextQuery()` and the other `pr*Query()` | `src/lib/pr-queries.ts` | Query options for the create dialog |
 | `HOSTS[kind].create` | `src/lib/hosts.ts` | What a new request can set on each host: labels, assignee, merge options, work items |
@@ -173,3 +173,8 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `useMrSelection()` | `src/components/global/mr-selection.tsx` | Selection and bulk actions (mark read or unread, snooze, open, copy links) for the merge request tables |
 | `markUnread()` | `src/lib/notify.ts` | Put the unread mark back on requests |
 | `SettingsGroup` (`title`, `description`) | `src/routes/settings/-components/settings-page.tsx` | A settings panel with an optional heading above it; rows put their control in a right-aligned column |
+| `askAiJson()`, `useAi().completeJson()` | `src/lib/ai.ts` | Ask the saved model for a JSON answer that matches a schema. The core enforces the schema where the provider can, and the answer is checked again and asked once more when wrong |
+| `runJson()`, `validateJson()`, `parseAnswer()`, `extractJson()`, `JsonAnswerError` | `src/lib/ai-json.ts` | Check a model answer against the JSON Schema subset Kensa uses (object, array, string, number, boolean, enum, nullable, required), retry once with the mistake, and read JSON out of text as the last resort |
+| `GUIDE_SCHEMA`, `REVIEW_SCHEMA`, `PR_DRAFT_SCHEMA` | `src/lib/ai-schemas.ts` | The one JSON Schema of each answer Kensa asks a model for, with its TypeScript type. Add a schema here before a new feature asks for JSON |
+| `AI_TOKENS` | `src/constants/ai.ts` | The most output tokens each AI feature may ask for |
+| `ai_structured::strictify()`, `*_body()`, `parse_anthropic()`, `parse_openai()`, `parse_claude_envelope()`, `rejects_*()` | `src-tauri/src/commands/ai_structured.rs` | Build the request of each provider for a structured answer (forced tool, `output_config`, `response_format`, agent schema flag), rewrite a schema for strict mode, read replies and agent envelopes, and spot an unsupported mode |

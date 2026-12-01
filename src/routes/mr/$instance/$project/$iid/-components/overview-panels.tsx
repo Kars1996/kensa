@@ -30,7 +30,7 @@ import {
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { AI_TOKENS, COPY } from '@/constants';
 import type { FlagSeverity } from '@/constants/flags';
 
 type Ids = { instanceId: number; projectId: number; iid: number; headSha: string };
@@ -137,7 +137,8 @@ export function SummaryPanel({ instanceId, projectId, iid, headSha }: Ids) {
           `Commits:\n${commits.map((commit) => commit.title).join('\n')}`,
           skippedNote(prepared?.skipped ?? []),
           `Diff:\n${prepared?.text ?? ''}`
-        ].join('\n\n')
+        ].join('\n\n'),
+        AI_TOKENS.summary
       );
       ai.remember(key, answer);
     } catch (failure) {

@@ -27,7 +27,9 @@ import { closeCreatePr, useCreatePrState } from '@/hooks/use-create-pr';
 import { useSetting } from '@/hooks/use-setting';
 import { useAi } from '@/lib/ai';
 import { prepareDiff } from '@/lib/ai-input';
+import { JsonAnswerError, parseAnswer, validateJson } from '@/lib/ai-json';
 import { buildPrPrompt, PR_SYSTEM, type PrTweak } from '@/lib/ai-pr';
+import { PR_DRAFT_SCHEMA, type PrDraftAnswer } from '@/lib/ai-schemas';
 import type { Issue, PrContext, RequestPerson } from '@/lib/bindings.gen';
 import { HOSTS, type HostKind } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
@@ -40,10 +42,10 @@ import {
   draftKey,
   hashText,
   isExistingRequestError,
-  parsePrDraft,
   reviewerKey,
   startTarget,
   startTemplate,
+  toPrDraft,
   withClosingLine,
   workItemFromBranch
 } from '@/lib/pr-create';
@@ -54,7 +56,7 @@ import { useShellActions } from '@/lib/shell-context';
 import { keysLabel } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
-import { PR_COPY } from '@/constants';
+import { AI_TOKENS, PR_COPY } from '@/constants';
 
 const copy = PR_COPY.dialog;
 const aiCopy = PR_COPY.ai;
@@ -272,11 +274,17 @@ function PrForm({ repoId, ctx, source, pushed, ahead }: FormProps) {
     setNotice(null);
     setWriting(true);
     try {
-      let text = tweak ? null : ai.cached(key);
-      if (!text) {
-        text = await ai.complete(
-          PR_SYSTEM,
-          buildPrPrompt({
+      const saved = tweak ? null : ai.cached(key);
+      const old = saved ? parseAnswer(saved) : null;
+      let answer =
+        old && validateJson(old, PR_DRAFT_SCHEMA).length === 0 ? (old as PrDraftAnswer) : null;
+      if (!answer) {
+        answer = await ai.completeJson<PrDraftAnswer>({
+          name: 'pr_draft',
+          schema: PR_DRAFT_SCHEMA,
+          maxTokens: AI_TOKENS.prDescription,
+          system: PR_SYSTEM,
+          prompt: buildPrPrompt({
             branch: source,
             target,
             commits: commitsOldestFirst,
@@ -290,14 +298,10 @@ function PrForm({ repoId, ctx, source, pushed, ahead }: FormProps) {
             tweak,
             current: tweak ? { title, description } : null
           })
-        );
-        if (!tweak) ai.remember(key, text);
+        });
+        if (!tweak) ai.remember(key, JSON.stringify(answer));
       }
-      const parsed = parsePrDraft(text);
-      if (!parsed) {
-        setNotice(aiCopy.unreadable);
-        return;
-      }
+      const parsed = toPrDraft(answer);
       setAiState((previous) => ({
         model: ai.model,
         before: previous?.before ?? { title, description }
@@ -307,7 +311,11 @@ function PrForm({ repoId, ctx, source, pushed, ahead }: FormProps) {
       setText(closes.length > 0 ? withClosingLine(parsed.description, closes) : parsed.description);
       touched.current.description = true;
     } catch (error) {
-      setNotice(`${aiCopy.failed}: ${describeError(error)}`);
+      setNotice(
+        error instanceof JsonAnswerError
+          ? aiCopy.unreadable
+          : `${aiCopy.failed}: ${describeError(error)}`
+      );
     } finally {
       setWriting(false);
     }

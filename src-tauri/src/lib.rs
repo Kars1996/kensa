@@ -144,6 +144,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::ai::ai_clear_key,
         commands::ai::ai_agents,
         commands::ai::ai_complete,
+        commands::ai::ai_complete_json,
         commands::local::match_local_repo,
         commands::local::set_remote_url,
         commands::local::detect_editors,

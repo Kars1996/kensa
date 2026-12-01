@@ -1,12 +1,14 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import { patchFilesOf } from '@/components/diff/patch-stats';
-import { askAi, extractJson, loadAi, storeAi } from '@/lib/ai';
+import { askAiJson, loadAi, storeAi } from '@/lib/ai';
 import { prepareDiff, skippedNote } from '@/lib/ai-input';
+import { JsonAnswerError } from '@/lib/ai-json';
+import { REVIEW_SCHEMA, type ReviewAnswer } from '@/lib/ai-schemas';
 import { commands } from '@/lib/ipc';
 import { mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
 
-import { COPY } from '@/constants';
+import { AI_TOKENS, COPY } from '@/constants';
 
 export type Severity = 'bug' | 'risk' | 'nit';
 /** How far a finding can be trusted. A model never gets to say "certain". */
@@ -48,14 +50,11 @@ const MAX_LOOKUP_LINES = 160;
 const MAX_FINDINGS = 12;
 
 const SYSTEM = `You review a merge request for a careful human reviewer. You only see the diff, so you can be wrong.
-Reply with only one JSON object, no other text. It is one of two shapes.
+Your answer has two lists, "need" and "findings". Fill only one of them and leave the other empty.
 
-1. If you need to read code outside the diff to judge something, ask for it:
-{"need":[{"path":string,"start":number,"end":number}]}
-At most ${MAX_LOOKUPS} ranges of at most ${MAX_LOOKUP_LINES} lines each, from the new version of a file in this repository. You may ask in at most ${MAX_ROUNDS - 1} rounds.
+1. If you need to read code outside the diff to judge something, list what to read in "need" as path, start line and end line. At most ${MAX_LOOKUPS} ranges of at most ${MAX_LOOKUP_LINES} lines each, from the new version of a file in this repository. You may ask in at most ${MAX_ROUNDS - 1} rounds.
 
-2. Otherwise give your findings:
-{"findings":[{"file":string,"line":number,"severity":"bug"|"risk"|"nit","title":string,"detail":string,"evidence":string,"suggestion":string|null,"confidence":"high"|"medium"|"low"}]}
+2. Otherwise list your findings in "findings".
 
 Rules:
 - Report only what is in the changed lines or directly caused by them. At most ${MAX_FINDINGS} findings. An empty list is a good answer when the change looks fine.
@@ -64,22 +63,6 @@ Rules:
 - "detail" is one to three plain sentences: what is wrong, and why it matters. If you are guessing, say so and set confidence to "low". Never claim certainty.
 - "suggestion" is replacement code for the evidence lines only when you are sure of it, otherwise null.
 - Do not praise, do not comment on files you were not shown, and never invent code you did not see.`;
-
-type Ask = { path: string; start: number; end: number };
-
-type Raw = {
-  need?: Ask[];
-  findings?: Array<{
-    file?: string;
-    line?: number;
-    severity?: string;
-    title?: string;
-    detail?: string;
-    evidence?: string;
-    suggestion?: string | null;
-    confidence?: string;
-  }>;
-};
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
 
@@ -136,7 +119,7 @@ export async function reviewMergeRequest({
     .filter(Boolean)
     .join('\n\n');
   let context = '';
-  let raw: Raw | null = null;
+  let raw: ReviewAnswer | null = null;
 
   for (let round = 1; round <= MAX_ROUNDS; round += 1) {
     onStatus?.(round === 1 ? COPY.mr.review.reading : COPY.mr.review.lookingUp);
@@ -144,10 +127,20 @@ export async function reviewMergeRequest({
       round === MAX_ROUNDS
         ? '\n\nYou cannot ask for more code now. Answer with your findings.'
         : '';
-    const answer = await askAi(queryClient, SYSTEM, `${base}${context}${closing}`);
-    raw = extractJson<Raw>(answer);
-    if (!raw) throw new Error(COPY.mr.review.unreadable);
-    if (!raw.need || raw.need.length === 0 || round === MAX_ROUNDS) break;
+    raw = await askAiJson<ReviewAnswer>(queryClient, {
+      name: 'review_round',
+      schema: REVIEW_SCHEMA,
+      system: SYSTEM,
+      prompt: `${base}${context}${closing}`,
+      maxTokens: AI_TOKENS.review,
+      check: (answer) =>
+        answer.need.length > 0 && answer.findings.length > 0
+          ? 'fill only one of need and findings'
+          : null
+    }).catch((error: unknown) => {
+      throw error instanceof JsonAnswerError ? new Error(COPY.mr.review.unreadable) : error;
+    });
+    if (raw.need.length === 0 || round === MAX_ROUNDS) break;
     let added = '';
     for (const ask of raw.need.slice(0, MAX_LOOKUPS)) {
       const body = await lines(ask.path);
@@ -169,14 +162,14 @@ export async function reviewMergeRequest({
   onStatus?.(COPY.mr.review.checking);
   const findings: Finding[] = [];
   for (const [index, found] of (raw?.findings ?? []).slice(0, MAX_FINDINGS).entries()) {
-    const file = found.file ?? '';
-    const evidence = (found.evidence ?? '').trim();
+    const file = found.file;
+    const evidence = found.evidence.trim();
     // A finding on a file outside the change cannot become a comment, and one with no quote cannot be checked.
     if (!changed.has(file) || !evidence || !found.title) continue;
     const body = await lines(file);
     if (!body) continue;
     const wanted = squash(evidence.split('\n')[0] ?? '');
-    const claimed = Math.floor(found.line ?? 0);
+    const claimed = Math.floor(found.line);
     const at = (line: number) => squash(body[line - 1] ?? '').includes(wanted);
     let line = claimed;
     let confidence: Confidence = 'unverified';
@@ -204,9 +197,9 @@ export async function reviewMergeRequest({
       line,
       severity: found.severity === 'bug' || found.severity === 'nit' ? found.severity : 'risk',
       title: found.title,
-      detail: found.detail ?? '',
+      detail: found.detail,
       evidence,
-      suggestion: confidence === 'unverified' ? null : (found.suggestion ?? null),
+      suggestion: confidence === 'unverified' ? null : found.suggestion,
       confidence
     });
   }
