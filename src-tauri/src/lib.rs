@@ -93,6 +93,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::inbox::approve_merge_request,
         commands::inbox::merge_merge_request,
         commands::inbox::rebase_merge_request,
+        commands::inbox::open_pull_request,
         commands::inbox::search_members,
         commands::inbox::list_labels,
         commands::inbox::list_milestones,

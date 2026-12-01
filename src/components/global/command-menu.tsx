@@ -18,6 +18,7 @@ import {
   FaTerminal
 } from 'react-icons/fa';
 
+import { Button } from '@/components/ui/button';
 import {
   CommandDialog,
   CommandEmpty,
@@ -27,7 +28,14 @@ import {
   CommandList,
   CommandShortcut
 } from '@/components/ui/command';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { openCreateIssue } from '@/hooks/use-create-issue';
 import { useFocus, useInboxRows } from '@/hooks/use-focus';
 import { useRefMark } from '@/hooks/use-ref-mark';
@@ -113,6 +121,72 @@ function Key({ children }: { children: ReactNode }) {
   );
 }
 
+/** Ask for a pull request by its web address or number, then open it. */
+function OpenPullDialog({
+  open,
+  onOpenChange
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const copy = COPY.commandMenu.openPull;
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { showError } = useShellActions();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    try {
+      const found = await commands.openPullRequest(text);
+      // The request may not be in a list yet, so its page reads it from the host.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.inbox });
+      onOpenChange(false);
+      setText('');
+      void navigate({
+        to: '/mr/$instance/$project/$iid',
+        params: {
+          instance: String(found.instanceId),
+          project: String(found.projectId),
+          iid: String(found.iid)
+        }
+      });
+    } catch (error) {
+      showError(copy.failed, describeError(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className='sm:max-w-lg'>
+        <DialogHeader>
+          <DialogTitle>{copy.title}</DialogTitle>
+        </DialogHeader>
+        <p className='text-[13px] text-foreground-muted'>{copy.hint}</p>
+        <Input
+          autoFocus
+          value={text}
+          placeholder={copy.placeholder}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') void submit();
+          }}
+        />
+        <DialogFooter>
+          <Button variant='ghost' onClick={() => onOpenChange(false)}>
+            {COPY.mr.cancel}
+          </Button>
+          <Button disabled={busy || !text.trim()} onClick={() => void submit()}>
+            {busy ? copy.opening : copy.open}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /** The ⌘K menu: jump to a screen or a local repo, or run an action. */
 export function CommandMenu() {
   const { commandMenuOpen, setCommandMenuOpen, toggleSidebar, toggleDevToolbar, addLocalRepo } =
@@ -125,6 +199,7 @@ export function CommandMenu() {
   const [worktreeFolder] = useSetting('worktreeFolder');
   const [stashFirst] = useSetting('stashFirst');
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [openPullOpen, setOpenPullOpen] = useState(false);
   useHotkeys(keys('shortcutSheet'), () => setSheetOpen(true), { preventDefault: true });
   const { data: instances = [] } = useQuery(instancesQuery);
   const { data: repos = [] } = useQuery(localReposQuery);
@@ -391,6 +466,13 @@ export function CommandMenu() {
                 onSelect={run(() => openCreateIssue())}
               />
             )}
+            {instances.some((instance) => instance.kind === 'azure') && (
+              <Action
+                icon={<FaCodeBranch />}
+                label={COPY.commandMenu.openPull.action}
+                onSelect={run(() => setOpenPullOpen(true))}
+              />
+            )}
             <Action
               icon={<FaPlus />}
               label={COPY.localRepo.addEllipsis}
@@ -427,6 +509,7 @@ export function CommandMenu() {
         </div>
       </CommandDialog>
       <ShortcutSheet open={sheetOpen} onOpenChange={setSheetOpen} />
+      <OpenPullDialog open={openPullOpen} onOpenChange={setOpenPullOpen} />
     </>
   );
 }

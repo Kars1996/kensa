@@ -13,7 +13,8 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import type { MergeRequestDetail } from '@/lib/ipc';
+import { useHost, type MergeStrategy } from '@/lib/hosts';
+import type { MergeRequestDetail, RebaseMode } from '@/lib/ipc';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -32,11 +33,29 @@ type Props = {
   rebasing: boolean;
   onMerge: (options: {
     squash: boolean;
+    rebase: RebaseMode | null;
     removeSourceBranch: boolean;
     whenPipelineSucceeds: boolean;
   }) => void;
   onRebase: () => void;
 };
+
+/** What the merge box sends for a strategy: the squash mark and the way to rebase, if any. */
+export function strategyOptions(strategy: MergeStrategy): {
+  squash: boolean;
+  rebase: RebaseMode | null;
+} {
+  switch (strategy) {
+    case 'squash':
+      return { squash: true, rebase: null };
+    case 'rebase':
+      return { squash: false, rebase: 'fastForward' };
+    case 'rebaseMerge':
+      return { squash: false, rebase: 'merge' };
+    default:
+      return { squash: false, rebase: null };
+  }
+}
 
 function Option({
   checked,
@@ -65,7 +84,11 @@ function Option({
 
 /** Whether the merge would work, why not, and the merge button. */
 export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props) {
+  const host = useHost(detail.row.instanceId);
   const [squash, setSquash] = useState(detail.squash);
+  const [strategy, setStrategy] = useState<MergeStrategy>(detail.squash ? 'squash' : 'merge');
+  // A host that lists a rebase strategy gets a list to pick from, and the others keep the box.
+  const picksStrategy = host.mergeStrategies.some((item) => item.startsWith('rebase'));
   const [removeBranch, setRemoveBranch] = useState(detail.removeSourceBranch);
   const [confirming, setConfirming] = useState(false);
   const { row } = detail;
@@ -99,7 +122,8 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
   }
 
   const start = () => {
-    onMerge({ squash, removeSourceBranch: removeBranch, whenPipelineSucceeds: canAuto });
+    const how = picksStrategy ? strategyOptions(strategy) : { squash, rebase: null };
+    onMerge({ ...how, removeSourceBranch: removeBranch, whenPipelineSucceeds: canAuto });
     setConfirming(false);
   };
 
@@ -129,22 +153,43 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
       </div>
       {row.hasConflicts && (
         <div className='flex flex-col gap-2'>
-          <p className='text-xs leading-4 text-foreground-subtle'>{copy.conflictHint}</p>
+          <p className='text-xs leading-4 text-foreground-subtle'>
+            {picksStrategy ? copy.openToResolve : copy.conflictHint}
+          </p>
           <div className='flex gap-2'>
-            <Button variant='secondary' size='sm' disabled={rebasing} onClick={onRebase}>
-              {rebasing ? copy.rebasing : copy.rebase}
-            </Button>
+            {!picksStrategy && (
+              <Button variant='secondary' size='sm' disabled={rebasing} onClick={onRebase}>
+                {rebasing ? copy.rebasing : copy.rebase}
+              </Button>
+            )}
             <Button
               variant='secondary'
               size='sm'
-              onClick={() => void openUrl(`${row.webUrl}/conflicts`)}
+              onClick={() => void openUrl(picksStrategy ? row.webUrl : `${row.webUrl}/conflicts`)}
             >
-              {copy.resolve}
+              {picksStrategy ? copy.openWeb : copy.resolve}
             </Button>
           </div>
         </div>
       )}
-      <Option checked={squash} onChange={setSquash} label={copy.squash} />
+      {picksStrategy ? (
+        <label className='flex flex-col gap-1.5 text-[13px] text-foreground-muted'>
+          {copy.strategy}
+          <select
+            value={strategy}
+            onChange={(event) => setStrategy(event.target.value as MergeStrategy)}
+            className='h-8 rounded-lg bg-white/6 px-2 text-[13.5px] text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,.14)] outline-none focus-visible:ring-2 focus-visible:ring-ring'
+          >
+            {host.mergeStrategies.map((item) => (
+              <option key={item} value={item} className='bg-card'>
+                {copy.strategies[item]}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <Option checked={squash} onChange={setSquash} label={copy.squash} />
+      )}
       <Option checked={removeBranch} onChange={setRemoveBranch} label={copy.removeBranch} />
       <Button variant='secondary' disabled={!canMerge} onClick={() => setConfirming(true)}>
         {merging ? copy.merging : canAuto ? copy.buttonAuto : copy.button}

@@ -12,7 +12,8 @@ use crate::providers::azure::{self, segment};
 use crate::providers::github_pulls::epoch_secs;
 use crate::providers::gitlab::{
     ApprovalRule, ApprovalState, CommentPosition, Discussion, MergeRequestDetail, MergeRequestRow,
-    MrCommit, MrVersion, Note, NotePosition, Person, PipelineInfo, PipelineJob,
+    MrCommit, MrVersion, Note, NotePosition, Person, PipelineInfo, PipelineJob, RebaseMode,
+    ReviewerVote, VoteKind,
 };
 
 const POLICY_MIN_REVIEWERS: &str = "fa4e907d-c16b-4a4c-9dfa-4906e5d171dd";
@@ -112,6 +113,9 @@ struct AzReviewer {
     /// A team or group. Its members vote for it, so it is not a person in the list.
     #[serde(default)]
     is_container: bool,
+    /// A policy asks for this reviewer.
+    #[serde(default)]
+    is_required: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -424,6 +428,30 @@ fn approvals_required(evaluations: &[AzEvaluation]) -> i32 {
         .map(|item| setting_i32(&item.configuration, "minimumApproverCount"))
         .max()
         .unwrap_or(0)
+}
+
+/// The vote Azure stores as a number, as a kind. Any number Azure adds later reads as no vote.
+fn vote_kind(vote: i32) -> VoteKind {
+    match vote {
+        10 => VoteKind::Approved,
+        5 => VoteKind::ApprovedWithSuggestions,
+        -5 => VoteKind::Waiting,
+        -10 => VoteKind::Rejected,
+        _ => VoteKind::None,
+    }
+}
+
+/// What each person reviewing decided. Teams and groups are left out, as their members vote.
+fn reviewer_votes(reviewers: &[AzReviewer]) -> Vec<ReviewerVote> {
+    reviewers
+        .iter()
+        .filter(|item| !item.is_container)
+        .map(|item| ReviewerVote {
+            person: person(&item.who),
+            vote: vote_kind(item.vote),
+            required: item.is_required,
+        })
+        .collect()
 }
 
 /// A vote of 5 or 10 counts as an approval. Azure gives "approved with suggestions" the same weight.
@@ -747,6 +775,7 @@ pub async fn pull_detail(
         blocking_discussions_resolved: threads.map(|list| threads_resolved(&list)).unwrap_or(true),
         remove_source_branch: completion.delete_source_branch,
         merge_error: pull.merge_failure_message.clone().filter(|text| !text.is_empty()),
+        reviewer_votes: reviewer_votes(&pull.reviewers),
         approvals: Some(approvals),
     })
 }
@@ -997,15 +1026,17 @@ async fn iteration_changes(target: &Target, number: i32, iteration: i32) -> AppR
     Ok(found)
 }
 
-/// The changes of a pull request as one git patch: the merge base against the newest push.
-pub async fn pull_patch(target: &Target, number: i32) -> AppResult<String> {
+/// The changes of a pull request as one git patch: the merge base against the newest push. The
+/// head commit the patch was built from comes with it, as the cache is keyed by that commit.
+pub async fn pull_patch(target: &Target, number: i32) -> AppResult<(String, String)> {
     let Some(latest) = iterations(target, number).await?.into_iter().last() else {
-        return Ok(String::new());
+        return Ok((String::new(), String::new()));
     };
     let changes = iteration_changes(target, number, latest.id).await?;
     let base = commit_of(&latest.common_ref_commit);
     let head = commit_of(&latest.source_ref_commit);
-    patch_of(target, changes, (!base.is_empty()).then_some(base.as_str()), &head).await
+    let patch = patch_of(target, changes, (!base.is_empty()).then_some(base.as_str()), &head).await?;
+    Ok((patch, head))
 }
 
 /// What changed from one commit to another.
@@ -1242,7 +1273,9 @@ async fn tracking_context(target: &Target, number: i32, path: &str) -> Option<Va
         })?
         .change_tracking_id?;
     Some(json!({
-        "iterationContext": { "firstComparingIteration": 1, "secondComparingIteration": latest.id },
+        // The diff Kensa shows is the merge base against the newest push. Azure writes that as
+        // both sides naming the same iteration.
+        "iterationContext": { "firstComparingIteration": latest.id, "secondComparingIteration": latest.id },
         "changeTrackingId": id,
     }))
 }
@@ -1355,6 +1388,8 @@ pub async fn vote(target: &Target, number: i32, vote: Vote) -> AppResult<()> {
 pub enum MergeStrategy {
     NoFastForward,
     Squash,
+    Rebase,
+    RebaseMerge,
 }
 
 impl MergeStrategy {
@@ -1362,6 +1397,18 @@ impl MergeStrategy {
         match self {
             Self::NoFastForward => "noFastForward",
             Self::Squash => "squash",
+            Self::Rebase => "rebase",
+            Self::RebaseMerge => "rebaseMerge",
+        }
+    }
+
+    /// The strategy the merge box asked for. A rebase wins over squash, as the box offers one.
+    pub fn from_options(squash: bool, rebase: Option<RebaseMode>) -> Self {
+        match (rebase, squash) {
+            (Some(RebaseMode::FastForward), _) => Self::Rebase,
+            (Some(RebaseMode::Merge), _) => Self::RebaseMerge,
+            (None, true) => Self::Squash,
+            (None, false) => Self::NoFastForward,
         }
     }
 }
@@ -1449,6 +1496,137 @@ pub fn split_draft_title(title: &str) -> (&str, bool) {
         }
     }
     (title, false)
+}
+
+/// The pull request with this number in the organisation, found with no project or repository.
+/// The answer says where it lives, so the row can be saved and opened later.
+pub async fn pull_by_number(
+    org_url: &str,
+    token: &str,
+    instance_id: i32,
+    me: &str,
+    number: i32,
+) -> AppResult<MergeRequestRow> {
+    let path = format!("_apis/git/pullrequests/{number}");
+    let pull: AzPull = azure::get(org_url, token, &azure::api(&path, "")).await?;
+    Ok(row_of(org_url, instance_id, &pull, "", me))
+}
+
+/// How many comments people wrote in these threads. System lines and deleted ones do not count.
+fn comment_count(threads: &[AzThread]) -> i32 {
+    threads
+        .iter()
+        .filter(|thread| !thread.is_deleted)
+        .flat_map(|thread| &thread.comments)
+        .filter(|comment| !comment.is_deleted && !is_system(comment))
+        .count() as i32
+}
+
+/// The number of comments on a pull request. It reads every thread, so a list asks for few.
+pub async fn count_comments(target: &Target, number: i32) -> AppResult<i32> {
+    Ok(comment_count(&threads(target, number).await?))
+}
+
+/// Who wrote the newest comment: their id and their name. `None` when there is none.
+fn newest_author(threads: &[AzThread]) -> Option<&AzIdentity> {
+    threads
+        .iter()
+        .filter(|thread| !thread.is_deleted)
+        .flat_map(|thread| &thread.comments)
+        .filter(|comment| !comment.is_deleted && !is_system(comment))
+        .max_by(|a, b| a.published_date.cmp(&b.published_date))
+        .map(|comment| &comment.author)
+}
+
+/// The id and the sign-in name of whoever wrote the newest comment, or `None` when unknown.
+pub async fn latest_commenter(target: &Target, number: i32) -> Option<(String, String)> {
+    let list = threads(target, number).await.ok()?;
+    newest_author(&list).map(|who| (who.id.clone(), who.unique_name.clone()))
+}
+
+/// How many threads a refresh may read to count comments. One request each, so the number is small.
+pub const COUNTS_PER_SYNC: usize = 15;
+
+/// A pull request of the inbox that may need its comments counted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CountJob {
+    /// The head commit is not the one saved last time.
+    pub changed: bool,
+    /// Unix seconds of the last count, or `None` when it was never counted.
+    pub counted_at: Option<i64>,
+}
+
+/// Which pull requests to count in this refresh, as positions in `jobs`. Changed ones go first,
+/// then the ones counted longest ago, and the ones never counted before those. A busy inbox is
+/// worked through over several refreshes, as the oldest count goes first each time.
+pub fn pick_counts(jobs: &[CountJob], cap: usize) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..jobs.len()).collect();
+    order.sort_by_key(|&index| (!jobs[index].changed, jobs[index].counted_at.unwrap_or(i64::MIN), index));
+    order.truncate(cap);
+    order
+}
+
+/// Where the last count of one pull request is saved, in the cache of the host.
+pub fn count_key(project_id: i32, iid: i32) -> String {
+    format!("threads:{project_id}:{iid}")
+}
+
+/// The cache owner of the counts of one host. It sits apart from the merge request caches.
+pub fn count_owner(instance_id: i32) -> i32 {
+    -1_000_000 - instance_id
+}
+
+pub fn encode_count(count: i32, counted_at: i64) -> String {
+    format!("{count}:{counted_at}")
+}
+
+/// The count and the time it was made, from a saved value.
+pub fn decode_count(text: &str) -> Option<(i32, i64)> {
+    let (count, at) = text.split_once(':')?;
+    Some((count.parse().ok()?, at.parse().ok()?))
+}
+
+/// The likes on a comment, as the people who gave them.
+pub async fn likes(
+    target: &Target,
+    number: i32,
+    thread_id: &str,
+    comment_id: &str,
+) -> AppResult<Vec<Person>> {
+    let path = format!("{}/likes", comment_path(target, number, thread_id, comment_id)?);
+    let list: List<AzIdentity> = target.get(&path, "").await?;
+    Ok(list.value.iter().map(person).collect())
+}
+
+/// Like a comment, or take the like back. Azure has this one reaction.
+pub async fn set_like(
+    target: &Target,
+    number: i32,
+    thread_id: &str,
+    comment_id: &str,
+    like: bool,
+) -> AppResult<()> {
+    let path = format!("{}/likes", comment_path(target, number, thread_id, comment_id)?);
+    let method = if like { Method::POST } else { Method::DELETE };
+    target.write(method, &path, None).await.map(|_| ())
+}
+
+/// Ask a reviewer to look again: their vote goes back to none, and they stay on the list.
+pub async fn reset_vote(target: &Target, number: i32, username: &str) -> AppResult<()> {
+    let pull = pull(target, number).await?;
+    let found = pull.reviewers.iter().find(|item| {
+        !item.is_container
+            && (item.who.unique_name.eq_ignore_ascii_case(username)
+                || item.who.display_name.eq_ignore_ascii_case(username))
+    });
+    let Some(reviewer) = found else {
+        return Err(AppError::NotFound("that reviewer".to_owned()));
+    };
+    let path = format!("{}/reviewers/{}", target.pull_path(number), segment(&reviewer.who.id));
+    target
+        .write(Method::PUT, &path, Some(&json!({ "vote": Vote::NoVote.value() })))
+        .await
+        .map(|_| ())
 }
 
 #[cfg(test)]
@@ -1733,5 +1911,136 @@ mod tests {
     fn keeps_the_missing_newline_note() {
         let patch = build_patch(&[file(FileState::Modified, "a", "a", Some(b"x\n"), Some(b"x"))]);
         assert!(patch.contains("\\ No newline at end of file"));
+    }
+
+    #[test]
+    fn reads_each_vote_as_a_kind() {
+        assert_eq!(vote_kind(10), VoteKind::Approved);
+        assert_eq!(vote_kind(5), VoteKind::ApprovedWithSuggestions);
+        assert_eq!(vote_kind(0), VoteKind::None);
+        assert_eq!(vote_kind(-5), VoteKind::Waiting);
+        assert_eq!(vote_kind(-10), VoteKind::Rejected);
+        assert_eq!(vote_kind(3), VoteKind::None);
+    }
+
+    #[test]
+    fn lists_the_vote_of_each_person_and_leaves_out_teams() {
+        let mut pull = pull_from(PULL);
+        pull.reviewers[1].is_required = true;
+        let votes = reviewer_votes(&pull.reviewers);
+        assert_eq!(votes.len(), 2);
+        assert_eq!(votes[0].vote, VoteKind::ApprovedWithSuggestions);
+        assert!(!votes[0].required);
+        assert_eq!(votes[1].vote, VoteKind::Waiting);
+        assert!(votes[1].required);
+    }
+
+    #[test]
+    fn reads_the_required_flag_from_azure() {
+        let reviewer: AzReviewer = serde_json::from_str(
+            r#"{ "id": "1", "displayName": "Bo", "vote": 10, "isRequired": true, "hasDeclined": false }"#,
+        )
+        .unwrap();
+        assert!(reviewer.is_required);
+    }
+
+    #[test]
+    fn picks_the_strategy_the_merge_box_asked_for() {
+        assert_eq!(MergeStrategy::from_options(false, None), MergeStrategy::NoFastForward);
+        assert_eq!(MergeStrategy::from_options(true, None), MergeStrategy::Squash);
+        assert_eq!(
+            MergeStrategy::from_options(true, Some(RebaseMode::FastForward)),
+            MergeStrategy::Rebase
+        );
+        assert_eq!(
+            MergeStrategy::from_options(false, Some(RebaseMode::Merge)),
+            MergeStrategy::RebaseMerge
+        );
+        assert_eq!(MergeStrategy::NoFastForward.name(), "noFastForward");
+        assert_eq!(MergeStrategy::Squash.name(), "squash");
+        assert_eq!(MergeStrategy::Rebase.name(), "rebase");
+        assert_eq!(MergeStrategy::RebaseMerge.name(), "rebaseMerge");
+        assert_eq!(
+            completion_options(MergeStrategy::RebaseMerge, true),
+            json!({ "mergeStrategy": "rebaseMerge", "deleteSourceBranch": true })
+        );
+    }
+
+    fn threads_fixture() -> Vec<AzThread> {
+        serde_json::from_str(
+            r#"[
+                { "id": 1, "status": "active", "comments": [
+                    { "id": 1, "author": { "id": "a", "uniqueName": "ada@x.com" }, "content": "one", "publishedDate": "2026-11-21T09:00:00Z", "commentType": "text" },
+                    { "id": 2, "author": { "id": "b", "uniqueName": "bo@x.com" }, "content": "two", "publishedDate": "2026-11-21T10:00:00Z", "commentType": "text" },
+                    { "id": 3, "author": { "id": "c" }, "content": "gone", "publishedDate": "2026-11-21T12:00:00Z", "commentType": "text", "isDeleted": true } ] },
+                { "id": 2, "status": "unknown", "comments": [
+                    { "id": 1, "author": { "id": "a" }, "content": "voted", "publishedDate": "2026-11-21T13:00:00Z", "commentType": "system" } ] },
+                { "id": 3, "status": "active", "isDeleted": true, "comments": [
+                    { "id": 1, "author": { "id": "a" }, "content": "x", "publishedDate": "2026-11-21T14:00:00Z", "commentType": "text" } ] }
+            ]"#,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn counts_only_what_people_wrote() {
+        assert_eq!(comment_count(&threads_fixture()), 2);
+        assert_eq!(comment_count(&[]), 0);
+    }
+
+    #[test]
+    fn finds_who_wrote_the_newest_comment() {
+        let list = threads_fixture();
+        let author = newest_author(&list).unwrap();
+        assert_eq!(author.unique_name, "bo@x.com");
+        assert!(newest_author(&[]).is_none());
+    }
+
+    #[test]
+    fn schedules_changed_pulls_first_then_the_oldest_counts() {
+        let jobs = vec![
+            CountJob { changed: false, counted_at: Some(500) },
+            CountJob { changed: false, counted_at: Some(100) },
+            CountJob { changed: true, counted_at: Some(900) },
+            CountJob { changed: false, counted_at: None },
+            CountJob { changed: false, counted_at: Some(300) },
+        ];
+        // The changed one, the never counted one, then the oldest counts.
+        assert_eq!(pick_counts(&jobs, 3), vec![2, 3, 1]);
+        assert_eq!(pick_counts(&jobs, 99), vec![2, 3, 1, 4, 0]);
+        assert!(pick_counts(&jobs, 0).is_empty());
+        assert!(pick_counts(&[], 15).is_empty());
+    }
+
+    #[test]
+    fn round_robin_reaches_every_pull_request() {
+        // 40 pulls and 15 per refresh: after three refreshes everyone was counted once.
+        let mut counted: Vec<Option<i64>> = vec![None; 40];
+        let mut clock = 1;
+        for _ in 0..3 {
+            let jobs: Vec<CountJob> =
+                counted.iter().map(|at| CountJob { changed: false, counted_at: *at }).collect();
+            for index in pick_counts(&jobs, COUNTS_PER_SYNC) {
+                counted[index] = Some(clock);
+            }
+            clock += 1;
+        }
+        assert!(counted.iter().all(Option::is_some));
+    }
+
+    #[test]
+    fn saves_counts_under_stable_keys() {
+        assert_eq!(count_key(7, 42), "threads:7:42");
+        assert_eq!(count_owner(3), -1_000_003);
+        assert_eq!(decode_count(&encode_count(5, 1_700_000_000)), Some((5, 1_700_000_000)));
+        assert_eq!(decode_count("junk"), None);
+        assert_eq!(decode_count("1:x"), None);
+    }
+
+    #[test]
+    fn reads_a_pull_request_found_by_number() {
+        let row = row_of("https://dev.azure.com/contoso", 7, &pull_from(PULL), "", ME);
+        assert_eq!(row.project_path, "Shop Front/web app");
+        assert_eq!(row.iid, 42);
     }
 }

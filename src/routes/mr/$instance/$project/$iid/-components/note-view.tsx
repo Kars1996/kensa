@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FaRegSmile } from 'react-icons/fa';
+import { FaRegSmile, FaRegThumbsUp, FaThumbsUp } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
 import { EmojiPicker } from '@/components/global/emoji-picker';
@@ -104,6 +104,30 @@ function ReactionBar({ note, discussionId, context }: Props) {
   });
   const { data: instances = [] } = useQuery(instancesQuery);
   const host = hostOf(instances.find((instance) => instance.id === instanceId));
+  if (host.reactions === 'like') {
+    // Azure DevOps has one reaction, so the bar is a thumbs-up with the number of likes.
+    const like = reactions.find((reaction) => reaction.name === 'like');
+    return (
+      <div ref={ref} className='mt-2 flex items-center gap-1.5'>
+        <button
+          type='button'
+          aria-label={copy.like}
+          aria-pressed={Boolean(like?.mine)}
+          data-tip={copy.like}
+          disabled={toggle.isPending}
+          onClick={() => toggle.mutate({ name: 'like', mine: like?.mine ?? null })}
+          className={cn(
+            'inline-flex h-6 items-center gap-1.5 rounded-full px-2 text-xs text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground',
+            like?.mine &&
+              'bg-info/15 text-info ring-1 ring-info/40 hover:bg-info/15 hover:text-info'
+          )}
+        >
+          {like?.mine ? <FaThumbsUp size={11} /> : <FaRegThumbsUp size={11} />}
+          {like && <span className='tabular-nums'>{like.count}</span>}
+        </button>
+      </div>
+    );
+  }
   return (
     <div ref={ref} className='mt-2 flex flex-wrap items-center gap-1.5'>
       {reactions.map((reaction) => (

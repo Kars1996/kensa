@@ -97,7 +97,13 @@ export function diffInbox(before: MergeRequestRow[], after: MergeRequestRow[]): 
     }
     // Someone commented on a request you wrote or are reviewing. The count comes with the
     // list, so this costs no request.
-    else if (old && row.comments > old.comments && (row.reason === 'mine' || row.reviewing)) {
+    // A negative count means the host has not counted yet, so the first count is not news.
+    else if (
+      old &&
+      old.comments >= 0 &&
+      row.comments > old.comments &&
+      (row.reason === 'mine' || row.reviewing)
+    ) {
       events.push({ kind: 'comments', row });
     }
   }

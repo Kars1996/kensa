@@ -459,7 +459,17 @@ export const COPY = {
       progress: (done: number, needed: number) => `${done} of ${needed} approvals`,
       approved: 'Approved',
       cannot: 'You cannot approve this merge request.',
-      approvedBy: 'Approved by'
+      approvedBy: 'Approved by',
+      reviewers: 'Reviewers',
+      required: 'Required',
+      rerequest: 'Ask to review again',
+      votes: {
+        approved: 'Approved',
+        approvedWithSuggestions: 'Approved with suggestions',
+        none: 'No vote yet',
+        waiting: 'Waiting for the author',
+        rejected: 'Rejected'
+      }
     },
     merge: {
       notReady: 'Not ready to merge',
@@ -469,6 +479,16 @@ export const COPY = {
       merged: 'This merge request is merged.',
       closed: 'This merge request is closed.',
       squash: 'Squash commits',
+      strategy: 'How to merge',
+      strategies: {
+        merge: 'Merge commit',
+        squash: 'Squash commit',
+        rebase: 'Rebase and fast-forward',
+        rebaseMerge: 'Rebase, then merge commit'
+      },
+      openWeb: 'Open on the web',
+      openToResolve:
+        'Open it on the web to resolve the conflicts. A rebase happens when you merge.',
       removeBranch: 'Delete the source branch',
       whenPipeline: 'Merge when the pipeline succeeds',
       button: 'Merge',
@@ -551,6 +571,7 @@ export const COPY = {
     searchEmoji: 'Search emoji',
     noEmoji: 'No emoji match.',
     reactFailed: 'Could not change the reaction',
+    like: 'Like',
     addReaction: 'Add a reaction',
     editFailed: 'Could not edit the comment',
     deleteFailed: 'Could not delete the comment',
@@ -1470,7 +1491,16 @@ export const COPY = {
     repositories: 'Local repositories',
     actions: 'Actions',
     toggleSidebar: 'Toggle sidebar',
-    toggleDevToolbar: 'Show or hide dev toolbar'
+    toggleDevToolbar: 'Show or hide dev toolbar',
+    openPull: {
+      action: 'Open a pull request by address or number…',
+      title: 'Open a pull request',
+      hint: 'Paste the web address of an Azure DevOps pull request, or type its number.',
+      placeholder: 'https://dev.azure.com/org/project/_git/repo/pullrequest/42',
+      open: 'Open',
+      opening: 'Opening…',
+      failed: 'Could not open that pull request'
+    }
   },
   issues: {
     title: 'Issues',

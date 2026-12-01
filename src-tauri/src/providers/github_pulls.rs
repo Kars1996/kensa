@@ -244,6 +244,7 @@ pub async fn pull_detail(
         blocking_discussions_resolved: true,
         remove_source_branch: false,
         merge_error: None,
+        reviewer_votes: Vec::new(),
         approvals: Some(ApprovalState {
             approved: !approved_by.is_empty(),
             approvals_required: 1,

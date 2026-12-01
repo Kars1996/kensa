@@ -178,6 +178,11 @@ export const commands = {
 	/**  Merge. This is a user action. GitLab refuses when the branch moved, so the user's `sha` is sent. */
 	mergeMergeRequest: (instanceId: number, projectId: number, iid: number, options: MergeOptions, _options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("merge_merge_request", { instanceId, projectId, iid, options }, _options),
 	rebaseMergeRequest: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("rebase_merge_request", { instanceId, projectId, iid }, options),
+	/**
+	 *  Find a pull request from its web address or its number, and save where it lives so every page
+	 *  can open it. This asks Azure DevOps, which the user did by typing it.
+	 */
+	openPullRequest: (input: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedPull>("open_pull_request", { input }, options),
 	searchMembers: (instanceId: number, projectId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<Member[]>("search_members", { instanceId, projectId, query }, options),
 	listLabels: (instanceId: number, projectId: number, options?: InvokeOptions) => __TAURI_INVOKE<LabelInfo[]>("list_labels", { instanceId, projectId }, options),
 	listMilestones: (instanceId: number, projectId: number, options?: InvokeOptions) => __TAURI_INVOKE<Milestone[]>("list_milestones", { instanceId, projectId }, options),
@@ -841,6 +846,8 @@ export type MergeOptions = {
 	whenPipelineSucceeds: boolean,
 	/**  The head commit the user looked at. GitLab refuses if the branch moved since. */
 	sha: string,
+	/**  Join by rebasing the branch first. Only hosts that list a rebase strategy accept this. */
+	rebase: RebaseMode | null,
 };
 
 export type MergeRequestDetail = {
@@ -872,6 +879,8 @@ export type MergeRequestDetail = {
 	mergeError: string | null,
 	/**  `None` when the host has no approval feature or the call failed. */
 	approvals: ApprovalState | null,
+	/**  What each reviewer decided. Only Azure DevOps fills it, since its votes are per person. */
+	reviewerVotes: ReviewerVote[],
 };
 
 /**  A merge request as the inbox shows it. */
@@ -987,6 +996,13 @@ export type NotePosition = ({
 	new_line?: number | null,
 });
 
+/**  Where a pull request opened by its address lives. The page opens it from these three numbers. */
+export type OpenedPull = {
+	instanceId: number,
+	projectId: number,
+	iid: number,
+};
+
 /**  An account or organisation and how many repositories it has. */
 export type OwnerCount = {
 	name: string,
@@ -1049,6 +1065,13 @@ export type Reaction = {
 	mine: string | null,
 };
 
+/**  How a rebase merge joins the target branch. */
+export type RebaseMode = 
+/**  Rebase, then fast-forward the target branch. */
+"fastForward" | 
+/**  Rebase, then make a merge commit. */
+"merge";
+
 export type RefKind = 
 /**  The checked-out branch, or a detached HEAD. */
 "head" | "branch" | "remote" | "tag";
@@ -1094,6 +1117,13 @@ export type ReviewDecision = "comment" | "approve" | "requestChanges" |
 /**  Azure DevOps only: a stronger no than waiting for the author. */
 "reject";
 
+export type ReviewerVote = {
+	person: Person,
+	vote: VoteKind,
+	/**  A policy asks for this person. */
+	required: boolean,
+};
+
 /**
  *  Where an issue sits in its life, in the host-independent words the screens group by. A host's own
  *  state names (Azure's "Active", "Resolved") map onto one of these, and the host's name is kept too.
@@ -1117,6 +1147,9 @@ export type UploadedFile = {
 	url: string,
 	markdown: string,
 };
+
+/**  What a reviewer decided, as Azure DevOps stores it. */
+export type VoteKind = "approved" | "approvedWithSuggestions" | "none" | "waiting" | "rejected";
 
 /**
  *  Where the work items of a local repo live: the connected Azure DevOps organisation its `origin`

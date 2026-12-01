@@ -61,6 +61,7 @@ function AutoMerge({ instanceId, projectId, iid }: Props) {
           if (value) {
             merge.mutate({
               squash: detail.squash,
+              rebase: null,
               removeSourceBranch: detail.removeSourceBranch,
               whenPipelineSucceeds: true,
               sha: detail.headSha
