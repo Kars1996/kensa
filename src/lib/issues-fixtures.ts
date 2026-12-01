@@ -286,6 +286,16 @@ function detailOf(row: Fixture): IssueDetail {
             }
           ]
         : [],
+    commits:
+      row.issue.id % 3 === 0
+        ? [
+            {
+              sha: 'a41c9f2e7d3b58106c2f9d4e8b7a5c3d1e0f6a92',
+              title: `Fix: ${row.issue.title}`,
+              webUrl: 'https://dev.azure.com/example/Platform/_git/api/commit/a41c9f2e'
+            }
+          ]
+        : [],
     children: all
       .filter((other) => other.issue.parentId === row.issue.id)
       .map((other) => other.issue),
@@ -379,3 +389,42 @@ export const fixtureOptions = (): Promise<IssueOptions> =>
   });
 
 export const FIXTURE_ME = ME;
+
+// Which issues each request links to, by `projectId:iid`. A request nobody linked yet starts with
+// the first issue linked, so the card has something to show.
+const requestLinks = new Map<string, number[]>();
+
+const requestKey = (projectId: number, iid: number) => `${projectId}:${iid}`;
+
+const linkedIds = (projectId: number, iid: number) =>
+  requestLinks.get(requestKey(projectId, iid)) ?? [rows()[0].issue.id];
+
+const issuesOf = (ids: number[]) =>
+  rows()
+    .map((row) => row.issue)
+    .filter((issue) => ids.includes(issue.id));
+
+export const fixtureRequestIssues = (projectId: number, iid: number) =>
+  wait(clone(issuesOf(linkedIds(projectId, iid))));
+
+/** The second issue stands in for a number the description names. */
+export function fixtureSuggestions(projectId: number, iid: number) {
+  const suggested = rows()[1].issue;
+  const linked = linkedIds(projectId, iid);
+  return wait(clone(linked.includes(suggested.id) ? [] : [suggested]));
+}
+
+export function fixtureLinkRequest(projectId: number, iid: number, issueId: number) {
+  const linked = linkedIds(projectId, iid);
+  if (!linked.includes(issueId)) requestLinks.set(requestKey(projectId, iid), [...linked, issueId]);
+  return wait(null);
+}
+
+export function fixtureUnlinkRequest(projectId: number, iid: number, issueId: number) {
+  const linked = linkedIds(projectId, iid);
+  requestLinks.set(
+    requestKey(projectId, iid),
+    linked.filter((id) => id !== issueId)
+  );
+  return wait(null);
+}

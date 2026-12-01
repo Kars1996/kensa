@@ -109,6 +109,16 @@ pub struct LinkedRequest {
     pub web_url: String,
 }
 
+/// A commit that is linked to an issue.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkedCommit {
+    pub sha: String,
+    /// The first line of the message.
+    pub title: String,
+    pub web_url: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IssueDetail {
@@ -118,6 +128,7 @@ pub struct IssueDetail {
     pub comments: Vec<IssueComment>,
     pub events: Vec<IssueEvent>,
     pub requests: Vec<LinkedRequest>,
+    pub commits: Vec<LinkedCommit>,
     pub children: Vec<Issue>,
     pub parent: Option<Issue>,
     /// The states this issue can move to now.

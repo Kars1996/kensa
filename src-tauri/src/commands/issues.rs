@@ -16,12 +16,12 @@ use crate::store::instances;
 type CommandResult<T> = Result<T, AppError>;
 
 /// Where a command goes: an Azure organisation, or a host that has no issues yet.
-enum Target {
+pub(super) enum Target {
     Azure(Org),
     Unsupported(AppError),
 }
 
-async fn target_of(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<Target> {
+pub(super) async fn target_of(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<Target> {
     let instance = instances::find(state.db().await?, instance_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("instance {instance_id}")))?;

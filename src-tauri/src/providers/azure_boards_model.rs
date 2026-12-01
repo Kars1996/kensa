@@ -216,11 +216,20 @@ pub struct PullRequestLink {
     pub id: i32,
 }
 
+/// A commit named by a work item link.
+#[derive(Debug, PartialEq, Eq)]
+pub struct CommitLink {
+    pub project_id: String,
+    pub repo_id: String,
+    pub sha: String,
+}
+
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Relations {
     pub parent: Option<i32>,
     pub children: Vec<i32>,
     pub pull_requests: Vec<PullRequestLink>,
+    pub commits: Vec<CommitLink>,
 }
 
 /// The work item id at the end of a relation address such as `.../_apis/wit/workItems/123`.
@@ -240,6 +249,18 @@ fn pull_request_link(url: &str) -> Option<PullRequestLink> {
     })
 }
 
+/// `vstfs:///Git/Commit/{projectId}%2F{repoId}%2F{sha}`
+fn commit_link(url: &str) -> Option<CommitLink> {
+    let rest = url.strip_prefix("vstfs:///Git/Commit/")?;
+    let decoded = rest.replace("%2F", "/").replace("%2f", "/");
+    let mut parts = decoded.split('/');
+    Some(CommitLink {
+        project_id: parts.next()?.to_owned(),
+        repo_id: parts.next()?.to_owned(),
+        sha: parts.next()?.to_owned(),
+    })
+}
+
 pub fn parse_relations(item: &Value) -> Relations {
     let mut relations = Relations::default();
     for relation in item["relations"].as_array().into_iter().flatten() {
@@ -247,11 +268,150 @@ pub fn parse_relations(item: &Value) -> Relations {
         match relation["rel"].as_str().unwrap_or_default() {
             "System.LinkTypes.Hierarchy-Reverse" => relations.parent = trailing_id(url),
             "System.LinkTypes.Hierarchy-Forward" => relations.children.extend(trailing_id(url)),
-            "ArtifactLink" => relations.pull_requests.extend(pull_request_link(url)),
+            "ArtifactLink" => {
+                relations.pull_requests.extend(pull_request_link(url));
+                relations.commits.extend(commit_link(url));
+            }
             _ => {}
         }
     }
     relations
+}
+
+/// The address a work item uses for a pull request. Azure writes the slashes as `%2F`.
+pub fn pull_request_artifact_url(project_id: &str, repo_id: &str, id: i32) -> String {
+    format!("vstfs:///Git/PullRequestId/{project_id}%2F{repo_id}%2F{id}")
+}
+
+/// The address a work item uses for a commit.
+pub fn commit_artifact_url(project_id: &str, repo_id: &str, sha: &str) -> String {
+    format!("vstfs:///Git/Commit/{project_id}%2F{repo_id}%2F{sha}")
+}
+
+/// The operation that links a work item to an artifact such as a pull request or a commit.
+pub fn add_artifact_link_operation(url: &str, name: &str) -> Value {
+    json!({
+        "op": "add",
+        "path": "/relations/-",
+        "value": { "rel": "ArtifactLink", "url": url, "attributes": { "name": name } },
+    })
+}
+
+/// Where a link to `url` sits in the relations of a work item. The case of the address does not
+/// matter: Azure may hand back the hex of a GUID in another case.
+pub fn artifact_link_index(item: &Value, url: &str) -> Option<usize> {
+    item["relations"].as_array()?.iter().position(|relation| {
+        relation["rel"].as_str() == Some("ArtifactLink")
+            && relation["url"].as_str().is_some_and(|found| found.eq_ignore_ascii_case(url))
+    })
+}
+
+/// The operation that removes the relation at an index.
+pub fn remove_relation_operation(index: usize) -> Value {
+    json!({ "op": "remove", "path": format!("/relations/{index}") })
+}
+
+/// The work item ids of a pull request's `workitems` answer. Azure writes the ids as text.
+pub fn pull_work_item_ids(answer: &Value) -> Vec<i32> {
+    let mut ids: Vec<i32> = Vec::new();
+    for entry in answer["value"].as_array().into_iter().flatten() {
+        let id = entry["id"]
+            .as_str()
+            .and_then(|text| text.parse().ok())
+            .or_else(|| entry["id"].as_i64().and_then(|number| i32::try_from(number).ok()));
+        if let Some(id) = id.filter(|id| !ids.contains(id)) {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
+/// The work item ids of a `commitsbatch` answer.
+pub fn commit_work_item_ids(answer: &Value) -> Vec<i32> {
+    let mut ids: Vec<i32> = Vec::new();
+    for commit in answer["value"].as_array().into_iter().flatten() {
+        for entry in commit["workItems"].as_array().into_iter().flatten() {
+            let id = entry["id"].as_str().and_then(|text| text.parse().ok());
+            if let Some(id) = id.filter(|id| !ids.contains(id)) {
+                ids.push(id);
+            }
+        }
+    }
+    ids
+}
+
+// ---- mentions ----
+
+/// The work items a text names with `#123` or `AB#123`, in the order they first appear. A `#` counts
+/// only after a space, a bracket or a line start, so anchors in addresses, entities such as `&#38;`
+/// and headings such as `# Title` never match. Fenced code and inline code are skipped.
+pub fn mentioned_work_items(text: &str) -> Vec<i32> {
+    let mut ids: Vec<i32> = Vec::new();
+    let mut fenced = false;
+    for line in text.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            fenced = !fenced;
+            continue;
+        }
+        if fenced {
+            continue;
+        }
+        for id in mentions_in_line(&strip_inline_code(line)) {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+    }
+    ids
+}
+
+/// The line with the text between backticks blanked out.
+fn strip_inline_code(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut in_code = false;
+    for character in line.chars() {
+        if character == '`' {
+            in_code = !in_code;
+            out.push(' ');
+        } else if !in_code {
+            out.push(character);
+        }
+    }
+    out
+}
+
+fn mentions_in_line(line: &str) -> Vec<i32> {
+    let bytes = line.as_bytes();
+    let mut ids = Vec::new();
+    for (at, byte) in bytes.iter().enumerate() {
+        if *byte != b'#' {
+            continue;
+        }
+        let digits = bytes[at + 1..].iter().take_while(|next| next.is_ascii_digit()).count();
+        let end = at + 1 + digits;
+        // At most nine digits, and not the start of a longer word such as `#12abc`.
+        let word_goes_on = bytes.get(end).is_some_and(|next| next.is_ascii_alphanumeric() || *next == b'_');
+        if digits == 0 || digits > 9 || word_goes_on {
+            continue;
+        }
+        // The `AB` of `AB#12` belongs to the mention.
+        let before = &bytes[..at];
+        let start = if before.len() >= 2 && before[before.len() - 2..].eq_ignore_ascii_case(b"AB") {
+            at - 2
+        } else {
+            at
+        };
+        if start > 0 && !matches!(bytes[start - 1], b' ' | b'\t' | b'(' | b'[' | b',' | b';' | b':' | b'"' | b'\'') {
+            continue;
+        }
+        if let Ok(id) = line[at + 1..end].parse::<i32>()
+            && id > 0
+        {
+            ids.push(id);
+        }
+    }
+    ids
 }
 
 // ---- history ----
@@ -678,5 +838,90 @@ mod tests {
         assert_eq!(events[1].field, "assignee");
         assert_eq!(events[1].to.as_deref(), Some("Bob"));
         assert_eq!(events[1].from, None);
+    }
+
+    #[test]
+    fn reads_commit_relations() {
+        let item = json!({"relations": [
+            {"rel": "ArtifactLink", "url": "vstfs:///Git/Commit/p1%2Fr1%2Fabc123", "attributes": {"name": "Fixed in Commit"}},
+            {"rel": "ArtifactLink", "url": "vstfs:///Git/PullRequestId/p1%2Fr1%2F9"}
+        ]});
+        let relations = parse_relations(&item);
+        assert_eq!(
+            relations.commits,
+            [CommitLink { project_id: "p1".to_owned(), repo_id: "r1".to_owned(), sha: "abc123".to_owned() }]
+        );
+        assert_eq!(relations.pull_requests.len(), 1);
+    }
+
+    #[test]
+    fn builds_artifact_link_operations() {
+        let url = pull_request_artifact_url("p", "r", 12);
+        assert_eq!(url, "vstfs:///Git/PullRequestId/p%2Fr%2F12");
+        assert_eq!(commit_artifact_url("p", "r", "abc"), "vstfs:///Git/Commit/p%2Fr%2Fabc");
+        let op = add_artifact_link_operation(&url, "Pull Request");
+        assert_eq!(op["op"], "add");
+        assert_eq!(op["path"], "/relations/-");
+        assert_eq!(op["value"]["rel"], "ArtifactLink");
+        assert_eq!(op["value"]["url"], url);
+        assert_eq!(op["value"]["attributes"]["name"], "Pull Request");
+        assert_eq!(remove_relation_operation(3), json!({"op": "remove", "path": "/relations/3"}));
+    }
+
+    #[test]
+    fn a_pull_link_reads_back_what_was_written() {
+        let url = pull_request_artifact_url("proj-guid", "repo-guid", 77);
+        let item = json!({"relations": [add_artifact_link_operation(&url, "Pull Request")["value"].clone()]});
+        let links = parse_relations(&item).pull_requests;
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].id, 77);
+        assert_eq!(links[0].repo_id, "repo-guid");
+    }
+
+    #[test]
+    fn finds_the_relation_to_remove() {
+        let item = json!({"relations": [
+            {"rel": "System.LinkTypes.Hierarchy-Reverse", "url": "https://x/_apis/wit/workItems/7"},
+            {"rel": "ArtifactLink", "url": "vstfs:///Git/PullRequestId/P%2FR%2F5"},
+            {"rel": "ArtifactLink", "url": "vstfs:///Git/PullRequestId/P%2FR%2F12"}
+        ]});
+        assert_eq!(artifact_link_index(&item, "vstfs:///Git/PullRequestId/p%2fr%2f12"), Some(2));
+        assert_eq!(artifact_link_index(&item, "vstfs:///Git/PullRequestId/P%2FR%2F99"), None);
+        assert_eq!(artifact_link_index(&json!({}), "x"), None);
+    }
+
+    #[test]
+    fn reads_work_item_ids_of_pulls_and_commits() {
+        let pull = json!({"count": 3, "value": [
+            {"id": "12", "url": "https://x/_apis/wit/workItems/12"},
+            {"id": "13"}, {"id": "12"}
+        ]});
+        assert_eq!(pull_work_item_ids(&pull), [12, 13]);
+        let commits = json!({"value": [
+            {"commitId": "a", "workItems": [{"id": "5"}, {"id": "6"}]},
+            {"commitId": "b"}
+        ]});
+        assert_eq!(commit_work_item_ids(&commits), [5, 6]);
+    }
+
+    #[test]
+    fn finds_mentioned_work_items() {
+        assert_eq!(mentioned_work_items("Fixes #12"), [12]);
+        assert_eq!(mentioned_work_items("#12 first thing"), [12]);
+        assert_eq!(mentioned_work_items("See AB#34 and ab#35."), [34, 35]);
+        assert_eq!(mentioned_work_items("Fixes #12, #13 and (#14)"), [12, 13, 14]);
+        assert_eq!(mentioned_work_items("#12 and #12 again"), [12]);
+    }
+
+    #[test]
+    fn ignores_what_is_not_a_mention() {
+        assert!(mentioned_work_items("# Title\n## Second\n### 3").is_empty());
+        assert!(mentioned_work_items("https://example.com/page#12").is_empty());
+        assert!(mentioned_work_items("color #fff, id#12, abc#12, a&#38;b").is_empty());
+        assert!(mentioned_work_items("#12abc and #1_2 and ##12").is_empty());
+        assert!(mentioned_work_items("`#12` inline").is_empty());
+        assert!(mentioned_work_items("```\nfix #12\n```\n~~~\n#13\n~~~").is_empty());
+        assert!(mentioned_work_items("#0 and #1234567890").is_empty());
+        assert_eq!(mentioned_work_items("```\n#1\n```\nafter #2"), [2]);
     }
 }

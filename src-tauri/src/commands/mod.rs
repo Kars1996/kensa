@@ -3,6 +3,7 @@ pub mod attention;
 pub mod autostart;
 pub mod dev;
 pub mod inbox;
+pub mod issue_links;
 pub mod issues;
 pub mod instances;
 pub mod local;
