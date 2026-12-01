@@ -1326,6 +1326,7 @@ export const COPY = {
       fileCategories: 'File categories',
       ai: 'AI',
       pullRequests: 'Pull requests',
+      issues: 'Issues',
       desktop: 'Desktop',
       privacy: 'Privacy',
       editor: 'Editor and local repos',
@@ -1351,6 +1352,7 @@ export const COPY = {
         flags: 'The rules that flag risky changes, such as migrations or edits to CI.',
         categories: 'Which kinds of file are shown, collapsed or hidden.',
         pullRequests: 'What the create pull request dialog fills in, and what it does by default.',
+        issues: 'How the Issues page opens, and what deleting an issue asks.',
         ai: 'Bring your own model for guides and summaries. Off until you turn it on.',
         editor:
           'The editor Kensa opens files in, your local clones, and how a branch is checked out.',
@@ -1389,6 +1391,33 @@ export const COPY = {
       versionIs: (version: string) => `Version ${version}`,
       privacyIs: (name: string) => `Private mode: ${name}`,
       scaleIs: (percent: number) => `Size ${percent}%`
+    },
+    issues: {
+      title: 'Issues',
+      description: 'How the Issues page opens, and what deleting an issue asks.',
+      confirmDelete: 'Ask before deleting an issue',
+      confirmDeleteHint: 'Deleting moves an issue to the recycle bin, so you can turn the question off.',
+      allowDestroy: 'Allow permanent delete',
+      allowDestroyHint:
+        'Adds Delete permanently to Recently deleted. It cannot be undone, and the host may refuse it.',
+      openAs: 'Open Issues as',
+      openAsHint: 'The layout the page uses when Kensa starts. Last used keeps the way you left it.',
+      openAsOptions: { last: 'Last used', list: 'List', board: 'Board', tree: 'Parent tree' },
+      openScope: 'Start with',
+      openScopeHint: 'Which issues the page starts from when Kensa starts.',
+      openScopeOptions: {
+        last: 'Last used',
+        assigned: 'Assigned to me',
+        sprint: 'Current sprint',
+        recent: 'Recently changed',
+        created: 'Created by me',
+        all: 'All issues'
+      },
+      openClosed: 'Finished issues',
+      openClosedHint: 'Whether done and canceled issues show when Kensa starts.',
+      openClosedOptions: { last: 'Last used', show: 'Show', hide: 'Hide' },
+      pullRequests: 'Pull request chip',
+      pullRequestsHint: 'Show the linked pull requests on rows and cards. Also in the Display menu.'
     },
     privacyTitle: 'Private mode',
     privacyModes: { off: 'Off', blur: 'Blur', hide: 'Hide' },
@@ -1997,6 +2026,7 @@ export const COPY = {
       zoomIn: 'Zoom in',
       zoomOut: 'Zoom out',
       zoomReset: 'Reset the zoom'
+      issueDelete: 'Issues: delete the issue'
     },
     onThis: (iid: number) => `On !${iid}`,
     openPipeline: 'Open the pipeline',
@@ -2031,7 +2061,11 @@ export const COPY = {
       iteration: 'Sprint and project',
       estimate: 'Estimate',
       assignee: 'Assignee',
-      comments: 'Comment count'
+      comments: 'Comment count',
+      pullRequests: 'Pull requests',
+      loadStatus: (count: number) => `Load pull request status (${count})`,
+      loadingStatus: 'Loading pull request status…',
+      recentlyDeleted: 'Recently deleted…'
     },
     title: 'Issues',
     nav: 'Issues',
@@ -2105,7 +2139,14 @@ export const COPY = {
         projects: 'Project',
         kinds: 'Type',
         iterations: 'Iteration',
+        requests: 'Pull request',
         updated: 'Updated'
+      },
+      requestOptions: {
+        has: 'Has a pull request',
+        none: 'No pull request',
+        open: 'Pull request open',
+        merged: 'Pull request merged'
       },
       updated: {
         any: 'Any time',
@@ -2198,6 +2239,7 @@ export const COPY = {
       priority: 'Set priority…',
       labels: 'Set labels…',
       edit: 'Rename',
+      delete: 'Delete…',
       select: 'Select',
       unselect: 'Unselect',
       web: 'Open on the web',
@@ -2413,7 +2455,74 @@ export const COPY = {
         requirement: 'Something the product must do'
       } as Record<string, string>
     },
+    delete: {
+      title: (count: number) => (count === 1 ? 'Delete this issue?' : `Delete ${count} issues?`),
+      body: (count: number, single: string) =>
+        count === 1
+          ? `${single} moves to the recycle bin of the host. You can restore it from Recently deleted.`
+          : `${count} issues move to the recycle bin of the host. You can restore them from Recently deleted.`,
+      children: (count: number) =>
+        count === 1
+          ? 'This issue has 1 sub-issue. It stays and loses its parent.'
+          : `This issue has ${count} sub-issues. They stay and lose their parent.`,
+      childrenMany: (count: number) =>
+        `${count} sub-issues stay and lose their parent.`,
+      confirm: 'Delete',
+      cancel: 'Cancel',
+      done: (single: string) => `Deleted ${single}`,
+      doneMany: (count: number) => `Deleted ${count} issues`,
+      undo: 'Undo',
+      restored: (single: string) => `Restored ${single}`,
+      restoredMany: (count: number) => `Restored ${count} issues`,
+      deleting: 'Deleting…',
+      recentTitle: 'Recently deleted',
+      recentBody: 'Issues in the recycle bin of the host. Restore one to bring it back.',
+      recentEmpty: 'Nothing was deleted lately',
+      recentEmptyBody: 'Issues you delete go to the recycle bin and show up here.',
+      restore: 'Restore',
+      destroy: 'Delete permanently',
+      destroyTitle: (key: string) => `Delete ${key} permanently?`,
+      destroyBody: 'It is removed from the host for good. Restore cannot bring it back.',
+      deletedBy: (name: string, age: string) => `Deleted by ${name}, ${age} ago`,
+      deletedAgo: (age: string) => `Deleted ${age} ago`,
+      loadFailed: 'Could not read the recycle bin. Check your connection and try again.',
+      permissionHint: 'Permanent delete needs a permission on the host that most people do not have.',
+      menuHint: 'Delete'
+    },
+    requests: {
+      none: 'No pull request',
+      count: (count: number) => (count === 1 ? '1 pull request' : `${count} pull requests`),
+      state: { none: 'None', unknown: 'Not loaded', open: 'Open', merged: 'Merged', closed: 'Closed' },
+      stateLabel: (state: string) =>
+        ({ unknown: 'Status not loaded', open: 'Open', merged: 'Merged', closed: 'Closed' })[state] ??
+        state,
+      draft: 'Draft',
+      by: (name: string) => `by ${name}`,
+      notLoaded: (id: number) => `!${id} · status not loaded`,
+      loadStatus: 'Load pull request status',
+      loading: 'Loading…',
+      openInKensa: 'Open in Kensa',
+      openOnWeb: 'Open on the web',
+      reviewers: (approved: number, rejected: number, waiting: number) => {
+        const parts = [
+          approved > 0 ? `${approved} approved` : '',
+          rejected > 0 ? `${rejected} rejected` : '',
+          waiting > 0 ? `${waiting} waiting` : ''
+        ].filter(Boolean);
+        return parts.length > 0 ? parts.join(', ') : 'No review yet';
+      },
+      create: 'Create pull request',
+      createHint: 'Open the pull request dialog for a clone of this project, with this issue linked',
+      noClone: 'No local clone of this project is known.',
+      locate: 'Locate a clone…',
+      clone: 'Clone it…',
+      located: 'Clone added'
+    },
     errors: {
+      delete: 'Could not delete the issue',
+      restore: 'Could not restore the issue',
+      loadDeleted: 'Could not read the recycle bin',
+      loadRequests: 'Could not read the pull requests',
       update: 'Could not update the issue',
       comment: 'Could not post the comment',
       editComment: 'Could not change the comment',

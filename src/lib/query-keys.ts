@@ -7,6 +7,9 @@ export const queryKeys = {
   cacheSize: ['cache-size'] as const,
   inbox: ['inbox'] as const,
   issues: ['issues'] as const,
+  /** The pull requests of issues whose state was read: a record by `instanceId:iid`. */
+  issueRequests: (fixtures: boolean) => ['issues', 'requests', fixtures] as const,
+  issueDeleted: (fixtures: boolean) => ['issues', 'deleted', fixtures] as const,
   issueList: (fixtures: boolean, instanceId: number, filter: unknown) =>
     ['issues', 'list', fixtures, instanceId, filter] as const,
   issueDetail: (fixtures: boolean, instanceId: number, id: number) =>

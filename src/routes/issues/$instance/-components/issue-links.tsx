@@ -252,7 +252,12 @@ export function LinkedRequests({
         projectId: row.projectId,
         iid: row.iid,
         title: row.title,
-        webUrl: row.webUrl
+        webUrl: row.webUrl,
+        state: 'open',
+        repo: row.projectPath,
+        author: row.author.name,
+        draft: row.draft,
+        reviewers: { approved: 0, rejected: 0, waiting: 0 }
       }
     });
   };

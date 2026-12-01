@@ -1,5 +1,6 @@
 import type { Issue } from '@/lib/bindings.gen';
 import { distinct, NO_ITERATION, UNASSIGNED } from '@/lib/issues-model';
+import { REQUEST_FILTERS } from '@/lib/issues-requests';
 
 import { COPY } from '@/constants';
 import { DEFAULT_ISSUES_VIEW, type IssuesView } from '@/constants/settings';
@@ -12,7 +13,8 @@ export type FilterField =
   | 'labels'
   | 'projects'
   | 'kinds'
-  | 'iterations';
+  | 'iterations'
+  | 'requests';
 
 /** The order of the Filter menu. */
 export const FILTER_FIELDS: FilterField[] = [
@@ -22,7 +24,8 @@ export const FILTER_FIELDS: FilterField[] = [
   'labels',
   'projects',
   'kinds',
-  'iterations'
+  'iterations',
+  'requests'
 ];
 
 export type FilterOption = { value: string; label: string; person?: Issue['assignee'] };
@@ -50,6 +53,8 @@ export function valuesOf(view: IssuesView, field: FilterField): string[] {
       return view.kinds;
     case 'iterations':
       return view.iterations;
+    case 'requests':
+      return view.requests;
   }
 }
 
@@ -73,6 +78,8 @@ export function withValues(view: IssuesView, field: FilterField, values: string[
       return { ...next, kinds: values };
     case 'iterations':
       return { ...next, iterations: values };
+    case 'requests':
+      return { ...next, requests: values };
   }
 }
 
@@ -141,6 +148,11 @@ export function filterOptions(issues: Issue[], field: FilterField): FilterOption
       const named = issues.flatMap((issue) => (issue.iteration ? [issue.iteration] : []));
       return [{ value: NO_ITERATION, label: COPY.issues.pickers.noIteration }, ...plain(named)];
     }
+    case 'requests':
+      return REQUEST_FILTERS.map((value) => ({
+        value,
+        label: COPY.issues.filterMenu.requestOptions[value]
+      }));
   }
 }
 

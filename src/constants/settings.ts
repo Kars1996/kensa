@@ -23,6 +23,8 @@ export type IssuesView = {
   updated: 'any' | '1d' | '7d' | '30d' | '90d';
   /** The fields whose chip reads "is not": the issues that have none of the chosen values. */
   exclude: string[];
+  /** Pull request filters: `has`, `none`, `open` or `merged`. */
+  requests: string[];
   showClosed: boolean;
 };
 
@@ -37,6 +39,7 @@ export const DEFAULT_ISSUES_VIEW: IssuesView = {
   iterations: [],
   updated: 'any',
   exclude: [],
+  requests: [],
   showClosed: false
 };
 
@@ -196,6 +199,14 @@ export const SETTING_DEFAULTS = {
   /** Which properties issues show on rows and cards. Missing ones use the defaults in `issues-display.ts`. */
   issuesDisplay: {} as Record<string, boolean>,
   issuesFixtures: false,
+  /** Ask before an issue is deleted. It goes to the recycle bin, so the question can be turned off. */
+  issuesConfirmDelete: true,
+  /** Offer Delete permanently in Recently deleted. It cannot be undone. */
+  issuesAllowDestroy: false,
+  /** What the Issues page starts with when Kensa starts. `last` keeps the way it was left. */
+  issuesOpenAs: 'last' as 'last' | 'list' | 'board' | 'tree',
+  issuesOpenScope: 'last' as 'last' | 'assigned' | 'sprint' | 'recent' | 'created' | 'all',
+  issuesOpenClosed: 'last' as 'last' | 'show' | 'hide',
   privacyMode: 'off' as 'off' | 'blur' | 'hide',
   privacyScope: DEFAULT_PRIVACY_SCOPE,
   privacyBlurOnBlur: false,

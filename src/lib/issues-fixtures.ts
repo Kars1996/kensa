@@ -1,4 +1,5 @@
 import type {
+  DeletedIssue,
   Field,
   Issue,
   IssueComment,
@@ -242,6 +243,9 @@ function build(): Fixture[] {
       estimate: random() < 0.35 ? null : [1, 2, 3, 5, 8][Math.floor(random() * 5)],
       commentCount: 0,
       childCount: null,
+      linkedRequests: requestIdsFor(id).length,
+      requestIds: requestIdsFor(id),
+      requestState: requestIdsFor(id).length > 0 ? 'unknown' : 'none',
       createdAt: new Date(created).toISOString(),
       updatedAt: new Date(Math.max(created, updated)).toISOString(),
       webUrl: `https://dev.azure.com/example/${PROJECTS[project]}/_workitems/edit/${id}`
@@ -309,6 +313,38 @@ function build(): Fixture[] {
 }
 
 const rows = () => (store ??= build());
+
+/** The made-up pull requests the sample issues link to. 311 and 330 are finished. 400 is in the inbox. */
+const SAMPLE_REQUESTS: Record<number, Pick<LinkedRequest, 'title' | 'repo' | 'state' | 'author' | 'draft'>> = {
+  311: { title: 'Fix the login retry', repo: 'Platform/api', state: 'merged', author: 'Ana Okafor', draft: false },
+  330: { title: 'Try a new cache', repo: 'Platform/api', state: 'closed', author: 'Li Wei', draft: false },
+  400: { title: 'Add retry to the sync worker', repo: 'Shop/web', state: 'open', author: 'Sam Rivera', draft: false },
+  401: { title: 'Drop the old export', repo: 'Shop/web', state: 'closed', author: 'Mia Johansson', draft: true }
+};
+
+const requestIdsFor = (id: number) => [
+  ...(id % 4 === 0 ? [311] : []),
+  ...(id % 3 === 0 ? [400, 401] : []),
+  ...(id % 5 === 0 ? [330] : [])
+];
+
+const sampleRequest = (iid: number): LinkedRequest => {
+  const known = SAMPLE_REQUESTS[iid] ?? {
+    title: `Pull request ${iid}`,
+    repo: 'Shop/web',
+    state: 'open' as const,
+    author: ME.name,
+    draft: false
+  };
+  return {
+    instanceId: FIXTURE_INSTANCE_ID,
+    projectId: 7777,
+    iid,
+    webUrl: `https://dev.azure.com/example/Shop/_git/web/pullrequest/${iid}`,
+    reviewers: { approved: iid % 2, rejected: 0, waiting: 1 },
+    ...known
+  };
+};
 
 const wait = <T>(value: T, ms = 140) =>
   new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
@@ -385,25 +421,22 @@ export function fixtureRefreshList(filter: IssueFilter) {
 const linkedRequests = new Map<number, LinkedRequest[]>();
 
 const requestsOf = (row: Fixture): LinkedRequest[] =>
-  linkedRequests.get(row.issue.id) ??
-  (row.issue.id % 4 === 0
-    ? [
-        {
-          instanceId: 0,
-          projectId: 0,
-          iid: 311,
-          title: `Fix: ${row.issue.title}`,
-          webUrl: 'https://dev.azure.com/example/Platform/_git/api/pullrequest/311'
-        }
-      ]
-    : []);
+  linkedRequests.get(row.issue.id) ?? row.issue.requestIds.map(sampleRequest);
+
+/** Keep the count and the ids of a row in step with the requests that were linked on screen. */
+function syncRequests(issueId: number, list: LinkedRequest[]) {
+  const issue = find(issueId).issue;
+  issue.requestIds = list.map((item) => item.iid);
+  issue.linkedRequests = list.length;
+}
 
 function detailOf(row: Fixture): IssueDetail {
   const all = rows();
   return {
     issue: {
       ...row.issue,
-      childCount: all.filter((other) => other.issue.parentId === row.issue.id).length
+      childCount: all.filter((other) => other.issue.parentId === row.issue.id).length,
+      requestState: summarize(requestsOf(row).map((item) => item.state))
     },
     description: row.description,
     comments: row.comments,
@@ -549,6 +582,9 @@ export function fixtureCreate(issue: NewIssue) {
     estimate: null,
     commentCount: 0,
     childCount: null,
+    linkedRequests: 0,
+    requestIds: [],
+    requestState: 'none',
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     webUrl: `https://dev.azure.com/example/${issue.project}/_workitems/edit/${id}`
@@ -604,6 +640,7 @@ export function fixtureLinkRequest(
       (item) => !(item.projectId === projectId && item.iid === iid)
     );
     linkedRequests.set(issueId, [...others, request]);
+    syncRequests(issueId, [...others, request]);
   }
   const linked = linkedIds(projectId, iid);
   if (!linked.includes(issueId)) requestLinks.set(requestKey(projectId, iid), [...linked, issueId]);
@@ -615,6 +652,7 @@ export function fixtureUnlinkRequest(projectId: number, iid: number, issueId: nu
     (item) => !(item.projectId === projectId && item.iid === iid)
   );
   linkedRequests.set(issueId, left);
+  syncRequests(issueId, left);
   const linked = linkedIds(projectId, iid);
   requestLinks.set(
     requestKey(projectId, iid),
@@ -676,3 +714,106 @@ export function fixtureSearchRequests(query: string): Promise<MergeRequestRow[]>
     row(298, `Another change about ${text}`, 'fix/another')
   ]);
 }
+
+// ---- delete, restore and pull request status ----
+
+const summarize = (states: LinkedRequest['state'][]): Issue['requestState'] => {
+  if (states.length === 0) return 'none';
+  if (states.includes('open')) return 'open';
+  return states.includes('merged') ? 'merged' : 'closed';
+};
+
+/** Adding `?failDelete` to the address makes every delete fail, to see the row come back. */
+const failDelete = () => new URLSearchParams(window.location.search).has('failDelete');
+
+/** The recycle bin. The first two were deleted before, so the Recently deleted view has rows. */
+const bin: Array<{ meta: DeletedIssue; fixture: Fixture | null }> = [
+  {
+    fixture: null,
+    meta: {
+      instanceId: FIXTURE_INSTANCE_ID,
+      project: PROJECTS[0],
+      id: 1111,
+      key: '#1111',
+      title: 'Old export crashes on empty rows',
+      kind: 'Bug',
+      deletedBy: ME.name,
+      deletedAt: new Date(Date.now() - 2 * DAY).toISOString()
+    }
+  },
+  {
+    fixture: null,
+    meta: {
+      instanceId: FIXTURE_INSTANCE_ID,
+      project: PROJECTS[1],
+      id: 1112,
+      key: '#1112',
+      title: 'Spike: try the new queue',
+      kind: 'Task',
+      deletedBy: 'Ana Okafor',
+      deletedAt: new Date(Date.now() - 5 * DAY).toISOString()
+    }
+  }
+];
+
+export function fixtureDelete(id: number, destroy: boolean) {
+  if (failDelete()) return fail(400);
+  const all = rows();
+  const at = all.findIndex((item) => item.issue.id === id);
+  if (at < 0) throw { code: 'notFound', message: `issue ${id}` };
+  const [row] = all.splice(at, 1);
+  for (const other of all) if (other.issue.parentId === id) other.issue.parentId = null;
+  if (!destroy) {
+    bin.unshift({
+      fixture: row,
+      meta: {
+        instanceId: FIXTURE_INSTANCE_ID,
+        project: row.issue.project,
+        id,
+        key: row.issue.key,
+        title: row.issue.title,
+        kind: row.issue.kind,
+        deletedBy: ME.name,
+        deletedAt: new Date().toISOString()
+      }
+    });
+  }
+  return wait(null, 260);
+}
+
+export function fixtureDestroy(id: number) {
+  const at = bin.findIndex((item) => item.meta.id === id);
+  if (at >= 0) bin.splice(at, 1);
+  return wait(null, 200);
+}
+
+export function fixtureRestore(id: number) {
+  const at = bin.findIndex((item) => item.meta.id === id);
+  if (at < 0) throw { code: 'notFound', message: `issue ${id}` };
+  const [entry] = bin.splice(at, 1);
+  const row = entry.fixture ?? {
+    issue: {
+      ...rows()[0].issue,
+      id,
+      key: entry.meta.key,
+      title: entry.meta.title,
+      kind: entry.meta.kind,
+      project: entry.meta.project,
+      parentId: null,
+      linkedRequests: 0,
+      requestIds: [],
+      requestState: 'none' as const
+    },
+    description: '',
+    comments: [],
+    events: []
+  };
+  rows().unshift(row);
+  return wait(clone(row.issue), 260);
+}
+
+export const fixtureListDeleted = () => wait(clone(bin.map((item) => item.meta)), 200);
+
+/** The status of some pull requests, as the host would answer. */
+export const fixtureLoadRequests = (ids: number[]) =>
+  wait(clone(ids.map(sampleRequest)), 500);

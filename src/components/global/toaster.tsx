@@ -10,6 +10,8 @@ type Toast = {
   text: string;
   action?: { label: string; run: () => void };
   tone?: 'error';
+  /** How long it stays, in milliseconds. */
+  ms?: number;
 };
 
 const SHOWN_MS = 6000;
@@ -33,11 +35,11 @@ function dismiss(id: number) {
 }
 
 /** Show a short message at the bottom of the window. It goes away by itself. */
-export function toast(text: string, options: Pick<Toast, 'action' | 'tone'> = {}) {
+export function toast(text: string, options: Pick<Toast, 'action' | 'tone' | 'ms'> = {}) {
   const id = nextId++;
   toasts = [...toasts.slice(-2), { id, text, ...options }];
   emit();
-  window.setTimeout(() => dismiss(id), SHOWN_MS);
+  window.setTimeout(() => dismiss(id), options.ms ?? SHOWN_MS);
   return id;
 }
 
