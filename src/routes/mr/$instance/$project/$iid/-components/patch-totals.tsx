@@ -230,7 +230,7 @@ export function PatchTotals(props: Ids) {
   const className = cn(
     'inline-flex h-[24px] shrink-0 items-center gap-2 rounded-[7px] px-2 font-mono text-[12.5px] outline-none',
     next
-      ? 'cursor-pointer transition-colors hover:bg-white/6 focus-visible:ring-2 focus-visible:ring-ring/60'
+      ? 'cursor-pointer transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring/60'
       : 'cursor-default'
   );
   const pill = (

@@ -128,7 +128,7 @@ function BranchRow({
             event.stopPropagation();
             onCreatePr();
           }}
-          className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-white/10 hover:text-foreground group-hover/branch:grid'
+          className='hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-surface-3 hover:text-foreground group-hover/branch:grid'
         >
           <FaRegArrowAltCircleUp size={10} />
         </button>

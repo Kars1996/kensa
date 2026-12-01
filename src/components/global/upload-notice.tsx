@@ -24,7 +24,7 @@ export function UploadNotice({ pending, asking, branch, onEnable, onDismiss }: P
         </p>
       )}
       {asking && (
-        <div className='mx-3 mb-2 flex flex-col gap-2 rounded-lg bg-white/4 p-3 text-xs text-foreground-muted ring-1 ring-white/8'>
+        <div className='mx-3 mb-2 flex flex-col gap-2 rounded-lg bg-surface-1 p-3 text-xs text-foreground-muted ring-1 ring-line'>
           <p>{COPY.uploads.githubAsk}</p>
           <p className='text-foreground-subtle'>{COPY.uploads.githubBranch(branch)}</p>
           <div className='flex gap-2'>

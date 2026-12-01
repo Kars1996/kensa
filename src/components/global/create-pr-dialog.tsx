@@ -97,7 +97,7 @@ function PrLoader({ repoId, source }: { repoId: number; source?: string }) {
         <DialogHeader>
           <DialogTitle>{PR_COPY.command}</DialogTitle>
         </DialogHeader>
-        <div className='h-64 animate-pulse rounded-[14px] bg-white/[0.035]' />
+        <div className='h-64 animate-pulse rounded-[14px] bg-surface-1' />
       </>
     );
   }
@@ -463,7 +463,7 @@ function PrForm({ repoId, ctx, source, pushed, ahead }: FormProps) {
       <DialogHeader>
         <DialogTitle className='flex items-center gap-2.5 text-[15px]'>
           {copy.title(request)}
-          <span className='rounded-md bg-white/6 px-1.5 py-0.5 text-xs font-normal text-foreground-muted'>
+          <span className='rounded-md bg-surface-2 px-1.5 py-0.5 text-xs font-normal text-foreground-muted'>
             {host.short}
           </span>
           <span className='min-w-0 truncate text-xs font-normal text-foreground-subtle'>
@@ -574,7 +574,7 @@ function PrForm({ repoId, ctx, source, pushed, ahead }: FormProps) {
           )}
         </div>
         {aiState && (
-          <div className='flex flex-wrap items-center gap-2 rounded-[10px] bg-white/[0.035] px-3 py-2 ring-1 ring-white/8'>
+          <div className='flex flex-wrap items-center gap-2 rounded-[10px] bg-surface-1 px-3 py-2 ring-1 ring-line'>
             <SparkLabel onDismiss={() => setAiState(null)}>
               {aiCopy.writtenBy(aiState.model)}
             </SparkLabel>
@@ -695,7 +695,7 @@ function PrForm({ repoId, ctx, source, pushed, ahead }: FormProps) {
       {existing && (
         <div
           role='alert'
-          className='flex flex-wrap items-center gap-3 rounded-[10px] bg-white/[0.045] px-3 py-2.5 text-[13px] leading-5 ring-1 ring-white/10'
+          className='flex flex-wrap items-center gap-3 rounded-[10px] bg-surface-1 px-3 py-2.5 text-[13px] leading-5 ring-1 ring-line-strong'
         >
           <span className='min-w-0 flex-1 text-foreground-muted'>
             {copy.exists} <span className='text-foreground-subtle'>{existing}</span>

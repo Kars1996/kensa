@@ -200,7 +200,7 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
       {showCode && first?.position && line !== null && (
         <CodeContext position={first.position} context={context} />
       )}
-      <div className='divide-y divide-white/6'>
+      <div className='divide-y divide-line-subtle'>
         {discussion.notes.map((note) => (
           <NoteView key={note.id} note={note} discussionId={discussion.id} context={context} />
         ))}
