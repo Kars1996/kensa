@@ -1,7 +1,8 @@
 use tauri::State;
 
 use crate::error::AppError;
-use crate::providers::{github, gitlab};
+use crate::providers::host::HostKind;
+use crate::providers::{azure, github, gitlab};
 use crate::secrets;
 use crate::state::AppState;
 use crate::store::instances::{self, Instance, NewInstance};
@@ -15,7 +16,9 @@ async fn identify(
     token: &str,
     ca_path: Option<&str>,
 ) -> CommandResult<gitlab::Connection> {
-    if kind == "github" {
+    if HostKind::of(kind) == HostKind::Azure {
+        Ok(azure::connect(&azure::organisation_url(base_url)?, token).await?.connection)
+    } else if kind == "github" {
         github::connect(token).await
     } else {
         gitlab::connect(base_url, token, ca_path).await
@@ -69,6 +72,18 @@ pub async fn get_connection_report(
         .await?
         .ok_or_else(|| AppError::NotFound(format!("instance {id}")))?;
     let token = secrets::read_token(id)?;
+    if HostKind::of(&instance.kind) == HostKind::Azure {
+        let started = std::time::Instant::now();
+        azure::connect(&instance.base_url, &token).await?;
+        return Ok(gitlab::ConnectionReport {
+            reachable_ms: started.elapsed().as_secs_f64() * 1000.0,
+            tls: "system certificates".to_owned(),
+            version: format!("REST {}", azure::API_VERSION),
+            edition: "Azure DevOps Services".to_owned(),
+            scopes: Vec::new(),
+            expires_at: None,
+        });
+    }
     if instance.kind == "github" {
         let started = std::time::Instant::now();
         github::connect(&token).await?;
@@ -89,6 +104,47 @@ pub async fn get_connection_report(
 #[specta::specta]
 pub async fn list_instances(state: State<'_, AppState>) -> CommandResult<Vec<Instance>> {
     instances::list(state.db().await?).await
+}
+
+/// Connect an Azure DevOps organisation with a personal access token. `organisation` is the name
+/// or any address inside it.
+#[tauri::command]
+#[specta::specta]
+pub async fn add_azure_instance(
+    state: State<'_, AppState>,
+    organisation: String,
+    token: String,
+) -> CommandResult<Instance> {
+    let token = token.trim().to_owned();
+    if token.is_empty() {
+        return Err(AppError::InvalidInput("Paste a personal access token.".to_owned()));
+    }
+    let org_url = azure::organisation_url(&organisation)?;
+    let found = azure::connect(&org_url, &token).await?;
+    let connection = found.connection;
+    let db = state.db().await?;
+    let id = instances::insert(
+        db,
+        &NewInstance {
+            kind: "azure",
+            base_url: &connection.base_url,
+            version: &connection.version,
+            username: &connection.username,
+            name: &connection.name,
+            avatar_url: connection.avatar_url.as_deref(),
+            ca_path: None,
+        },
+    )
+    .await?;
+    if let Err(error) = secrets::save_token(id, &token) {
+        instances::remove(db, id).await?;
+        return Err(error);
+    }
+    instances::set_user_id(db, id, connection.user_id).await?;
+    instances::set_remote_id(db, id, &found.remote_id).await?;
+    instances::find(db, id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("instance {id}")))
 }
 
 /// Connect a self-managed GitLab with a personal access token.

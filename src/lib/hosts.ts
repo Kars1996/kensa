@@ -1,0 +1,107 @@
+import { useQuery } from '@tanstack/react-query';
+
+import { instancesQuery } from '@/lib/queries';
+
+export type HostKind = 'gitlab' | 'github' | 'azure';
+
+/**
+ * What one kind of host is and can do. Every place that used to ask whether a host is GitHub asks
+ * this table instead, so a new kind of host is one entry here and not a hunt through the screens.
+ * The Rust side has the same table in `providers/host.rs`.
+ */
+export type HostInfo = {
+  kind: HostKind;
+  label: string;
+  /** Two letters for a small pill. */
+  short: string;
+  /** The colour of the dot next to the pill. */
+  dot: string;
+  /** What the host calls a request for review, and its short form. */
+  request: string;
+  requestShort: string;
+  /** Written before the number of a request: `!12` on GitLab and Azure, `#12` on GitHub. */
+  mark: '!' | '#';
+  /** Comments can wait in a pending review and go out together. */
+  draftNotes: boolean;
+  /** Reviewers, assignees, labels and milestones can be set from the request. */
+  projectPickers: boolean;
+  /** Jobs can be opened for their log, retried and explained. */
+  jobControls: boolean;
+  /** The emoji reactions the host offers on a comment. */
+  reactions: 'gitlab' | 'github' | 'none';
+  /** The repository list is saved and can be grouped by owner. */
+  repoOwners: boolean;
+  /** Issues or work items can be read. */
+  issues: boolean;
+};
+
+export const HOSTS: Record<HostKind, HostInfo> = {
+  gitlab: {
+    kind: 'gitlab',
+    label: 'GitLab',
+    short: 'GL',
+    dot: 'bg-[#FC6D26]',
+    request: 'merge request',
+    requestShort: 'MR',
+    mark: '!',
+    draftNotes: true,
+    projectPickers: true,
+    jobControls: true,
+    reactions: 'gitlab',
+    repoOwners: false,
+    issues: false
+  },
+  github: {
+    kind: 'github',
+    label: 'GitHub',
+    short: 'GH',
+    dot: 'bg-foreground',
+    request: 'pull request',
+    requestShort: 'PR',
+    mark: '#',
+    draftNotes: false,
+    projectPickers: false,
+    jobControls: false,
+    reactions: 'github',
+    repoOwners: true,
+    issues: false
+  },
+  azure: {
+    kind: 'azure',
+    label: 'Azure DevOps',
+    short: 'AZ',
+    dot: 'bg-[#0078D4]',
+    request: 'pull request',
+    requestShort: 'PR',
+    mark: '!',
+    draftNotes: false,
+    projectPickers: false,
+    jobControls: false,
+    reactions: 'none',
+    repoOwners: false,
+    issues: true
+  }
+};
+
+type Hosted = { kind: string };
+
+export function hostOf(instance: Hosted | undefined | null): HostInfo {
+  const kind = instance?.kind;
+  return kind === 'github' || kind === 'azure' ? HOSTS[kind] : HOSTS.gitlab;
+}
+
+/** The host as a person names it: the address of a GitLab, `GitHub`, or `Azure DevOps · org`. */
+export function hostTitle(instance: (Hosted & { baseUrl: string }) | undefined | null): string {
+  if (!instance) return HOSTS.gitlab.label;
+  if (instance.kind === 'github') return HOSTS.github.label;
+  if (instance.kind === 'azure') {
+    return `${HOSTS.azure.label} · ${instance.baseUrl.replace(/^https?:\/\/dev\.azure\.com\//, '')}`;
+  }
+  return instance.baseUrl.replace(/^https?:\/\//, '');
+}
+
+/** The host of a connected account, from its id. */
+export function useHost(instanceId: number): HostInfo {
+  const { data: instances = [] } = useQuery(instancesQuery);
+  return hostOf(instances.find((instance) => instance.id === instanceId));
+}

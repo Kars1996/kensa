@@ -19,6 +19,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { glyphOf } from '@/lib/emoji';
 import { formatAge } from '@/lib/format';
+import { hostOf } from '@/lib/hosts';
 import { commands, describeError, type Note } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
 import { instancesQuery, mergeRequestQuery } from '@/lib/queries';
@@ -102,7 +103,7 @@ function ReactionBar({ note, discussionId, context }: Props) {
     onSettled: () => queryClient.invalidateQueries({ queryKey: key })
   });
   const { data: instances = [] } = useQuery(instancesQuery);
-  const github = instances.find((instance) => instance.id === instanceId)?.kind === 'github';
+  const host = hostOf(instances.find((instance) => instance.id === instanceId));
   return (
     <div ref={ref} className='mt-2 flex flex-wrap items-center gap-1.5'>
       {reactions.map((reaction) => (
@@ -129,7 +130,7 @@ function ReactionBar({ note, discussionId, context }: Props) {
         </PopoverTrigger>
         <PopoverContent align='start' className='w-[300px] p-0'>
           <EmojiPicker
-            github={github}
+            github={host.reactions !== 'gitlab'}
             chosen={reactions.filter((reaction) => reaction.mine).map((reaction) => reaction.name)}
             onPick={(name) =>
               toggle.mutate({

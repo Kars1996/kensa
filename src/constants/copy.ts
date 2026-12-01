@@ -321,6 +321,7 @@ export const COPY = {
     dismiss: 'Dismiss',
     openOnGithub: 'Open on GitHub',
     openInGitlab: 'Open on the web',
+    openOnHost: (host: string) => `Open on ${host}`,
     tabs: {
       overview: 'Overview',
       guide: 'Guide',
@@ -1336,6 +1337,8 @@ export const COPY = {
         'The hosts Kensa reads from. It only writes, such as a comment or an approval, when you click.',
       addGitlab: 'Add GitLab instance',
       addGithub: 'Add GitHub',
+      addAzure: 'Add Azure DevOps',
+      addConnection: 'Add a connection',
       addGithubDialog: {
         title: 'Connect GitHub',
         body: 'Kensa keeps the token in your system keychain and talks to github.com only.',
@@ -1343,7 +1346,17 @@ export const COPY = {
         tokenHint:
           'Create one under Settings, Developer settings. It needs read access to pull requests and repository contents.'
       },
-      empty: 'No hosts connected. Add GitLab or GitHub to start.',
+      addAzureDialog: {
+        title: 'Connect Azure DevOps',
+        body: 'Kensa keeps the token in your system keychain and talks to dev.azure.com only.',
+        organisation: 'Organisation',
+        organisationHint:
+          'The name in dev.azure.com/your-organisation. Pasting the address works too.',
+        token: 'Personal access token',
+        tokenHint:
+          'Create one under User settings, Personal access tokens. It needs Code (read and write), Pull Request Threads (read and write) and Work Items (read and write).'
+      },
+      empty: 'No hosts connected. Add GitLab, GitHub or Azure DevOps to start.',
       connected: 'Connected',
       checking: 'Checking…',
       recheck: 'Check again',

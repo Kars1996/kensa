@@ -16,6 +16,7 @@ import {
   type Finding,
   type Severity
 } from '@/lib/ai-review';
+import { hostOf } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
 import { instancesQuery, mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -51,7 +52,7 @@ function FindingRow({
 }) {
   const { data: detail } = useQuery(mergeRequestQuery(ids.instanceId, ids.projectId, ids.iid));
   const { data: instances = [] } = useQuery(instancesQuery);
-  const github = instances.find((item) => item.id === ids.instanceId)?.kind === 'github';
+  const host = hostOf(instances.find((item) => item.id === ids.instanceId));
   const { draft, comment } = useReviewActions(ids.instanceId, ids.projectId, ids.iid);
   const [sent, setSent] = useState(false);
   const post = () => {
@@ -73,7 +74,10 @@ function FindingRow({
       headSha: detail.headSha
     };
     // GitLab keeps it in the pending review. GitHub has no pending comments here, so it goes out.
-    (github ? comment : draft).mutate({ body, position }, { onSuccess: () => setSent(true) });
+    (host.draftNotes ? draft : comment).mutate(
+      { body, position },
+      { onSuccess: () => setSent(true) }
+    );
   };
   const busy = draft.isPending || comment.isPending;
   return (
@@ -107,7 +111,7 @@ function FindingRow({
       )}
       <div className='flex items-center gap-2'>
         <Button variant='secondary' size='sm' disabled={busy || sent || !detail} onClick={post}>
-          {sent ? copy.posted : github ? copy.comment : copy.addDraft}
+          {sent ? copy.posted : host.draftNotes ? copy.addDraft : copy.comment}
         </Button>
         <Button variant='ghost' size='sm' onClick={onDismiss}>
           {copy.dismiss}
