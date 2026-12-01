@@ -3,8 +3,35 @@ import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { cn } from 'cn';
 import { ChevronRightIcon, CheckIcon } from 'lucide-react';
 
-function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
-  return <MenuPrimitive.Root data-slot='dropdown-menu' {...props} />;
+import { SafeAreaOverlay, openSubmenuElements } from '@/components/ui/safe-area';
+
+const getSubmenu = () => openSubmenuElements('dropdown-menu-sub-trigger');
+
+function DropdownMenu({
+  onOpenChange,
+  showSafeArea = true,
+  children,
+  ...props
+}: MenuPrimitive.Root.Props & {
+  /** Keep a submenu open while the pointer crosses the rows on the way to it. */
+  showSafeArea?: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <>
+      <MenuPrimitive.Root
+        data-slot='dropdown-menu'
+        {...props}
+        onOpenChange={(next, details) => {
+          onOpenChange?.(next, details);
+          if (!details.isCanceled) setOpen(next);
+        }}
+      >
+        {children}
+      </MenuPrimitive.Root>
+      {showSafeArea && (props.open ?? open) && <SafeAreaOverlay getElements={getSubmenu} />}
+    </>
+  );
 }
 
 function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
@@ -145,6 +172,9 @@ function DropdownMenuSubContent({
   );
 }
 
+const indicatorClass =
+  'flex items-center justify-center opacity-0 transition-[opacity,scale] duration-150 ease-out data-checked:opacity-100 motion-safe:scale-50 motion-safe:data-checked:scale-100';
+
 function DropdownMenuCheckboxItem({
   className,
   children,
@@ -169,7 +199,7 @@ function DropdownMenuCheckboxItem({
         className='pointer-events-none absolute right-2 flex items-center justify-center'
         data-slot='dropdown-menu-checkbox-item-indicator'
       >
-        <MenuPrimitive.CheckboxItemIndicator>
+        <MenuPrimitive.CheckboxItemIndicator keepMounted className={indicatorClass}>
           <CheckIcon />
         </MenuPrimitive.CheckboxItemIndicator>
       </span>
@@ -204,7 +234,7 @@ function DropdownMenuRadioItem({
         className='pointer-events-none absolute right-2 flex items-center justify-center'
         data-slot='dropdown-menu-radio-item-indicator'
       >
-        <MenuPrimitive.RadioItemIndicator>
+        <MenuPrimitive.RadioItemIndicator keepMounted className={indicatorClass}>
           <CheckIcon />
         </MenuPrimitive.RadioItemIndicator>
       </span>
