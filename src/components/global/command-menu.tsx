@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useHotkeys } from 'react-hotkeys-hook';
@@ -11,6 +11,7 @@ import {
   FaFolderOpen,
   FaInbox,
   FaPlay,
+  FaRegCircle,
   FaPlus,
   FaCodeBranch,
   FaRegCopy,
@@ -27,11 +28,14 @@ import {
   CommandShortcut
 } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { openCreateIssue } from '@/hooks/use-create-issue';
 import { useFocus, useInboxRows } from '@/hooks/use-focus';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
+import type { Issue } from '@/lib/bindings.gen';
 import { hostTitle } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
+import { useIssueInstances } from '@/lib/issues-queries';
 import {
   instancesQuery,
   localReposQuery,
@@ -44,6 +48,17 @@ import { useShell } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';
+
+/** Every issue any list has loaded, once each, the newest change first. */
+function readCachedIssues(client: QueryClient): Issue[] {
+  const seen = new Map<string, Issue>();
+  for (const [, rows] of client.getQueriesData<Issue[]>({
+    queryKey: [...queryKeys.issues, 'list']
+  })) {
+    for (const issue of rows ?? []) seen.set(`${issue.instanceId}:${issue.id}`, issue);
+  }
+  return [...seen.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
 
 type ActionProps = { icon: ReactNode; label: string; shortcut?: string; onSelect: () => void };
 
@@ -115,6 +130,10 @@ export function CommandMenu() {
   const { data: repos = [] } = useQuery(localReposQuery);
   const { data: inbox = [] } = useInboxRows();
   const refMark = useRefMark();
+  const { instances: issueHosts } = useIssueInstances();
+  // Issues come from the lists the page already loaded, so opening the menu asks no host anything.
+  const cachedIssues =
+    commandMenuOpen && issueHosts.length > 0 ? readCachedIssues(queryClient) : [];
   const { focus, setFocus, instances: focusable } = useFocus();
   // On a merge request page the menu offers what can be done to that request.
   const params = useParams({ strict: false }) as {
@@ -259,6 +278,13 @@ export function CommandMenu() {
               label={COPY.sidebar.reviewRequests}
               onSelect={run(() => void navigate({ to: '/inbox' }))}
             />
+            {issueHosts.length > 0 && (
+              <Action
+                icon={<FaRegCircle />}
+                label={COPY.issues.command.goTo}
+                onSelect={run(() => void navigate({ to: '/issues' }))}
+              />
+            )}
             <Action
               icon={<FaCog />}
               label={COPY.sidebar.settings}
@@ -291,6 +317,28 @@ export function CommandMenu() {
                   <span className='shrink-0 text-xs text-foreground-subtle'>
                     {row.projectPath.split('/').pop()}
                   </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+          {cachedIssues.length > 0 && (
+            <CommandGroup heading={COPY.issues.command.group}>
+              {cachedIssues.slice(0, 60).map((issue) => (
+                <CommandItem
+                  key={`${issue.instanceId}:${issue.id}`}
+                  value={`${issue.key} ${issue.title} ${issue.project}`}
+                  onSelect={run(
+                    () =>
+                      void navigate({
+                        to: '/issues/$instance/$id',
+                        params: { instance: String(issue.instanceId), id: String(issue.id) }
+                      })
+                  )}
+                >
+                  <FaRegCircle />
+                  <span className='font-mono text-xs text-foreground-subtle'>{issue.key}</span>
+                  <span className='min-w-0 flex-1 truncate'>{issue.title}</span>
+                  <span className='shrink-0 text-xs text-foreground-subtle'>{issue.state}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -335,6 +383,14 @@ export function CommandMenu() {
             </CommandGroup>
           )}
           <CommandGroup heading={COPY.commandMenu.actions}>
+            {issueHosts.length > 0 && (
+              <Action
+                icon={<FaPlus />}
+                label={COPY.issues.command.create}
+                shortcut={label('issueCreate')}
+                onSelect={run(() => openCreateIssue())}
+              />
+            )}
             <Action
               icon={<FaPlus />}
               label={COPY.localRepo.addEllipsis}
