@@ -24,7 +24,12 @@ export const SHORTCUTS = {
   issueEdit: { keys: 'e', mac: 'E', other: 'E' },
   issueSearch: { keys: '/', mac: '/', other: '/' },
   issueRefresh: { keys: 'r', mac: 'R', other: 'R' },
-  issuePeek: { keys: 'space', mac: 'Space', other: 'Space' }
+  issuePeek: { keys: 'space', mac: 'Space', other: 'Space' },
+  issueView: { keys: 'v', mac: 'V', other: 'V' },
+  issueLeft: { keys: 'h', mac: 'H', other: 'H' },
+  issueRight: { keys: 'shift+l', mac: '⇧L', other: 'Shift L' },
+  issueMoveLeft: { keys: 'alt+left', mac: '⌥←', other: 'Alt Left' },
+  issueMoveRight: { keys: 'alt+right', mac: '⌥→', other: 'Alt Right' }
 } as const;
 
 /** Sets of keys that replace the defaults. A user's own choices go on top of the chosen set. */

@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 
-import { FaCheck, FaRegComment } from 'react-icons/fa';
+import { FaCheck, FaGripVertical, FaRegComment } from 'react-icons/fa';
 
 import { Input } from '@/components/ui/input';
 import type { Issue } from '@/lib/bindings.gen';
@@ -135,6 +135,11 @@ export function IssueRow({
       {focused && (
         <span className='pointer-events-none absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-info' />
       )}
+      <FaGripVertical
+        size={9}
+        aria-hidden
+        className='pointer-events-none absolute top-1/2 left-0.5 -translate-y-1/2 text-foreground-subtle opacity-0 transition-opacity group-hover/row:opacity-70 motion-reduce:transition-none'
+      />
       <span className='grid place-items-center' onClick={stop}>
         <span className={cn('group-hover/row:hidden', (selecting || selected) && 'hidden')}>
           <button

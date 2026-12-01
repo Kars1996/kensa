@@ -5,6 +5,8 @@ import type { StatusCategory } from '@/lib/bindings.gen';
 export type CreateIssueRequest = {
   /** The group the plus was pressed in. The new issue is moved there once it exists. */
   category?: StatusCategory;
+  /** The exact state of a board column. It wins over the first state of the category. */
+  state?: string;
   instanceId?: number;
   project?: string;
 };

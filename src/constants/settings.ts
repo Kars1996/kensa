@@ -114,6 +114,9 @@ export const SETTING_DEFAULTS = {
   issuesView: DEFAULT_ISSUES_VIEW,
   issuesSavedViews: [] as SavedIssuesView[],
   issuesCollapsed: ['done', 'canceled'] as string[],
+  issuesLayout: 'list' as 'list' | 'board',
+  /** Board columns the user folded (true) or unfolded (false). An empty column is folded until unfolded. */
+  issuesBoardFolded: {} as Record<string, boolean>,
   issuesFixtures: false
 };
 

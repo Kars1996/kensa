@@ -720,8 +720,8 @@ fn narrowing_clauses(filter: &IssueFilter) -> Vec<String> {
 }
 
 /// The WIQL for a list. `sprint_paths` is only read by the `sprint` scope: `None` asks for
-/// `@CurrentIteration`, which Azure answers only with a team context. `Some` lists iteration paths
-/// found from the user's teams. `closed_states` are the state names left out when closed issues
+/// `@CurrentIteration`, which Azure answers only when the query runs at team level. `Some` lists
+/// iteration paths found from the user's teams, and the query needs no team. `closed_states` are the state names left out when closed issues
 /// are off.
 pub fn build_wiql(filter: &IssueFilter, closed_states: &[String], sprint_paths: Option<&[String]>) -> String {
     let mut clauses: Vec<String> = Vec::new();
@@ -733,7 +733,11 @@ pub fn build_wiql(filter: &IssueFilter, closed_states: &[String], sprint_paths: 
         IssueScope::Created => "[System.CreatedBy] = @Me".to_owned(),
         IssueScope::Sprint => match sprint_paths {
             None => "[System.IterationPath] = @CurrentIteration".to_owned(),
-            Some(paths) => format!("[System.IterationPath] IN ({})", quote_list(paths)),
+            Some(paths) => {
+                let parts: Vec<String> =
+                    paths.iter().map(|path| format!("[System.IterationPath] UNDER {}", quote(path))).collect();
+                format!("({})", parts.join(" OR "))
+            }
         },
         IssueScope::Recent => "[System.ChangedDate] >= @Today - 14".to_owned(),
         IssueScope::All => "[System.Id] > 0".to_owned(),
@@ -768,6 +772,89 @@ pub fn wiql_ids(answer: &Value) -> Vec<i32> {
         .flatten()
         .filter_map(|item| item["id"].as_i64().and_then(|id| i32::try_from(id).ok()))
         .collect()
+}
+
+/// Where a WIQL query runs for one team. `@CurrentIteration` is only known at this level.
+pub fn team_wiql_path(project: &str, team: &str, top: usize) -> String {
+    format!(
+        "{}/{}/_apis/wit/wiql?$top={top}&api-version={}",
+        percent_encode(project),
+        percent_encode(team),
+        crate::providers::azure::API_VERSION
+    )
+}
+
+/// Teams the user belongs to, as (project, team) names, from `_apis/teams?$mine=true`. A project
+/// name limits the answer to that project. Each pair is kept once.
+pub fn teams_from(answer: &Value, project: Option<&str>) -> Vec<(String, String)> {
+    let mut found: Vec<(String, String)> = Vec::new();
+    for team in answer["value"].as_array().into_iter().flatten() {
+        let (Some(team_project), Some(name)) = (team["projectName"].as_str(), team["name"].as_str()) else {
+            continue;
+        };
+        if project.is_some_and(|wanted| !wanted.eq_ignore_ascii_case(team_project)) {
+            continue;
+        }
+        let pair = (team_project.to_owned(), name.to_owned());
+        if !found.contains(&pair) {
+            found.push(pair);
+        }
+    }
+    found
+}
+
+/// The ids of several answers as one list without repeats. Each answer is in recency order, so the
+/// lists are taken turn by turn, which keeps the newest of every team near the top.
+pub fn union_ids(lists: &[Vec<i32>]) -> Vec<i32> {
+    let longest = lists.iter().map(Vec::len).max().unwrap_or(0);
+    let mut seen = std::collections::HashSet::new();
+    let mut merged = Vec::new();
+    for at in 0..longest {
+        for list in lists {
+            if let Some(id) = list.get(at).filter(|id| seen.insert(**id)) {
+                merged.push(*id);
+            }
+        }
+    }
+    merged
+}
+
+/// The query that puts known ids in recency order. It uses no macro, so it needs no team.
+pub fn order_ids_wiql(ids: &[i32]) -> String {
+    let list = ids.iter().map(i32::to_string).collect::<Vec<_>>().join(", ");
+    format!("SELECT [System.Id] FROM WorkItems WHERE [System.Id] IN ({list}) ORDER BY [System.ChangedDate] DESC")
+}
+
+/// The iteration paths in a `teamsettings/iterations` answer.
+pub fn iteration_paths_from(answer: &Value) -> Vec<String> {
+    answer["value"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|iteration| iteration["path"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// Whether a text is an identity id, such as `292f8b2f-1b67-6dc2-967d-925930be74ae`.
+pub fn is_identity_id(text: &str) -> bool {
+    let parts: Vec<&str> = text.split('-').collect();
+    let lengths = [8, 4, 4, 4, 12];
+    parts.len() == lengths.len()
+        && parts.iter().zip(lengths).all(|(part, len)| part.len() == len && part.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// The text `System.AssignedTo` takes. Azure refuses an identity id there: it wants the sign-in name
+/// of the person. An id is looked up in `people`, and the display name stands in when the person has
+/// no sign-in name. Any other text is sent as it is.
+pub fn assignee_value(raw: &str, people: &[IssuePerson]) -> String {
+    if !is_identity_id(raw) {
+        return raw.to_owned();
+    }
+    match people.iter().find(|person| person.id.eq_ignore_ascii_case(raw)) {
+        Some(person) if !person.username.is_empty() => person.username.clone(),
+        Some(person) => person.name.clone(),
+        None => raw.to_owned(),
+    }
 }
 
 // ---- JSON Patch ----
@@ -1032,6 +1119,60 @@ mod tests {
         assert!(person_from(&Value::Null).is_none());
     }
 
+    fn person(id: &str, name: &str, username: &str) -> IssuePerson {
+        IssuePerson { id: id.to_owned(), name: name.to_owned(), username: username.to_owned(), avatar_url: None }
+    }
+
+    #[test]
+    fn an_identity_id_becomes_the_sign_in_name_for_assigned_to() {
+        // The exact id Azure refused as "an unknown identity".
+        let id = "292f8b2f-1b67-6dc2-967d-925930be74ae";
+        assert!(is_identity_id(id));
+        assert!(!is_identity_id("ada@example.com"));
+        let people = vec![person(id, "Ada Lovelace", "ada@example.com"), person("x", "Bob", "bob@example.com")];
+        assert_eq!(assignee_value(id, &people), "ada@example.com");
+        assert_eq!(assignee_value(&id.to_uppercase(), &people), "ada@example.com");
+        // No sign-in name: the display name stands in. Unknown ids and names pass through.
+        let nameless = vec![person(id, "Ada Lovelace", "")];
+        assert_eq!(assignee_value(id, &nameless), "Ada Lovelace");
+        assert_eq!(assignee_value(id, &[]), id);
+        assert_eq!(assignee_value("ada@example.com", &people), "ada@example.com");
+        let patch = IssuePatch { assignee_id: Field::Set(assignee_value(id, &people)), ..Default::default() };
+        let ops = patch_operations(&patch, ORG, None);
+        assert_eq!(ops[0], json!({"op": "add", "path": "/fields/System.AssignedTo", "value": "ada@example.com"}));
+    }
+
+    #[test]
+    fn sprint_queries_run_at_team_level_with_encoded_names() {
+        assert_eq!(
+            team_wiql_path("Bob's App", "Core Team/A", 5000),
+            "Bob%27s%20App/Core%20Team%2FA/_apis/wit/wiql?$top=5000&api-version=7.1"
+        );
+        let answer = json!({"value": [
+            {"id": "t1", "name": "Core Team", "projectName": "Shop", "projectId": "p1"},
+            {"id": "t1", "name": "Core Team", "projectName": "Shop", "projectId": "p1"},
+            {"id": "t2", "name": "Ops", "projectName": "Infra", "projectId": "p2"},
+            {"id": "t3", "name": "Broken"}
+        ]});
+        let both = [("Shop".to_owned(), "Core Team".to_owned()), ("Infra".to_owned(), "Ops".to_owned())];
+        assert_eq!(teams_from(&answer, None), both);
+        assert_eq!(teams_from(&answer, Some("infra")), [("Infra".to_owned(), "Ops".to_owned())]);
+    }
+
+    #[test]
+    fn the_ids_of_several_teams_are_united_without_repeats() {
+        let lists = vec![vec![1, 2, 3], vec![9, 2, 8, 7], Vec::new()];
+        assert_eq!(union_ids(&lists), [1, 9, 2, 3, 8, 7]);
+        assert!(union_ids(&[]).is_empty());
+        assert_eq!(
+            order_ids_wiql(&[4, 5]),
+            "SELECT [System.Id] FROM WorkItems WHERE [System.Id] IN (4, 5) ORDER BY [System.ChangedDate] DESC"
+        );
+        let answer = json!({"value": [{"path": "Shop\\Sprint 4"}, {"name": "no path"}]});
+        assert_eq!(iteration_paths_from(&answer), ["Shop\\Sprint 4"]);
+    }
+
+
     #[test]
     fn builds_wiql_per_scope() {
         let wiql = |scope: IssueScope| build_wiql(&filter(scope), &[], None);
@@ -1060,7 +1201,7 @@ mod tests {
         let wiql = build_wiql(&query, &closed, Some(&paths));
         assert_eq!(
             wiql,
-            "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = 'Bob''s App' AND [System.IterationPath] IN ('App\\Sprint 5') AND [System.State] NOT IN ('Closed', 'Removed') AND [System.Title] CONTAINS 'log''in' ORDER BY [System.ChangedDate] DESC"
+            "SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = 'Bob''s App' AND ([System.IterationPath] UNDER 'App\\Sprint 5') AND [System.State] NOT IN ('Closed', 'Removed') AND [System.Title] CONTAINS 'log''in' ORDER BY [System.ChangedDate] DESC"
         );
     }
 
