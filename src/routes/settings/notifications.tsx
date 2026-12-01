@@ -29,7 +29,10 @@ function MatrixRow({ kind }: { kind: Kind }) {
     kind === 'review' ? setReviews : kind === 'rereview' ? setReReviews : setReplies;
   const info = copy.events[kind];
   return (
-    <div className='grid grid-cols-[minmax(0,1fr)_72px_72px_72px] items-center gap-2 px-4 py-3'>
+    <div
+      data-setting-id={`notify-${kind}`}
+      className='grid grid-cols-[minmax(0,1fr)_72px_72px_72px] items-center gap-2 px-4 py-3'
+    >
       <div className='min-w-0'>
         <p className='text-[13px] font-medium'>{info.title}</p>
         <p className='text-xs text-foreground-subtle'>{info.hint}</p>
@@ -80,7 +83,7 @@ function NotificationsPage() {
         ))}
       </SettingsGroup>
       <SettingsGroup>
-        <SettingsRow title={copy.soundName} hint={copy.soundNameHint}>
+        <SettingsRow settingId='sound-name' title={copy.soundName} hint={copy.soundNameHint}>
           <SelectField
             aria-label={copy.soundName}
             value={soundName}
@@ -94,7 +97,7 @@ function NotificationsPage() {
             {copy.playSound}
           </Button>
         </SettingsRow>
-        <SettingsRow title={copy.snoozeHour} hint={copy.snoozeHourHint}>
+        <SettingsRow settingId='snooze-hour' title={copy.snoozeHour} hint={copy.snoozeHourHint}>
           <SelectField
             aria-label={copy.snoozeHour}
             value={String(hour)}
@@ -105,11 +108,15 @@ function NotificationsPage() {
             }))}
           />
         </SettingsRow>
-        <SettingsRow title={copy.quiet} hint={copy.quietHint}>
+        <SettingsRow settingId='quiet-hours' title={copy.quiet} hint={copy.quietHint}>
           <Toggle checked={quiet} onChange={setQuiet} label={copy.quiet} />
         </SettingsRow>
         {quiet && (
-          <SettingsRow title={copy.quietBetween} hint={copy.quietBetweenHint}>
+          <SettingsRow
+            settingId='quiet-between'
+            title={copy.quietBetween}
+            hint={copy.quietBetweenHint}
+          >
             <Input
               type='time'
               value={from}

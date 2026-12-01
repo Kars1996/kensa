@@ -73,12 +73,12 @@ function AiPage() {
   return (
     <SettingsPage title={copy.title} description={copy.description}>
       <SettingsGroup>
-        <SettingsRow title={copy.enable} hint={copy.enableHint}>
+        <SettingsRow settingId='ai-enabled' title={copy.enable} hint={copy.enableHint}>
           <Toggle checked={enabled} onChange={setEnabled} label={copy.enable} />
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup>
-        <SettingsRow title={copy.provider} hint={copy.providerHint}>
+        <SettingsRow settingId='ai-provider' title={copy.provider} hint={copy.providerHint}>
           <SelectField
             aria-label={copy.provider}
             value={provider}
@@ -101,6 +101,7 @@ function AiPage() {
         )}
         {usesKey && (
           <SettingsRow
+            settingId='ai-key'
             title={copy.key}
             hint={
               keySaved ? copy.keySaved : provider === 'openai' ? copy.keyOptional : copy.keyNeeded
@@ -130,7 +131,7 @@ function AiPage() {
           </SettingsRow>
         )}
         {provider === 'openai' && (
-          <SettingsRow title={copy.baseUrl} hint={copy.baseUrlHint}>
+          <SettingsRow settingId='ai-base-url' title={copy.baseUrl} hint={copy.baseUrlHint}>
             <Input
               value={baseUrl}
               onChange={(event) => setBaseUrl(event.target.value)}
@@ -139,7 +140,11 @@ function AiPage() {
             />
           </SettingsRow>
         )}
-        <SettingsRow title={copy.model} hint={usesKey ? copy.modelHint : copy.modelAgentHint}>
+        <SettingsRow
+          settingId='ai-model'
+          title={copy.model}
+          hint={usesKey ? copy.modelHint : copy.modelAgentHint}
+        >
           {listed.length > 0 && (
             <SelectField
               aria-label={copy.model}
@@ -169,6 +174,7 @@ function AiPage() {
           )}
         </SettingsRow>
         <SettingsRow
+          settingId='ai-test'
           title={copy.test}
           hint={
             test.isPending
@@ -194,6 +200,7 @@ function AiPage() {
         {(['guide', 'summary', 'jobs', 'review'] as const).map((feature) => (
           <SettingsRow
             key={feature}
+            settingId={`ai-feature-${feature}`}
             title={copy.features[feature].title}
             hint={copy.features[feature].hint}
           >
@@ -206,7 +213,7 @@ function AiPage() {
         ))}
       </SettingsGroup>
       <SettingsGroup>
-        <SettingsRow title={copy.autoGuide} hint={copy.autoGuideHint}>
+        <SettingsRow settingId='ai-auto-guide' title={copy.autoGuide} hint={copy.autoGuideHint}>
           <SelectField
             aria-label={copy.autoGuide}
             value={auto}

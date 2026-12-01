@@ -224,7 +224,10 @@ function FlagRulesPage() {
         </div>
       }
     >
-      <div className='overflow-hidden rounded-[14px] bg-white/[0.035] shadow-[0_0_0_1px_rgba(255,255,255,.08)]'>
+      <div
+        data-setting-id='flag-rules'
+        className='overflow-hidden rounded-[14px] bg-white/[0.035] shadow-[0_0_0_1px_rgba(255,255,255,.08)]'
+      >
         <div
           className={`${columns} h-[38px] px-4 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase shadow-[inset_0_-1px_0_rgba(255,255,255,.07)]`}
         >

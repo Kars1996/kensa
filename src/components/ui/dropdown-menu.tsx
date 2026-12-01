@@ -73,8 +73,15 @@ function DropdownMenuContent({
   );
 }
 
+/** Base UI only allows a group label inside a group, so the label asks this context. */
+const InGroupContext = React.createContext(false);
+
 function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
-  return <MenuPrimitive.Group data-slot='dropdown-menu-group' {...props} />;
+  return (
+    <InGroupContext.Provider value>
+      <MenuPrimitive.Group data-slot='dropdown-menu-group' {...props} />
+    </InGroupContext.Provider>
+  );
 }
 
 function DropdownMenuLabel({
@@ -84,15 +91,28 @@ function DropdownMenuLabel({
 }: MenuPrimitive.GroupLabel.Props & {
   inset?: boolean;
 }) {
+  const inGroup = React.useContext(InGroupContext);
+  const classes = cn(
+    'px-1.5 py-1 text-xs font-medium text-muted-foreground data-inset:pl-7',
+    className
+  );
+  if (inGroup) {
+    return (
+      <MenuPrimitive.GroupLabel
+        data-slot='dropdown-menu-label'
+        data-inset={inset}
+        className={classes}
+        {...props}
+      />
+    );
+  }
+  const divProps = props as React.ComponentProps<'div'>;
   return (
-    <MenuPrimitive.GroupLabel
+    <div
       data-slot='dropdown-menu-label'
-      data-inset={inset}
-      className={cn(
-        'px-1.5 py-1 text-xs font-medium text-muted-foreground data-inset:pl-7',
-        className
-      )}
-      {...props}
+      data-inset={inset ? '' : undefined}
+      className={classes}
+      {...divProps}
     />
   );
 }
@@ -209,7 +229,11 @@ function DropdownMenuCheckboxItem({
 }
 
 function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
-  return <MenuPrimitive.RadioGroup data-slot='dropdown-menu-radio-group' {...props} />;
+  return (
+    <InGroupContext.Provider value>
+      <MenuPrimitive.RadioGroup data-slot='dropdown-menu-radio-group' {...props} />
+    </InGroupContext.Provider>
+  );
 }
 
 function DropdownMenuRadioItem({

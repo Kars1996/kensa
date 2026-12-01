@@ -23,13 +23,17 @@ export function SettingsPage({ title, description, actions, children }: PageProp
 /** A group of rows on one panel, like the design's settings cards. */
 export function SettingsGroup({
   children,
-  className
+  className,
+  settingId
 }: {
   children: ReactNode;
   className?: string;
+  /** The anchor a search result scrolls to. */
+  settingId?: string;
 }) {
   return (
     <div
+      data-setting-id={settingId}
       className={cn(
         'divide-y divide-white/6 overflow-hidden rounded-[14px] bg-white/[0.035] ring-1 ring-white/8',
         className
@@ -40,11 +44,17 @@ export function SettingsGroup({
   );
 }
 
-type RowProps = { title: string; hint?: string; children?: ReactNode };
+type RowProps = {
+  title: string;
+  hint?: string;
+  children?: ReactNode;
+  /** The anchor a search result scrolls to. It is an id in the settings registry. */
+  settingId?: string;
+};
 
-export function SettingsRow({ title, hint, children }: RowProps) {
+export function SettingsRow({ title, hint, children, settingId }: RowProps) {
   return (
-    <div className='flex items-center gap-4 px-4 py-3'>
+    <div data-setting-id={settingId} className='flex items-center gap-4 px-4 py-3'>
       <div className='min-w-0 flex-1'>
         <p className='text-[13px] font-medium'>{title}</p>
         {hint && <p className='mt-0.5 text-xs leading-4 text-foreground-subtle'>{hint}</p>}

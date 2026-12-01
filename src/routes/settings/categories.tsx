@@ -28,7 +28,7 @@ function CategoryRow({
   const info = copy.names[category.id];
   const [behavior, setBehavior] = useSetting('categoryBehavior');
   return (
-    <div className='flex flex-col gap-2 px-4 py-3'>
+    <div data-setting-id={`category-${category.id}`} className='flex flex-col gap-2 px-4 py-3'>
       <div className='flex items-baseline gap-3'>
         <p className='text-[13px] font-medium'>{info.title}</p>
         <p className='flex-1 text-xs text-foreground-subtle'>{info.hint}</p>
@@ -65,7 +65,7 @@ function CategoriesPage() {
   const [categories, setCategories] = useSetting('fileCategories');
   return (
     <SettingsPage title={copy.title} description={copy.description}>
-      <SettingsGroup>
+      <SettingsGroup settingId='file-categories'>
         {categories.map((category) => (
           <CategoryRow
             key={category.id}

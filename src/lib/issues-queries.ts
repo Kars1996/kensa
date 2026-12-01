@@ -25,6 +25,7 @@ import type {
 } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
+import { issuesFrom } from '@/lib/issue-cache';
 import {
   fixtureCommitIssues,
   fixtureComment,
@@ -889,10 +890,10 @@ export function findCachedIssue(
   const detail = client.getQueryData<IssueDetail>(queryKeys.issueDetail(fixtures, instanceId, id));
   if (detail) return detail.issue;
   for (const scope of ['list', 'request', 'suggestions']) {
-    for (const [key, rows] of client.getQueriesData<Issue[]>({
+    for (const [key, rows] of client.getQueriesData<unknown>({
       queryKey: [...queryKeys.issues, scope]
     })) {
-      const hit = ours(key) ? rows?.find((row) => row.id === id) : undefined;
+      const hit = ours(key) ? issuesFrom(rows).find((row) => row.id === id) : undefined;
       if (hit) return hit;
     }
   }
