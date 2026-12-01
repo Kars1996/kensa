@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { FaCheckCircle, FaPlus, FaRedo, FaTimes } from 'react-icons/fa';
@@ -13,6 +13,7 @@ import {
   CommandList
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useDebounced } from '@/hooks/use-debounced';
 import type { Milestone, Person } from '@/lib/ipc';
 import { labelsQuery, membersQuery, milestonesQuery } from '@/lib/queries';
 
@@ -31,16 +32,6 @@ function SectionTitle({ children, action }: { children: string; action: ReactNod
 
 const ADD_BUTTON =
   'grid size-5 place-items-center rounded text-foreground-subtle transition-colors outline-none hover:bg-white/8 hover:text-foreground';
-
-/** Wait a moment after typing, so each key does not start a request. */
-function useDebounced(value: string, delay = 250) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
 
 type PeopleProps = {
   title: string;
