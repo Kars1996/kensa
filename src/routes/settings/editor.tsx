@@ -229,6 +229,7 @@ function EditorPage() {
   const [hookTimeout, setHookTimeout] = useSetting('gitHookTimeoutSecs');
   const [skipHooks, setSkipHooks] = useSetting('gitNoVerifyDefault');
   const [checksPanel, setChecksPanel] = useSetting('gitChecksPanel');
+  const [pushSound, setPushSound] = useSetting('gitPushSound');
   const remove = useMutation({
     mutationFn: (id: number) => commands.removeLocalRepo(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.localRepos })
@@ -385,6 +386,17 @@ function EditorPage() {
               options={[
                 { value: 'always', label: checks.always },
                 { value: 'failure', label: checks.failure }
+              ]}
+            />
+          </Row>
+          <Row settingId='git-push-sound' title={checks.pushSound} hint={checks.pushSoundHint}>
+            <Segmented
+              value={pushSound}
+              onChange={setPushSound}
+              options={[
+                { value: 'off', label: checks.soundOff },
+                { value: 'checks', label: checks.soundChecks },
+                { value: 'always', label: checks.soundAlways }
               ]}
             />
           </Row>

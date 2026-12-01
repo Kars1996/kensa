@@ -180,6 +180,8 @@ export const SETTING_DEFAULTS = {
   gitHookTimeoutSecs: 600,
   gitNoVerifyDefault: false,
   gitChecksPanel: 'always' as 'always' | 'failure',
+  /** A sound when a push finishes: never, only when hooks ran (they take a while), or every time. */
+  gitPushSound: 'checks' as 'off' | 'checks' | 'always',
   gitRepoChoices: {} as Record<string, { panel?: 'always' | 'failure'; noVerify?: boolean }>,
   /** GitHub has no API for attachments. When on, Kensa commits an uploaded file to the repository. */
   uploadsGithubRepo: false,

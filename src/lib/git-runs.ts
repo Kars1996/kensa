@@ -6,7 +6,7 @@ import { listen } from '@tauri-apps/api/event';
 import { stripAnsi } from '@/lib/ansi';
 import type { GitRun } from '@/lib/bindings.gen';
 import { commands, describeError } from '@/lib/ipc';
-import { notifyPlain, read } from '@/lib/notify';
+import { chime, notifyPlain, read } from '@/lib/notify';
 
 import { COPY } from '@/constants';
 
@@ -140,6 +140,19 @@ function notifyEnd(queryClient: QueryClient, op: GitOp, result: GitRun | null) {
   void notifyPlain(queryClient, ok ? copy.done[op] : copy.failed[op], result.branch ?? '');
 }
 
+/** Whether hooks ran during an operation: a husky, lint-staged or pre-commit step, or a run that took a while. */
+function ranChecks(result: GitRun) {
+  if (result.elapsedMs >= 4000) return true;
+  return /husky|lint-staged|pre-push|pre-commit|\[STARTED\]|hook/i.test(result.output);
+}
+
+/** The sound for a push that went through, so a long wait on checks ends with something to hear. */
+function chimeForPush(queryClient: QueryClient, op: GitOp, result: GitRun | null) {
+  if (op !== 'push' || result?.outcome !== 'passed') return;
+  const mode = read(queryClient, 'gitPushSound');
+  if (mode === 'always' || (mode === 'checks' && ranChecks(result))) chime(queryClient);
+}
+
 /**
  * Run a commit, push or pull with its hooks. Output streams into the panel while it runs. The
  * result is returned even when a hook failed, because a failed hook is an outcome and not a crash.
@@ -196,6 +209,7 @@ export async function startRun(
   });
   void spec.refresh?.();
   notifyEnd(queryClient, spec.op, result);
+  chimeForPush(queryClient, spec.op, result);
   // A pass the user did not touch closes itself after a few seconds.
   if (!failed) {
     dismissTimers.set(

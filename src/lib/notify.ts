@@ -259,6 +259,12 @@ export async function sendTest(
   await announce(queryClient, events, true);
 }
 
+/** The notification sound, for work the user started and walked away from. It waits while paused or in quiet hours. */
+export function chime(queryClient: QueryClient) {
+  if (read(queryClient, 'pausedUntil') > Date.now() || inQuietHours(queryClient)) return;
+  playSound(read(queryClient, 'notifySoundName'));
+}
+
 /** A plain desktop notification, for work the user started and walked away from. It waits while paused or in quiet hours. */
 export async function notifyPlain(queryClient: QueryClient, title: string, body: string) {
   if (read(queryClient, 'pausedUntil') > Date.now() || inQuietHours(queryClient)) return;

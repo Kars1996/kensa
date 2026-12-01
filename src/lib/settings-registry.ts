@@ -964,6 +964,21 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['stash', 'uncommitted', 'changes', 'switch', 'git'],
     page: 'editor'
   }),
+  choice(
+    'gitPushSound',
+    [
+      { value: 'off', label: COPY.gitChecks.settings.soundOff },
+      { value: 'checks', label: COPY.gitChecks.settings.soundChecks },
+      { value: 'always', label: COPY.gitChecks.settings.soundAlways }
+    ],
+    {
+      id: 'git-push-sound',
+      title: COPY.gitChecks.settings.pushSound,
+      hint: COPY.gitChecks.settings.pushSoundHint,
+      keywords: ['sound', 'chime', 'push', 'hooks', 'checks', 'pre-push', 'audio'],
+      page: 'editor'
+    }
+  ),
   action(
     {
       id: 'repo-links',
