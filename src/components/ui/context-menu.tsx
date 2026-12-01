@@ -3,8 +3,35 @@ import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu
 import { cn } from "cn"
 import { ChevronRightIcon, CheckIcon } from "lucide-react"
 
-function ContextMenu({ ...props }: ContextMenuPrimitive.Root.Props) {
-  return <ContextMenuPrimitive.Root data-slot="context-menu" {...props} />
+import { SafeAreaOverlay, openSubmenuElements } from "@/components/ui/safe-area"
+
+const getSubmenu = () => openSubmenuElements("context-menu-sub-trigger")
+
+function ContextMenu({
+  onOpenChange,
+  showSafeArea = true,
+  children,
+  ...props
+}: ContextMenuPrimitive.Root.Props & {
+  /** Keep a submenu open while the pointer crosses the rows on the way to it. */
+  showSafeArea?: boolean
+}) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <>
+      <ContextMenuPrimitive.Root
+        data-slot="context-menu"
+        {...props}
+        onOpenChange={(next, details) => {
+          onOpenChange?.(next, details)
+          if (!details.isCanceled) setOpen(next)
+        }}
+      >
+        {children}
+      </ContextMenuPrimitive.Root>
+      {showSafeArea && open && <SafeAreaOverlay getElements={getSubmenu} />}
+    </>
+  )
 }
 
 function ContextMenuPortal({ ...props }: ContextMenuPrimitive.Portal.Props) {

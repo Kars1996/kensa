@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { FaCheck, FaExclamation, FaRegFlag } from 'react-icons/fa';
 
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { useRecordFlagHits } from '@/hooks/use-flag-hits';
 import { useSetting } from '@/hooks/use-setting';
 import { useAi } from '@/lib/ai';
+import { prepareDiff, skippedNote } from '@/lib/ai-input';
 import { categoryOf, evaluateFlags, summarizePatch } from '@/lib/flags';
 import { formatAge } from '@/lib/format';
 import { describeError } from '@/lib/ipc';
@@ -115,6 +116,11 @@ export function SummaryPanel({ instanceId, projectId, iid, headSha }: Ids) {
     ...mergeRequestPatchQuery(instanceId, projectId, iid, headSha),
     enabled: headSha !== '' && ai.on('summary')
   });
+  const queryClient = useQueryClient();
+  const prepared = useMemo(
+    () => (patch ? prepareDiff(queryClient, patch) : null),
+    [queryClient, patch]
+  );
   if (!ai.on('summary')) return null;
   const key = `summary:${instanceId}:${projectId}:${iid}:${headSha}`;
   const text = ai.cached(key);
@@ -128,7 +134,8 @@ export function SummaryPanel({ instanceId, projectId, iid, headSha }: Ids) {
           `Title: ${detail?.row.title ?? ''}`,
           `Description:\n${detail?.description || '(none)'}`,
           `Commits:\n${commits.map((commit) => commit.title).join('\n')}`,
-          `Diff:\n${patch ?? ''}`
+          skippedNote(prepared?.skipped ?? []),
+          `Diff:\n${prepared?.text ?? ''}`
         ].join('\n\n')
       );
       ai.remember(key, answer);
@@ -161,12 +168,14 @@ export function SummaryPanel({ instanceId, projectId, iid, headSha }: Ids) {
           <Button
             variant='secondary'
             size='sm'
-            disabled={busy || !patch}
+            disabled={busy || !patch || !!prepared?.tooBig}
             onClick={() => void run()}
           >
             {busy ? copy.summarising : copy.summarise}
           </Button>
-          {error && <span className='text-xs text-negative'>{error}</span>}
+          {(error ?? prepared?.tooBig) && (
+            <span className='text-xs text-foreground-subtle'>{error ?? prepared?.tooBig}</span>
+          )}
         </div>
       )}
     </Card>

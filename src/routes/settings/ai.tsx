@@ -191,7 +191,7 @@ function AiPage() {
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup>
-        {(['guide', 'summary', 'jobs'] as const).map((feature) => (
+        {(['guide', 'summary', 'jobs', 'review'] as const).map((feature) => (
           <SettingsRow
             key={feature}
             title={copy.features[feature].title}
@@ -211,7 +211,7 @@ function AiPage() {
             aria-label={copy.autoGuide}
             value={auto}
             onValueChange={setAuto}
-            options={(['off', 'review', 'all'] as const).map((id) => ({
+            options={(['off', 'open', 'review', 'all'] as const).map((id) => ({
               value: id,
               label: copy.autoOptions[id]
             }))}

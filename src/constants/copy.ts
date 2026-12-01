@@ -29,6 +29,14 @@ export const COPY = {
     resize: 'Resize sidebar'
   },
   devToolbar: {
+    selectHint: 'Ctrl or Shift click to pick requests',
+    selectAll: 'Pick all',
+    selectFailed: (count: number) => `Pick ${count} failed`,
+    selected: (count: number) => `${count} picked`,
+    copySummary: 'Copy',
+    copyWithBodies: 'Copy with bodies',
+    copied: 'Copied',
+    clearSelection: 'Clear',
     flagsPanel: {
       notify: 'Notifications',
       notifyHint: 'Sends a real system notification and adds a dot, as a sync would.',
@@ -221,7 +229,41 @@ export const COPY = {
     syncFailed: 'Could not sync',
     staleHint: 'Showing the last saved list.'
   },
+  aiInput: {
+    tooManyLines: (count: number, max: number) =>
+      `This change has ${count.toLocaleString()} changed lines once lockfiles and generated files are left out. A model skims that much, so Kensa will not ask it. The limit is ${max.toLocaleString()}.`,
+    tooManyFiles: (count: number) =>
+      `This change has ${count} files to read, too many for a model to cover well.`
+  },
   mr: {
+    review: {
+      title: 'AI review',
+      intro:
+        'Reads the diff, looks at a few related parts of the code when it needs to, and lists what looks wrong. It can be mistaken, so every finding is checked against the file and marked by how far it can be trusted.',
+      run: 'Review with AI',
+      again: 'Review again',
+      reading: 'Reading the change…',
+      lookingUp: 'Looking at related code…',
+      checking: 'Checking the findings…',
+      unreadable: 'The model did not answer in a form Kensa could read. Try again.',
+      count: (count: number) => `${count} ${count === 1 ? 'finding' : 'findings'}`,
+      nothing: 'Nothing stood out. That does not mean there is nothing to find.',
+      writtenBy: (model: string) => `Written by ${model || 'your model'}`,
+      severity: { bug: 'Bug', risk: 'Risk', nit: 'Nit' },
+      confidence: {
+        checked: 'Code found, model is confident',
+        likely: 'Code found',
+        unverified: 'Could not find this code'
+      },
+      addDraft: 'Add as draft comment',
+      comment: 'Post as comment',
+      posted: 'Added',
+      dismiss: 'Dismiss',
+      looked: (count: number) =>
+        `Also read ${count} other ${count === 1 ? 'part' : 'parts'} of the code`,
+      diffOnly: 'Read only the diff',
+      caution: 'Check before you rely on it'
+    },
     guide: {
       allSteps: 'All steps',
       none: 'This merge request has no commits to step through.',
@@ -594,6 +636,7 @@ export const COPY = {
   },
   focus: {
     all: 'All accounts',
+    everything: 'All',
     hint: 'Focus one account to leave the others out of your lists and counts. They stay connected and keep syncing.',
     focusOn: (name: string) => `Focus on ${name}`
   },
@@ -978,8 +1021,13 @@ export const COPY = {
       testPrompt: 'Reply with the single word OK.',
       autoGuide: 'Draft guides automatically',
       autoGuideHint:
-        'Writes the guide when a request arrives, and edits it when the request is pushed to. An edit sends only the new push, so it costs much less than a fresh draft. This uses your model, so it costs tokens.',
-      autoOptions: { off: 'Off', review: 'Requests I review', all: 'Every open request' },
+        'Writes the guide when a request arrives (or only when you open it, if you pick that), and edits it when the request is pushed to. An edit sends only the new push, so it costs much less than a fresh draft. This uses your model, so it costs tokens.',
+      autoOptions: {
+        off: 'Off',
+        open: 'When I open a request',
+        review: 'Requests I review',
+        all: 'Every open request'
+      },
       features: {
         guide: {
           title: 'Guided review',
@@ -988,6 +1036,10 @@ export const COPY = {
         summary: {
           title: 'Merge request summary',
           hint: 'Two sentences on the overview: what changed and why.'
+        },
+        review: {
+          title: 'Code review',
+          hint: 'Reads the diff and a few related parts of the code, and lists what looks wrong. Each finding is checked against the file, and nothing is posted unless you choose to.'
         },
         jobs: {
           title: 'Explain a failed job',
