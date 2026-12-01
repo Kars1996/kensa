@@ -50,7 +50,11 @@ function GeneralPage() {
   return (
     <SettingsPage title={copy.title} description={copy.description}>
       <SettingsGroup>
-        <SettingsRow title={COPY.sidebar.customize.title} hint={COPY.sidebar.customize.hint}>
+        <SettingsRow
+          settingId='sidebar-customize'
+          title={COPY.sidebar.customize.title}
+          hint={COPY.sidebar.customize.hint}
+        >
           <Button variant='secondary' size='sm' onClick={() => setCustomizing(true)}>
             {COPY.sidebar.customize.open}
           </Button>
@@ -59,6 +63,7 @@ function GeneralPage() {
       <CustomizeSidebarDialog open={customizing} onOpenChange={setCustomizing} />
       <SettingsGroup>
         <SettingsRow
+          settingId='app-version'
           title={copy.version}
           hint={
             update.phase === 'current'
@@ -82,10 +87,18 @@ function GeneralPage() {
             {update.phase === 'checking' ? COPY.update.checking : COPY.update.check}
           </Button>
         </SettingsRow>
-        <SettingsRow title={COPY.autostart.title} hint={COPY.autostart.hint}>
+        <SettingsRow
+          settingId='start-at-login'
+          title={COPY.autostart.title}
+          hint={COPY.autostart.hint}
+        >
           <Toggle checked={startAtLogin} onChange={changeAutostart} label={COPY.autostart.title} />
         </SettingsRow>
-        <SettingsRow title={COPY.tray.closeTitle} hint={COPY.tray.closeHint}>
+        <SettingsRow
+          settingId='close-to-tray'
+          title={COPY.tray.closeTitle}
+          hint={COPY.tray.closeHint}
+        >
           <Toggle
             checked={closeToTray}
             onChange={(value) => {
@@ -95,7 +108,11 @@ function GeneralPage() {
             label={COPY.tray.closeTitle}
           />
         </SettingsRow>
-        <SettingsRow title={COPY.tray.minimizedTitle} hint={COPY.tray.minimizedHint}>
+        <SettingsRow
+          settingId='start-minimized'
+          title={COPY.tray.minimizedTitle}
+          hint={COPY.tray.minimizedHint}
+        >
           <Toggle
             checked={startMinimized}
             onChange={(value) => {
@@ -105,10 +122,10 @@ function GeneralPage() {
             label={COPY.tray.minimizedTitle}
           />
         </SettingsRow>
-        <SettingsRow title={COPY.update.auto} hint={COPY.update.autoHint}>
+        <SettingsRow settingId='auto-update' title={COPY.update.auto} hint={COPY.update.autoHint}>
           <Toggle checked={autoUpdate} onChange={setAutoUpdate} label={COPY.update.auto} />
         </SettingsRow>
-        <SettingsRow title={copy.cache} hint={copy.cacheHint}>
+        <SettingsRow settingId='clear-cache' title={copy.cache} hint={copy.cacheHint}>
           <span className='text-xs text-foreground-muted tabular-nums'>
             {size === undefined ? '…' : formatBytes(size ?? 0)}
           </span>

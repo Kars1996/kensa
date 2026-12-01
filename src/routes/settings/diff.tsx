@@ -52,14 +52,14 @@ function DiffSettingsPage() {
         />
       </div>
       <SettingsGroup>
-        <SettingsRow title={copy.layout} hint={copy.layoutHint}>
+        <SettingsRow settingId='diff-layout' title={copy.layout} hint={copy.layoutHint}>
           <Segmented
             value={diffStyle}
             onChange={setDiffStyle}
             options={options.map((option) => ({ value: option.value, label: option.label }))}
           />
         </SettingsRow>
-        <SettingsRow title={copy.theme} hint={copy.themeHint}>
+        <SettingsRow settingId='theme' title={copy.theme} hint={copy.themeHint}>
           <Segmented
             value={theme}
             onChange={setTheme}
@@ -69,7 +69,11 @@ function DiffSettingsPage() {
             }))}
           />
         </SettingsRow>
-        <SettingsRow title={copy.codeThemeDark} hint={copy.codeThemeHint}>
+        <SettingsRow
+          settingId='code-theme-dark'
+          title={copy.codeThemeDark}
+          hint={copy.codeThemeHint}
+        >
           <SelectField
             aria-label={copy.codeThemeDark}
             value={darkTheme}
@@ -77,7 +81,7 @@ function DiffSettingsPage() {
             options={DARK_DIFF_THEMES.map((item) => ({ value: item.id, label: item.label }))}
           />
         </SettingsRow>
-        <SettingsRow title={copy.codeThemeLight}>
+        <SettingsRow settingId='code-theme-light' title={copy.codeThemeLight}>
           <SelectField
             aria-label={copy.codeThemeLight}
             value={lightTheme}
@@ -85,7 +89,11 @@ function DiffSettingsPage() {
             options={LIGHT_DIFF_THEMES.map((item) => ({ value: item.id, label: item.label }))}
           />
         </SettingsRow>
-        <SettingsRow title={copy.themeBackground} hint={copy.themeBackgroundHint}>
+        <SettingsRow
+          settingId='code-theme-background'
+          title={copy.themeBackground}
+          hint={copy.themeBackgroundHint}
+        >
           <SelectField
             aria-label={copy.themeBackground}
             value={background}
@@ -96,7 +104,7 @@ function DiffSettingsPage() {
             ]}
           />
         </SettingsRow>
-        <SettingsRow title={copy.fontSize} hint={copy.fontSizeHint}>
+        <SettingsRow settingId='font-size' title={copy.fontSize} hint={copy.fontSizeHint}>
           <SelectField
             aria-label={copy.fontSize}
             value={String(fontSize)}
@@ -107,7 +115,7 @@ function DiffSettingsPage() {
             }))}
           />
         </SettingsRow>
-        <SettingsRow title={copy.tabSize} hint={copy.tabSizeHint}>
+        <SettingsRow settingId='tab-size' title={copy.tabSize} hint={copy.tabSizeHint}>
           <SelectField
             aria-label={copy.tabSize}
             value={String(tabSize)}
@@ -115,10 +123,10 @@ function DiffSettingsPage() {
             options={['2', '4', '8'].map((size) => ({ value: size, label: size }))}
           />
         </SettingsRow>
-        <SettingsRow title={copy.lineNumbers} hint={copy.lineNumbersHint}>
+        <SettingsRow settingId='line-numbers' title={copy.lineNumbers} hint={copy.lineNumbersHint}>
           <Toggle checked={lineNumbers} onChange={setLineNumbers} label={copy.lineNumbers} />
         </SettingsRow>
-        <SettingsRow title={copy.indicators} hint={copy.indicatorsHint}>
+        <SettingsRow settingId='indicators' title={copy.indicators} hint={copy.indicatorsHint}>
           <SelectField
             aria-label={copy.indicators}
             value={indicators}
@@ -129,7 +137,7 @@ function DiffSettingsPage() {
             }))}
           />
         </SettingsRow>
-        <SettingsRow title={copy.highlight} hint={copy.highlightHint}>
+        <SettingsRow settingId='highlight' title={copy.highlight} hint={copy.highlightHint}>
           <SelectField
             aria-label={copy.highlight}
             value={highlight}
@@ -140,18 +148,26 @@ function DiffSettingsPage() {
             }))}
           />
         </SettingsRow>
-        <SettingsRow title={copy.wrap} hint={copy.wrapHint}>
+        <SettingsRow settingId='wrap' title={copy.wrap} hint={copy.wrapHint}>
           <Toggle checked={wrap} onChange={setWrap} label={copy.wrap} />
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup>
-        <SettingsRow title={copy.autoSplit} hint={copy.autoSplitHint}>
+        <SettingsRow settingId='auto-split' title={copy.autoSplit} hint={copy.autoSplitHint}>
           <Toggle checked={autoSplit} onChange={setAutoSplit} label={copy.autoSplit} />
         </SettingsRow>
-        <SettingsRow title={copy.flaggedFirst} hint={copy.flaggedFirstHint}>
+        <SettingsRow
+          settingId='flagged-first'
+          title={copy.flaggedFirst}
+          hint={copy.flaggedFirstHint}
+        >
           <Toggle checked={flaggedFirst} onChange={setFlaggedFirst} label={copy.flaggedFirst} />
         </SettingsRow>
-        <SettingsRow title={copy.collapseLong} hint={copy.collapseLongHint}>
+        <SettingsRow
+          settingId='collapse-long'
+          title={copy.collapseLong}
+          hint={copy.collapseLongHint}
+        >
           <SelectField
             aria-label={copy.collapseLong}
             value={String(collapseLong)}
@@ -164,13 +180,25 @@ function DiffSettingsPage() {
             ]}
           />
         </SettingsRow>
-        <SettingsRow title={copy.ignoreSpace} hint={copy.ignoreSpaceHint}>
+        <SettingsRow
+          settingId='ignore-whitespace'
+          title={copy.ignoreSpace}
+          hint={copy.ignoreSpaceHint}
+        >
           <Toggle checked={ignoreSpace} onChange={setIgnoreSpace} label={copy.ignoreSpace} />
         </SettingsRow>
-        <SettingsRow title={copy.viewedScroll} hint={copy.viewedScrollHint}>
+        <SettingsRow
+          settingId='viewed-scroll'
+          title={copy.viewedScroll}
+          hint={copy.viewedScrollHint}
+        >
           <Toggle checked={viewedScroll} onChange={setViewedScroll} label={copy.viewedScroll} />
         </SettingsRow>
-        <SettingsRow title={copy.viewedPolicy} hint={copy.viewedPolicyHint}>
+        <SettingsRow
+          settingId='viewed-policy'
+          title={copy.viewedPolicy}
+          hint={copy.viewedPolicyHint}
+        >
           <SelectField
             aria-label={copy.viewedPolicy}
             value={viewedPolicy}
@@ -181,7 +209,7 @@ function DiffSettingsPage() {
             ]}
           />
         </SettingsRow>
-        <SettingsRow title={copy.openSince} hint={copy.openSinceHint}>
+        <SettingsRow settingId='open-since' title={copy.openSince} hint={copy.openSinceHint}>
           <Toggle checked={openSince} onChange={setOpenSince} label={copy.openSince} />
         </SettingsRow>
       </SettingsGroup>

@@ -117,7 +117,8 @@ export const SETTING_DEFAULTS = {
   issuesLayout: 'list' as 'list' | 'board',
   /** Board columns the user folded (true) or unfolded (false). An empty column is folded until unfolded. */
   issuesBoardFolded: {} as Record<string, boolean>,
-  issuesFixtures: false
+  issuesFixtures: false,
+  privacyMode: 'off' as 'off' | 'blur' | 'hide'
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

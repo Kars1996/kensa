@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
@@ -18,6 +18,7 @@ import {
   FaTerminal
 } from 'react-icons/fa';
 
+import { CommandSettings } from '@/components/global/command-menu-settings';
 import { Button } from '@/components/ui/button';
 import {
   CommandDialog,
@@ -52,6 +53,7 @@ import {
   mergeRequestQuery
 } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
+import type { SettingEntry } from '@/lib/settings-registry';
 import { useShellActions } from '@/lib/shell-context';
 import { useShell } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
@@ -201,6 +203,17 @@ export function CommandMenu() {
   const [stashFirst] = useSetting('stashFirst');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [openPullOpen, setOpenPullOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  // A choice setting, such as the theme, shows its options in place of the normal list.
+  const [choiceFor, setChoiceFor] = useState<SettingEntry | null>(null);
+  const [status, setStatus] = useState('');
+  const statusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const announce = (text: string) => {
+    setStatus(text);
+    clearTimeout(statusTimer.current);
+    statusTimer.current = setTimeout(() => setStatus(''), 2600);
+  };
+  useEffect(() => () => clearTimeout(statusTimer.current), []);
   useHotkeys(keys('shortcutSheet'), () => setSheetOpen(true), { preventDefault: true });
   const { data: instances = [] } = useQuery(instancesQuery);
   const { data: repos = [] } = useQuery(localReposQuery);
@@ -304,197 +317,229 @@ export function CommandMenu() {
     <>
       <CommandDialog
         open={commandMenuOpen}
-        onOpenChange={setCommandMenuOpen}
+        onOpenChange={(open) => {
+          setCommandMenuOpen(open);
+          if (!open) {
+            setQuery('');
+            setChoiceFor(null);
+          }
+        }}
         title={COPY.titleBar.search}
         description={COPY.commandMenu.placeholder}
       >
-        <CommandInput placeholder={COPY.commandMenu.placeholder} />
+        <CommandInput
+          value={query}
+          onValueChange={setQuery}
+          placeholder={
+            choiceFor
+              ? COPY.commandMenu.settings.choose(choiceFor.title)
+              : COPY.commandMenu.placeholder
+          }
+          onKeyDown={(event) => {
+            // Backspace on an empty box steps back out of a list of options.
+            if (choiceFor && event.key === 'Backspace' && query === '') setChoiceFor(null);
+          }}
+        />
         <CommandList>
           <CommandEmpty>{COPY.commandMenu.empty}</CommandEmpty>
-          {onMergeRequest && current && (
-            <CommandGroup heading={COPY.commandMenu.onThis(current.row.iid)}>
-              <Action
-                icon={<FaPlay />}
-                label={COPY.commandMenu.openPipeline}
-                onSelect={run(
-                  () =>
-                    void navigate({
-                      to: '/mr/$instance/$project/$iid/pipeline',
-                      params: {
-                        instance: params.instance!,
-                        project: params.project!,
-                        iid: params.iid!
-                      }
-                    })
-                )}
-              />
-              <Action
-                icon={<FaCodeBranch />}
-                label={COPY.commandMenu.checkOut(current.row.sourceBranch)}
-                shortcut={label('checkOut')}
-                onSelect={run(() => void checkOut())}
-              />
-              {lastCommit && (
-                <Action
-                  icon={<FaRegCopy />}
-                  label={COPY.commandMenu.cherryPick(lastCommit.shortSha)}
-                  onSelect={run(() => void cherryPick())}
-                />
-              )}
-              <Action
-                icon={<FaExternalLinkAlt />}
-                label={COPY.commandMenu.openWeb(current.row.iid)}
-                shortcut={label('openWeb')}
-                onSelect={run(() => void openUrl(current.row.webUrl))}
-              />
-            </CommandGroup>
-          )}
-          <CommandGroup heading={COPY.commandMenu.goTo}>
-            <Action
-              icon={<FaInbox />}
-              label={COPY.sidebar.reviewRequests}
-              onSelect={run(() => void navigate({ to: '/inbox' }))}
-            />
-            {issueHosts.length > 0 && (
-              <Action
-                icon={<FaRegCircle />}
-                label={COPY.issues.command.goTo}
-                onSelect={run(() => void navigate({ to: '/issues' }))}
-              />
-            )}
-            <Action
-              icon={<FaCog />}
-              label={COPY.sidebar.settings}
-              onSelect={run(() => void navigate({ to: '/settings' }))}
-            />
-          </CommandGroup>
-          {inbox.length > 0 && (
-            <CommandGroup heading={COPY.commandMenu.mergeRequests}>
-              {inbox.slice(0, 40).map((row) => (
-                <CommandItem
-                  key={`${row.instanceId}:${row.projectId}:${row.iid}`}
-                  value={`${refMark(row.instanceId, row.iid)} ${row.title} ${row.projectPath}`}
-                  onSelect={run(
-                    () =>
-                      void navigate({
-                        to: '/mr/$instance/$project/$iid',
-                        params: {
-                          instance: String(row.instanceId),
-                          project: String(row.projectId),
-                          iid: String(row.iid)
-                        }
-                      })
-                  )}
-                >
-                  <FaCodeBranch />
-                  <span className='font-mono text-xs text-foreground-subtle'>
-                    {refMark(row.instanceId, row.iid)}
-                  </span>
-                  <span className='min-w-0 flex-1 truncate'>{row.title}</span>
-                  <span className='shrink-0 text-xs text-foreground-subtle'>
-                    {row.projectPath.split('/').pop()}
-                  </span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          )}
-          {cachedIssues.length > 0 && (
-            <CommandGroup heading={COPY.issues.command.group}>
-              {cachedIssues.slice(0, 60).map((issue) => (
-                <CommandItem
-                  key={`${issue.instanceId}:${issue.id}`}
-                  value={`${issue.key} ${issue.title} ${issue.project}`}
-                  onSelect={run(
-                    () =>
-                      void navigate({
-                        to: '/issues/$instance/$id',
-                        params: { instance: String(issue.instanceId), id: String(issue.id) }
-                      })
-                  )}
-                >
-                  <FaRegCircle />
-                  <span className='font-mono text-xs text-foreground-subtle'>{issue.key}</span>
-                  <span className='min-w-0 flex-1 truncate'>{issue.title}</span>
-                  <span className='shrink-0 text-xs text-foreground-subtle'>{issue.state}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          )}
-          {repos.length > 0 && (
-            <CommandGroup heading={COPY.commandMenu.repositories}>
-              {repos.map((repo) => (
-                <Action
-                  key={repo.id}
-                  icon={<FaFolderOpen />}
-                  label={repo.name}
-                  onSelect={run(
-                    () =>
-                      void navigate({
-                        to: '/local/$repo/changes',
-                        params: { repo: String(repo.id) }
-                      })
-                  )}
-                />
-              ))}
-            </CommandGroup>
-          )}
-          {focusable.length > 1 && (
-            <CommandGroup heading={COPY.focus.all}>
-              {focus !== 0 && (
-                <Action
-                  icon={<FaPlay />}
-                  label={COPY.focus.all}
-                  onSelect={run(() => setFocus(0))}
-                />
-              )}
-              {focusable
-                .filter((instance) => instance.id !== focus)
-                .map((instance) => (
+          <CommandSettings
+            query={query}
+            choiceFor={choiceFor}
+            onChoiceFor={(entry) => {
+              setChoiceFor(entry);
+              setQuery('');
+            }}
+            onClose={() => setCommandMenuOpen(false)}
+            announce={announce}
+          />
+          {!choiceFor && (
+            <>
+              {onMergeRequest && current && (
+                <CommandGroup heading={COPY.commandMenu.onThis(current.row.iid)}>
                   <Action
-                    key={instance.id}
                     icon={<FaPlay />}
-                    label={COPY.focus.focusOn(hostTitle(instance))}
-                    onSelect={run(() => setFocus(instance.id))}
+                    label={COPY.commandMenu.openPipeline}
+                    onSelect={run(
+                      () =>
+                        void navigate({
+                          to: '/mr/$instance/$project/$iid/pipeline',
+                          params: {
+                            instance: params.instance!,
+                            project: params.project!,
+                            iid: params.iid!
+                          }
+                        })
+                    )}
                   />
-                ))}
-            </CommandGroup>
+                  <Action
+                    icon={<FaCodeBranch />}
+                    label={COPY.commandMenu.checkOut(current.row.sourceBranch)}
+                    shortcut={label('checkOut')}
+                    onSelect={run(() => void checkOut())}
+                  />
+                  {lastCommit && (
+                    <Action
+                      icon={<FaRegCopy />}
+                      label={COPY.commandMenu.cherryPick(lastCommit.shortSha)}
+                      onSelect={run(() => void cherryPick())}
+                    />
+                  )}
+                  <Action
+                    icon={<FaExternalLinkAlt />}
+                    label={COPY.commandMenu.openWeb(current.row.iid)}
+                    shortcut={label('openWeb')}
+                    onSelect={run(() => void openUrl(current.row.webUrl))}
+                  />
+                </CommandGroup>
+              )}
+              <CommandGroup heading={COPY.commandMenu.goTo}>
+                <Action
+                  icon={<FaInbox />}
+                  label={COPY.sidebar.reviewRequests}
+                  onSelect={run(() => void navigate({ to: '/inbox' }))}
+                />
+                {issueHosts.length > 0 && (
+                  <Action
+                    icon={<FaRegCircle />}
+                    label={COPY.issues.command.goTo}
+                    onSelect={run(() => void navigate({ to: '/issues' }))}
+                  />
+                )}
+                <Action
+                  icon={<FaCog />}
+                  label={COPY.sidebar.settings}
+                  onSelect={run(() => void navigate({ to: '/settings' }))}
+                />
+              </CommandGroup>
+              {inbox.length > 0 && (
+                <CommandGroup heading={COPY.commandMenu.mergeRequests}>
+                  {inbox.slice(0, 40).map((row) => (
+                    <CommandItem
+                      key={`${row.instanceId}:${row.projectId}:${row.iid}`}
+                      value={`${refMark(row.instanceId, row.iid)} ${row.title} ${row.projectPath}`}
+                      onSelect={run(
+                        () =>
+                          void navigate({
+                            to: '/mr/$instance/$project/$iid',
+                            params: {
+                              instance: String(row.instanceId),
+                              project: String(row.projectId),
+                              iid: String(row.iid)
+                            }
+                          })
+                      )}
+                    >
+                      <FaCodeBranch />
+                      <span className='font-mono text-xs text-foreground-subtle'>
+                        {refMark(row.instanceId, row.iid)}
+                      </span>
+                      <span className='min-w-0 flex-1 truncate'>{row.title}</span>
+                      <span className='shrink-0 text-xs text-foreground-subtle'>
+                        {row.projectPath.split('/').pop()}
+                      </span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )}
+              {cachedIssues.length > 0 && (
+                <CommandGroup heading={COPY.issues.command.group}>
+                  {cachedIssues.slice(0, 60).map((issue) => (
+                    <CommandItem
+                      key={`${issue.instanceId}:${issue.id}`}
+                      value={`${issue.key} ${issue.title} ${issue.project}`}
+                      onSelect={run(
+                        () =>
+                          void navigate({
+                            to: '/issues/$instance/$id',
+                            params: { instance: String(issue.instanceId), id: String(issue.id) }
+                          })
+                      )}
+                    >
+                      <FaRegCircle />
+                      <span className='font-mono text-xs text-foreground-subtle'>{issue.key}</span>
+                      <span className='min-w-0 flex-1 truncate'>{issue.title}</span>
+                      <span className='shrink-0 text-xs text-foreground-subtle'>{issue.state}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )}
+              {repos.length > 0 && (
+                <CommandGroup heading={COPY.commandMenu.repositories}>
+                  {repos.map((repo) => (
+                    <Action
+                      key={repo.id}
+                      icon={<FaFolderOpen />}
+                      label={repo.name}
+                      onSelect={run(
+                        () =>
+                          void navigate({
+                            to: '/local/$repo/changes',
+                            params: { repo: String(repo.id) }
+                          })
+                      )}
+                    />
+                  ))}
+                </CommandGroup>
+              )}
+              {focusable.length > 1 && (
+                <CommandGroup heading={COPY.focus.all}>
+                  {focus !== 0 && (
+                    <Action
+                      icon={<FaPlay />}
+                      label={COPY.focus.all}
+                      onSelect={run(() => setFocus(0))}
+                    />
+                  )}
+                  {focusable
+                    .filter((instance) => instance.id !== focus)
+                    .map((instance) => (
+                      <Action
+                        key={instance.id}
+                        icon={<FaPlay />}
+                        label={COPY.focus.focusOn(hostTitle(instance))}
+                        onSelect={run(() => setFocus(instance.id))}
+                      />
+                    ))}
+                </CommandGroup>
+              )}
+              <CommandGroup heading={COPY.commandMenu.actions}>
+                {issueHosts.length > 0 && (
+                  <Action
+                    icon={<FaPlus />}
+                    label={COPY.issues.command.create}
+                    shortcut={label('issueCreate')}
+                    onSelect={run(() => openCreateIssue())}
+                  />
+                )}
+                {instances.some((instance) => instance.kind === 'azure') && (
+                  <Action
+                    icon={<FaCodeBranch />}
+                    label={COPY.commandMenu.openPull.action}
+                    onSelect={run(() => setOpenPullOpen(true))}
+                  />
+                )}
+                <Action
+                  icon={<FaPlus />}
+                  label={COPY.localRepo.addEllipsis}
+                  onSelect={run(addLocalRepo)}
+                />
+                <Action
+                  icon={<FaColumns />}
+                  label={COPY.commandMenu.toggleSidebar}
+                  shortcut={label('toggleSidebar')}
+                  onSelect={run(toggleSidebar)}
+                />
+                {import.meta.env.DEV && (
+                  <Action
+                    icon={<FaTerminal />}
+                    label={COPY.commandMenu.toggleDevToolbar}
+                    shortcut={label('devToolbar')}
+                    onSelect={run(toggleDevToolbar)}
+                  />
+                )}
+              </CommandGroup>
+            </>
           )}
-          <CommandGroup heading={COPY.commandMenu.actions}>
-            {issueHosts.length > 0 && (
-              <Action
-                icon={<FaPlus />}
-                label={COPY.issues.command.create}
-                shortcut={label('issueCreate')}
-                onSelect={run(() => openCreateIssue())}
-              />
-            )}
-            {instances.some((instance) => instance.kind === 'azure') && (
-              <Action
-                icon={<FaCodeBranch />}
-                label={COPY.commandMenu.openPull.action}
-                onSelect={run(() => setOpenPullOpen(true))}
-              />
-            )}
-            <Action
-              icon={<FaPlus />}
-              label={COPY.localRepo.addEllipsis}
-              onSelect={run(addLocalRepo)}
-            />
-            <Action
-              icon={<FaColumns />}
-              label={COPY.commandMenu.toggleSidebar}
-              shortcut={label('toggleSidebar')}
-              onSelect={run(toggleSidebar)}
-            />
-            {import.meta.env.DEV && (
-              <Action
-                icon={<FaTerminal />}
-                label={COPY.commandMenu.toggleDevToolbar}
-                shortcut={label('devToolbar')}
-                onSelect={run(toggleDevToolbar)}
-              />
-            )}
-          </CommandGroup>
         </CommandList>
         <div className='flex items-center gap-4 border-t border-white/7 px-4 py-2 text-xs text-foreground-subtle'>
           <span>
@@ -507,7 +552,9 @@ export function CommandMenu() {
           <span>
             <Key>Esc</Key> {COPY.commandMenu.close}
           </span>
-          <span className='ml-auto'>{COPY.commandMenu.shortcutsHint}</span>
+          <span className='ml-auto' role='status' aria-live='polite'>
+            {status || COPY.commandMenu.shortcutsHint}
+          </span>
         </div>
       </CommandDialog>
       <ShortcutSheet open={sheetOpen} onOpenChange={setSheetOpen} />

@@ -1012,6 +1012,7 @@ export const COPY = {
     back: 'Back to reviews',
     soon: 'Soon',
     nav: {
+      overview: 'All settings',
       account: 'Account',
       profile: 'Profile',
       notifications: 'Notifications',
@@ -1024,8 +1025,75 @@ export const COPY = {
       desktop: 'Desktop',
       editor: 'Editor and local repos',
       providers: 'Providers',
-      connections: 'Connections',
-      general: 'General'
+      connections: 'Accounts & hosts',
+      general: 'General',
+      privacy: 'Privacy'
+    },
+    overview: {
+      title: 'Settings',
+      description: 'Everything you can change in Kensa. Pick a page, or search for one setting.',
+      open: 'Open',
+      pages: {
+        profile: 'Your name, your picture and the accounts you are signed in with.',
+        notifications: 'Which events show a pop-up, a dot or a sound, and when Kensa stays quiet.',
+        keyboard: 'Choose a set of shortcuts, and change any single shortcut.',
+        diff: 'How changes look, and how a review behaves: layout, theme, font and viewed marks.',
+        flags: 'The rules that flag risky changes, such as migrations or edits to CI.',
+        categories: 'Which kinds of file are shown, collapsed or hidden.',
+        ai: 'Bring your own model for guides and summaries. Off until you turn it on.',
+        editor:
+          'The editor Kensa opens files in, your local clones, and how a branch is checked out.',
+        connections: 'GitLab, GitHub and Azure DevOps accounts Kensa reads from',
+        general: 'Updates, start at login, the tray, the sidebar and the cache.',
+        privacy: 'Hide or blur names and text, so you can share your screen.'
+      },
+      accounts: (count: number) =>
+        count === 0
+          ? 'No account connected'
+          : `${count} ${count === 1 ? 'account' : 'accounts'} connected`,
+      signedInAs: (name: string) => `Signed in as ${name}`,
+      alertsOn: (count: number, total: number) => `Pop-ups on for ${count} of ${total} events`,
+      quietOn: 'Quiet hours: on',
+      quietOff: 'Quiet hours: off',
+      soundIs: (name: string) => `Sound: ${name}`,
+      presetIs: (name: string) => `Shortcuts: ${name}`,
+      customShortcuts: (count: number) =>
+        count === 0
+          ? 'No custom shortcuts'
+          : `${count} custom ${count === 1 ? 'shortcut' : 'shortcuts'}`,
+      layoutIs: (name: string) => `Layout: ${name}`,
+      themeIs: (name: string) => `Theme: ${name}`,
+      fontIs: (size: number) => `Code size: ${size} px`,
+      rulesOn: (on: number, total: number) => `${on} of ${total} rules on`,
+      categoryCount: (count: number) => `${count} categories`,
+      hiddenCount: (count: number) =>
+        count === 0 ? 'Nothing hidden' : `${count} ${count === 1 ? 'kind' : 'kinds'} hidden`,
+      aiOff: 'AI: off',
+      aiOn: (provider: string) => `AI: on · ${provider}`,
+      editorIs: (name: string) => `Opens in ${name}`,
+      checkoutIs: (name: string) => `Checkout: ${name}`,
+      repoCount: (count: number) => `${count} local ${count === 1 ? 'repo' : 'repos'}`,
+      trayIs: (on: boolean) => `Close to tray: ${on ? 'on' : 'off'}`,
+      updatesIs: (on: boolean) => `Updates: ${on ? 'automatic' : 'by hand'}`,
+      versionIs: (version: string) => `Version ${version}`,
+      privacyIs: (name: string) => `Private mode: ${name}`
+    },
+    privacyTitle: 'Private mode',
+    privacyModes: { off: 'Off', blur: 'Blur', hide: 'Hide' },
+    search: {
+      placeholder: 'Search settings',
+      label: 'Search all settings',
+      hint: 'Press / to search',
+      empty: 'No setting matches.',
+      emptyHelp:
+        'Try one word, such as "theme", "sound" or "key". Check the spelling, or pick a page from the list.',
+      pageIn: (page: string) => `in ${page}`,
+      move: 'Move',
+      go: 'Go to setting',
+      clear: 'Clear',
+      on: 'On',
+      off: 'Off',
+      resultsCount: (count: number) => `${count} ${count === 1 ? 'setting' : 'settings'} found`
     },
     ai: {
       title: 'AI',
@@ -1379,9 +1447,9 @@ export const COPY = {
           : days === 0
             ? 'This token expires today'
             : `This token expires in ${days} ${days === 1 ? 'day' : 'days'}`,
-      title: 'Connections',
+      title: 'Accounts & hosts',
       description:
-        'The hosts Kensa reads from. It only writes, such as a comment or an approval, when you click.',
+        'The GitLab, GitHub and Azure DevOps accounts Kensa reads from. It only writes, such as a comment or an approval, when you click.',
       addGitlab: 'Add GitLab instance',
       addGithub: 'Add GitHub',
       addAzure: 'Add Azure DevOps',
@@ -1446,6 +1514,23 @@ export const COPY = {
   },
   commandMenu: {
     placeholder: 'Search or jump to…',
+    settings: {
+      group: 'Settings',
+      pagesGroup: 'Settings pages',
+      quickGroup: 'Quick settings',
+      openPage: (page: string) => `Open settings: ${page}`,
+      togglePrivate: 'Toggle private mode',
+      switchTheme: 'Switch theme',
+      aiOn: 'Turn AI on',
+      aiOff: 'Turn AI off',
+      changed: (title: string, value: string) => `${title}: ${value}`,
+      choose: (title: string) => `Choose a value for ${title}`,
+      back: 'Back to all results',
+      openIt: 'Open',
+      change: 'Change',
+      moveHint: 'Enter changes a setting here',
+      choiceHint: 'Enter picks an option'
+    },
     empty: 'Nothing matches.',
     goTo: 'Go to',
     mergeRequests: 'Merge requests',

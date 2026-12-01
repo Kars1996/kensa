@@ -38,6 +38,7 @@ function ConnectionsPage() {
       actions={
         <div className='flex gap-2'>
           <Button
+            data-setting-id='run-setup'
             variant='ghost'
             size='sm'
             onClick={() => void navigate({ to: '/onboarding/connect' })}
@@ -45,7 +46,7 @@ function ConnectionsPage() {
             {COPY.onboarding.runAgain}
           </Button>
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button size='sm' />}>
+            <DropdownMenuTrigger render={<Button data-setting-id='add-connection' size='sm' />}>
               {copy.addConnection}
               <FaChevronDown size={9} />
             </DropdownMenuTrigger>

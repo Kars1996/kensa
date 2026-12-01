@@ -31,14 +31,16 @@ const copy = COPY.settings.editor;
 function Section({
   title,
   hint,
-  children
+  children,
+  settingId
 }: {
   title: string;
   hint?: string;
   children: React.ReactNode;
+  settingId?: string;
 }) {
   return (
-    <section className='flex flex-col gap-3'>
+    <section data-setting-id={settingId} className='flex flex-col gap-3'>
       <div>
         <h2 className='text-[15px] font-semibold'>{title}</h2>
         {hint && <p className='mt-0.5 text-[13px] text-foreground-muted'>{hint}</p>}
@@ -65,14 +67,16 @@ function Frame({ children, className }: { children: React.ReactNode; className?:
 function Row({
   title,
   hint,
-  children
+  children,
+  settingId
 }: {
   title: string;
   hint?: string;
   children?: React.ReactNode;
+  settingId?: string;
 }) {
   return (
-    <div className='flex items-center gap-4 px-4 py-3'>
+    <div data-setting-id={settingId} className='flex items-center gap-4 px-4 py-3'>
       <div className='min-w-0 flex-1'>
         <p className='text-[13.5px] font-medium'>{title}</p>
         {hint && <p className='mt-0.5 text-xs leading-4 text-foreground-subtle'>{hint}</p>}
@@ -303,7 +307,7 @@ function EditorPage() {
         </Button>
       }
     >
-      <Section title={copy.openIn} hint={copy.openInHint}>
+      <Section settingId='editor-choice' title={copy.openIn} hint={copy.openInHint}>
         <Frame>
           {editorRows.map((row) => {
             const info = editors.find((item) => item.id === row.id);
@@ -341,7 +345,7 @@ function EditorPage() {
             );
           })}
           {editor === 'custom' && (
-            <Row title={copy.command} hint={copy.commandHint}>
+            <Row settingId='editor-command' title={copy.command} hint={copy.commandHint}>
               <Input
                 value={custom}
                 onChange={(event) => setCustom(event.target.value)}
@@ -350,15 +354,15 @@ function EditorPage() {
               />
             </Row>
           )}
-          <Row title={copy.atLine} hint={copy.atLineHint}>
+          <Row settingId='editor-at-line' title={copy.atLine} hint={copy.atLineHint}>
             <Toggle checked={atLine} onChange={setAtLine} label={copy.atLine} />
           </Row>
         </Frame>
       </Section>
 
-      <Section title={copy.repos} hint={copy.reposHint}>
+      <Section settingId='repo-links' title={copy.repos} hint={copy.reposHint}>
         <Frame>
-          <Row title={copy.cloneFolder} hint={copy.cloneFolderHint}>
+          <Row settingId='clone-folder' title={copy.cloneFolder} hint={copy.cloneFolderHint}>
             <FolderField
               value={cloneDir}
               onChange={setCloneDir}
@@ -420,7 +424,7 @@ function EditorPage() {
       />
       <Section title={copy.checkout} hint={copy.checkoutHint}>
         <Frame>
-          <Row title={copy.checkoutWith} hint={copy.worktreeHint}>
+          <Row settingId='checkout-method' title={copy.checkoutWith} hint={copy.worktreeHint}>
             <Segmented
               value={method}
               onChange={setMethod}
@@ -431,7 +435,11 @@ function EditorPage() {
             />
           </Row>
           {method === 'worktree' && (
-            <Row title={copy.worktreeFolder} hint={copy.worktreeFolderHint}>
+            <Row
+              settingId='worktree-folder'
+              title={copy.worktreeFolder}
+              hint={copy.worktreeFolderHint}
+            >
               <FolderField
                 value={worktreeFolder}
                 onChange={setWorktreeFolder}
@@ -439,7 +447,7 @@ function EditorPage() {
               />
             </Row>
           )}
-          <Row title={copy.stashFirst} hint={copy.stashFirstHint}>
+          <Row settingId='stash-first' title={copy.stashFirst} hint={copy.stashFirstHint}>
             <Toggle checked={stashFirst} onChange={setStashFirst} label={copy.stashFirst} />
           </Row>
           <Row title={copy.git} hint={git?.path ?? copy.gitMissing}>

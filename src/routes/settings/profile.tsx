@@ -43,7 +43,7 @@ function ProfilePage() {
   return (
     <SettingsPage title={copy.title} description={copy.description}>
       <SettingsGroup>
-        <SettingsRow title={copy.you} hint={copy.youHint}>
+        <SettingsRow settingId='profile-name' title={copy.you} hint={copy.youHint}>
           <Avatar
             name={profile.name || '?'}
             instanceId={profile.instanceId}
@@ -58,7 +58,7 @@ function ProfilePage() {
             aria-label={copy.name}
           />
         </SettingsRow>
-        <SettingsRow title={copy.picture} hint={copy.pictureHint}>
+        <SettingsRow settingId='profile-picture' title={copy.picture} hint={copy.pictureHint}>
           <label className='inline-flex h-8 cursor-pointer items-center rounded-lg bg-secondary px-3 text-[13px] font-medium transition-colors hover:bg-secondary/80'>
             {copy.choosePicture}
             <input
@@ -103,7 +103,11 @@ function ProfilePage() {
         </SettingsGroup>
       )}
       <SettingsGroup>
-        <SettingsRow title={copy.device} hint={copy.deviceHint(system, __APP_VERSION__)}>
+        <SettingsRow
+          settingId='device-data'
+          title={copy.device}
+          hint={copy.deviceHint(system, __APP_VERSION__)}
+        >
           <Button
             variant='secondary'
             size='sm'
@@ -112,7 +116,7 @@ function ProfilePage() {
             {copy.openData}
           </Button>
         </SettingsRow>
-        <SettingsRow title={copy.signOut} hint={copy.signOutHint}>
+        <SettingsRow settingId='sign-out' title={copy.signOut} hint={copy.signOutHint}>
           <Button
             variant={confirming ? 'destructive' : 'secondary'}
             size='sm'

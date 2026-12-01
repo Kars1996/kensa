@@ -1,0 +1,891 @@
+import type { IconType } from 'react-icons';
+import {
+  FaBell,
+  FaCode,
+  FaCog,
+  FaEyeSlash,
+  FaFlag,
+  FaKeyboard,
+  FaMagic,
+  FaPlug,
+  FaTags,
+  FaUser,
+  FaColumns
+} from 'react-icons/fa';
+
+import { COPY } from '@/constants';
+import { DARK_DIFF_THEMES, LIGHT_DIFF_THEMES } from '@/constants/diff-themes';
+import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
+
+/**
+ * The single list of every setting a person can change in Kensa. The settings search, the settings
+ * landing page and the command menu all read it. A settings page marks a row with `settingId`
+ * equal to the entry's `anchor` (or its `id`), so a search result can scroll to that row.
+ */
+
+type SettingValue<K extends SettingKey> = (typeof SETTING_DEFAULTS)[K];
+type BooleanKey = {
+  [K in SettingKey]: SettingValue<K> extends boolean ? K : never;
+}[SettingKey];
+
+export type SettingsPageId =
+  | 'profile'
+  | 'notifications'
+  | 'keyboard'
+  | 'diff'
+  | 'flags'
+  | 'categories'
+  | 'ai'
+  | 'editor'
+  | 'connections'
+  | 'general'
+  | 'privacy';
+
+export type SettingsPageInfo = {
+  id: SettingsPageId;
+  path: string;
+  title: string;
+  description: string;
+  /** The heading it sits under in the settings navigation. */
+  group: string;
+  icon: IconType;
+  keywords: string[];
+};
+
+const nav = COPY.settings.nav;
+const pages = COPY.settings.overview.pages;
+
+export const SETTINGS_PAGES: SettingsPageInfo[] = [
+  {
+    id: 'profile',
+    path: '/settings/profile',
+    title: nav.profile,
+    description: pages.profile,
+    group: nav.account,
+    icon: FaUser,
+    keywords: ['account', 'name', 'avatar', 'sign out', 'logout']
+  },
+  {
+    id: 'notifications',
+    path: '/settings/notifications',
+    title: nav.notifications,
+    description: pages.notifications,
+    group: nav.account,
+    icon: FaBell,
+    keywords: ['alerts', 'sound', 'quiet', 'popup', 'notify']
+  },
+  {
+    id: 'keyboard',
+    path: '/settings/keyboard',
+    title: nav.keyboard,
+    description: pages.keyboard,
+    group: nav.account,
+    icon: FaKeyboard,
+    keywords: ['shortcuts', 'keys', 'hotkeys', 'bindings', 'vim']
+  },
+  {
+    id: 'diff',
+    path: '/settings/diff',
+    title: nav.diff,
+    description: pages.diff,
+    group: nav.review,
+    icon: FaColumns,
+    keywords: ['appearance', 'theme', 'code', 'font', 'layout']
+  },
+  {
+    id: 'flags',
+    path: '/settings/flags',
+    title: nav.flagRules,
+    description: pages.flags,
+    group: nav.review,
+    icon: FaFlag,
+    keywords: ['rules', 'risk', 'kensa.yml']
+  },
+  {
+    id: 'categories',
+    path: '/settings/categories',
+    title: nav.fileCategories,
+    description: pages.categories,
+    group: nav.review,
+    icon: FaTags,
+    keywords: ['files', 'patterns', 'lockfile', 'tests', 'generated']
+  },
+  {
+    id: 'ai',
+    path: '/settings/ai',
+    title: nav.ai,
+    description: pages.ai,
+    group: nav.review,
+    icon: FaMagic,
+    keywords: ['model', 'llm', 'claude', 'openai', 'assistant']
+  },
+  {
+    id: 'editor',
+    path: '/settings/editor',
+    title: nav.editor,
+    description: pages.editor,
+    group: nav.desktop,
+    icon: FaCode,
+    keywords: ['vscode', 'cursor', 'zed', 'clone', 'worktree', 'repos', 'git']
+  },
+  {
+    id: 'connections',
+    path: '/settings/connections',
+    title: nav.connections,
+    description: pages.connections,
+    group: nav.providers,
+    icon: FaPlug,
+    keywords: ['gitlab', 'github', 'azure', 'token', 'login', 'host', 'connection']
+  },
+  {
+    id: 'general',
+    path: '/settings/general',
+    title: nav.general,
+    description: pages.general,
+    group: nav.general,
+    icon: FaCog,
+    keywords: ['update', 'startup', 'tray', 'sidebar', 'cache', 'version']
+  },
+  {
+    id: 'privacy',
+    path: '/settings/privacy',
+    title: nav.privacy,
+    description: pages.privacy,
+    group: nav.general,
+    icon: FaEyeSlash,
+    keywords: ['private', 'blur', 'hide', 'screen share', 'streaming']
+  }
+];
+
+export const SETTINGS_PAGE_BY_ID = new Map(SETTINGS_PAGES.map((page) => [page.id, page]));
+
+export type ChoiceOption = { value: string | number; label: string };
+
+export type SettingControl =
+  /** `key` is absent when the switch is not a saved setting (start at login lives in the OS). */
+  | { kind: 'toggle'; key?: SettingKey; sub?: string; subDefault?: boolean }
+  | { kind: 'choice'; key: SettingKey; sub?: string; options: ChoiceOption[]; subDefault?: string }
+  | { kind: 'text'; key: SettingKey }
+  /** A button, a list or a picker on the page. `key` names the setting it edits, if any. */
+  | { kind: 'action'; key?: SettingKey };
+
+export type SettingEntry = {
+  id: string;
+  title: string;
+  hint?: string;
+  /** Other words people use for it. Matching is not case sensitive. */
+  keywords: string[];
+  page: SettingsPageId;
+  /** The id of the row to scroll to. It is `id` when absent. */
+  anchor?: string;
+  control: SettingControl;
+};
+
+function toggle(key: BooleanKey, rest: Omit<SettingEntry, 'control'>): SettingEntry {
+  return { ...rest, control: { kind: 'toggle', key } };
+}
+
+function toggleIn(
+  key: SettingKey,
+  sub: string,
+  subDefault: boolean,
+  rest: Omit<SettingEntry, 'control'>
+): SettingEntry {
+  return { ...rest, control: { kind: 'toggle', key, sub, subDefault } };
+}
+
+function choice<K extends SettingKey>(
+  key: K,
+  options: Array<{ value: SettingValue<K> & (string | number); label: string }>,
+  rest: Omit<SettingEntry, 'control'>
+): SettingEntry {
+  return { ...rest, control: { kind: 'choice', key, options } };
+}
+
+function text(key: SettingKey, rest: Omit<SettingEntry, 'control'>): SettingEntry {
+  return { ...rest, control: { kind: 'text', key } };
+}
+
+function action(rest: Omit<SettingEntry, 'control'>, key?: SettingKey): SettingEntry {
+  return { ...rest, control: { kind: 'action', key } };
+}
+
+const general = COPY.settings.general;
+const profile = COPY.settings.profile;
+const notifications = COPY.settings.notifications;
+const keyboard = COPY.settings.keyboard;
+const diff = COPY.settings.diff;
+const ai = COPY.settings.ai;
+const editor = COPY.settings.editor;
+const connections = COPY.settings.connections;
+const categories = COPY.settings.categories;
+const flags = COPY.settings.flags;
+
+const KINDS = ['review', 'rereview', 'mention', 'comments'] as const;
+const DESKTOP_KEY = {
+  review: 'notifyReviewRequests',
+  rereview: 'notifyReReviews',
+  mention: 'notifyReplies',
+  comments: 'notifyReplies'
+} as const;
+const CHANNELS = [
+  { id: 'desktop', words: ['popup', 'system', 'banner'] },
+  { id: 'dot', words: ['red dot', 'badge', 'unread'] },
+  { id: 'sound', words: ['audio', 'chime', 'ping'] }
+] as const;
+
+const notificationEntries: SettingEntry[] = KINDS.flatMap((kind) =>
+  CHANNELS.map((channel): SettingEntry => {
+    const info = notifications.events[kind];
+    const title = `${info.title}: ${notifications.channels[channel.id]}`;
+    const rest = {
+      id: `notify-${kind}-${channel.id}`,
+      anchor: `notify-${kind}`,
+      title,
+      hint: info.hint,
+      keywords: ['notification', 'alert', ...channel.words],
+      page: 'notifications' as const
+    };
+    return channel.id === 'desktop'
+      ? toggle(DESKTOP_KEY[kind], rest)
+      : toggleIn(
+          channel.id === 'dot' ? 'notifyDot' : 'notifySound',
+          kind,
+          channel.id === 'dot',
+          rest
+        );
+  })
+);
+
+const SHORTCUT_NAMES = COPY.commandMenu.shortcutNames;
+const shortcutEntries: SettingEntry[] = (
+  Object.keys(SHORTCUT_NAMES) as Array<keyof typeof SHORTCUT_NAMES>
+)
+  .filter((id) => id !== 'devToolbar' || import.meta.env.DEV)
+  .map((id) =>
+    action(
+      {
+        id: `shortcut-${id}`,
+        title: SHORTCUT_NAMES[id],
+        hint: keyboard.change,
+        keywords: ['shortcut', 'key', 'hotkey', 'binding', 'rebind'],
+        page: 'keyboard'
+      },
+      'shortcutOverrides'
+    )
+  );
+
+const categoryEntries: SettingEntry[] = (
+  Object.keys(categories.names) as Array<keyof typeof categories.names>
+).map((id): SettingEntry => ({
+  id: `category-${id}`,
+  title: `${categories.names[id].title}: ${categories.behavior}`,
+  hint: categories.names[id].hint,
+  keywords: ['file category', 'pattern', 'glob', 'collapse', 'hide', id],
+  page: 'categories',
+  control: {
+    kind: 'choice',
+    key: 'categoryBehavior',
+    sub: id,
+    subDefault: 'show',
+    options: (['show', 'collapse', 'hide'] as const).map((value) => ({
+      value,
+      label: categories.behaviors[value]
+    }))
+  }
+}));
+
+const sizes = ['11', '12', '12.5', '13', '14', '15', '16'];
+
+export const SETTING_ENTRIES: SettingEntry[] = [
+  // General
+  action({
+    id: 'sidebar-customize',
+    title: COPY.sidebar.customize.title,
+    hint: COPY.sidebar.customize.hint,
+    keywords: ['sidebar', 'hide', 'reorder', 'badge', 'items', 'layout'],
+    page: 'general'
+  }),
+  action({
+    id: 'app-version',
+    title: general.version,
+    hint: COPY.update.check,
+    keywords: ['update', 'upgrade', 'check for updates', 'release'],
+    page: 'general'
+  }),
+  {
+    id: 'start-at-login',
+    title: COPY.autostart.title,
+    hint: COPY.autostart.hint,
+    keywords: ['autostart', 'startup', 'boot', 'login', 'launch'],
+    page: 'general',
+    control: { kind: 'toggle' }
+  },
+  toggle('closeToTray', {
+    id: 'close-to-tray',
+    title: COPY.tray.closeTitle,
+    hint: COPY.tray.closeHint,
+    keywords: ['tray', 'background', 'close', 'quit', 'minimise', 'notification area'],
+    page: 'general'
+  }),
+  toggle('startMinimized', {
+    id: 'start-minimized',
+    title: COPY.tray.minimizedTitle,
+    hint: COPY.tray.minimizedHint,
+    keywords: ['tray', 'startup', 'hidden', 'minimised'],
+    page: 'general'
+  }),
+  toggle('autoUpdate', {
+    id: 'auto-update',
+    title: COPY.update.auto,
+    hint: COPY.update.autoHint,
+    keywords: ['update', 'upgrade', 'automatic', 'download'],
+    page: 'general'
+  }),
+  action({
+    id: 'clear-cache',
+    title: general.cache,
+    hint: general.cacheHint,
+    keywords: ['clear', 'storage', 'disk', 'size', 'reset', 'delete'],
+    page: 'general'
+  }),
+  // Profile
+  text('profileName', {
+    id: 'profile-name',
+    title: profile.you,
+    hint: profile.youHint,
+    keywords: ['name', 'display name', 'username', 'me'],
+    page: 'profile'
+  }),
+  action(
+    {
+      id: 'profile-picture',
+      title: profile.picture,
+      hint: profile.pictureHint,
+      keywords: ['avatar', 'photo', 'image', 'icon'],
+      page: 'profile'
+    },
+    'profileAvatar'
+  ),
+  action({
+    id: 'device-data',
+    title: profile.device,
+    hint: profile.openData,
+    keywords: ['data folder', 'app data', 'files', 'database'],
+    page: 'profile'
+  }),
+  action({
+    id: 'sign-out',
+    title: profile.signOut,
+    hint: profile.signOutHint,
+    keywords: ['logout', 'log out', 'disconnect', 'remove accounts'],
+    page: 'profile'
+  }),
+  // Notifications
+  ...notificationEntries,
+  choice(
+    'notifySoundName',
+    (['soft', 'bell', 'pop'] as const).map((value) => ({
+      value,
+      label: notifications.sounds[value]
+    })),
+    {
+      id: 'sound-name',
+      title: notifications.soundName,
+      hint: notifications.soundNameHint,
+      keywords: ['sound', 'chime', 'bell', 'audio', 'ding'],
+      page: 'notifications'
+    }
+  ),
+  choice(
+    'snoozeHour',
+    [6, 7, 8, 9, 10, 11, 12].map((value) => ({
+      value,
+      label: `${String(value).padStart(2, '0')}:00`
+    })),
+    {
+      id: 'snooze-hour',
+      title: notifications.snoozeHour,
+      hint: notifications.snoozeHourHint,
+      keywords: ['snooze', 'morning', 'later', 'remind', 'time'],
+      page: 'notifications'
+    }
+  ),
+  toggle('quietHours', {
+    id: 'quiet-hours',
+    title: notifications.quiet,
+    hint: notifications.quietHint,
+    keywords: ['do not disturb', 'dnd', 'night', 'silence', 'mute', 'schedule'],
+    page: 'notifications'
+  }),
+  text('quietFrom', {
+    id: 'quiet-between',
+    title: notifications.quietBetween,
+    hint: notifications.quietBetweenHint,
+    keywords: ['quiet hours', 'night', 'time', 'from', 'until', 'schedule'],
+    page: 'notifications'
+  }),
+  // Keyboard
+  choice(
+    'shortcutPreset',
+    (['default', 'vim', 'gitlab'] as const).map((value) => ({
+      value,
+      label: keyboard.presets[value]
+    })),
+    {
+      id: 'shortcut-preset',
+      title: keyboard.preset,
+      hint: keyboard.presetHint,
+      keywords: ['shortcuts', 'keys', 'vim', 'keybindings', 'hotkeys', 'preset'],
+      page: 'keyboard'
+    }
+  ),
+  ...shortcutEntries,
+  // Diff and review
+  choice(
+    'diffStyle',
+    [
+      { value: 'unified', label: diff.unified },
+      { value: 'split', label: diff.split }
+    ],
+    {
+      id: 'diff-layout',
+      title: diff.layout,
+      hint: diff.layoutHint,
+      keywords: ['unified', 'split', 'side by side', 'inline', 'view'],
+      page: 'diff'
+    }
+  ),
+  choice(
+    'theme',
+    (['system', 'dark', 'light'] as const).map((value) => ({ value, label: diff.themes[value] })),
+    {
+      id: 'theme',
+      title: diff.theme,
+      hint: diff.themeHint,
+      keywords: ['dark mode', 'light mode', 'appearance', 'colour', 'color', 'night'],
+      page: 'diff'
+    }
+  ),
+  choice(
+    'diffThemeDark',
+    DARK_DIFF_THEMES.map((item) => ({ value: item.id, label: item.label })),
+    {
+      id: 'code-theme-dark',
+      title: diff.codeThemeDark,
+      hint: diff.codeThemeHint,
+      keywords: ['syntax', 'highlight', 'colours', 'code theme', 'dracula', 'nord', 'monokai'],
+      page: 'diff'
+    }
+  ),
+  choice(
+    'diffThemeLight',
+    LIGHT_DIFF_THEMES.map((item) => ({ value: item.id, label: item.label })),
+    {
+      id: 'code-theme-light',
+      title: diff.codeThemeLight,
+      keywords: ['syntax', 'highlight', 'colours', 'code theme'],
+      page: 'diff'
+    }
+  ),
+  choice(
+    'diffThemeBackground',
+    [
+      { value: 'app', label: diff.backgroundApp },
+      { value: 'theme', label: diff.backgroundTheme }
+    ],
+    {
+      id: 'code-theme-background',
+      title: diff.themeBackground,
+      hint: diff.themeBackgroundHint,
+      keywords: ['background', 'code theme', 'colour'],
+      page: 'diff'
+    }
+  ),
+  choice(
+    'diffFontSize',
+    sizes.map((size) => ({ value: Number(size), label: `${size} px` })),
+    {
+      id: 'font-size',
+      title: diff.fontSize,
+      hint: diff.fontSizeHint,
+      keywords: ['text size', 'zoom', 'bigger', 'smaller', 'code font'],
+      page: 'diff'
+    }
+  ),
+  choice(
+    'diffTabSize',
+    ['2', '4', '8'].map((size) => ({ value: Number(size), label: size })),
+    {
+      id: 'tab-size',
+      title: diff.tabSize,
+      hint: diff.tabSizeHint,
+      keywords: ['indent', 'tabs', 'spaces', 'width'],
+      page: 'diff'
+    }
+  ),
+  toggle('diffLineNumbers', {
+    id: 'line-numbers',
+    title: diff.lineNumbers,
+    hint: diff.lineNumbersHint,
+    keywords: ['gutter', 'numbers', 'lines'],
+    page: 'diff'
+  }),
+  choice(
+    'diffIndicators',
+    (['bars', 'classic', 'none'] as const).map((value) => ({
+      value,
+      label: diff.indicatorOptions[value]
+    })),
+    {
+      id: 'indicators',
+      title: diff.indicators,
+      hint: diff.indicatorsHint,
+      keywords: ['plus', 'minus', 'bars', 'added', 'removed', 'markers'],
+      page: 'diff'
+    }
+  ),
+  choice(
+    'diffHighlight',
+    (['word-alt', 'word', 'char', 'none'] as const).map((value) => ({
+      value,
+      label: diff.highlightOptions[value]
+    })),
+    {
+      id: 'highlight',
+      title: diff.highlight,
+      hint: diff.highlightHint,
+      keywords: ['word diff', 'inline changes', 'character', 'emphasis'],
+      page: 'diff'
+    }
+  ),
+  toggle('diffWrap', {
+    id: 'wrap',
+    title: diff.wrap,
+    hint: diff.wrapHint,
+    keywords: ['word wrap', 'long lines', 'scroll', 'horizontal'],
+    page: 'diff'
+  }),
+  toggle('autoSplit', {
+    id: 'auto-split',
+    title: diff.autoSplit,
+    hint: diff.autoSplitHint,
+    keywords: ['wide', 'split', 'side by side', 'responsive'],
+    page: 'diff'
+  }),
+  toggle('flaggedFirst', {
+    id: 'flagged-first',
+    title: diff.flaggedFirst,
+    hint: diff.flaggedFirstHint,
+    keywords: ['order', 'sort', 'files', 'risky', 'top'],
+    page: 'diff'
+  }),
+  choice(
+    'collapseLong',
+    [
+      { value: 0, label: diff.never },
+      { value: 200, label: diff.overLines(200) },
+      { value: 400, label: diff.overLines(400) },
+      { value: 800, label: diff.overLines(800) }
+    ],
+    {
+      id: 'collapse-long',
+      title: diff.collapseLong,
+      hint: diff.collapseLongHint,
+      keywords: ['fold', 'large files', 'big diff', 'long'],
+      page: 'diff'
+    }
+  ),
+  toggle('ignoreWhitespace', {
+    id: 'ignore-whitespace',
+    title: diff.ignoreSpace,
+    hint: diff.ignoreSpaceHint,
+    keywords: ['whitespace', 'spaces', 'blank', 'indent'],
+    page: 'diff'
+  }),
+  toggle('markViewedOnScroll', {
+    id: 'viewed-scroll',
+    title: diff.viewedScroll,
+    hint: diff.viewedScrollHint,
+    keywords: ['viewed', 'mark', 'read', 'tick', 'scroll'],
+    page: 'diff'
+  }),
+  choice(
+    'viewedPolicy',
+    [
+      { value: 'unmark', label: diff.viewedUnmark },
+      { value: 'keep', label: diff.viewedKeep }
+    ],
+    {
+      id: 'viewed-policy',
+      title: diff.viewedPolicy,
+      hint: diff.viewedPolicyHint,
+      keywords: ['viewed', 'push', 'changed file', 'unmark', 're-review'],
+      page: 'diff'
+    }
+  ),
+  toggle('openSinceReview', {
+    id: 'open-since',
+    title: diff.openSince,
+    hint: diff.openSinceHint,
+    keywords: ['re-review', 'since last review', 'new changes', 'version'],
+    page: 'diff'
+  }),
+  // Flag rules and file categories
+  action(
+    {
+      id: 'flag-rules',
+      title: COPY.settings.nav.flagRules,
+      hint: COPY.settings.overview.pages.flags,
+      keywords: ['flags', 'risk', 'migration', 'secrets', 'ci', 'pattern', 'severity', 'rule'],
+      page: 'flags'
+    },
+    'flagRules'
+  ),
+  action({
+    id: 'flag-import',
+    anchor: 'flag-rules',
+    title: flags.import,
+    keywords: ['kensa.yml', 'yaml', 'load', 'team rules', 'config'],
+    page: 'flags'
+  }),
+  action({
+    id: 'flag-export',
+    anchor: 'flag-rules',
+    title: flags.export,
+    keywords: ['kensa.yml', 'yaml', 'save', 'team rules', 'config', 'download'],
+    page: 'flags'
+  }),
+  action(
+    {
+      id: 'file-categories',
+      title: COPY.settings.nav.fileCategories,
+      hint: categories.description,
+      keywords: ['patterns', 'glob', 'lockfile', 'generated', 'tests', 'binary'],
+      page: 'categories'
+    },
+    'fileCategories'
+  ),
+  ...categoryEntries,
+  // AI
+  toggle('aiEnabled', {
+    id: 'ai-enabled',
+    title: ai.enable,
+    hint: ai.enableHint,
+    keywords: ['ai', 'llm', 'model', 'assistant', 'gpt', 'claude', 'on', 'off', 'enable'],
+    page: 'ai'
+  }),
+  choice(
+    'aiProvider',
+    (['anthropic', 'openai', 'claude-code', 'codex'] as const).map((value) => ({
+      value,
+      label: ai.providers[value]
+    })),
+    {
+      id: 'ai-provider',
+      title: ai.provider,
+      hint: ai.providerHint,
+      keywords: ['anthropic', 'openai', 'claude code', 'codex', 'model provider', 'llm'],
+      page: 'ai'
+    }
+  ),
+  action({
+    id: 'ai-key',
+    title: ai.key,
+    hint: ai.keyNeeded,
+    keywords: ['api key', 'token', 'secret', 'password', 'keychain', 'credentials'],
+    page: 'ai'
+  }),
+  text('aiBaseUrl', {
+    id: 'ai-base-url',
+    title: ai.baseUrl,
+    hint: ai.baseUrlHint,
+    keywords: ['endpoint', 'url', 'openai compatible', 'proxy', 'ollama', 'local model'],
+    page: 'ai'
+  }),
+  text('aiModel', {
+    id: 'ai-model',
+    title: ai.model,
+    hint: ai.modelHint,
+    keywords: ['sonnet', 'opus', 'haiku', 'gpt', 'llm', 'name'],
+    page: 'ai'
+  }),
+  action({
+    id: 'ai-test',
+    title: ai.test,
+    hint: ai.testHint,
+    keywords: ['check', 'try', 'connection', 'works'],
+    page: 'ai'
+  }),
+  ...(['guide', 'summary', 'jobs', 'review'] as const).map((feature) =>
+    toggleIn('aiFeatures', feature, true, {
+      id: `ai-feature-${feature}`,
+      title: ai.features[feature].title,
+      hint: ai.features[feature].hint,
+      keywords: ['ai', 'feature', 'llm', feature],
+      page: 'ai'
+    })
+  ),
+  choice(
+    'aiAutoGuide',
+    (['off', 'open', 'review', 'all'] as const).map((value) => ({
+      value,
+      label: ai.autoOptions[value]
+    })),
+    {
+      id: 'ai-auto-guide',
+      title: ai.autoGuide,
+      hint: ai.autoGuideHint,
+      keywords: ['automatic', 'guide', 'draft', 'tokens', 'cost'],
+      page: 'ai'
+    }
+  ),
+  // Editor and local repos
+  choice(
+    'editor',
+    (['zed', 'code', 'cursor', 'custom'] as const).map((value) => ({
+      value,
+      label: value === 'custom' ? editor.custom : COPY.editorOpen.names[value]
+    })),
+    {
+      id: 'editor-choice',
+      title: editor.openIn,
+      hint: editor.openInHint,
+      keywords: ['vscode', 'visual studio code', 'cursor', 'zed', 'ide', 'open file'],
+      page: 'editor'
+    }
+  ),
+  text('editorCommand', {
+    id: 'editor-command',
+    title: editor.command,
+    hint: editor.commandHint,
+    keywords: ['custom editor', 'command line', 'subl', 'vim', 'path', 'line'],
+    page: 'editor'
+  }),
+  toggle('editorOpenAtLine', {
+    id: 'editor-at-line',
+    title: editor.atLine,
+    hint: editor.atLineHint,
+    keywords: ['jump', 'line number', 'open file'],
+    page: 'editor'
+  }),
+  text('cloneDirectory', {
+    id: 'clone-folder',
+    title: editor.cloneFolder,
+    hint: editor.cloneFolderHint,
+    keywords: ['directory', 'path', 'download', 'repos', 'projects', 'folder'],
+    page: 'editor'
+  }),
+  choice(
+    'checkoutMethod',
+    [
+      { value: 'switch', label: editor.switchBranch },
+      { value: 'worktree', label: editor.newWorktree }
+    ],
+    {
+      id: 'checkout-method',
+      title: editor.checkoutWith,
+      hint: editor.worktreeHint,
+      keywords: ['checkout', 'branch', 'worktree', 'switch', 'git'],
+      page: 'editor'
+    }
+  ),
+  text('worktreeFolder', {
+    id: 'worktree-folder',
+    title: editor.worktreeFolder,
+    hint: editor.worktreeFolderHint,
+    keywords: ['directory', 'path', 'branch', 'folder'],
+    page: 'editor'
+  }),
+  toggle('stashFirst', {
+    id: 'stash-first',
+    title: editor.stashFirst,
+    hint: editor.stashFirstHint,
+    keywords: ['stash', 'uncommitted', 'changes', 'switch', 'git'],
+    page: 'editor'
+  }),
+  action(
+    {
+      id: 'repo-links',
+      title: editor.repos,
+      hint: editor.reposHint,
+      keywords: ['local repos', 'clone', 'locate', 'link', 'remote', 'folder'],
+      page: 'editor'
+    },
+    'projectRepoLinks'
+  ),
+  // Accounts and hosts
+  action({
+    id: 'add-connection',
+    title: connections.addConnection,
+    hint: connections.description,
+    keywords: ['gitlab', 'github', 'azure devops', 'token', 'login', 'account', 'host', 'connect'],
+    page: 'connections'
+  }),
+  action({
+    id: 'run-setup',
+    title: COPY.onboarding.runAgain,
+    keywords: ['onboarding', 'setup', 'welcome', 'wizard', 'again'],
+    page: 'connections'
+  }),
+  // Privacy. The page and the key come with the privacy change; the entry works once they exist.
+  choice(
+    'privacyMode',
+    (['off', 'blur', 'hide'] as const).map((value) => ({
+      value,
+      label: COPY.settings.privacyModes[value]
+    })),
+    {
+      id: 'privacy-mode',
+      title: COPY.settings.privacyTitle,
+      hint: COPY.settings.overview.pages.privacy,
+      keywords: [
+        'privacy',
+        'private',
+        'blur',
+        'hide',
+        'streaming',
+        'screen share',
+        'screenshare',
+        'demo',
+        'redact'
+      ],
+      page: 'privacy'
+    }
+  )
+];
+
+export const SETTING_BY_ID = new Map(SETTING_ENTRIES.map((entry) => [entry.id, entry]));
+
+/** The element id a page gives the row of this entry. */
+export const anchorOf = (entry: SettingEntry) => entry.anchor ?? entry.id;
+
+/** Catch a mistake in the registry while developing. It never runs in a build. */
+export function checkRegistry(entries: SettingEntry[] = SETTING_ENTRIES): string[] {
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  const defaults = SETTING_DEFAULTS as Record<string, unknown>;
+  for (const entry of entries) {
+    if (seen.has(entry.id)) problems.push(`Two entries use the id "${entry.id}".`);
+    seen.add(entry.id);
+    if (!SETTINGS_PAGE_BY_ID.has(entry.page)) problems.push(`${entry.id}: unknown page.`);
+    const key = 'key' in entry.control ? entry.control.key : undefined;
+    if (key !== undefined && !(key in defaults)) {
+      problems.push(`${entry.id}: "${key}" is not in SETTING_DEFAULTS.`);
+    }
+    if (entry.control.kind === 'choice') {
+      const base = defaults[entry.control.key];
+      const expected = entry.control.sub ? undefined : typeof base;
+      for (const option of entry.control.options) {
+        if (expected && typeof option.value !== expected) {
+          problems.push(`${entry.id}: option "${option.label}" has the wrong type.`);
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+if (import.meta.env.DEV) {
+  for (const problem of checkRegistry()) console.error(`[settings registry] ${problem}`);
+}

@@ -68,7 +68,7 @@ function KeyboardPage() {
       }
     >
       <SettingsGroup>
-        <SettingsRow title={copy.preset} hint={copy.presetHint}>
+        <SettingsRow settingId='shortcut-preset' title={copy.preset} hint={copy.presetHint}>
           <SelectField
             aria-label={copy.preset}
             value={preset}
@@ -94,6 +94,7 @@ function KeyboardPage() {
           return (
             <SettingsRow
               key={id}
+              settingId={`shortcut-${id}`}
               title={COPY.commandMenu.shortcutNames[id]}
               hint={active ? (conflict ?? copy.pressKeys) : undefined}
             >
