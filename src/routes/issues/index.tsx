@@ -16,6 +16,7 @@ import { useSetting } from '@/hooks/use-setting';
 import type { Issue, StatusCategory } from '@/lib/bindings.gen';
 import { hostOf, hostTitle } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
+import { boardColumns, sharedProject, type BoardColumn } from '@/lib/issues-board';
 import {
   childProgress,
   CLOSED_CATEGORIES,
@@ -29,14 +30,17 @@ import {
   isUnsupported,
   useIssueActions,
   useIssueFixtures,
-  useIssueList
+  useIssueList,
+  useIssueOptions
 } from '@/lib/issues-queries';
 import { useShortcuts } from '@/lib/shortcuts';
+import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 import { DEFAULT_ISSUES_VIEW, type IssuesView } from '@/constants/settings';
 
 import { FixturesButton } from './-components/fixtures-button';
+import { BoardMoveKeys, BoardOverlay, BoardSkeleton, IssueBoard } from './-components/issue-board';
 import {
   ClosedToggle,
   IssueFilters,
@@ -44,13 +48,20 @@ import {
   ViewsMenu,
   ViewSwitch
 } from './-components/issue-filters';
-import { flatten, IssueList, IssueListSkeleton, listMemory } from './-components/issue-list';
+import {
+  flatten,
+  IssueList,
+  IssueListSkeleton,
+  listMemory,
+  ListOverlay
+} from './-components/issue-list';
 import { ListStatus, LoadMore, RefreshButton } from './-components/issue-list-status';
 import { IssuePeek } from './-components/issue-peek';
 import { AnchoredPicker, type PickerKind, type PickerRequest } from './-components/issue-picker';
 import { rowId } from './-components/issue-row';
 import { EmptyState, ErrorState, NoHostState } from './-components/issue-states';
 import { SelectionBar } from './-components/selection-bar';
+import { StatusDrag } from './-components/status-drag';
 
 export const Route = createFileRoute('/issues/')({ component: IssuesPage });
 
@@ -88,6 +99,8 @@ function IssuesPage() {
   const fixtures = useIssueFixtures();
   const [view, setView] = useSetting('issuesView');
   const [collapsed, setCollapsed] = useSetting('issuesCollapsed');
+  const [layout, setLayout] = useSetting('issuesLayout');
+  const [folded, setFolded] = useSetting('issuesBoardFolded');
   const [saved, setSaved] = useSetting('issuesSavedViews');
   const [storedFocus, setStoredFocus] = useSetting('focusInstance');
   const { update } = useIssueActions();
@@ -120,12 +133,32 @@ function IssuesPage() {
     () => scoped.filter((issue) => matchesView(issue, view) && matchesQuery(issue, query)),
     [scoped, view, query]
   );
+  const board = layout === 'board';
   const groups = useMemo(() => groupIssues(visible), [visible]);
   const items = useMemo(() => flatten(groups, collapsed), [groups, collapsed]);
+  // With one project on screen the columns are its own states. Otherwise they are the categories.
+  const project = useMemo(() => sharedProject(visible), [visible]);
+  const projectOptions = useIssueOptions(
+    project?.instanceId ?? 0,
+    project?.project ?? null,
+    board && project !== null
+  );
+  const columns = useMemo(
+    () => boardColumns(visible, COPY.issues.groups, project ? projectOptions.data : undefined),
+    [visible, project, projectOptions.data]
+  );
+  // An empty column is folded until it is unfolded by hand.
+  const isFolded = (column: BoardColumn) => folded[column.id] ?? column.issues.length === 0;
   const progress = useMemo(() => childProgress(list.issues), [list.issues]);
+  // The keys walk the cards in the order they are on screen: column by column, or group by group.
   const order = useMemo(
-    () => items.flatMap((item) => (item.type === 'issue' ? [item.issue] : [])),
-    [items]
+    () =>
+      board
+        ? columns
+            .filter((column) => !(folded[column.id] ?? column.issues.length === 0))
+            .flatMap((column) => column.issues)
+        : items.flatMap((item) => (item.type === 'issue' ? [item.issue] : [])),
+    [board, columns, folded, items]
   );
   const byKey = useMemo(
     () => new Map(list.issues.map((issue) => [issueKey(issue), issue])),
@@ -170,6 +203,20 @@ function IssuesPage() {
     const next = Math.min(order.length - 1, Math.max(0, index + delta));
     setFocusedKey(issueKey(order[next]));
   };
+  // Sideways on the board: the next column that shows cards, on the same row or the last one.
+  const moveColumn = (direction: -1 | 1) => {
+    if (!effectiveFocus) return;
+    const shown = columns.filter((column) => !isFolded(column) && column.issues.length > 0);
+    const from = shown.findIndex((column) =>
+      column.issues.some((issue) => issueKey(issue) === effectiveFocus)
+    );
+    const target = from < 0 ? undefined : shown[from + direction];
+    if (!target) return;
+    const row = shown[from].issues.findIndex((issue) => issueKey(issue) === effectiveFocus);
+    setFocusedKey(issueKey(target.issues[Math.min(row, target.issues.length - 1)]));
+  };
+  const toggleFold = (column: BoardColumn) =>
+    setFolded({ ...folded, [column.id]: !isFolded(column) });
   const toggleSelect = (issue: Issue, range: boolean) => {
     const key = issueKey(issue);
     setSelected((current) => {
@@ -236,6 +283,11 @@ function IssuesPage() {
     () => openCreateIssue({ instanceId: focus || undefined }),
     whenIdle
   );
+  useHotkeys(keys('issueView'), () => setLayout(board ? 'list' : 'board'), whenIdle);
+  useHotkeys(keys('issueLeft'), () => moveColumn(-1), { ...whenIdle, enabled: idle && board });
+  useHotkeys(keys('issueRight'), () => moveColumn(1), { ...whenIdle, enabled: idle && board });
+  useHotkeys('left', () => moveColumn(-1), { ...whenIdle, enabled: idle && board });
+  useHotkeys('right', () => moveColumn(1), { ...whenIdle, enabled: idle && board });
   useHotkeys(keys('issueStatus'), () => pickFromKey('status'), whenIdle);
   useHotkeys(keys('issueAssign'), () => pickFromKey('assignee'), whenIdle);
   useHotkeys(keys('issuePriority'), () => pickFromKey('priority'), whenIdle);
@@ -297,7 +349,9 @@ function IssuesPage() {
     if (list.loaded && list.instances.length === 0) {
       return <NoHostState fixtures={<FixturesButton />} />;
     }
-    if (!list.loaded || (list.pending && !allFailed)) return <IssueListSkeleton />;
+    if (!list.loaded || (list.pending && !allFailed)) {
+      return board ? <BoardSkeleton /> : <IssueListSkeleton />;
+    }
     if (allFailed && failure) {
       const unsupported = isUnsupported(failure.error);
       return (
@@ -309,13 +363,54 @@ function IssuesPage() {
         />
       );
     }
-    if (order.length === 0 && items.length === 0) {
+    if (visible.length === 0) {
       return (
         <EmptyState
           filtered={filtered || scoped.length > 0}
           scope={view.scope}
           onClear={clearFilters}
           onCreate={() => openCreateIssue({ instanceId: focus || undefined })}
+        />
+      );
+    }
+    const renderMenu = (issue: Issue, children: React.ReactNode) => (
+      <RowMenu className='block' items={() => menuItems(issue)}>
+        {children}
+      </RowMenu>
+    );
+    const onPick = (issue: Issue, kind: PickerKind, anchor: HTMLElement) => {
+      const key = issueKey(issue);
+      openPicker(kind, selected.has(key) ? [...selected] : [key], anchor);
+    };
+    const onRename = (issue: Issue, title: string | null) => {
+      setEditingKey(null);
+      if (title) update.mutate({ issue, patch: { title }, change: { title } });
+    };
+    if (board) {
+      return (
+        <IssueBoard
+          columns={columns}
+          isFolded={isFolded}
+          focusedKey={effectiveFocus}
+          selected={selected}
+          editingKey={editingKey}
+          me={list.me}
+          showClosed={view.showClosed}
+          onToggleFold={toggleFold}
+          onCreateIn={(column) =>
+            openCreateIssue({
+              category: column.category,
+              state: column.state ?? undefined,
+              instanceId: project?.instanceId ?? (focus || undefined),
+              project: project?.project
+            })
+          }
+          onOpen={open}
+          onSelect={toggleSelect}
+          onFocus={(issue) => setFocusedKey(issueKey(issue))}
+          onPick={onPick}
+          onRename={onRename}
+          renderMenu={renderMenu}
         />
       );
     }
@@ -334,124 +429,135 @@ function IssuesPage() {
         onOpen={open}
         onSelect={toggleSelect}
         onFocus={(issue) => setFocusedKey(issueKey(issue))}
-        onPick={(issue, kind, anchor) => {
-          const key = issueKey(issue);
-          openPicker(kind, selected.has(key) ? [...selected] : [key], anchor);
-        }}
-        onRename={(issue, title) => {
-          setEditingKey(null);
-          if (title) update.mutate({ issue, patch: { title }, change: { title } });
-        }}
-        renderMenu={(issue, children) => (
-          <RowMenu className='block' items={() => menuItems(issue)}>
-            {children}
-          </RowMenu>
-        )}
+        onPick={onPick}
+        onRename={onRename}
+        renderMenu={renderMenu}
       />
     );
   })();
 
   return (
-    <section className='relative flex min-h-0 flex-1 flex-col motion-reduce:**:transition-none motion-reduce:**:animate-none'>
-      <div className='px-6 pt-5'>
-        <div className='flex items-center gap-3'>
-          <h1 className='text-[22px] leading-7 font-semibold tracking-[-0.015em]'>{copy.title}</h1>
-          <span className='text-sm text-foreground-subtle tabular-nums'>
-            {list.pending
-              ? ''
-              : list.hasMore
-                ? copy.loaded(scoped.length, list.total)
-                : copy.count(visible.length, scoped.length)}
-          </span>
-          {fixtures && <span className='text-xs text-warning'>{copy.states.fixturesOn}</span>}
-          <span className='flex-1' />
-          <HostSwitch instances={list.instances} value={focus} onChange={setStoredFocus} />
-          <RefreshButton
-            refreshing={list.refreshing}
-            shortcut={label('issueRefresh')}
-            onRefresh={() => void list.refresh()}
-          />
-          <ViewsMenu
-            view={view}
-            saved={saved}
-            onApply={changeView}
-            onSave={saveView}
-            onDelete={(id) => setSaved(saved.filter((item) => item.id !== id))}
-          />
-          <Button
-            onClick={() => openCreateIssue({ instanceId: focus || undefined })}
-            disabled={list.instances.length === 0}
-          >
-            <FaPlus size={10} />
-            {copy.states.create}
-            <kbd className='ml-1 rounded bg-black/15 px-1 font-sans text-[11px]'>
-              {label('issueCreate')}
-            </kbd>
-          </Button>
+    <StatusDrag
+      issues={list.issues}
+      selected={selected}
+      renderOverlay={(moving) =>
+        board ? <BoardOverlay moving={moving} /> : <ListOverlay moving={moving} />
+      }
+    >
+      <section className='relative flex min-h-0 flex-1 flex-col motion-reduce:**:transition-none motion-reduce:**:animate-none'>
+        <div className='px-6 pt-5'>
+          <div className='flex items-center gap-3'>
+            <h1 className='text-[22px] leading-7 font-semibold tracking-[-0.015em]'>
+              {copy.title}
+            </h1>
+            <span className='text-sm text-foreground-subtle tabular-nums'>
+              {list.pending
+                ? ''
+                : list.hasMore
+                  ? copy.loaded(scoped.length, list.total)
+                  : copy.count(visible.length, scoped.length)}
+            </span>
+            {fixtures && <span className='text-xs text-warning'>{copy.states.fixturesOn}</span>}
+            <span className='flex-1' />
+            <HostSwitch instances={list.instances} value={focus} onChange={setStoredFocus} />
+            <RefreshButton
+              refreshing={list.refreshing}
+              shortcut={label('issueRefresh')}
+              onRefresh={() => void list.refresh()}
+            />
+            <ViewsMenu
+              view={view}
+              saved={saved}
+              onApply={changeView}
+              onSave={saveView}
+              onDelete={(id) => setSaved(saved.filter((item) => item.id !== id))}
+            />
+            <Button
+              onClick={() => openCreateIssue({ instanceId: focus || undefined })}
+              disabled={list.instances.length === 0}
+            >
+              <FaPlus size={10} />
+              {copy.states.create}
+              <kbd className='ml-1 rounded bg-black/15 px-1 font-sans text-[11px]'>
+                {label('issueCreate')}
+              </kbd>
+            </Button>
+          </div>
+          <div className='mt-4 flex flex-wrap items-center gap-2 pb-2.5'>
+            <ScopeSwitch value={view.scope} onChange={(scope) => changeView({ ...view, scope })} />
+            <IssueFilters view={view} issues={scoped} onChange={changeView} />
+            <span className='flex-1' />
+            <ClosedToggle
+              checked={view.showClosed}
+              onChange={(showClosed) => changeView({ ...view, showClosed })}
+            />
+            <Input
+              ref={searchRef}
+              type='search'
+              value={query}
+              aria-label={copy.search}
+              placeholder={`${copy.search}  ${label('issueSearch')}`}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  if (query) setQuery('');
+                  else event.currentTarget.blur();
+                }
+                if (event.key === 'Enter' || event.key === 'ArrowDown') event.currentTarget.blur();
+              }}
+              className='h-8 w-56 rounded-[10px] border-0 bg-[#1A1A19] text-[13px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] md:text-[13px]'
+            />
+            <ViewSwitch value={layout} shortcut={label('issueView')} onChange={setLayout} />
+          </div>
         </div>
-        <div className='mt-4 flex flex-wrap items-center gap-2 pb-2.5'>
-          <ScopeSwitch value={view.scope} onChange={(scope) => changeView({ ...view, scope })} />
-          <IssueFilters view={view} issues={scoped} onChange={changeView} />
-          <span className='flex-1' />
-          <ClosedToggle
-            checked={view.showClosed}
-            onChange={(showClosed) => changeView({ ...view, showClosed })}
-          />
-          <Input
-            ref={searchRef}
-            type='search'
-            value={query}
-            aria-label={copy.search}
-            placeholder={`${copy.search}  ${label('issueSearch')}`}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                if (query) setQuery('');
-                else event.currentTarget.blur();
-              }
-              if (event.key === 'Enter' || event.key === 'ArrowDown') event.currentTarget.blur();
-            }}
-            className='h-8 w-56 rounded-[10px] border-0 bg-[#1A1A19] text-[13px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_7%,transparent)] md:text-[13px]'
-          />
-          <ViewSwitch />
+        <ListStatus
+          fetchedAt={list.fetchedAt}
+          refreshing={list.refreshing}
+          failed={list.refreshFailed.length > 0}
+        />
+        {list.failures.length > 0 && list.answered > 0 && (
+          <p role='status' className='px-6 pb-2 text-xs text-warning'>
+            {copy.states.cachedFailed(hostTitle(list.failures[0].instance))}
+          </p>
+        )}
+        <div
+          ref={setScroller}
+          className={cn(
+            '@container flex min-h-0 flex-1 flex-col px-4',
+            // The board scrolls inside its columns. The list scrolls as a whole.
+            board ? 'overflow-hidden pb-3' : 'overflow-y-auto pb-24'
+          )}
+        >
+          {body}
+          {list.hasMore && order.length > 0 && (
+            <LoadMore
+              loaded={list.issues.length}
+              total={list.total}
+              loading={list.loadingMore}
+              onLoad={() => void list.loadMore()}
+            />
+          )}
         </div>
-      </div>
-      <ListStatus
-        fetchedAt={list.fetchedAt}
-        refreshing={list.refreshing}
-        failed={list.refreshFailed.length > 0}
-      />
-      {list.failures.length > 0 && list.answered > 0 && (
-        <p role='status' className='px-6 pb-2 text-xs text-warning'>
-          {copy.states.cachedFailed(hostTitle(list.failures[0].instance))}
-        </p>
-      )}
-      <div
-        ref={setScroller}
-        className='@container flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-24'
-      >
-        {body}
-        {list.hasMore && order.length > 0 && (
-          <LoadMore
-            loaded={list.issues.length}
-            total={list.total}
-            loading={list.loadingMore}
-            onLoad={() => void list.loadMore()}
-          />
-        )}
-      </div>
-      <AnimatePresence>
-        {peekIssue && (
-          <IssuePeek
-            key={issueKey(peekIssue)}
-            issue={peekIssue}
-            onClose={() => setPeeking(false)}
-            onOpen={() => open(peekIssue)}
-          />
-        )}
-      </AnimatePresence>
-      <SelectionBar issues={selectedIssues} onClear={() => setSelected(new Set())} />
-      <AnchoredPicker request={picker} resolve={resolve} onClose={() => setPicker(null)} />
-    </section>
+        <AnimatePresence>
+          {peekIssue && (
+            <IssuePeek
+              key={issueKey(peekIssue)}
+              issue={peekIssue}
+              onClose={() => setPeeking(false)}
+              onOpen={() => open(peekIssue)}
+            />
+          )}
+        </AnimatePresence>
+        <SelectionBar issues={selectedIssues} onClear={() => setSelected(new Set())} />
+        <AnchoredPicker request={picker} resolve={resolve} onClose={() => setPicker(null)} />
+        <BoardMoveKeys
+          enabled={idle && board}
+          columns={columns}
+          focused={focusedIssue}
+          selected={selected}
+          resolve={resolve}
+        />
+      </section>
+    </StatusDrag>
   );
 }

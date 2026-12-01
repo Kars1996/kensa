@@ -118,9 +118,10 @@ function CreateForm({ request }: { request: CreateIssueRequest }) {
     if (!ready) return;
     // The plus of a group asks for that group's first state among the states of this kind. The host
     // takes it with the create, so no second call is needed.
-    const start = request.category
-      ? firstStateOf(statesOfKind(options ?? all, chosenKind), request.category)
-      : null;
+    const kindStates = statesOfKind(options ?? all, chosenKind);
+    const start =
+      kindStates.find((state) => state.name === request.state) ??
+      (request.category ? firstStateOf(kindStates, request.category) : null);
     create.mutate(
       {
         instanceId,

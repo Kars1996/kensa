@@ -166,15 +166,32 @@ export function ClosedToggle({
   );
 }
 
-/** List now, board later. The board is not built, so its half of the switch is off. */
-export function ViewSwitch() {
+/** List or board. The choice is saved, so the screen opens the way it was left. */
+export function ViewSwitch({
+  value,
+  shortcut,
+  onChange
+}: {
+  value: 'list' | 'board';
+  /** The key that flips the switch, shown in the tooltip. */
+  shortcut: string;
+  onChange: (value: 'list' | 'board') => void;
+}) {
   return (
     <Segmented
-      value='list'
-      onChange={() => undefined}
+      value={value}
+      onChange={onChange}
       options={[
-        { value: 'list', label: COPY.issues.view.list },
-        { value: 'board', label: COPY.issues.view.board, disabled: true }
+        {
+          value: 'list',
+          label: COPY.issues.view.list,
+          title: `${COPY.issues.view.list}  ${shortcut}`
+        },
+        {
+          value: 'board',
+          label: COPY.issues.view.board,
+          title: `${COPY.issues.view.board}  ${shortcut}`
+        }
       ]}
     />
   );

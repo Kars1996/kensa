@@ -1486,7 +1486,12 @@ export const COPY = {
       issueEdit: 'Issues: rename the issue',
       issueSearch: 'Issues: search the list',
       issueRefresh: 'Issues: refresh the list',
-      issuePeek: 'Issues: peek at the issue'
+      issuePeek: 'Issues: peek at the issue',
+      issueView: 'Issues: switch between list and board',
+      issueLeft: 'Issues: board, go to the column on the left',
+      issueRight: 'Issues: board, go to the column on the right',
+      issueMoveLeft: 'Issues: board, move the card one column left',
+      issueMoveRight: 'Issues: board, move the card one column right'
     },
     onThis: (iid: number) => `On !${iid}`,
     openPipeline: 'Open the pipeline',
@@ -1541,6 +1546,23 @@ export const COPY = {
     searchHint: 'Search by title, number or label',
     showClosed: 'Show closed',
     view: { list: 'List', board: 'Board' },
+    board: {
+      label: 'Board',
+      column: (name: string, count: number) => `${name}, ${count} issues`,
+      fold: (name: string) => `Fold ${name}`,
+      unfold: (name: string) => `Unfold ${name}`,
+      empty: 'No issues',
+      dropHere: 'Drop here',
+      cannotMove: 'This kind of issue cannot be in this state',
+      closedHidden: 'Closed issues are hidden. Turn on Show closed to see them here.',
+      pickedUp: (title: string, count: number) =>
+        count > 1 ? `Picked up ${count} issues` : `Picked up ${title}`,
+      over: (name: string) => `Over ${name}`,
+      dropped: (name: string) => `Moved to ${name}`,
+      cancelled: 'Move cancelled',
+      moved: (title: string, name: string) => `${title} moved to ${name}`,
+      blocked: (name: string) => `Cannot move to ${name}`
+    },
     views: {
       menu: 'Views',
       saved: 'Saved views',
