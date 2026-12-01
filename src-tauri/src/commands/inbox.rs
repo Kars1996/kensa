@@ -7,8 +7,8 @@ use crate::error::AppError;
 use crate::providers::host::HostKind;
 use crate::providers::{azure, azure_pulls, github, github_pulls};
 use crate::providers::gitlab::{
-    self, Api, CommentPosition, Discussion, DraftNote, LabelInfo, Member, MergeOptions,
-    MergeRequestDetail, MergeRequestRow, MergeRequestUpdate, Milestone, UploadedFile,
+    self, Api, CommentPosition, Discussion, DraftNote, PositionKind, LabelInfo, Member, MergeOptions,
+    MergeRequestDetail, MergeRequestRow, MergeRequestUpdate, Milestone,
 };
 use crate::secrets;
 use crate::state::AppState;
@@ -1100,27 +1100,6 @@ pub async fn save_asset(
     Ok(())
 }
 
-/// Upload a file to a project, for the description or a comment. The data comes as base64 text.
-#[tauri::command]
-#[specta::specta]
-pub async fn upload_file(
-    state: State<'_, AppState>,
-    instance_id: i32,
-    project_id: i32,
-    file_name: String,
-    data_base64: String,
-) -> CommandResult<UploadedFile> {
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(data_base64.as_bytes())
-        .map_err(|_| AppError::InvalidInput("The file could not be read.".to_owned()))?;
-    let host = host_of(&state, instance_id).await?;
-    if !host.project_pickers() {
-        return Err(host.unsupported());
-    }
-    let api = api_for(&state, instance_id).await?;
-    api.upload(project_id, &file_name, bytes).await
-}
-
 #[tauri::command]
 #[specta::specta]
 pub async fn get_discussions(
@@ -1174,6 +1153,9 @@ pub async fn post_diff_comment(
     // A suggestion block only means something on a host that can apply it.
     let host = host_of(&state, instance_id).await?;
     if !host.suggestions() && body.contains("```suggestion") {
+        return Err(host.unsupported());
+    }
+    if position.kind == PositionKind::File && !host.file_comments() {
         return Err(host.unsupported());
     }
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
@@ -1237,6 +1219,9 @@ pub async fn add_draft_note(
 ) -> CommandResult<()> {
     let host = host_of(&state, instance_id).await?;
     if !host.draft_notes() {
+        return Err(host.unsupported());
+    }
+    if position.as_ref().is_some_and(|item| item.kind == PositionKind::File) && !host.file_comments() {
         return Err(host.unsupported());
     }
     let api = api_for(&state, instance_id).await?;

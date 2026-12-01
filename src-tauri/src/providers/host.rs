@@ -9,6 +9,17 @@ pub enum HostKind {
     Azure,
 }
 
+/// How a host takes uploads. `Native` has an API for it. `Repo` has none, so Kensa commits the
+/// file to the repository when the user allows it. `None` takes no files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Uploads {
+    Native,
+    Repo,
+    // No host answers this today. A new kind of host that takes no files will.
+    #[allow(dead_code)]
+    None,
+}
+
 impl HostKind {
     /// The kind stored in the database. Anything unknown is read as GitLab, the first host.
     pub fn of(kind: &str) -> Self {
@@ -55,11 +66,17 @@ impl HostKind {
         self == Self::Github
     }
 
-    /// Whether a file can be uploaded and attached to an issue on this host. The same flag is
-    /// `uploads` in `src/lib/hosts.ts`.
-    #[allow(dead_code)]
-    pub fn uploads(self) -> bool {
-        self == Self::Azure
+    /// Whether a comment can sit on a whole file and not on a line. GitLab, GitHub and Azure DevOps all can.
+    pub fn file_comments(self) -> bool {
+        true
+    }
+
+    /// How the host takes a file for a comment or a description.
+    pub fn uploads(self) -> Uploads {
+        match self {
+            Self::Gitlab | Self::Azure => Uploads::Native,
+            Self::Github => Uploads::Repo,
+        }
     }
 
     /// The user name a clone over HTTPS signs in with. The token is the password.

@@ -173,7 +173,11 @@ export const SETTING_DEFAULTS = {
   gitHookTimeoutSecs: 600,
   gitNoVerifyDefault: false,
   gitChecksPanel: 'always' as 'always' | 'failure',
-  gitRepoChoices: {} as Record<string, { panel?: 'always' | 'failure'; noVerify?: boolean }>
+  gitRepoChoices: {} as Record<string, { panel?: 'always' | 'failure'; noVerify?: boolean }>,
+  /** GitHub has no API for attachments. When on, Kensa commits an uploaded file to the repository. */
+  uploadsGithubRepo: false,
+  /** The branch that holds those files. Rust makes it from the default branch when it is missing. */
+  uploadsGithubBranch: 'kensa-uploads'
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

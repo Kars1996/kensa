@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
@@ -23,8 +23,8 @@ import {
   FaQuoteRight
 } from 'react-icons/fa';
 
-import { commands, describeError } from '@/lib/ipc';
-import { useShellActions } from '@/lib/shell-context';
+import { UploadNotice } from '@/components/global/upload-notice';
+import { useEditorUploads, type CustomUpload } from '@/hooks/use-editor-uploads';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -58,33 +58,35 @@ const AssetImage = Image.extend<ImageOptions & { inline: boolean }>({
   }
 });
 
-function toBase64(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error);
-    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-    reader.readAsDataURL(file);
-  });
-}
-
 type ToolbarButtonProps = {
   label: string;
   active?: boolean;
+  disabled?: boolean;
+  className?: string;
   onClick: () => void;
   children: React.ReactNode;
 };
 
-function ToolbarButton({ label, active, onClick, children }: ToolbarButtonProps) {
+function ToolbarButton({
+  label,
+  active,
+  disabled,
+  className,
+  onClick,
+  children
+}: ToolbarButtonProps) {
   return (
     <button
       type='button'
       aria-label={label}
       data-tip={label}
+      disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
       className={cn(
         'grid size-7 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground',
-        active && 'bg-white/10 text-foreground'
+        active && 'bg-white/10 text-foreground',
+        className
       )}
     >
       {children}
@@ -92,7 +94,15 @@ function ToolbarButton({ label, active, onClick, children }: ToolbarButtonProps)
   );
 }
 
-function Toolbar({ editor, onAttach }: { editor: Editor; onAttach: () => void }) {
+type ToolbarProps = {
+  editor: Editor;
+  onAttach: () => void;
+  attachTip: string;
+  attachOff: boolean;
+  attachBlocked: boolean;
+};
+
+function Toolbar({ editor, onAttach, attachTip, attachOff, attachBlocked }: ToolbarProps) {
   const copy = COPY.editor;
   return (
     <div className='flex items-center gap-0.5'>
@@ -140,7 +150,12 @@ function Toolbar({ editor, onAttach }: { editor: Editor; onAttach: () => void })
         <FaQuoteRight size={11} />
       </ToolbarButton>
       <span className='flex-1' />
-      <ToolbarButton label={copy.attach} onClick={onAttach}>
+      <ToolbarButton
+        label={attachTip}
+        disabled={attachOff}
+        className={attachBlocked ? 'opacity-50' : undefined}
+        onClick={onAttach}
+      >
         <FaPaperclip size={11} />
       </ToolbarButton>
     </div>
@@ -174,10 +189,15 @@ type Props = {
   /** Extra tools for the composer bar. `insert` puts markdown at the cursor. */
   tools?: (insert: (markdown: string) => void) => React.ReactNode;
   /**
-   * Where a pasted, dropped or attached file goes. Without it the file is uploaded to the GitLab
-   * project. An issue editor passes the upload of its own host.
+   * The request the text belongs to. Azure DevOps attaches a file to its pull request, so it needs
+   * the number.
    */
-  upload?: (fileName: string, dataBase64: string) => Promise<{ markdown: string }>;
+  iid?: number;
+  /**
+   * Where a pasted, dropped or attached file goes. Without it the file goes to the host of the
+   * request through `uploadAttachment`. An issue editor passes the upload of its own host.
+   */
+  upload?: CustomUpload;
   /**
    * Hands the caller a function that opens the file chooser, once the editor is there. The `bare`
    * variant has no bar of its own, so the page puts its own clip where it wants.
@@ -189,7 +209,7 @@ type Props = {
 
 /**
  * A markdown editor. It shows formatting as you type. Paste or drop a file, or press the clip,
- * and Kensa uploads it to the project with the GitLab API and puts it in the text.
+ * and Kensa uploads it to the host and puts its markdown in the text. See `HOSTS[kind].uploads`.
  */
 export function MarkdownEditor({
   value,
@@ -206,66 +226,44 @@ export function MarkdownEditor({
   onEscape,
   onModEnter,
   tools,
-  upload: uploadFile,
+  iid,
+  upload: customUpload,
   onAttachReady,
   onUploading
 }: Props) {
-  const { showError } = useShellActions();
-  const [uploading, setUploading] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const editorRef = useRef<Editor | null>(null);
   // The editor is made once, so it reads the latest handler through a ref.
   const submitRef = useRef(onSubmit);
   const escapeRef = useRef(onEscape);
   const modEnterRef = useRef(onModEnter);
-  const uploadRef = useRef(uploadFile);
   useEffect(() => {
     submitRef.current = onSubmit;
     escapeRef.current = onEscape;
     modEnterRef.current = onModEnter;
-    uploadRef.current = uploadFile;
   });
 
-  const upload = useCallback(
-    async (files: File[]) => {
-      if (files.length === 0) return;
-      setUploading((count) => count + files.length);
-      // Send them all at once, then add them in the order they were chosen.
-      const results = await Promise.all(
-        files.map(async (file) => {
-          try {
-            const name = file.name || 'file';
-            const data = await toBase64(file);
-            const custom = uploadRef.current;
-            return custom
-              ? await custom(name, data)
-              : await commands.uploadFile(instanceId, projectId, name, data);
-          } catch (error) {
-            showError(COPY.editor.uploadFailed, describeError(error));
-            return null;
-          } finally {
-            setUploading((count) => count - 1);
-          }
-        })
-      );
-      const editor = editorRef.current;
-      if (!editor) {
-        showError(COPY.editor.uploadFailed, COPY.editor.editorGone);
-        return;
-      }
-      for (const uploaded of results) {
-        if (!uploaded) continue;
+  const files = useEditorUploads({
+    instanceId,
+    projectId,
+    iid,
+    custom: customUpload,
+    onUploaded: (markdown) => {
+      const live = editorRef.current;
+      if (!live) return;
+      for (const item of markdown) {
         // Each goes after the last one. A picture that was just added is selected, and adding
         // over it would replace it, which is why only one of several used to stay.
-        editor
-          .chain()
-          .focus('end')
-          .insertContent(`${uploaded.markdown}\n\n`, { contentType: 'markdown' })
-          .run();
+        live.chain().focus('end').insertContent(`${item}\n\n`, { contentType: 'markdown' }).run();
       }
-    },
-    [instanceId, projectId, showError]
-  );
+    }
+  });
+  // The editor is made once, so it reads the latest upload through a ref.
+  const uploadRef = useRef(files.upload);
+  useEffect(() => {
+    uploadRef.current = files.upload;
+  });
+  const { rootRef, pending, dragging } = files;
 
   const editor = useEditor({
     extensions: [
@@ -304,17 +302,18 @@ export function MarkdownEditor({
         return true;
       },
       handlePaste: (_view, event) => {
-        const files = Array.from(event.clipboardData?.files ?? []);
-        if (files.length === 0) return false;
+        const pasted = Array.from(event.clipboardData?.files ?? []);
+        if (pasted.length === 0) return false;
         event.preventDefault();
-        void upload(files);
+        void uploadRef.current(pasted);
         return true;
       },
+      // In the app a drop arrives as paths through the native drop event. This is the browser path.
       handleDrop: (_view, event) => {
-        const files = Array.from(event.dataTransfer?.files ?? []);
-        if (files.length === 0) return false;
+        const dropped = Array.from(event.dataTransfer?.files ?? []);
+        if (dropped.length === 0) return false;
         event.preventDefault();
-        void upload(files);
+        void uploadRef.current(dropped);
         return true;
       }
     }
@@ -332,29 +331,50 @@ export function MarkdownEditor({
       multiple
       hidden
       onChange={(event) => {
-        void upload(Array.from(event.target.files ?? []));
+        void files.upload(Array.from(event.target.files ?? []));
         event.target.value = '';
       }}
     />
   );
+  const onAttach = () => void files.attach(() => fileInput.current?.click());
+  const onAttachRef = useRef(onAttach);
   useEffect(() => {
-    onAttachReady?.(() => fileInput.current?.click());
+    onAttachRef.current = onAttach;
+  });
+  useEffect(() => {
+    onAttachReady?.(() => onAttachRef.current());
   }, [onAttachReady]);
+  const pendingCount = files.pending.length;
   useEffect(() => {
-    onUploading?.(uploading);
-  }, [onUploading, uploading]);
+    onUploading?.(pendingCount);
+  }, [onUploading, pendingCount]);
   const attach = (
     <button
       type='button'
-      aria-label={COPY.editor.attach}
-      data-tip={COPY.editor.attach}
+      aria-label={files.tip}
+      data-tip={files.tip}
+      disabled={files.disabled}
       onMouseDown={(event) => event.preventDefault()}
-      onClick={() => fileInput.current?.click()}
-      className='grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground'
+      onClick={onAttach}
+      className={cn(
+        'grid size-8 place-items-center rounded-lg text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground',
+        files.blocked && 'opacity-50'
+      )}
     >
       <FaPaperclip size={13} />
     </button>
   );
+  const notice = (
+    <UploadNotice
+      pending={pending}
+      asking={files.asking}
+      branch={files.branch}
+      onEnable={files.enable}
+      onDismiss={files.dismiss}
+    />
+  );
+  // A drag over the editor lights its ring, so the drop target is clear.
+  const dropRing = dragging && 'ring-2 ring-info/60';
 
   if (variant === 'bare') {
     return (
@@ -367,20 +387,23 @@ export function MarkdownEditor({
 
   if (variant === 'reply') {
     return (
-      <div
-        className={cn(
-          'flex items-center gap-3 rounded-2xl bg-white/[0.03] px-3 py-2 ring-1 ring-white/8 transition-shadow focus-within:ring-ring/50',
-          className
-        )}
-      >
-        {avatar}
-        <EditorContent editor={editor} className='kensa-editor kensa-editor-line min-w-0 flex-1' />
-        {uploading > 0 && (
-          <span className='text-xs text-foreground-subtle'>{COPY.editor.uploading}</span>
-        )}
-        {attach}
-        {actions}
-        {fileField}
+      <div ref={rootRef} className={className}>
+        <div
+          className={cn(
+            'flex items-center gap-3 rounded-2xl bg-white/[0.03] px-3 py-2 ring-1 ring-white/8 transition-shadow focus-within:ring-ring/50',
+            dropRing
+          )}
+        >
+          {avatar}
+          <EditorContent
+            editor={editor}
+            className='kensa-editor kensa-editor-line min-w-0 flex-1'
+          />
+          {attach}
+          {actions}
+          {fileField}
+        </div>
+        {notice}
       </div>
     );
   }
@@ -388,8 +411,10 @@ export function MarkdownEditor({
   if (variant === 'composer') {
     return (
       <div
+        ref={rootRef}
         className={cn(
           'rounded-2xl bg-white/[0.03] ring-1 ring-white/8 transition-shadow focus-within:ring-ring/50',
+          dropRing,
           className
         )}
       >
@@ -400,9 +425,7 @@ export function MarkdownEditor({
             className='kensa-editor kensa-editor-line min-w-0 flex-1 pt-1.5'
           />
         </div>
-        {uploading > 0 && (
-          <p className='px-4 pt-1 text-xs text-foreground-subtle'>{COPY.editor.uploading}</p>
-        )}
+        {notice}
         <div className='flex items-center gap-1 px-3 pt-2 pb-2.5'>
           {attach}
           <button
@@ -441,17 +464,25 @@ export function MarkdownEditor({
 
   return (
     <div
+      ref={rootRef}
       className={cn(
         'overflow-hidden rounded-2xl bg-well ring-1 ring-white/8 transition-shadow focus-within:ring-ring/50',
+        dropRing,
         className
       )}
     >
       <EditorContent editor={editor} className='kensa-editor px-4 pt-3 pb-1' />
-      {uploading > 0 && (
-        <p className='px-4 pb-1 text-xs text-foreground-subtle'>{COPY.editor.uploading}</p>
-      )}
+      {notice}
       <div className='flex items-center gap-2 px-2 pt-1 pb-2'>
-        {editor && <Toolbar editor={editor} onAttach={() => fileInput.current?.click()} />}
+        {editor && (
+          <Toolbar
+            editor={editor}
+            onAttach={onAttach}
+            attachTip={files.tip}
+            attachOff={files.disabled}
+            attachBlocked={files.blocked}
+          />
+        )}
         <span className='flex-1' />
         {actions}
       </div>

@@ -15,6 +15,7 @@ import { COPY } from '@/constants';
 type Props = {
   instanceId: number;
   projectId: number;
+  iid: number;
   projectPath: string;
   pending: boolean;
   placeholder?: string;
@@ -34,6 +35,7 @@ type Props = {
 export function CommentComposer({
   instanceId,
   projectId,
+  iid,
   projectPath,
   pending,
   placeholder,
@@ -73,6 +75,7 @@ export function CommentComposer({
       onChange={setBody}
       instanceId={instanceId}
       projectId={projectId}
+      iid={iid}
       projectPath={projectPath}
       placeholder={placeholder ?? (reply ? copy.replyPlaceholder : copy.placeholder)}
       // Enter posts, Shift+Enter starts a new line, Escape closes a reply.

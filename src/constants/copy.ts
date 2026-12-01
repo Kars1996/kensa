@@ -530,6 +530,7 @@ export const COPY = {
     }
   },
   review: {
+    fileDraft: 'file',
     thread: 'Thread',
     resolvedThread: 'Resolved thread',
     suggestion: {
@@ -633,6 +634,29 @@ export const COPY = {
     uploadFailed: 'Could not upload the file',
     imageUnavailable: 'Image unavailable',
     editorGone: 'The editor closed before the upload finished'
+  },
+  uploads: {
+    unsupported: (host: string) => `${host} does not take files from Kensa yet.`,
+    tooBig: (mb: number) => `That file is too big. The limit here is ${mb} MB.`,
+    uploadingNamed: (names: string[]) =>
+      names.length === 1 ? `Uploading ${names[0]}…` : `Uploading ${names.length} files…`,
+    githubOff:
+      'GitHub has no API for attachments. Kensa can store the file in your repository instead.',
+    githubAsk:
+      'GitHub has no API for attachments. Kensa can store the file in a branch of your repository instead, and link to it. People who read the comment need access to the repository.',
+    githubEnable: 'Store uploads in the repository',
+    githubDismiss: 'Not now',
+    githubBranch: (branch: string) => `Files go to the ${branch} branch under kensa/.`,
+    dropHere: 'Drop to attach',
+    shellOnly: 'Choose a file in the Kensa app.'
+  },
+  fileComments: {
+    action: 'Comment on file',
+    shortcutHint: 'Comment on the whole file',
+    placeholder: 'Comment on the whole file…',
+    on: (path: string) => `on ${path}`,
+    section: 'File comments',
+    failed: 'Could not comment on the file'
   },
   lightbox: {
     title: 'Image',
@@ -1830,6 +1854,7 @@ export const COPY = {
       nextFile: 'Next file in the review',
       prevFile: 'Previous file in the review',
       toggleViewed: 'Mark the file in view as viewed',
+      commentOnFile: 'Comment on the file in view',
       toggleWhitespace: 'Ignore whitespace changes',
       cycleLineCount: 'Switch what the line count in the header shows',
       shortcutSheet: 'Show this list',

@@ -8,12 +8,12 @@ use crate::devtools;
 use crate::error::{AppError, AppResult};
 use crate::providers::github::{client, get, API};
 use crate::providers::gitlab::{
-    ApprovalState, CommentPosition, PipelineInfo, PipelineJob, Discussion, MergeRequestDetail, MergeRequestRow, Milestone,
+    ApprovalState, CommentPosition, PositionKind, PipelineInfo, PipelineJob, Discussion, MergeRequestDetail, MergeRequestRow, Milestone,
     MrCommit, Note, NotePosition, Person,
 };
 
 /// One request with a body. Used for comments and reviews.
-async fn send_json(
+pub(crate) async fn send_json(
     method: reqwest::Method,
     token: &str,
     path: &str,
@@ -693,20 +693,35 @@ pub async fn post_diff_comment(
     body: &str,
     position: &CommentPosition,
 ) -> AppResult<()> {
+    let payload = review_comment_payload(body, position)?;
+    let path = format!("{}/comments", pull_path(full_name, number));
+    send_json(reqwest::Method::POST, token, &path, &payload).await.map(|_| ())
+}
+
+/// The body of a review comment. A file comment has `subject_type: file` and no line.
+fn review_comment_payload(body: &str, position: &CommentPosition) -> AppResult<serde_json::Value> {
+    if position.kind == PositionKind::File {
+        // A file the pull request removes only exists on the old path.
+        let path = if position.new_path.is_empty() { &position.old_path } else { &position.new_path };
+        return Ok(serde_json::json!({
+            "body": body,
+            "commit_id": position.head_sha,
+            "path": path,
+            "subject_type": "file",
+        }));
+    }
     let (line, side) = match (position.new_line, position.old_line) {
         (Some(line), _) => (line, "RIGHT"),
         (None, Some(line)) => (line, "LEFT"),
         _ => return Err(AppError::InvalidInput("Pick a line to comment on.".to_owned())),
     };
-    let payload = serde_json::json!({
+    Ok(serde_json::json!({
         "body": body,
         "commit_id": position.head_sha,
         "path": position.new_path,
         "line": line,
         "side": side,
-    });
-    let path = format!("{}/comments", pull_path(full_name, number));
-    send_json(reqwest::Method::POST, token, &path, &payload).await.map(|_| ())
+    }))
 }
 
 /// Send a review. `event` is COMMENT, APPROVE or REQUEST_CHANGES.
@@ -885,4 +900,56 @@ pub async fn file_bytes(token: &str, full_name: &str, git_ref: &str, path: &str)
         return None;
     }
     response.bytes().await.ok().map(|bytes| bytes.to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn position(kind: PositionKind) -> CommentPosition {
+        CommentPosition {
+            kind,
+            old_path: "old.rs".to_owned(),
+            new_path: "src/new.rs".to_owned(),
+            old_line: None,
+            new_line: Some(9),
+            base_sha: String::new(),
+            start_sha: String::new(),
+            head_sha: "abc123".to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_line_comment_has_a_line_and_a_side() {
+        let payload = review_comment_payload("hi", &position(PositionKind::Line)).unwrap();
+        assert_eq!(payload["line"], 9);
+        assert_eq!(payload["side"], "RIGHT");
+        assert!(payload.get("subject_type").is_none());
+    }
+
+    #[test]
+    fn a_file_comment_has_the_file_subject_and_no_line() {
+        let payload = review_comment_payload("hi", &position(PositionKind::File)).unwrap();
+        assert_eq!(payload["subject_type"], "file");
+        assert_eq!(payload["path"], "src/new.rs");
+        assert_eq!(payload["commit_id"], "abc123");
+        assert!(payload.get("line").is_none() && payload.get("side").is_none());
+    }
+
+    #[test]
+    fn a_file_comment_on_a_removed_file_uses_the_old_path() {
+        let removed = CommentPosition { new_path: String::new(), ..position(PositionKind::File) };
+        assert_eq!(review_comment_payload("hi", &removed).unwrap()["path"], "old.rs");
+    }
+
+    #[test]
+    fn a_review_comment_without_lines_reads_back_as_a_file_comment() {
+        let comment: GhComment = serde_json::from_str(
+            r#"{ "id": 5, "body": "x", "path": "a.rs", "subject_type": "file", "line": null }"#,
+        )
+        .unwrap();
+        let position = note_of(comment).position.unwrap();
+        assert_eq!(position.new_path, "a.rs");
+        assert!(position.new_line.is_none() && position.old_line.is_none());
+    }
 }

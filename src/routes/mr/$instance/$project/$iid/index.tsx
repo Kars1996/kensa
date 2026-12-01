@@ -66,6 +66,7 @@ function OverviewPage() {
           saving={update.isPending}
           instanceId={instanceId}
           projectId={projectId}
+          iid={iid}
           projectPath={data.row.projectPath}
           author={data.row.author}
           createdAt={data.createdAt}

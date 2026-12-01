@@ -390,14 +390,16 @@ impl Api {
         &self,
         project_id: i32,
         file_name: &str,
-        bytes: Vec<u8>,
+        payload: crate::providers::uploads::Payload,
     ) -> AppResult<UploadedFile> {
         let path = format!("projects/{project_id}/uploads");
         let url = format!("{}/api/v4/{path}", self.base_url);
         let started_at = devtools::now_ms();
         let timer = Instant::now();
-        let size = bytes.len();
-        let form = Form::new().part("file", Part::bytes(bytes).file_name(file_name.to_owned()));
+        let size = payload.len() as usize;
+        // A file on disk is streamed, so a big file never sits in memory.
+        let part = Part::stream_with_length(payload.body(), size as u64).file_name(file_name.to_owned());
+        let form = Form::new().part("file", part);
         let sent = self
             .client
             .post(&url)
@@ -633,6 +635,7 @@ pub struct UploadedFile {
 }
 
 /// Where a comment sits in the diff. A new-side line has `new_line`. An old-side line has `old_line`.
+/// A position with neither line is a comment on the whole file.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct NotePosition {
@@ -647,10 +650,20 @@ pub struct NotePosition {
     pub new_line: Option<i32>,
 }
 
-/// A position plus the commits it was made against, to send when creating a comment.
+/// What a new comment is attached to: one line of the diff, or the whole file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum PositionKind {
+    Line,
+    File,
+}
+
+/// A position plus the commits it was made against, to send when creating a comment. For a `File`
+/// comment the line fields are ignored.
 #[derive(Debug, Clone, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CommentPosition {
+    pub kind: PositionKind,
     pub old_path: String,
     pub new_path: String,
     pub old_line: Option<i32>,
@@ -2020,7 +2033,7 @@ struct RawDraft {
     #[serde(default)]
     note: String,
     #[serde(default)]
-    position: Option<NotePosition>,
+    position: Option<serde_json::Value>,
     #[serde(default)]
     in_reply_to_discussion_id: Option<String>,
 }
@@ -2068,15 +2081,19 @@ pub async fn discussions(api: &Api, project_id: i32, iid: i32) -> AppResult<Vec<
         .collect())
 }
 
-fn position_json(position: &CommentPosition) -> serde_json::Value {
+pub(crate) fn position_json(position: &CommentPosition) -> serde_json::Value {
+    let file = position.kind == PositionKind::File;
     let mut map = serde_json::json!({
-        "position_type": "text",
+        "position_type": if file { "file" } else { "text" },
         "base_sha": position.base_sha,
         "start_sha": position.start_sha,
         "head_sha": position.head_sha,
         "old_path": position.old_path,
         "new_path": position.new_path,
     });
+    if file {
+        return map;
+    }
     if let Some(line) = position.new_line {
         map["new_line"] = line.into();
     }
@@ -2084,6 +2101,17 @@ fn position_json(position: &CommentPosition) -> serde_json::Value {
         map["old_line"] = line.into();
     }
     map
+}
+
+/// The position of a draft. A draft with no position, or an empty one, has none. A file draft has
+/// a path and no line.
+fn draft_position(value: Option<serde_json::Value>) -> Option<NotePosition> {
+    let value = value?;
+    let file = value.get("position_type").and_then(|kind| kind.as_str()) == Some("file");
+    let position: NotePosition = serde_json::from_value(value).ok()?;
+    let has_line = position.new_line.is_some() || position.old_line.is_some();
+    let has_path = !position.new_path.is_empty() || !position.old_path.is_empty();
+    (has_line || (file && has_path)).then_some(position)
 }
 
 /// Post a comment now. With `reply_to` it joins a thread. Without it, it starts a general comment.
@@ -2143,9 +2171,7 @@ pub async fn drafts(api: &Api, project_id: i32, iid: i32) -> AppResult<Vec<Draft
         .map(|draft| DraftNote {
             id: draft.id,
             body: draft.note,
-            position: draft.position.filter(|position| {
-                position.new_line.is_some() || position.old_line.is_some()
-            }),
+            position: draft_position(draft.position),
             reply_to: draft.in_reply_to_discussion_id.filter(|id| !id.is_empty()),
         })
         .collect())
@@ -2258,6 +2284,48 @@ mod tests {
         assert!(normalise_base_url("http://git.corp.io").is_err());
         assert!(normalise_base_url("http://localhost:8080").is_ok());
         assert!(normalise_base_url("  ").is_err());
+    }
+
+    fn position(kind: PositionKind) -> CommentPosition {
+        CommentPosition {
+            kind,
+            old_path: "src/a.ts".to_owned(),
+            new_path: "src/b.ts".to_owned(),
+            old_line: None,
+            new_line: Some(4),
+            base_sha: "b".to_owned(),
+            start_sha: "s".to_owned(),
+            head_sha: "h".to_owned(),
+        }
+    }
+
+    #[test]
+    fn builds_a_line_position() {
+        let json = position_json(&position(PositionKind::Line));
+        assert_eq!(json["position_type"], "text");
+        assert_eq!(json["new_line"], 4);
+        assert_eq!(json["new_path"], "src/b.ts");
+    }
+
+    #[test]
+    fn builds_a_file_position_without_lines() {
+        let json = position_json(&position(PositionKind::File));
+        assert_eq!(json["position_type"], "file");
+        assert_eq!(json["new_path"], "src/b.ts");
+        assert_eq!(json["old_path"], "src/a.ts");
+        assert_eq!(json["head_sha"], "h");
+        assert!(json.get("new_line").is_none() && json.get("old_line").is_none());
+    }
+
+    #[test]
+    fn reads_file_and_line_drafts() {
+        let file = serde_json::json!({ "position_type": "file", "old_path": "a", "new_path": "a" });
+        assert!(draft_position(Some(file)).is_some_and(|p| p.new_line.is_none()));
+        let line = serde_json::json!({ "position_type": "text", "new_path": "a", "new_line": 3 });
+        assert_eq!(draft_position(Some(line)).and_then(|p| p.new_line), Some(3));
+        let empty = serde_json::json!({ "position_type": "text", "new_path": "", "old_path": "" });
+        assert!(draft_position(Some(empty)).is_none());
+        assert!(draft_position(None).is_none());
     }
 
     #[test]

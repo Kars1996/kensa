@@ -16,6 +16,7 @@ type Props = {
   saving: boolean;
   instanceId: number;
   projectId: number;
+  iid: number;
   projectPath: string;
   author: Person;
   /** When it was opened, as an ISO date. */
@@ -31,6 +32,7 @@ export function DescriptionEditor({
   saving,
   instanceId,
   projectId,
+  iid,
   projectPath,
   author,
   createdAt,
@@ -86,6 +88,7 @@ export function DescriptionEditor({
               onChange={setDraft}
               instanceId={instanceId}
               projectId={projectId}
+              iid={iid}
               projectPath={projectPath}
               placeholder={copy.descriptionPlaceholder}
               actions={

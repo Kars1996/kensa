@@ -11,6 +11,7 @@ export const SHORTCUTS = {
   nextFile: { keys: ']', mac: ']', other: ']' },
   prevFile: { keys: '[', mac: '[', other: '[' },
   toggleViewed: { keys: 'v', mac: 'V', other: 'V' },
+  commentOnFile: { keys: 'm', mac: 'M', other: 'M' },
   toggleWhitespace: { keys: 'w', mac: 'W', other: 'W' },
   cycleLineCount: { keys: 'shift+d', mac: '⇧D', other: 'Shift D' },
   shortcutSheet: { keys: 'shift+slash', mac: '?', other: '?' },
