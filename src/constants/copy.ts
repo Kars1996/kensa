@@ -1031,8 +1031,7 @@ export const COPY = {
       editor: 'Editor and local repos',
       providers: 'Providers',
       connections: 'Accounts & hosts',
-      general: 'General',
-      privacy: 'Privacy'
+      general: 'General'
     },
     overview: {
       title: 'Settings',
