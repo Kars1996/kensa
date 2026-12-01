@@ -431,6 +431,28 @@ export const commands = {
 	 *  repo, never ones that look like they hold secrets, and never more than a small window.
 	 */
 	readContextLines: (repoId: number, path: string, line: number, radius: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("read_context_lines", { repoId, path, line, radius }, options),
+	/**
+	 *  Fetch both branches and start the merge (or the rebase) in a throwaway worktree. A session that
+	 *  exists for this request is reused, unless `restart` is set.
+	 */
+	prepareConflicts: (repoId: number, sourceBranch: string, targetBranch: string, strategy: Strategy, diff3: boolean, restart: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("prepare_conflicts", { repoId, sourceBranch, targetBranch, strategy, diff3, restart }, options),
+	conflictStatus: (session: string, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("conflict_status", { session }, options),
+	/**  The three versions of a file, the file as it is now and its conflicts. */
+	getConflictFile: (session: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ConflictFileContent>("get_conflict_file", { session, path }, options),
+	/**  Write the text the user settled on and stage the file. */
+	saveConflictResolution: (session: string, path: string, text: string, crlf: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("save_conflict_resolution", { session, path, text, crlf }, options),
+	/**  Settle one file with the source, the target, or both. */
+	chooseConflictSide: (session: string, path: string, side: Side, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("choose_conflict_side", { session, path, side }, options),
+	/**  Settle every open file with one side. */
+	resolveAllConflicts: (session: string, side: Side, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("resolve_all_conflicts", { session, side }, options),
+	/**  Put the conflict back in a file that was resolved. */
+	reopenConflictFile: (session: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("reopen_conflict_file", { session, path }, options),
+	/**  Make the merge commit, or continue the rebase. Hooks run and stream into the checks panel. */
+	commitConflicts: (session: string, opId: string, message: string, noVerify: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GitRun>("commit_conflicts", { session, opId, message, noVerify }, options),
+	/**  Push the result to the source branch. This is a user action. When it passes, the worktree goes. */
+	pushConflicts: (session: string, opId: string, noVerify: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GitRun>("push_conflicts", { session, opId, noVerify }, options),
+	/**  Give up: stop the merge, remove the worktree and forget the session. */
+	abortConflicts: (session: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("abort_conflicts", { session }, options),
 	/**  Dev log lines, oldest first. Release builds return none. */
 	getDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<LogEntry[]>("get_dev_logs", undefined, options),
 	clearDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<void>("clear_dev_logs", undefined, options),
@@ -591,6 +613,67 @@ export type CommitRequest = {
 	coAuthors: string[],
 	/**  Skip the `pre-commit` and `commit-msg` hooks. The UI asks the user first. */
 	noVerify: boolean,
+};
+
+export type ConflictFileContent = {
+	path: string,
+	kind: ConflictKind,
+	resolved: boolean,
+	binary: boolean,
+	tooLarge: boolean,
+	crlf: boolean,
+	base: string | null,
+	source: string | null,
+	target: string | null,
+	/**  The file in the worktree, with markers where it is not resolved. */
+	merged: string,
+	segments: Segment[],
+};
+
+export type ConflictFileInfo = {
+	path: string,
+	kind: ConflictKind,
+	binary: boolean,
+	tooLarge: boolean,
+	resolved: boolean,
+	/**  How many conflicts are left in a text file. */
+	hunks: number,
+};
+
+export type ConflictKind = "bothModified" | "bothAdded" | 
+/**  The source branch deleted the file and the target changed it. */
+"deletedBySource" | 
+/**  The target deleted the file and the source changed it. */
+"deletedByTarget" | "bothDeleted" | "rename";
+
+/**  The session, as the UI needs to name it. */
+export type ConflictSession = {
+	id: string,
+	repoId: number,
+	sourceBranch: string,
+	targetBranch: string,
+	strategy: Strategy,
+	diff3: boolean,
+	sourceSha: string,
+	targetSha: string,
+	/**  The worktree folder. */
+	path: string,
+};
+
+export type ConflictStatus = {
+	session: ConflictSession,
+	phase: Phase,
+	files: ConflictFileInfo[],
+	resolved: number,
+	total: number,
+	/**  The step of a rebase that is in progress, and how many there are. */
+	step: number | null,
+	steps: number | null,
+	/**  The remote branches moved after the session started. */
+	stale: boolean,
+	mergeMessage: string,
+	/**  The commit at the tip of the worktree. */
+	head: string,
 };
 
 /**  What a check of a connection found, for the onboarding checklist. */
@@ -1499,6 +1582,13 @@ export type RunOutcome = "passed" | "failed" | "cancelled" | "timedOut";
 
 export type RunState = "running" | "passed" | "failed";
 
+export type Segment = { type: "text"; lines: string[] } | { type: "conflict"; id: number; source: string[]; target: string[]; base: string[] | null; sourceLabel: string; targetLabel: string; startLine: number };
+
+/**  What to keep of a conflict. */
+export type Side = "source" | "target" | 
+/**  The source lines, then the target lines. */
+"both";
+
 /**
  *  Where an issue sits in its life, in the host-independent words the screens group by. A host's own
  *  state names (Azure's "Active", "Resolved") map onto one of these, and the host's name is kept too.
@@ -1506,6 +1596,12 @@ export type RunState = "running" | "passed" | "failed";
 export type StatusCategory = "backlog" | "todo" | "started" | "done" | "canceled";
 
 export type StepStatus = "running" | "passed" | "failed" | "skipped";
+
+export type Strategy = 
+/**  One merge commit that brings the target into the source branch. */
+"merge" | 
+/**  Replay the source commits on the target. Conflicts arrive commit by commit. */
+"rebase";
 
 export type Unpushed = {
 	/**  `None` when HEAD is detached. */

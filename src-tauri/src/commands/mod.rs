@@ -2,6 +2,7 @@ pub mod ai;
 pub mod ai_structured;
 pub mod attention;
 pub mod autostart;
+pub mod conflicts;
 pub mod dev;
 pub mod inbox;
 pub mod issue_links;

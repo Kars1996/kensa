@@ -181,6 +181,16 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::git_ops::get_repo_hooks,
         commands::git_ops::parse_git_output,
         commands::git_ops::read_context_lines,
+        commands::conflicts::prepare_conflicts,
+        commands::conflicts::conflict_status,
+        commands::conflicts::get_conflict_file,
+        commands::conflicts::save_conflict_resolution,
+        commands::conflicts::choose_conflict_side,
+        commands::conflicts::resolve_all_conflicts,
+        commands::conflicts::reopen_conflict_file,
+        commands::conflicts::commit_conflicts,
+        commands::conflicts::push_conflicts,
+        commands::conflicts::abort_conflicts,
         commands::dev::get_dev_logs,
         commands::dev::clear_dev_logs,
         commands::dev::get_network_log,
@@ -253,6 +263,8 @@ pub fn run() {
             // Open the database while the window loads, so the first command does not wait for it.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
+                // Old conflict worktrees go first, so they never pile up on disk.
+                git::conflicts::cleanup_stale(handle.state::<AppState>().data_dir()).await;
                 let _ = handle.state::<AppState>().db().await;
             });
             Ok(())
