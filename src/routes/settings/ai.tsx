@@ -197,7 +197,7 @@ function AiPage() {
         </SettingsRow>
       </SettingsGroup>
       <SettingsGroup>
-        {(['guide', 'summary', 'jobs', 'review'] as const).map((feature) => (
+        {(['guide', 'summary', 'jobs', 'review', 'checks'] as const).map((feature) => (
           <SettingsRow
             key={feature}
             settingId={`ai-feature-${feature}`}

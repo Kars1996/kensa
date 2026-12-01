@@ -1,9 +1,12 @@
 pub mod branches;
 pub mod changes;
+pub mod checks;
 pub mod diff;
 pub mod exec;
 pub mod graph;
+pub mod hooks;
 pub mod repo;
 pub mod scan;
+pub mod stream;
 pub mod unpushed;
 pub mod editor;

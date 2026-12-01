@@ -75,7 +75,7 @@ pub struct AgentInfo {
 /// The folders an agent may live in, joined as a PATH. A program started from the desktop gets the
 /// PATH its launcher had, which can be old: a tool installed after sign-in is missing from it. So
 /// the saved user and machine PATH are read again, and the usual install folders are added.
-fn agent_path() -> String {
+pub(crate) fn agent_path() -> String {
     let separator = if cfg!(windows) { ';' } else { ':' };
     let mut parts: Vec<String> = std::env::var("PATH")
         .unwrap_or_default()

@@ -155,13 +155,13 @@ pub async fn discard(repo: &Path, tracked: &[String], untracked: &[String]) -> A
     Ok(())
 }
 
-/// Commit the index. Co-authors become `Co-authored-by` trailers. Returns the new commit hash.
-pub async fn commit(
-    repo: &Path,
+/// The arguments of `git commit` for a message, its description and co-author trailers.
+pub fn commit_args(
     summary: &str,
     description: &str,
     co_authors: &[String],
-) -> AppResult<String> {
+    no_verify: bool,
+) -> AppResult<Vec<String>> {
     if summary.trim().is_empty() {
         return Err(AppError::InvalidInput("a commit needs a summary".to_owned()));
     }
@@ -177,10 +177,13 @@ pub async fn commit(
         .collect();
     if !trailers.is_empty() {
         args.push("-m".to_owned());
-        args.push(trailers.join("\n"));
+        args.push(trailers.join("
+"));
     }
-    git(repo, &args, &[]).await?;
-    Ok(git(repo, &["rev-parse", "HEAD"], &[]).await?.trim().to_owned())
+    if no_verify {
+        args.push("--no-verify".to_owned());
+    }
+    Ok(args)
 }
 
 /// Add patterns to the repo's `.gitignore`, skipping lines it already has.

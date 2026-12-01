@@ -101,7 +101,10 @@ export const SETTING_DEFAULTS = {
   aiBaseUrl: '',
   aiMaxLines: 4000,
   aiAutoGuide: 'off' as 'off' | 'open' | 'review' | 'all',
-  aiFeatures: { guide: true, summary: true, jobs: true, review: true } as Record<string, boolean>,
+  aiFeatures: { guide: true, summary: true, jobs: true, review: true, checks: true } as Record<
+    string,
+    boolean
+  >,
   aiCache: {} as Record<string, string>,
   guideReviewed: {} as Record<string, string[]>,
   focusInstance: 0,
@@ -145,7 +148,12 @@ export const SETTING_DEFAULTS = {
   issuesFixtures: false,
   privacyMode: 'off' as 'off' | 'blur' | 'hide',
   privacyScope: DEFAULT_PRIVACY_SCOPE,
-  privacyBlurOnBlur: false
+  privacyBlurOnBlur: false,
+  /** Seconds of silence after which a commit or push is stopped. `0` means never. */
+  gitHookTimeoutSecs: 600,
+  gitNoVerifyDefault: false,
+  gitChecksPanel: 'always' as 'always' | 'failure',
+  gitRepoChoices: {} as Record<string, { panel?: 'always' | 'failure'; noVerify?: boolean }>
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

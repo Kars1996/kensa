@@ -10,7 +10,17 @@ use crate::store::settings;
 #[tauri::command]
 #[specta::specta]
 pub async fn get_settings(state: State<'_, AppState>) -> Result<HashMap<String, String>, AppError> {
-    settings::all(state.db().await?).await
+    let saved = settings::all(state.db().await?).await?;
+    apply_git_timeout(&saved);
+    Ok(saved)
+}
+
+/// The silence limit for git writes lives here as well as in the database, so a write started
+/// from anywhere in the core uses it.
+fn apply_git_timeout(saved: &HashMap<String, String>) {
+    if let Some(secs) = saved.get("gitHookTimeoutSecs").and_then(|value| value.trim().parse().ok()) {
+        crate::git::stream::set_inactivity_secs(secs);
+    }
 }
 
 #[tauri::command]
@@ -20,6 +30,9 @@ pub async fn set_setting(
     key: String,
     value_json: String,
 ) -> Result<(), AppError> {
+    if key == "gitHookTimeoutSecs" {
+        apply_git_timeout(&HashMap::from([(key.clone(), value_json.clone())]));
+    }
     settings::set(state.db().await?, &key, &value_json).await
 }
 

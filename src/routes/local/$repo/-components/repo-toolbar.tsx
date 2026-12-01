@@ -37,6 +37,7 @@ import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useRemoteLink } from '@/hooks/use-remote-link';
 import { isDirtySwitchError, useRepoActions } from '@/hooks/use-repo-actions';
 import { useSetting } from '@/hooks/use-setting';
+import { isRunning, useGitRun } from '@/lib/git-runs';
 import { commands, describeError, type Branch } from '@/lib/ipc';
 import { branchesQuery, localReposQuery, statusQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
@@ -243,9 +244,11 @@ function BranchPicker({ repoId }: { repoId: number }) {
 function PullButton({ repoId }: { repoId: number }) {
   const { data: status } = useQuery(statusQuery(repoId));
   const { pull, fetch } = useRepoActions(repoId);
+  const gitRun = useGitRun(repoId);
+  const pulling = pull.isPending || (isRunning(gitRun) && gitRun.run?.spec.op === 'pull');
   const behind = status?.behind ?? 0;
-  const busy = pull.isPending || fetch.isPending;
-  const label = pull.isPending
+  const busy = pulling || fetch.isPending || isRunning(gitRun);
+  const label = pulling
     ? COPY.localRepo.toolbar.pulling
     : fetch.isPending
       ? COPY.localRepo.toolbar.fetching
@@ -257,7 +260,7 @@ function PullButton({ repoId }: { repoId: number }) {
       variant='secondary'
       size='sm'
       disabled={busy || !status}
-      onClick={() => (behind > 0 ? pull.mutate() : fetch.mutate())}
+      onClick={() => (behind > 0 ? pull.mutate(false) : fetch.mutate())}
     >
       {label}
     </Button>
@@ -267,9 +270,11 @@ function PullButton({ repoId }: { repoId: number }) {
 function PushButton({ repoId }: { repoId: number }) {
   const { data: status } = useQuery(statusQuery(repoId));
   const { push } = useRepoActions(repoId);
+  const gitRun = useGitRun(repoId);
+  const pushing = push.isPending || (isRunning(gitRun) && gitRun.run?.spec.op === 'push');
   const unpublished = status !== undefined && status.upstream === null && status.branch !== null;
   const ahead = status?.ahead ?? 0;
-  const label = push.isPending
+  const label = pushing
     ? COPY.localRepo.toolbar.pushing
     : unpublished
       ? COPY.localRepo.toolbar.publish
@@ -281,9 +286,13 @@ function PushButton({ repoId }: { repoId: number }) {
       variant='secondary'
       size='sm'
       disabled={
-        push.isPending || !status || status.branch === null || (!unpublished && ahead === 0)
+        pushing ||
+        isRunning(gitRun) ||
+        !status ||
+        status.branch === null ||
+        (!unpublished && ahead === 0)
       }
-      onClick={() => push.mutate()}
+      onClick={() => push.mutate({})}
     >
       {label}
     </Button>

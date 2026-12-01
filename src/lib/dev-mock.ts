@@ -8,6 +8,7 @@ import type {
   MergeRequestDetail,
   RepoOverview
 } from '@/lib/bindings.gen';
+import { checksFixtures, FIXTURE_STAGED, NOT_HANDLED } from '@/lib/dev-mock-checks';
 import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
 
 const person = { id: 1, name: 'Sam Rivera', username: 'sam.rivera@example.com', avatarUrl: null };
@@ -139,12 +140,17 @@ const SAMPLE_ME = {
 export function installBrowserMock() {
   const settings: Record<string, string> = {
     onboardingCompletedAt: '1',
-    issuesFixtures: 'true'
+    issuesFixtures: 'true',
+    // The checks panel shows its AI answer from a canned reply.
+    aiEnabled: 'true',
+    aiProvider: '"claude-code"'
   };
   mockWindows('main');
   mockIPC(
     (command, args) => {
       const payload = (args ?? {}) as { key?: string; value?: string; sha?: string };
+      const checks = checksFixtures(command, (args ?? {}) as Record<string, unknown>);
+      if (checks !== NOT_HANDLED) return checks;
       if (command === 'get_settings') return { ...settings };
       if (command === 'set_setting' && payload.key !== undefined) {
         settings[payload.key] = payload.value ?? '';
@@ -159,7 +165,9 @@ export function installBrowserMock() {
       if (command === 'get_merge_request') return REQUEST;
       if (command === 'list_local_repos') return [{ id: 1, path: 'C:/work/web', name: 'web' }];
       if (command === 'get_graph') return GRAPH;
-      if (command === 'get_repo_overview') return OVERVIEW;
+      if (command === 'get_repo_overview') {
+        return { ...OVERVIEW, status: { ...OVERVIEW.status, staged: FIXTURE_STAGED } };
+      }
       if (command === 'get_commit_detail') {
         const found = COMMITS.find((item) => item.sha === payload.sha) ?? COMMITS[0];
         return { commit: found, patch: '' };

@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { stripAnsi } from '@/lib/ansi';
 import { read } from '@/lib/notify';
 
 import { COPY } from '@/constants';
@@ -83,6 +84,61 @@ export function prepareDiff(
         ? COPY.aiInput.tooManyFiles(kept.length)
         : null;
   return { text: kept.join(''), skipped, changedLines, files: kept.length, tooBig };
+}
+
+/** Why a path is not worth showing to a model, or `null` when it is. The same rule `prepareDiff` uses. */
+export function aiSkipReason(path: string): Skipped['why'] | null {
+  return whyIgnore(path, '');
+}
+
+// Home folders become `~`, so a user name does not leave the machine.
+const HOME_PATH = /(?:[A-Za-z]:[\\/]+Users[\\/]+|\/Users\/|\/home\/)[^\\/\s'")]+/g;
+const SECRETS: Array<[RegExp, string]> = [
+  [/\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}/g, '***'],
+  [/\bglpat-[\w-]{16,}/g, '***'],
+  [/\bxox[abprs]-[\w-]{10,}/g, '***'],
+  [/\bsk-[A-Za-z0-9_-]{20,}/g, '***'],
+  [/\bAKIA[0-9A-Z]{16}\b/g, '***'],
+  [/\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,}/g, '***'],
+  [/(Bearer|Basic)\s+[\w.~+/=-]{16,}/gi, '$1 ***'],
+  [/:\/\/[^/\s:@]+:[^/\s@]+@/g, '://***@'],
+  [
+    /\b([\w-]*(?:password|passwd|secret|token|api[_-]?key|private[_-]?key)[\w-]*)\s*([=:])\s*\S+/gi,
+    '$1$2 ***'
+  ],
+  [/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b/g, '<email>']
+];
+const NOISE =
+  /^(?:remote: )?(?:Enumerating|Counting|Compressing|Writing|Resolving|Delta compression|Total \d+)/;
+
+/**
+ * Get hook or git output ready for a model. Colours, progress noise, repeated lines, home folders
+ * and anything that looks like a secret are removed. The end is kept, because that is where the
+ * failure is.
+ */
+export function trimForAi(text: string, maxChars = 9000) {
+  const lines = stripAnsi(text)
+    .replace(/\r/g, '')
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => !NOISE.test(line));
+  const unique: string[] = [];
+  let repeats = 0;
+  for (const line of lines) {
+    if (line === unique[unique.length - 1] && line.trim() !== '') {
+      repeats += 1;
+      continue;
+    }
+    if (repeats > 0) unique.push(`… (previous line repeated ${repeats} more times)`);
+    repeats = 0;
+    unique.push(line);
+  }
+  let cleaned = unique.join('\n').replace(HOME_PATH, '~');
+  for (const [pattern, replacement] of SECRETS) cleaned = cleaned.replace(pattern, replacement);
+  cleaned = cleaned.replace(/\n{3,}/g, '\n\n').trim();
+  if (cleaned.length <= maxChars) return cleaned;
+  const tail = cleaned.slice(cleaned.length - maxChars);
+  return `… (earlier output left out)\n${tail.slice(tail.indexOf('\n') + 1)}`;
 }
 
 /** A line for the prompt that names what was left out, so the model knows it is not seeing it all. */

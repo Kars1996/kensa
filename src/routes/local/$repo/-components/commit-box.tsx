@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { FaPlus, FaTimes } from 'react-icons/fa';
@@ -16,12 +16,14 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { useRepoActions } from '@/hooks/use-repo-actions';
+import { currentStep, isRunning, setCommitDraft, useGitRun } from '@/lib/git-runs';
 import { commands, type Contributor } from '@/lib/ipc';
 import { contributorsQuery, statusQuery } from '@/lib/queries';
 import { chosenWorkItems, rememberWorkItems, withWorkItemsLine } from '@/lib/work-items';
 
 import { COPY } from '@/constants';
 
+import { HooksPopover } from './hooks-popover';
 import { WorkItemLinks } from './work-item-links';
 
 const formatPerson = (person: Contributor) => `${person.name} <${person.email}>`;
@@ -177,6 +179,10 @@ export function CommitBox({ repoId }: { repoId: number }) {
     setWorkItemsFor({ key: workItemsKey, ids });
   };
 
+  const gitRun = useGitRun(repoId);
+  const busy = isRunning(gitRun) && gitRun.run?.spec.op === 'commit';
+  const step = busy && gitRun.run ? currentStep(gitRun.run.lines) : null;
+
   const stagedCount = status?.staged.length ?? 0;
   const unstagedCount = status?.unstaged.length ?? 0;
   // With nothing staged, a commit takes every change, so a message is all that is needed.
@@ -185,22 +191,50 @@ export function CommitBox({ repoId }: { repoId: number }) {
     (stagedCount > 0 || unstagedCount > 0) &&
     summary.trim().length > 0 &&
     !commit.isPending &&
+    !busy &&
     !stage.isPending;
   const branch = status?.branch;
 
+  // A retry from the checks panel reads the box as it is now.
+  const draft = useRef({ summary, description, coAuthors, workItems });
+  useEffect(() => {
+    draft.current = { summary, description, coAuthors, workItems };
+  });
+  useEffect(() => {
+    setCommitDraft(repoId, () => ({
+      summary: draft.current.summary,
+      description: withWorkItemsLine(draft.current.description, draft.current.workItems),
+      coAuthors: draft.current.coAuthors
+    }));
+    return () => setCommitDraft(repoId, null);
+  }, [repoId]);
+
+  // The message is kept until a commit really happens, whether it came from this button or from the panel.
+  const doneId =
+    gitRun.run?.result?.outcome === 'passed' && gitRun.run.spec.op === 'commit'
+      ? gitRun.run.id
+      : null;
+  const clearedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (doneId === null || clearedFor.current === doneId) return;
+    clearedFor.current = doneId;
+    setSummary('');
+    setDescription('');
+    setCoAuthors([]);
+  }, [doneId]);
+
   const submit = () => {
     if (!canCommit) return;
+    const paths = [...(status?.staged ?? []), ...(stagesAll ? (status?.unstaged ?? []) : [])].map(
+      (entry) => entry.path
+    );
     const send = () =>
-      commit.mutate(
-        { summary, description: withWorkItemsLine(description, workItems), coAuthors },
-        {
-          onSuccess: () => {
-            setSummary('');
-            setDescription('');
-            setCoAuthors([]);
-          }
-        }
-      );
+      commit.mutate({
+        summary,
+        description: withWorkItemsLine(description, workItems),
+        coAuthors,
+        paths
+      });
     if (stagesAll) stage.mutate([], { onSuccess: send });
     else send();
   };
@@ -259,9 +293,23 @@ export function CommitBox({ repoId }: { repoId: number }) {
           {COPY.localRepo.commit.stagesAll(unstagedCount)}
         </p>
       )}
-      <Button disabled={!canCommit} onClick={submit} className='h-8 w-full'>
-        {branch ? COPY.localRepo.commit.button(branch) : COPY.localRepo.commit.buttonDetached}
-      </Button>
+      <div className='flex items-center gap-1.5'>
+        <Button disabled={!canCommit} onClick={submit} className='h-8 min-w-0 flex-1'>
+          {busy ? (
+            <>
+              <span className='size-3 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent' />
+              <span className='truncate'>
+                {step ? `${COPY.gitChecks.running.commit} ${step}` : COPY.gitChecks.running.commit}
+              </span>
+            </>
+          ) : branch ? (
+            COPY.localRepo.commit.button(branch)
+          ) : (
+            COPY.localRepo.commit.buttonDetached
+          )}
+        </Button>
+        <HooksPopover repoId={repoId} />
+      </div>
     </div>
   );
 }

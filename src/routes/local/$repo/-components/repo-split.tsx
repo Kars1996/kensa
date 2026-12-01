@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils';
 
 import { COPY, REPO_LIST_MAX_WIDTH, REPO_LIST_MIN_WIDTH } from '@/constants';
 
+import { ChecksPanel } from './checks-panel';
+
 const TAB_CLASS = cn(
   'inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium text-foreground-muted transition-colors',
   'hover:text-foreground',
@@ -107,12 +109,15 @@ export function RepoSplit({ repoId, list, children }: Props) {
           <span className='absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white/6 transition-colors duration-150 group-hover/handle:bg-white/20 group-active/handle:bg-info/60' />
         </div>
       </aside>
-      <section
-        id='diff-scroll'
-        className='flex min-w-0 flex-1 flex-col overflow-y-auto [overflow-anchor:none]'
-      >
-        {children}
-      </section>
+      <div className='flex min-w-0 flex-1 flex-col'>
+        <section
+          id='diff-scroll'
+          className='flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [overflow-anchor:none]'
+        >
+          {children}
+        </section>
+        <ChecksPanel repoId={repoId} />
+      </div>
     </div>
   );
 }

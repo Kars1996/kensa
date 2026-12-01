@@ -252,6 +252,18 @@ export async function sendTest(
   await announce(queryClient, events, true);
 }
 
+/** A plain desktop notification, for work the user started and walked away from. It waits while paused or in quiet hours. */
+export async function notifyPlain(queryClient: QueryClient, title: string, body: string) {
+  if (read(queryClient, 'pausedUntil') > Date.now() || inQuietHours(queryClient)) return;
+  try {
+    let granted = await isPermissionGranted();
+    if (!granted) granted = (await requestPermission()) === 'granted';
+    if (granted) sendNotification({ title, body });
+  } catch {
+    /* outside the desktop app there is nothing to show */
+  }
+}
+
 /** For the dev toolbar: put the app in a state with this many unread requests. */
 export function setUnreadCount(queryClient: QueryClient, amount: number) {
   write(
