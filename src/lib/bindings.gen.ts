@@ -118,6 +118,12 @@ export const commands = {
 	getMergeRequest: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("get_merge_request", { instanceId, projectId, iid }, options),
 	/**  Ask a reviewer to look at a merge request again, for example after pushing changes. */
 	rerequestReview: (instanceId: number, projectId: number, iid: number, username: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rerequest_review", { instanceId, projectId, iid, username }, options),
+	/**  Ask a person for a review, take the request back, or mark the reviewer as required. */
+	changeReviewer: (instanceId: number, projectId: number, iid: number, action: ReviewerAction, person: PersonRef, required: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("change_reviewer", { instanceId, projectId, iid, action, person, required }, options),
+	/**  Add or remove an assignee. Azure DevOps has none. */
+	changeAssignee: (instanceId: number, projectId: number, iid: number, add: boolean, person: PersonRef, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("change_assignee", { instanceId, projectId, iid, add, person }, options),
+	/**  Make the labels of a request exactly this list. */
+	changeLabels: (instanceId: number, projectId: number, iid: number, labels: string[], options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("change_labels", { instanceId, projectId, iid, labels }, options),
 	/**
 	 *  The changes of a merge request as one git patch. A head commit never changes, so the patch
 	 *  is cached by that commit and later opens need no request.
@@ -197,8 +203,6 @@ export const commands = {
 	 *  can open it. This asks Azure DevOps, which the user did by typing it.
 	 */
 	openPullRequest: (input: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedPull>("open_pull_request", { input }, options),
-	searchMembers: (instanceId: number, projectId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<Member[]>("search_members", { instanceId, projectId, query }, options),
-	listLabels: (instanceId: number, projectId: number, options?: InvokeOptions) => __TAURI_INVOKE<LabelInfo[]>("list_labels", { instanceId, projectId }, options),
 	listMilestones: (instanceId: number, projectId: number, options?: InvokeOptions) => __TAURI_INVOKE<Milestone[]>("list_milestones", { instanceId, projectId }, options),
 	listInstances: (options?: InvokeOptions) => __TAURI_INVOKE<Instance[]>("list_instances", undefined, options),
 	/**
@@ -1071,12 +1075,6 @@ export type LogEntry = {
 	detail: string | null,
 };
 
-export type Member = {
-	id: number,
-	name: string,
-	username: string,
-};
-
 export type MergeOptions = {
 	squash: boolean,
 	removeSourceBranch: boolean,
@@ -1117,8 +1115,10 @@ export type MergeRequestDetail = {
 	mergeError: string | null,
 	/**  `None` when the host has no approval feature or the call failed. */
 	approvals: ApprovalState | null,
-	/**  What each reviewer decided. Only Azure DevOps fills it, since its votes are per person. */
+	/**  What each reviewer decided. Azure DevOps and GitHub fill it, since their reviews are per person. */
 	reviewerVotes: ReviewerVote[],
+	/**  Parts of the page that could not load, in plain words. The request still shows without them. */
+	warnings: string[],
 };
 
 /**  A merge request as the inbox shows it. */
@@ -1292,6 +1292,15 @@ export type PersonHit = {
 	email: string,
 	/**  The host the person was found on, such as `gitlab.com`. */
 	host: string,
+};
+
+/**
+ *  A person picked in the panel. `id` is what a host adds by: a GitLab user id or an Azure identity
+ *  id. `username` is how the page lists them, and it is the GitHub login (or `org/team`).
+ */
+export type PersonRef = {
+	id: string,
+	username: string,
 };
 
 /**  The latest pipeline of a merge request with its jobs. */

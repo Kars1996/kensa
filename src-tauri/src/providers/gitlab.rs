@@ -8,6 +8,7 @@ use specta::Type;
 
 use crate::devtools;
 use crate::error::{AppError, AppResult};
+use crate::providers::lenient::nullable;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 /// The most pages one list reads. GitLab gives up to 100 rows a page.
@@ -200,11 +201,13 @@ impl Api {
             None
         } else {
             Some(match status {
-                StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => {
-                    "GitLab rejected the request. Check that the token is current, has the api scope, and that you may do this."
-                        .to_owned()
+                StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => format!(
+                    "GitLab rejected the request (HTTP {}). Check that the token is current, has the api scope, and that you may do this.",
+                    status.as_u16()
+                ),
+                StatusCode::NOT_FOUND => {
+                    "GitLab did not find that (HTTP 404). Check the address, and that the token may see this project.".to_owned()
                 }
-                StatusCode::NOT_FOUND => "GitLab did not find that. Check the address.".to_owned(),
                 other => api_message(&bytes).unwrap_or_else(|| format!("GitLab answered with {other}.")),
             })
         };
@@ -262,8 +265,7 @@ impl Api {
         body: serde_json::Value,
     ) -> AppResult<serde_json::Value> {
         let (bytes, _) = self.request(method, path, Some(&body)).await?;
-        serde_json::from_slice(&bytes)
-            .map_err(|_| AppError::Network("GitLab sent an answer Kensa could not read.".to_owned()))
+        serde_json::from_slice(&bytes).map_err(|error| AppError::unreadable("GitLab", path, &error))
     }
 
     /// An image from GitLab: an avatar, or a picture in a description or a comment.
@@ -469,8 +471,7 @@ impl Api {
 
     pub async fn get<T: serde::de::DeserializeOwned>(&self, path: &str) -> AppResult<T> {
         let (bytes, _) = self.get_bytes(path).await?;
-        serde_json::from_slice(&bytes)
-            .map_err(|_| AppError::Network("That address did not answer like GitLab.".to_owned()))
+        serde_json::from_slice(&bytes).map_err(|error| AppError::unreadable("GitLab", path, &error))
     }
 
     /// Read every page of a list, up to `MAX_PAGES`.
@@ -483,7 +484,7 @@ impl Api {
                 .get_bytes(&format!("{path}{separator}per_page=100&page={page}"))
                 .await?;
             let mut batch: Vec<T> = serde_json::from_slice(&bytes)
-                .map_err(|_| AppError::Network("That address did not answer like GitLab.".to_owned()))?;
+                .map_err(|error| AppError::unreadable("GitLab", path, &error))?;
             items.append(&mut batch);
             match next {
                 Some(next_page) => page = next_page,
@@ -580,8 +581,10 @@ pub struct MergeRequestDetail {
     pub merge_error: Option<String>,
     /// `None` when the host has no approval feature or the call failed.
     pub approvals: Option<ApprovalState>,
-    /// What each reviewer decided. Only Azure DevOps fills it, since its votes are per person.
+    /// What each reviewer decided. Azure DevOps and GitHub fill it, since their reviews are per person.
     pub reviewer_votes: Vec<ReviewerVote>,
+    /// Parts of the page that could not load, in plain words. The request still shows without them.
+    pub warnings: Vec<String>,
 }
 
 /// What a reviewer decided, as Azure DevOps stores it.
@@ -788,33 +791,41 @@ impl RebaseMode {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 struct RawPerson {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     id: i32,
+    #[serde(default, deserialize_with = "nullable")]
     name: String,
+    #[serde(default, deserialize_with = "nullable")]
     username: String,
+    #[serde(default)]
     avatar_url: Option<String>,
 }
 
 #[derive(Deserialize)]
 struct RawPipeline {
+    #[serde(default, deserialize_with = "nullable")]
     status: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 struct RawReferences {
+    #[serde(default, deserialize_with = "nullable")]
     full: String,
 }
 
 #[derive(Deserialize)]
 struct RawMilestone {
+    #[serde(default, deserialize_with = "nullable")]
     id: i32,
+    #[serde(default, deserialize_with = "nullable")]
     title: String,
 }
 
 #[derive(Deserialize)]
 struct RawApprovedBy {
+    #[serde(default, deserialize_with = "nullable")]
     user: RawPerson,
 }
 
@@ -842,17 +853,17 @@ struct RawApprovalRule {
 
 #[derive(Deserialize)]
 struct RawApprovals {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     approved: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     approvals_required: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     approvals_left: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     approved_by: Vec<RawApprovedBy>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     user_has_approved: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     user_can_approve: bool,
 }
 
@@ -872,46 +883,63 @@ struct RawLabel {
 
 #[derive(Deserialize)]
 struct RawDiffRefs {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     base_sha: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     start_sha: String,
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// A flag that reads `null` as true. A host that does not know whether threads block a merge does
+/// not block it either.
+fn true_if_null<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    Ok(Option::<bool>::deserialize(deserializer)?.unwrap_or(true))
 }
 
 #[derive(Deserialize)]
 struct RawMr {
     iid: i32,
     project_id: i32,
+    #[serde(default, deserialize_with = "nullable")]
     title: String,
     #[serde(default)]
     description: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     state: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     draft: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     work_in_progress: bool,
+    /// A deleted account comes as a ghost user, and some old requests have no author at all.
+    #[serde(default, deserialize_with = "nullable")]
     author: RawPerson,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     reviewers: Vec<RawPerson>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     assignees: Vec<RawPerson>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     labels: Vec<String>,
+    #[serde(default, deserialize_with = "nullable")]
     source_branch: String,
+    #[serde(default, deserialize_with = "nullable")]
     target_branch: String,
+    #[serde(default, deserialize_with = "nullable")]
     web_url: String,
+    #[serde(default, deserialize_with = "nullable")]
     updated_at: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     created_at: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     user_notes_count: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     has_conflicts: bool,
     /// A number as text, with a plus sign when GitLab stopped counting ("1000+").
     #[serde(default)]
     changes_count: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     merge_when_pipeline_succeeds: bool,
     #[serde(default)]
     detailed_merge_status: Option<String>,
@@ -919,9 +947,9 @@ struct RawMr {
     sha: Option<String>,
     #[serde(default)]
     milestone: Option<RawMilestone>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     squash: bool,
-    #[serde(default)]
+    #[serde(default = "yes", deserialize_with = "true_if_null")]
     blocking_discussions_resolved: bool,
     #[serde(default)]
     force_remove_source_branch: Option<bool>,
@@ -931,6 +959,7 @@ struct RawMr {
     diff_refs: Option<RawDiffRefs>,
     #[serde(default)]
     head_pipeline: Option<RawPipeline>,
+    #[serde(default, deserialize_with = "nullable")]
     references: RawReferences,
 }
 
@@ -948,13 +977,24 @@ fn project_path(reference: &str) -> String {
     reference.split('!').next().unwrap_or(reference).to_owned()
 }
 
+/// The project path of a request. A reply without `references.full` still names it in `web_url`,
+/// as `https://host/group/project/-/merge_requests/12`.
+fn path_of(raw: &RawMr) -> String {
+    if !raw.references.full.is_empty() {
+        return project_path(&raw.references.full);
+    }
+    let after_scheme = raw.web_url.split_once("://").map_or(raw.web_url.as_str(), |(_, rest)| rest);
+    let path = after_scheme.split_once('/').map_or("", |(_, rest)| rest);
+    path.split("/-/").next().unwrap_or_default().trim_matches('/').to_owned()
+}
+
 fn to_row(raw: &RawMr, instance_id: i32, reason: &str) -> MergeRequestRow {
     MergeRequestRow {
         instance_id,
         project_id: raw.project_id,
         iid: raw.iid,
         title: raw.title.clone(),
-        project_path: project_path(&raw.references.full),
+        project_path: path_of(raw),
         author: Person {
             id: raw.author.id,
             name: raw.author.name.clone(),
@@ -1137,7 +1177,20 @@ pub async fn merge_request(
     }
     let raw = raw?;
     let row = to_row(&raw, instance_id, "");
+    let mut warnings = Vec::new();
+    if let Err(error) = &approvals
+        && !is_expected_gap(error)
+    {
+        warnings.push(format!("Approvals: {error}"));
+    }
+    if let Err(error) = &rules
+        && !is_expected_gap(error)
+        && !skip_rules
+    {
+        warnings.push(format!("Approval rules: {error}"));
+    }
     Ok(MergeRequestDetail {
+        warnings,
         description: raw.description.unwrap_or_default(),
         state: raw.state,
         labels: raw.labels,
@@ -1204,6 +1257,16 @@ pub async fn merge_request(
         }),
         row,
     })
+}
+
+/// Whether an error is how GitLab says "this plan has no such feature": a missing route or a
+/// refusal. A page does not warn about these. Anything else is a real problem to show.
+fn is_expected_gap(error: &AppError) -> bool {
+    match error {
+        AppError::Unauthorized(_) | AppError::NotFound(_) => true,
+        AppError::Network(message) => message.contains("HTTP 404"),
+        _ => false,
+    }
 }
 
 /// Change fields of a merge request.
@@ -2343,5 +2406,82 @@ mod tests {
     #[test]
     fn reads_the_project_path() {
         assert_eq!(project_path("group/sub/project!42"), "group/sub/project");
+    }
+
+    // ---- tolerant reading of real answers ----
+
+    const MINIMAL: &str = r#"{ "iid": 12, "project_id": 3, "title": "Fix it",
+        "author": { "id": 1, "name": "Ada", "username": "ada" },
+        "source_branch": "fix", "target_branch": "main",
+        "web_url": "https://gitlab.example/group/sub/project/-/merge_requests/12",
+        "updated_at": "2026-01-01T00:00:00Z", "references": { "full": "group/sub/project!12" } }"#;
+
+    #[test]
+    fn reads_a_minimal_merge_request() {
+        let raw: RawMr = serde_json::from_str(MINIMAL).unwrap();
+        assert_eq!(to_row(&raw, 1, "").project_path, "group/sub/project");
+        assert!(raw.blocking_discussions_resolved, "a missing flag does not block the merge");
+    }
+
+    #[test]
+    fn reads_nulls_from_a_ghost_author_a_deleted_milestone_and_no_pipeline() {
+        let raw: RawMr = serde_json::from_str(
+            r#"{ "iid": 1, "project_id": 3, "title": null, "description": null, "state": "merged",
+                 "draft": null, "has_conflicts": null, "author": null, "reviewers": null,
+                 "assignees": null, "labels": null, "source_branch": null, "target_branch": "main",
+                 "web_url": "https://gitlab.example/g/p/-/merge_requests/1", "updated_at": "x",
+                 "diff_refs": { "base_sha": null, "start_sha": null }, "head_pipeline": null,
+                 "milestone": null, "sha": null, "squash": null,
+                 "blocking_discussions_resolved": null, "references": null }"#,
+        )
+        .unwrap();
+        let row = to_row(&raw, 1, "");
+        assert_eq!(row.source_branch, "");
+        assert_eq!(row.author.username, "");
+        assert!(!row.draft && !row.has_conflicts);
+        assert!(raw.blocking_discussions_resolved);
+        // `references` is gone, so the path comes from the address.
+        assert_eq!(row.project_path, "g/p");
+    }
+
+    #[test]
+    fn reads_a_draft_with_a_closed_state_and_a_fork_source() {
+        let raw: RawMr = serde_json::from_str(
+            r#"{ "iid": 2, "project_id": 3, "title": "Draft: wip", "state": "closed",
+                 "work_in_progress": true, "author": { "id": 9, "name": "Ghost User", "username": "ghost" },
+                 "source_branch": "a", "target_branch": "main", "source_project_id": 77,
+                 "web_url": "https://gitlab.example/g/p/-/merge_requests/2", "updated_at": "x",
+                 "references": { "full": "g/p!2" }, "changes_count": "1000+" }"#,
+        )
+        .unwrap();
+        assert!(to_row(&raw, 1, "").draft);
+        assert_eq!(raw.changes_count.as_deref(), Some("1000+"));
+    }
+
+    #[test]
+    fn reads_approvals_with_nulls() {
+        let raw: RawApprovals = serde_json::from_str(
+            r#"{ "approved": null, "approvals_required": null, "approvals_left": null,
+                 "approved_by": [ { "user": null }, { "user": { "id": 1, "name": "A", "username": "a" } } ] }"#,
+        )
+        .unwrap();
+        assert_eq!(raw.approved_by.len(), 2);
+        assert_eq!(raw.approvals_left, 0);
+    }
+
+    #[test]
+    fn a_missing_route_is_not_a_warning_but_a_server_error_is() {
+        assert!(is_expected_gap(&AppError::Unauthorized("no".to_owned())));
+        assert!(is_expected_gap(&AppError::Network("GitLab did not find that (HTTP 404).".to_owned())));
+        assert!(!is_expected_gap(&AppError::Network("GitLab answered with 502 Bad Gateway.".to_owned())));
+    }
+
+    #[test]
+    fn an_unreadable_answer_names_the_call_and_the_reason() {
+        let error = serde_json::from_str::<RawApprovals>("[1]").err().unwrap();
+        let message = AppError::unreadable("GitLab", "projects/1/merge_requests/2?x=1", &error).to_string();
+        assert!(message.contains("projects/1/merge_requests/2 "), "{message}");
+        assert!(!message.contains("x=1"));
+        assert!(message.contains("invalid type"), "{message}");
     }
 }

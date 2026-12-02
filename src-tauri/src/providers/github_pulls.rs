@@ -9,8 +9,9 @@ use crate::error::{AppError, AppResult};
 use crate::providers::github::{client, get, API};
 use crate::providers::gitlab::{
     ApprovalState, CommentPosition, PositionKind, PipelineInfo, PipelineJob, Discussion, MergeRequestDetail, MergeRequestRow, Milestone,
-    MrCommit, Note, NotePosition, Person,
+    MrCommit, Note, NotePosition, Person, ReviewerVote, VoteKind,
 };
+use crate::providers::lenient::nullable;
 
 /// One request with a body. Used for comments and reviews.
 pub(crate) async fn send_json(
@@ -84,80 +85,104 @@ pub(crate) fn error_text(value: &serde_json::Value) -> Option<String> {
     Some(if details.is_empty() { message } else { format!("{message}: {}", details.join(" ")) })
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 struct GhUser {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     id: i64,
+    #[serde(default, deserialize_with = "nullable")]
     login: String,
     #[serde(default)]
     avatar_url: Option<String>,
 }
 
 fn person(user: GhUser) -> Person {
+    // A deleted account has no login in some replies. GitHub shows it as `ghost`.
+    let login = if user.login.is_empty() { "ghost".to_owned() } else { user.login };
     Person {
         id: user.id as i32,
-        name: user.login.clone(),
-        username: user.login,
+        name: login.clone(),
+        username: login,
         avatar_url: user.avatar_url,
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 struct GhRef {
-    #[serde(rename = "ref", default)]
+    #[serde(rename = "ref", default, deserialize_with = "nullable")]
     name: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     sha: String,
 }
 
 #[derive(Deserialize)]
 struct GhLabel {
+    #[serde(default, deserialize_with = "nullable")]
     name: String,
 }
 
 #[derive(Deserialize)]
 struct GhMilestone {
+    #[serde(default, deserialize_with = "nullable")]
     id: i64,
+    #[serde(default, deserialize_with = "nullable")]
     title: String,
+}
+
+/// A team asked to review. Its members review for it, so it shows as one reviewer.
+#[derive(Deserialize)]
+struct GhTeam {
+    #[serde(default, deserialize_with = "nullable")]
+    slug: String,
+    #[serde(default, deserialize_with = "nullable")]
+    name: String,
 }
 
 #[derive(Deserialize)]
 struct GhPull {
     number: i32,
+    #[serde(default, deserialize_with = "nullable")]
     title: String,
     #[serde(default)]
     body: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     state: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     merged: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     draft: bool,
+    /// `null` for an account that was deleted. The fork behind `head` can be gone too.
+    #[serde(default, deserialize_with = "nullable")]
     user: GhUser,
+    #[serde(default, deserialize_with = "nullable")]
     head: GhRef,
+    #[serde(default, deserialize_with = "nullable")]
     base: GhRef,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     labels: Vec<GhLabel>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     requested_reviewers: Vec<GhUser>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
+    requested_teams: Vec<GhTeam>,
+    #[serde(default, deserialize_with = "nullable")]
     assignees: Vec<GhUser>,
+    /// `null` while GitHub works out whether the branches merge. `mergeable` is `null` then too.
     #[serde(default)]
     mergeable_state: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     created_at: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     updated_at: String,
+    #[serde(default, deserialize_with = "nullable")]
     html_url: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     comments: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     review_comments: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     changed_files: u32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     additions: u32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     deletions: u32,
     #[serde(default)]
     milestone: Option<GhMilestone>,
@@ -165,8 +190,9 @@ struct GhPull {
 
 #[derive(Deserialize)]
 struct GhReview {
-    user: Option<GhUser>,
     #[serde(default)]
+    user: Option<GhUser>,
+    #[serde(default, deserialize_with = "nullable")]
     state: String,
 }
 
@@ -179,6 +205,7 @@ struct GhCompare {
 
 #[derive(Deserialize)]
 struct GhCommitSha {
+    #[serde(default, deserialize_with = "nullable")]
     sha: String,
 }
 
@@ -186,7 +213,64 @@ fn pull_path(full_name: &str, number: i32) -> String {
     format!("repos/{full_name}/pulls/{number}")
 }
 
-/// A pull request in the shape of a GitLab merge request.
+/// The merge state in the words the merge box knows. GitHub's own words (`clean`, `dirty`) mean
+/// something else there. `None` and `unknown` mean GitHub is still working it out.
+fn merge_status(state: Option<&str>, draft: bool) -> &'static str {
+    if draft {
+        return "draft_status";
+    }
+    match state.unwrap_or("unknown") {
+        "clean" | "unstable" | "has_hooks" => "mergeable",
+        "dirty" => "conflict",
+        "behind" => "need_rebase",
+        "blocked" => "branch_protection",
+        "draft" => "draft_status",
+        _ => "checking",
+    }
+}
+
+/// The team as one reviewer. Its name is `owner/slug`, which no user login can be.
+fn team_person(owner: &str, team: &GhTeam) -> Person {
+    Person {
+        id: 0,
+        name: if team.name.is_empty() { team.slug.clone() } else { team.name.clone() },
+        username: format!("{owner}/{}", team.slug),
+        avatar_url: None,
+    }
+}
+
+/// What each person reviewing decided. The latest word of each reviewer counts. A person asked
+/// again has not decided yet, whatever they said before.
+fn votes_of(reviews: &[GhReview], requested: &[Person]) -> Vec<ReviewerVote> {
+    let mut latest: Vec<(Person, VoteKind)> = Vec::new();
+    for review in reviews {
+        let Some(user) = review.user.as_ref().filter(|user| !user.login.is_empty()) else { continue };
+        let vote = match review.state.as_str() {
+            "APPROVED" => VoteKind::Approved,
+            "CHANGES_REQUESTED" => VoteKind::Rejected,
+            _ => continue,
+        };
+        latest.retain(|(known, _)| known.username != user.login);
+        latest.push((
+            Person {
+                id: user.id as i32,
+                name: user.login.clone(),
+                username: user.login.clone(),
+                avatar_url: user.avatar_url.clone(),
+            },
+            vote,
+        ));
+    }
+    latest.retain(|(known, _)| !requested.iter().any(|asked| asked.username == known.username));
+    requested
+        .iter()
+        .map(|asked| ReviewerVote { person: asked.clone(), vote: VoteKind::None, required: false })
+        .chain(latest.into_iter().map(|(person, vote)| ReviewerVote { person, vote, required: false }))
+        .collect()
+}
+
+/// A pull request in the shape of a GitLab merge request. The pull request itself has to load.
+/// The reviews and the merge base are best effort: a failure leaves a warning and a sane default.
 pub async fn pull_detail(
     token: &str,
     instance_id: i32,
@@ -202,86 +286,105 @@ pub async fn pull_detail(
         get::<Vec<GhReview>>(token, &reviews_path)
     );
     let pull = pull?;
+    let mut warnings = Vec::new();
+    let reviews = match reviews {
+        Ok(list) => list,
+        Err(error) => {
+            warnings.push(format!("Reviews: {error}"));
+            Vec::new()
+        }
+    };
     // The diff of a pull request starts at the merge base, not at the tip of the target branch.
     // Reading the old side of a file at the tip makes its lines drift from the hunks.
-    let merge_base = get::<GhCompare>(
+    let merge_base = match get::<GhCompare>(
         token,
         &format!("repos/{full_name}/compare/{}...{}?per_page=1", pull.base.sha, pull.head.sha),
     )
     .await
-    .ok()
-    .and_then(|compare| compare.merge_base_commit)
-    .map(|commit| commit.sha)
-    .filter(|sha| !sha.is_empty())
-    .unwrap_or_else(|| pull.base.sha.clone());
-    // The latest word of each reviewer counts.
-    let mut latest: Vec<(GhUser, String)> = Vec::new();
-    for review in reviews.unwrap_or_default() {
-        let Some(user) = review.user else { continue };
-        if review.state == "COMMENTED" || review.state == "PENDING" {
-            continue;
+    {
+        Ok(compare) => compare.merge_base_commit.map(|commit| commit.sha).filter(|sha| !sha.is_empty()),
+        Err(error) => {
+            warnings.push(format!("Merge base: {error}"));
+            None
         }
-        latest.retain(|(known, _)| known.login != user.login);
-        latest.push((user, review.state));
-    }
-    let approved_by: Vec<Person> = latest
-        .into_iter()
-        .filter(|(_, state)| state == "APPROVED")
-        .map(|(user, _)| person(user))
+    };
+    Ok(build_detail(pull, &reviews, merge_base, instance_id, project_id, full_name, login, warnings))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_detail(
+    pull: GhPull,
+    reviews: &[GhReview],
+    merge_base: Option<String>,
+    instance_id: i32,
+    project_id: i32,
+    full_name: &str,
+    login: &str,
+    warnings: Vec<String>,
+) -> MergeRequestDetail {
+    let owner = full_name.split('/').next().unwrap_or_default();
+    let merge_base = merge_base.unwrap_or_else(|| pull.base.sha.clone());
+    let GhPull {
+        number, title, body, state, merged, draft, user, head, base, labels, requested_reviewers,
+        requested_teams, assignees, mergeable_state, created_at, updated_at, html_url, comments,
+        review_comments, changed_files, additions, deletions, milestone, ..
+    } = pull;
+    let mut asked: Vec<Person> = requested_reviewers.into_iter().map(person).collect();
+    asked.extend(requested_teams.iter().map(|team| team_person(owner, team)));
+    let votes = votes_of(reviews, &asked);
+    let approved_by: Vec<Person> = votes
+        .iter()
+        .filter(|entry| entry.vote == VoteKind::Approved)
+        .map(|entry| entry.person.clone())
         .collect();
     let user_has_approved = approved_by.iter().any(|item| item.username == login);
-    let is_open = pull.state == "open";
-    let state = if pull.merged {
+    let is_open = state == "open";
+    let state_name = if merged {
         "merged"
     } else if is_open {
         "opened"
     } else {
         "closed"
     };
-    let status = pull.mergeable_state.clone().unwrap_or_default();
-    let author = Person {
-        id: pull.user.id as i32,
-        name: pull.user.login.clone(),
-        username: pull.user.login.clone(),
-        avatar_url: pull.user.avatar_url.clone(),
-    };
+    let has_conflicts = mergeable_state.as_deref() == Some("dirty");
+    let author_login = user.login.clone();
     let row = MergeRequestRow {
         instance_id,
         project_id,
-        iid: pull.number,
-        title: pull.title.clone(),
+        iid: number,
+        title,
         project_path: full_name.to_owned(),
-        author,
-        source_branch: pull.head.name.clone(),
-        target_branch: pull.base.name.clone(),
-        draft: pull.draft,
-        has_conflicts: status == "dirty",
-        comments: pull.comments + pull.review_comments,
-        web_url: pull.html_url.clone(),
-        updated_at: pull.updated_at.clone(),
+        author: person(user),
+        source_branch: head.name,
+        target_branch: base.name,
+        draft,
+        has_conflicts,
+        comments: comments + review_comments,
+        web_url: html_url,
+        updated_at,
         reason: String::new(),
         reviewing: false,
         mentioned: false,
-        head_sha: pull.head.sha.clone(),
+        head_sha: head.sha.clone(),
     };
-    Ok(MergeRequestDetail {
+    MergeRequestDetail {
         row,
         auto_merge: false,
-        files_changed: Some(pull.changed_files),
-        lines_added: Some(pull.additions),
-        lines_removed: Some(pull.deletions),
-        description: pull.body.unwrap_or_default(),
-        state: state.to_owned(),
-        labels: pull.labels.into_iter().map(|label| label.name).collect(),
-        reviewers: pull.requested_reviewers.into_iter().map(person).collect(),
-        assignees: pull.assignees.into_iter().map(person).collect(),
-        head_sha: pull.head.sha,
-        merge_status: status,
+        files_changed: Some(changed_files),
+        lines_added: Some(additions),
+        lines_removed: Some(deletions),
+        description: body.unwrap_or_default(),
+        state: state_name.to_owned(),
+        labels: labels.into_iter().map(|label| label.name).filter(|name| !name.is_empty()).collect(),
+        reviewers: asked,
+        assignees: assignees.into_iter().map(person).collect(),
+        head_sha: head.sha,
+        merge_status: merge_status(mergeable_state.as_deref(), draft).to_owned(),
         base_sha: merge_base,
         start_sha: String::new(),
-        created_at: pull.created_at,
+        created_at,
         pipeline_status: None,
-        milestone: pull.milestone.map(|milestone| Milestone {
+        milestone: milestone.map(|milestone| Milestone {
             id: milestone.id as i32,
             title: milestone.title,
         }),
@@ -289,17 +392,18 @@ pub async fn pull_detail(
         blocking_discussions_resolved: true,
         remove_source_branch: false,
         merge_error: None,
-        reviewer_votes: Vec::new(),
+        reviewer_votes: votes,
+        warnings,
         approvals: Some(ApprovalState {
             approved: !approved_by.is_empty(),
             approvals_required: 1,
             approvals_left: if approved_by.is_empty() { 1 } else { 0 },
             approved_by,
             user_has_approved,
-            user_can_approve: is_open && pull.user.login != login,
+            user_can_approve: is_open && author_login != login,
             rules: Vec::new(),
         }),
-    })
+    }
 }
 
 #[derive(Deserialize)]
@@ -892,17 +996,93 @@ pub async fn update_pull(
     .map(|_| ())
 }
 
+/// One call to GitHub, as data. The builders below make it, so a test can check it without a network.
+#[derive(Debug, PartialEq)]
+pub struct Call {
+    pub method: reqwest::Method,
+    pub path: String,
+    pub body: serde_json::Value,
+}
+
+impl Call {
+    async fn send(self, token: &str) -> AppResult<()> {
+        send_json(self.method, token, &self.path, &self.body).await.map(|_| ())
+    }
+}
+
+/// Split names into user logins and team slugs. A team is written `org/slug`, which no login can be.
+fn split_reviewers(names: &[String]) -> (Vec<&str>, Vec<&str>) {
+    let mut users = Vec::new();
+    let mut teams = Vec::new();
+    for name in names {
+        match name.split_once('/') {
+            Some((_, slug)) if !slug.is_empty() => teams.push(slug),
+            Some(_) => {}
+            None => users.push(name.as_str()),
+        }
+    }
+    (users, teams)
+}
+
+/// Ask people and teams for a review, or take the request back. Asking a person who reviewed
+/// before asks them again.
+pub fn reviewers_call(full_name: &str, number: i32, add: bool, names: &[String]) -> Call {
+    let (users, teams) = split_reviewers(names);
+    Call {
+        method: if add { reqwest::Method::POST } else { reqwest::Method::DELETE },
+        path: format!("{}/requested_reviewers", pull_path(full_name, number)),
+        body: serde_json::json!({ "reviewers": users, "team_reviewers": teams }),
+    }
+}
+
+/// Add or remove assignees. GitHub keeps them on the issue behind the pull request.
+pub fn assignees_call(full_name: &str, number: i32, add: bool, logins: &[String]) -> Call {
+    Call {
+        method: if add { reqwest::Method::POST } else { reqwest::Method::DELETE },
+        path: format!("repos/{full_name}/issues/{number}/assignees"),
+        body: serde_json::json!({ "assignees": logins }),
+    }
+}
+
+/// Replace the labels of a pull request with exactly these.
+pub fn labels_call(full_name: &str, number: i32, labels: &[String]) -> Call {
+    Call {
+        method: reqwest::Method::PUT,
+        path: format!("repos/{full_name}/issues/{number}/labels"),
+        body: serde_json::json!({ "labels": labels }),
+    }
+}
+
 /// Ask a reviewer to look again.
 pub async fn request_review(token: &str, full_name: &str, number: i32, login: &str) -> AppResult<()> {
-    let path = format!("{}/requested_reviewers", pull_path(full_name, number));
-    send_json(
-        reqwest::Method::POST,
-        token,
-        &path,
-        &serde_json::json!({ "reviewers": [login] }),
-    )
-    .await
-    .map(|_| ())
+    set_reviewers(token, full_name, number, true, &[login.to_owned()]).await
+}
+
+/// Ask people or teams for a review (`add`), or take the request back.
+pub async fn set_reviewers(
+    token: &str,
+    full_name: &str,
+    number: i32,
+    add: bool,
+    names: &[String],
+) -> AppResult<()> {
+    reviewers_call(full_name, number, add, names).send(token).await
+}
+
+/// Add or remove assignees.
+pub async fn set_assignees(
+    token: &str,
+    full_name: &str,
+    number: i32,
+    add: bool,
+    logins: &[String],
+) -> AppResult<()> {
+    assignees_call(full_name, number, add, logins).send(token).await
+}
+
+/// Replace the labels.
+pub async fn set_labels(token: &str, full_name: &str, number: i32, labels: &[String]) -> AppResult<()> {
+    labels_call(full_name, number, labels).send(token).await
 }
 
 /// A file at one commit as bytes, for pictures.
@@ -972,5 +1152,134 @@ mod tests {
         let position = note_of(comment).position.unwrap();
         assert_eq!(position.new_path, "a.rs");
         assert!(position.new_line.is_none() && position.old_line.is_none());
+    }
+
+    // ---- reviewers, assignees and labels ----
+
+    #[test]
+    fn asks_people_and_teams_for_a_review() {
+        let call = reviewers_call("octo/app", 7, true, &["ada".to_owned(), "octo/core".to_owned()]);
+        assert_eq!(call.method, reqwest::Method::POST);
+        assert_eq!(call.path, "repos/octo/app/pulls/7/requested_reviewers");
+        assert_eq!(
+            call.body,
+            serde_json::json!({ "reviewers": ["ada"], "team_reviewers": ["core"] })
+        );
+    }
+
+    #[test]
+    fn takes_a_review_request_back_with_delete() {
+        let call = reviewers_call("octo/app", 7, false, &["ada".to_owned()]);
+        assert_eq!(call.method, reqwest::Method::DELETE);
+        assert_eq!(call.body, serde_json::json!({ "reviewers": ["ada"], "team_reviewers": [] }));
+    }
+
+    #[test]
+    fn assignees_go_through_the_issue_route() {
+        let call = assignees_call("octo/app", 7, true, &["ada".to_owned()]);
+        assert_eq!(call.path, "repos/octo/app/issues/7/assignees");
+        assert_eq!(call.body, serde_json::json!({ "assignees": ["ada"] }));
+        assert_eq!(assignees_call("octo/app", 7, false, &[]).method, reqwest::Method::DELETE);
+    }
+
+    #[test]
+    fn labels_replace_the_whole_set() {
+        let call = labels_call("octo/app", 7, &["bug".to_owned(), "ui".to_owned()]);
+        assert_eq!(call.method, reqwest::Method::PUT);
+        assert_eq!(call.path, "repos/octo/app/issues/7/labels");
+        assert_eq!(call.body, serde_json::json!({ "labels": ["bug", "ui"] }));
+    }
+
+    // ---- tolerant reading of real answers ----
+
+    fn detail(json: &str, reviews: &str) -> MergeRequestDetail {
+        let pull: GhPull = serde_json::from_str(json).expect("pull parses");
+        let reviews: Vec<GhReview> = serde_json::from_str(reviews).expect("reviews parse");
+        build_detail(pull, &reviews, None, 1, 2, "octo/app", "me", Vec::new())
+    }
+
+    #[test]
+    fn reads_a_pull_request_from_a_deleted_fork_and_a_deleted_user() {
+        let found = detail(
+            r#"{ "number": 3, "title": "From a fork", "body": null, "state": "open",
+                 "user": null, "labels": null, "assignees": null, "requested_reviewers": null,
+                 "head": { "ref": "patch-1", "sha": "aaa", "repo": null, "label": "gone:patch-1" },
+                 "base": { "ref": "main", "sha": "bbb" },
+                 "mergeable": null, "mergeable_state": "unknown", "milestone": null,
+                 "html_url": "https://github.com/octo/app/pull/3" }"#,
+            "[]",
+        );
+        assert_eq!(found.row.author.username, "ghost");
+        assert_eq!(found.description, "");
+        assert_eq!(found.merge_status, "checking");
+        assert_eq!(found.row.source_branch, "patch-1");
+        assert!(found.labels.is_empty() && found.reviewers.is_empty());
+    }
+
+    #[test]
+    fn maps_github_merge_states_to_the_words_the_merge_box_knows() {
+        assert_eq!(merge_status(Some("clean"), false), "mergeable");
+        assert_eq!(merge_status(Some("unstable"), false), "mergeable");
+        assert_eq!(merge_status(Some("dirty"), false), "conflict");
+        assert_eq!(merge_status(Some("behind"), false), "need_rebase");
+        assert_eq!(merge_status(Some("blocked"), false), "branch_protection");
+        assert_eq!(merge_status(None, false), "checking");
+        assert_eq!(merge_status(Some("clean"), true), "draft_status");
+    }
+
+    #[test]
+    fn reads_a_draft_a_merged_and_a_closed_pull_request() {
+        let base = r#""number": 1, "title": "t", "user": { "login": "ada", "id": 1 },
+            "head": { "ref": "a", "sha": "1" }, "base": { "ref": "main", "sha": "2" }"#;
+        let draft = detail(&format!(r#"{{ {base}, "state": "open", "draft": true }}"#), "[]");
+        assert!(draft.row.draft);
+        assert_eq!(draft.state, "opened");
+        let merged = detail(&format!(r#"{{ {base}, "state": "closed", "merged": true }}"#), "[]");
+        assert_eq!(merged.state, "merged");
+        let closed = detail(&format!(r#"{{ {base}, "state": "closed", "merged": false }}"#), "[]");
+        assert_eq!(closed.state, "closed");
+    }
+
+    #[test]
+    fn a_huge_pull_request_keeps_its_counts() {
+        let found = detail(
+            r#"{ "number": 9, "title": "big", "state": "open", "user": { "login": "ada" },
+                 "head": { "ref": "a", "sha": "1" }, "base": { "ref": "main", "sha": "2" },
+                 "changed_files": 3000, "additions": 120000, "deletions": 90000 }"#,
+            "[]",
+        );
+        assert_eq!(found.files_changed, Some(3000));
+        assert_eq!(found.lines_added, Some(120000));
+    }
+
+    #[test]
+    fn shows_requested_teams_and_who_has_already_decided() {
+        let found = detail(
+            r#"{ "number": 4, "title": "t", "state": "open", "user": { "login": "ada", "id": 1 },
+                 "head": { "ref": "a", "sha": "1" }, "base": { "ref": "main", "sha": "2" },
+                 "requested_reviewers": [ { "login": "bo", "id": 2 } ],
+                 "requested_teams": [ { "slug": "core", "name": "Core team" } ] }"#,
+            r#"[ { "user": { "login": "cy", "id": 3 }, "state": "APPROVED" },
+                 { "user": { "login": "di", "id": 4 }, "state": "CHANGES_REQUESTED" },
+                 { "user": { "login": "bo", "id": 2 }, "state": "APPROVED" },
+                 { "user": { "login": "ed", "id": 5 }, "state": "COMMENTED" },
+                 { "user": null, "state": "APPROVED" } ]"#,
+        );
+        let names: Vec<(&str, VoteKind)> = found
+            .reviewer_votes
+            .iter()
+            .map(|entry| (entry.person.username.as_str(), entry.vote))
+            .collect();
+        // Bo was asked again, so the old approval no longer counts.
+        assert_eq!(
+            names,
+            vec![
+                ("bo", VoteKind::None),
+                ("octo/core", VoteKind::None),
+                ("cy", VoteKind::Approved),
+                ("di", VoteKind::Rejected)
+            ]
+        );
+        assert_eq!(found.approvals.unwrap().approved_by.len(), 1);
     }
 }

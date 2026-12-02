@@ -25,6 +25,16 @@ pub enum AppError {
     Io(String),
 }
 
+impl AppError {
+    /// The answer for a reply that Kensa could not read. It names the host, the call and what was
+    /// wrong, so the page can show the real reason and not a fixed sentence. `path` has no query.
+    pub fn unreadable(host: &str, path: &str, error: &serde_json::Error) -> Self {
+        let detail: String = error.to_string().chars().take(220).collect();
+        let path = path.split('?').next().unwrap_or(path);
+        Self::Network(format!("{host} sent an answer for {path} that Kensa could not read: {detail}"))
+    }
+}
+
 impl From<sqlx::Error> for AppError {
     fn from(error: sqlx::Error) -> Self {
         Self::Db(error.to_string())

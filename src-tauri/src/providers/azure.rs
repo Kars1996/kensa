@@ -107,7 +107,7 @@ pub(crate) async fn request_with_type<T: serde::de::DeserializeOwned>(
     // A delete answers with nothing, which reads as `null`.
     let bytes = if bytes.is_empty() { b"null".to_vec() } else { bytes };
     serde_json::from_slice(&bytes)
-        .map_err(|_| AppError::Network("Azure DevOps sent an answer Kensa could not read.".to_owned()))
+        .map_err(|error| AppError::unreadable("Azure DevOps", path_and_query, &error))
 }
 
 /// The raw bytes of a call, for file contents and pictures. `accept` is the type asked for.
@@ -174,14 +174,14 @@ pub(crate) async fn send_typed(
     // Azure answers an expired or wrong token with a sign-in page and a 200 or a 203.
     let signed_out = response_type.contains("text/html") || status.as_u16() == 203;
     let error = (!status.is_success() || signed_out).then(|| match status.as_u16() {
-        401 | 403 | 203 => {
-            "Azure DevOps rejected the token. Check that it is current and has the scopes Kensa needs."
-                .to_owned()
-        }
+        401 | 403 | 203 => format!(
+            "Azure DevOps rejected the token (HTTP {}). Check that it is current and has the scopes Kensa needs.",
+            status.as_u16()
+        ),
         // Azure says what it could not find, such as a project or a work item type.
         404 => match message_of(&bytes) {
-            Some(detail) => format!("Azure DevOps did not find that: {detail}"),
-            None => "Azure DevOps did not find that.".to_owned(),
+            Some(detail) => format!("Azure DevOps did not find that (HTTP 404): {detail}"),
+            None => "Azure DevOps did not find that (HTTP 404).".to_owned(),
         },
         other if signed_out => format!("Azure DevOps answered with a sign-in page ({other})."),
         // Azure explains a refusal in its own words, such as which policy blocks a merge.

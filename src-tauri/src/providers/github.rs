@@ -63,8 +63,11 @@ pub(crate) async fn get<T: serde::de::DeserializeOwned>(
         bytes = body;
     }
     let error = (!status.is_success() && !reused).then(|| match status.as_u16() {
-        401 | 403 => "GitHub rejected the token. Check that it is current and may read pull requests.".to_owned(),
-        404 => "GitHub did not find that.".to_owned(),
+        401 | 403 => format!(
+            "GitHub rejected the token (HTTP {}). Check that it is current and may read pull requests.",
+            status.as_u16()
+        ),
+        404 => "GitHub did not find that (HTTP 404). Check that the token may see this repository.".to_owned(),
         other => format!("GitHub answered with {other}."),
     });
     devtools::record_http_detail(
@@ -98,8 +101,7 @@ pub(crate) async fn get<T: serde::de::DeserializeOwned>(
         }
         map.insert(url.clone(), (tag, bytes.clone()));
     }
-    serde_json::from_slice(&bytes)
-        .map_err(|_| AppError::Network("GitHub sent an answer Kensa could not read.".to_owned()))
+    serde_json::from_slice(&bytes).map_err(|error| AppError::unreadable("GitHub", path, &error))
 }
 
 type EtagMap = std::collections::HashMap<String, (String, Vec<u8>)>;

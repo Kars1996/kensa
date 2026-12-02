@@ -43,9 +43,29 @@ impl HostKind {
         self == Self::Gitlab
     }
 
-    /// Whether Kensa can search members, labels and milestones, and upload files, on this host.
-    pub fn project_pickers(self) -> bool {
+    /// Reviewers can be asked for and taken off a request. Every host has this.
+    pub fn reviewers(self) -> bool {
+        true
+    }
+
+    /// A request can have assignees. Azure DevOps has none.
+    pub fn assignees(self) -> bool {
+        self != Self::Azure
+    }
+
+    /// A request can carry labels. Azure DevOps calls them labels too, and any name is allowed.
+    pub fn labels(self) -> bool {
+        true
+    }
+
+    /// A request can have a milestone. GitLab only.
+    pub fn milestones(self) -> bool {
         self == Self::Gitlab
+    }
+
+    /// A reviewer can be marked as required. Azure DevOps only.
+    pub fn required_reviewers(self) -> bool {
+        self == Self::Azure
     }
 
     /// Whether a comment can hold a suggestion block that the author applies with one click.
@@ -107,5 +127,26 @@ impl HostKind {
     /// The answer for a call this kind of host cannot do yet.
     pub fn unsupported(self) -> AppError {
         AppError::InvalidInput(format!("Kensa cannot do that on {} yet.", self.label()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_host_takes_reviewers_and_labels() {
+        for kind in [HostKind::Gitlab, HostKind::Github, HostKind::Azure] {
+            assert!(kind.reviewers());
+            assert!(kind.labels());
+        }
+    }
+
+    #[test]
+    fn hosts_differ_only_where_they_truly_lack_something() {
+        assert!(HostKind::Gitlab.assignees() && HostKind::Github.assignees());
+        assert!(!HostKind::Azure.assignees());
+        assert!(HostKind::Gitlab.milestones() && !HostKind::Github.milestones());
+        assert!(HostKind::Azure.required_reviewers() && !HostKind::Gitlab.required_reviewers());
     }
 }

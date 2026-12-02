@@ -11,6 +11,7 @@ use crate::error::{AppError, AppResult};
 use crate::providers::azure::{self, segment};
 use crate::providers::azure_pull_search::{PullQuery, filter_rows};
 use crate::providers::github_pulls::epoch_secs;
+use crate::providers::lenient::nullable;
 use crate::providers::gitlab::{
     ApprovalRule, ApprovalState, CommentPosition, Discussion, PositionKind, MergeRequestDetail, MergeRequestRow,
     MrCommit, MrVersion, Note, NotePosition, Person, PipelineInfo, PipelineJob, RebaseMode,
@@ -82,12 +83,17 @@ struct List<T> {
     value: Vec<T>,
 }
 
+/// A person, group or service account. A deleted account can come with `null` in any field.
 #[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase")]
 struct AzIdentity {
+    #[serde(default, deserialize_with = "nullable")]
     id: String,
+    #[serde(default, deserialize_with = "nullable")]
     display_name: String,
+    #[serde(default, deserialize_with = "nullable")]
     unique_name: String,
+    #[serde(default)]
     image_url: Option<String>,
 }
 
@@ -109,28 +115,29 @@ fn person(identity: &AzIdentity) -> Person {
 struct AzReviewer {
     #[serde(flatten)]
     who: AzIdentity,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     vote: i32,
     /// A team or group. Its members vote for it, so it is not a person in the list.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     is_container: bool,
     /// A policy asks for this reviewer.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     is_required: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 struct AzProject {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     id: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     name: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 struct AzRepository {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     name: String,
+    #[serde(default, deserialize_with = "nullable")]
     project: AzProject,
 }
 
@@ -144,7 +151,7 @@ struct AzCommitId {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct AzLabel {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     name: String,
 }
 
@@ -159,32 +166,33 @@ struct AzCompletion {
 #[serde(rename_all = "camelCase")]
 struct AzPull {
     pull_request_id: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     status: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     title: String,
     #[serde(default)]
     description: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     creation_date: String,
     #[serde(default)]
     closed_date: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     source_ref_name: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     target_ref_name: String,
     #[serde(default)]
     merge_status: Option<String>,
     #[serde(default)]
     merge_failure_message: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     is_draft: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     created_by: AzIdentity,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     reviewers: Vec<AzReviewer>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     labels: Vec<AzLabel>,
+    #[serde(default, deserialize_with = "nullable")]
     repository: AzRepository,
     #[serde(default)]
     last_merge_source_commit: Option<AzCommitId>,
@@ -347,7 +355,7 @@ pub async fn past(
 #[serde(rename_all = "camelCase")]
 struct AzIteration {
     id: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     created_date: String,
     #[serde(default)]
     source_ref_commit: Option<AzCommitId>,
@@ -370,40 +378,43 @@ async fn iterations(target: &Target, number: i32) -> AppResult<Vec<AzIteration>>
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct AzEvaluation {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     evaluation_id: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     status: String,
     #[serde(default)]
     started_date: Option<String>,
     #[serde(default)]
     completed_date: Option<String>,
+    #[serde(default, deserialize_with = "nullable")]
     configuration: AzPolicy,
     #[serde(default)]
     context: Option<Value>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct AzPolicy {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     is_blocking: bool,
-    #[serde(rename = "type", default)]
+    #[serde(rename = "type", default, deserialize_with = "nullable")]
     kind: AzPolicyType,
     #[serde(default)]
     settings: Value,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(rename_all = "camelCase")]
 struct AzPolicyType {
+    #[serde(default, deserialize_with = "nullable")]
     id: String,
+    #[serde(default, deserialize_with = "nullable")]
     display_name: String,
 }
 
-/// The policies that apply to a pull request, with how each one stands. A failed read is no
-/// policies, since the detail page is worth showing without them.
-async fn evaluations(target: &Target, project_id: &str, number: i32) -> Vec<AzEvaluation> {
+/// The policies that apply to a pull request, with how each one stands. The caller treats a failed
+/// read as no policies, since the detail page is worth showing without them.
+async fn evaluations(target: &Target, project_id: &str, number: i32) -> AppResult<Vec<AzEvaluation>> {
     let artifact = format!("vstfs:///CodeReview/CodeReviewId/{project_id}/{number}");
     // The policy API is still a preview version.
     let path = format!(
@@ -414,7 +425,6 @@ async fn evaluations(target: &Target, project_id: &str, number: i32) -> Vec<AzEv
     azure::get::<List<AzEvaluation>>(&target.org_url, &target.token, &path)
         .await
         .map(|list| list.value)
-        .unwrap_or_default()
 }
 
 fn setting_i32(policy: &AzPolicy, name: &str) -> i32 {
@@ -535,13 +545,13 @@ fn rule_of(evaluation: &AzEvaluation, people: &[&AzReviewer]) -> ApprovalRule {
 #[serde(rename_all = "camelCase")]
 struct AzThread {
     id: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     status: String,
     #[serde(default)]
     thread_context: Option<AzThreadContext>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     comments: Vec<AzComment>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     is_deleted: bool,
 }
 
@@ -562,15 +572,15 @@ struct AzPosition {
 #[serde(rename_all = "camelCase")]
 struct AzComment {
     id: i32,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     author: AzIdentity,
     #[serde(default)]
     content: Option<String>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     published_date: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     comment_type: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nullable")]
     is_deleted: bool,
 }
 
@@ -733,7 +743,18 @@ pub async fn pull_detail(
         threads(target, number),
         evaluations(target, &pull.repository.project.id, number)
     );
-    let latest = iterations.unwrap_or_default().into_iter().last();
+    // Only the pull request has to load. A secondary call that fails leaves a warning and a default.
+    let mut warnings = Vec::new();
+    let iterations = iterations.unwrap_or_else(|error| {
+        warnings.push(format!("Pushes: {error}"));
+        Vec::new()
+    });
+    let evaluations = evaluations.unwrap_or_else(|error| {
+        warnings.push(format!("Policies: {error}"));
+        Vec::new()
+    });
+    let threads = threads.map_err(|error| warnings.push(format!("Threads: {error}"))).ok();
+    let latest = iterations.into_iter().last();
     let head_sha = commit_of(&pull.last_merge_source_commit);
     let head_sha = if head_sha.is_empty() {
         latest.as_ref().map(|item| commit_of(&item.source_ref_commit)).unwrap_or_default()
@@ -774,6 +795,7 @@ pub async fn pull_detail(
         milestone: None,
         squash: completion.merge_strategy.as_deref() == Some("squash"),
         blocking_discussions_resolved: threads.map(|list| threads_resolved(&list)).unwrap_or(true),
+        warnings,
         remove_source_branch: completion.delete_source_branch,
         merge_error: pull.merge_failure_message.clone().filter(|text| !text.is_empty()),
         reviewer_votes: reviewer_votes(&pull.reviewers),
@@ -1181,7 +1203,7 @@ pub async fn pull_checks(target: &Target, number: i32) -> AppResult<Option<Pipel
         evaluations(target, &pull.repository.project.id, number),
         target.get::<List<AzStatus>>(&statuses_path, "")
     );
-    let mut jobs: Vec<PipelineJob> = evaluations
+    let mut jobs: Vec<PipelineJob> = evaluations?
         .iter()
         .filter(|item| item.status != "notApplicable")
         .map(|item| evaluation_job(target, item))
@@ -1633,6 +1655,102 @@ pub async fn reset_vote(target: &Target, number: i32, username: &str) -> AppResu
         .write(Method::PUT, &path, Some(&json!({ "vote": Vote::NoVote.value() })))
         .await
         .map(|_| ())
+}
+
+// ---- reviewers and labels ----
+
+/// One write to a pull request, as data. The builders make it, so a test can check it.
+#[derive(Debug, PartialEq)]
+pub struct Call {
+    pub method: Method,
+    /// Relative to the pull request, such as `reviewers/{id}`.
+    pub path: String,
+    pub body: Option<Value>,
+}
+
+/// Add a reviewer, or change a reviewer. A new reviewer starts with no vote. `vote` is kept when
+/// only the required mark changes, so that does not wipe an approval.
+pub fn reviewer_put(id: &str, vote: i32, required: bool) -> Call {
+    Call {
+        method: Method::PUT,
+        path: format!("reviewers/{}", segment(id)),
+        body: Some(json!({ "vote": vote, "isRequired": required })),
+    }
+}
+
+/// Take a reviewer off the pull request.
+pub fn reviewer_delete(id: &str) -> Call {
+    Call { method: Method::DELETE, path: format!("reviewers/{}", segment(id)), body: None }
+}
+
+/// Put a label on the pull request. Azure makes the label when it is new.
+pub fn label_post(name: &str) -> Call {
+    Call { method: Method::POST, path: "labels".to_owned(), body: Some(json!({ "name": name })) }
+}
+
+/// Take a label off the pull request.
+pub fn label_delete(name: &str) -> Call {
+    Call { method: Method::DELETE, path: format!("labels/{}", segment(name)), body: None }
+}
+
+/// The labels to add and to remove to turn `current` into `wanted`. Names compare without case,
+/// as Azure treats them.
+pub fn label_diff(current: &[String], wanted: &[String]) -> (Vec<String>, Vec<String>) {
+    let has = |list: &[String], name: &str| list.iter().any(|item| item.eq_ignore_ascii_case(name));
+    let add = wanted.iter().filter(|name| !has(current, name)).cloned().collect();
+    let remove = current.iter().filter(|name| !has(wanted, name)).cloned().collect();
+    (add, remove)
+}
+
+/// The reviewer that `who` names: an identity id, a sign-in name or a display name.
+fn find_reviewer<'a>(reviewers: &'a [AzReviewer], who: &str) -> Option<&'a AzReviewer> {
+    reviewers.iter().find(|item| {
+        item.who.id.eq_ignore_ascii_case(who)
+            || item.who.unique_name.eq_ignore_ascii_case(who)
+            || (!item.is_container && item.who.display_name.eq_ignore_ascii_case(who))
+    })
+}
+
+impl Target {
+    async fn run(&self, number: i32, call: Call) -> AppResult<()> {
+        let path = format!("{}/{}", self.pull_path(number), call.path);
+        self.write(call.method, &path, call.body.as_ref()).await.map(|_| ())
+    }
+}
+
+/// Ask a person to review. `id` is the identity id the people search gives. Azure adds the person
+/// with no vote, so they show as waiting.
+pub async fn add_reviewer(target: &Target, number: i32, id: &str, required: bool) -> AppResult<()> {
+    target.run(number, reviewer_put(id, 0, required)).await
+}
+
+/// Take a reviewer off. `who` is what the page knows: the sign-in name or the identity id.
+pub async fn remove_reviewer(target: &Target, number: i32, who: &str) -> AppResult<()> {
+    let current = pull(target, number).await?;
+    let found = find_reviewer(&current.reviewers, who)
+        .ok_or_else(|| AppError::NotFound("that reviewer".to_owned()))?;
+    target.run(number, reviewer_delete(&found.who.id)).await
+}
+
+/// Mark a reviewer as required or optional. Their vote stays as it is.
+pub async fn set_required(target: &Target, number: i32, who: &str, required: bool) -> AppResult<()> {
+    let current = pull(target, number).await?;
+    let found = find_reviewer(&current.reviewers, who)
+        .ok_or_else(|| AppError::NotFound("that reviewer".to_owned()))?;
+    target.run(number, reviewer_put(&found.who.id, found.vote, required)).await
+}
+
+/// Make the labels of the pull request exactly `wanted`, one call per label that differs.
+pub async fn set_labels(target: &Target, number: i32, wanted: &[String]) -> AppResult<()> {
+    let current: Vec<String> = pull(target, number).await?.labels.into_iter().map(|label| label.name).collect();
+    let (add, remove) = label_diff(&current, wanted);
+    for name in remove {
+        target.run(number, label_delete(&name)).await?;
+    }
+    for name in add {
+        target.run(number, label_post(&name)).await?;
+    }
+    Ok(())
 }
 
 // ---- search for linking ----
@@ -2106,5 +2224,120 @@ mod tests {
         let row = row_of("https://dev.azure.com/contoso", 7, &pull_from(PULL), "", ME);
         assert_eq!(row.project_path, "Shop Front/web app");
         assert_eq!(row.iid, 42);
+    }
+
+    // ---- reviewers and labels ----
+
+    #[test]
+    fn adds_a_reviewer_with_no_vote_and_the_required_mark() {
+        let call = reviewer_put("AB-12", 0, true);
+        assert_eq!(call.method, Method::PUT);
+        assert_eq!(call.path, "reviewers/AB-12");
+        assert_eq!(call.body, Some(json!({ "vote": 0, "isRequired": true })));
+    }
+
+    #[test]
+    fn removes_a_reviewer_with_delete_and_no_body() {
+        let call = reviewer_delete("33333333-3333-3333-3333-333333333333");
+        assert_eq!(call.method, Method::DELETE);
+        assert!(call.body.is_none());
+    }
+
+    #[test]
+    fn labels_are_posted_and_deleted_by_name() {
+        assert_eq!(label_post("needs design").body, Some(json!({ "name": "needs design" })));
+        let call = label_delete("needs design");
+        assert_eq!(call.method, Method::DELETE);
+        assert_eq!(call.path, "labels/needs%20design");
+    }
+
+    #[test]
+    fn diffs_labels_without_case() {
+        let (add, remove) = label_diff(
+            &["Bug".to_owned(), "ui".to_owned()],
+            &["bug".to_owned(), "api".to_owned()],
+        );
+        assert_eq!(add, vec!["api".to_owned()]);
+        assert_eq!(remove, vec!["ui".to_owned()]);
+    }
+
+    #[test]
+    fn finds_a_reviewer_by_id_sign_in_name_or_display_name() {
+        let pull = pull_from(PULL);
+        assert!(find_reviewer(&pull.reviewers, "BO@contoso.com").is_some());
+        assert!(find_reviewer(&pull.reviewers, "33333333-3333-3333-3333-333333333333").is_some());
+        assert!(find_reviewer(&pull.reviewers, "Bo").is_some());
+        assert!(find_reviewer(&pull.reviewers, "nobody").is_none());
+    }
+
+    // ---- tolerant reading of real answers ----
+
+    #[test]
+    fn reads_nulls_where_a_deleted_account_or_a_group_has_none() {
+        let pull = pull_from(
+            r#"{ "pullRequestId": 5, "status": "abandoned", "title": null, "description": null,
+                 "createdBy": null, "reviewers": null, "labels": null,
+                 "repository": { "name": "web", "project": { "id": "p1", "name": "Shop" } },
+                 "lastMergeSourceCommit": null, "completionOptions": null }"#,
+        );
+        assert_eq!(state_of(&pull.status), "closed");
+        let row = row_of("https://dev.azure.com/contoso", 1, &pull, "", ME);
+        assert_eq!(row.title, "");
+        assert_eq!(row.head_sha, "");
+        assert!(reviewer_votes(&pull.reviewers).is_empty());
+    }
+
+    #[test]
+    fn a_group_is_not_a_person_in_the_votes() {
+        let votes = reviewer_votes(&pull_from(PULL).reviewers);
+        assert_eq!(votes.len(), 2);
+        assert!(votes.iter().all(|entry| entry.person.username != "vstfs:///x"));
+    }
+
+    #[test]
+    fn a_reviewer_with_null_fields_does_not_break_the_list() {
+        let pull = pull_from(
+            r#"{ "pullRequestId": 6, "repository": { "name": "r", "project": { "name": "p" } },
+                 "reviewers": [ { "id": null, "displayName": null, "uniqueName": null, "vote": null,
+                                  "isRequired": null, "isContainer": null } ] }"#,
+        );
+        assert_eq!(pull.reviewers.len(), 1);
+        assert_eq!(reviewer_votes(&pull.reviewers)[0].vote, VoteKind::None);
+    }
+
+    #[test]
+    fn a_pull_request_from_a_fork_names_its_target_repository() {
+        let pull = pull_from(
+            r#"{ "pullRequestId": 8, "status": "active", "sourceRefName": "refs/heads/fix",
+                 "targetRefName": "refs/heads/main", "isDraft": true,
+                 "forkSource": { "repository": { "name": "web-fork" } },
+                 "repository": { "name": "web", "project": { "id": "p", "name": "Shop" } } }"#,
+        );
+        let row = row_of("https://dev.azure.com/contoso", 1, &pull, "", ME);
+        assert_eq!(row.project_path, "Shop/web");
+        assert!(row.draft);
+        assert_eq!(row.source_branch, "fix");
+    }
+
+    #[test]
+    fn a_thread_without_comments_and_a_policy_without_configuration_still_parse() {
+        let threads: List<AzThread> = serde_json::from_str(
+            r#"{ "value": [ { "id": 1, "status": null, "comments": null },
+                            { "id": 2, "comments": [ { "id": 1, "author": null, "content": null } ] } ] }"#,
+        )
+        .unwrap();
+        assert!(discussion_of(&threads.value[0]).is_none());
+        assert_eq!(discussion_of(&threads.value[1]).unwrap().notes.len(), 1);
+        let policies: List<AzEvaluation> = serde_json::from_str(
+            r#"{ "value": [ { "status": "approved", "configuration": null } ] }"#,
+        )
+        .unwrap();
+        assert_eq!(policies.value.len(), 1);
+    }
+
+    #[test]
+    fn a_pull_request_with_no_iterations_has_no_base_commit() {
+        let list: List<AzIteration> = serde_json::from_str(r#"{ "value": [] }"#).unwrap();
+        assert!(list.value.into_iter().last().is_none());
     }
 }
