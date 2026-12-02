@@ -156,6 +156,13 @@ export const SETTING_DEFAULTS = {
   collapseLong: 400,
   autoSplit: false,
   openSinceReview: false,
+  /** Activity of a request: oldest first or latest first. */
+  commentOrder: 'oldest' as 'oldest' | 'latest',
+  /** Replies inside a thread. The first comment stays on top. */
+  replyOrder: 'oldest' as 'oldest' | 'latest',
+  collapseResolved: false,
+  showSystemEvents: true,
+  commentTimes: 'relative' as 'relative' | 'absolute',
   snoozeHour: 9,
   editorOpenAtLine: true,
   checkoutMethod: 'switch' as 'switch' | 'worktree',

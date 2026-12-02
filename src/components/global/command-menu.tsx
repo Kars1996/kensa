@@ -15,7 +15,8 @@ import {
   FaPlus,
   FaCodeBranch,
   FaRegCopy,
-  FaTerminal
+  FaTerminal,
+  FaUserPlus
 } from 'react-icons/fa';
 
 import { CommandSettings } from '@/components/global/command-menu-settings';
@@ -55,6 +56,7 @@ import {
   mergeRequestQuery
 } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
+import { openRequestReview } from '@/lib/request-review';
 import type { SettingEntry } from '@/lib/settings-registry';
 import { useShellActions } from '@/lib/shell-context';
 import { useShell } from '@/lib/shell-context';
@@ -444,6 +446,14 @@ export function CommandMenu() {
                       icon={<FaRegCopy />}
                       label={COPY.commandMenu.cherryPick(lastCommit.shortSha)}
                       onSelect={run(() => void cherryPick())}
+                    />
+                  )}
+                  {current.state === 'opened' && (
+                    <Action
+                      icon={<FaUserPlus />}
+                      label={COPY.mr.people.requestReviewFrom}
+                      shortcut={label('requestReview')}
+                      onSelect={run(openRequestReview)}
                     />
                   )}
                   <Action

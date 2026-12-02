@@ -349,6 +349,37 @@ export const COPY = {
     branches: (source: string, target: string) => `${source} → ${target}`,
     loading: 'Loading…',
     loadFailed: 'Could not load this merge request.',
+    loadError: {
+      title: 'Could not load this request',
+      lead: 'Kensa asked the host for this request and the answer did not work.',
+      reason: 'The reason',
+      noReason: 'The host gave no reason.',
+      host: 'Host',
+      request: 'Request',
+      status: 'HTTP status',
+      retry: 'Retry',
+      retrying: 'Retrying…',
+      copy: 'Copy details',
+      copied: 'Copied',
+      openWeb: 'Open in browser',
+      networkLog: 'Show in the network log',
+      // The page reads these words in the reason to say what kind of problem it is.
+      hints: {
+        unauthorized: 'The token may have expired, or it may lack the scope to read this request.',
+        notFound:
+          'The request, the repository or the token access was not found. Refresh the inbox, and check the token.',
+        unreadable:
+          'The host answered, but with a shape Kensa does not expect. This is a Kensa bug. Copy the details into an issue.',
+        network: 'Kensa could not reach the host. Check the network and the VPN.',
+        other: 'Retry first. Copy the details if it keeps failing.'
+      }
+    },
+    warnings: {
+      banner: 'Some details could not load',
+      retry: 'Retry',
+      show: 'Show what failed',
+      hide: 'Hide'
+    },
     actionFailed: 'GitLab could not finish that',
     noChanges: 'This merge request has no changes.',
     markDraft: 'Mark as draft',
@@ -360,6 +391,63 @@ export const COPY = {
     editTitle: 'Edit title',
     editTitleHint: 'Double-click to edit the title',
     rerequest: 'Ask to review again',
+    people: {
+      details: 'People and labels',
+      addAsRequired: 'Add as a required reviewer',
+      requestReview: 'Request review',
+      requestReviewFrom: 'Request review from…',
+      requestReviewHint: 'Ask someone to review this request',
+      reviewers: 'Reviewers',
+      assignees: 'Assignees',
+      labels: 'Labels',
+      milestone: 'Milestone',
+      noReviewers: 'No one has been asked to review yet.',
+      noAssignees: 'No one is assigned.',
+      noLabels: 'No labels.',
+      noMilestone: 'No milestone.',
+      searchPeople: 'Find a person…',
+      searchLabels: 'Find or add a label…',
+      searchMinimum: 'Type at least two letters to search GitHub.',
+      noMatches: 'No matches.',
+      add: (what: string) => `Add ${what.toLowerCase()}`,
+      remove: (name: string) => `Remove ${name}`,
+      addLabel: (name: string) => `Add the label "${name}"`,
+      required: 'Required',
+      optional: 'Optional',
+      makeRequired: 'Make required',
+      makeOptional: 'Make optional',
+      askAgain: 'Ask to review again',
+      you: 'you',
+      alreadyAsked: 'Already asked',
+      author: 'Author',
+      // The words of each host for what a reviewer decided or has not decided yet.
+      status: {
+        gitlab: {
+          approved: 'Approved',
+          approvedWithSuggestions: 'Approved',
+          none: 'Requested',
+          waiting: 'Waiting',
+          rejected: 'Changes requested'
+        },
+        github: {
+          approved: 'Approved',
+          approvedWithSuggestions: 'Approved',
+          none: 'Requested',
+          waiting: 'Waiting',
+          rejected: 'Changes requested'
+        },
+        azure: {
+          approved: 'Approved',
+          approvedWithSuggestions: 'Approved with suggestions',
+          none: 'No vote',
+          waiting: 'Waiting for the author',
+          rejected: 'Rejected'
+        }
+      },
+      failed: 'The host could not change the reviewers',
+      assigneeFailed: 'The host could not change the assignees',
+      labelsFailed: 'The host could not change the labels'
+    },
     commitList: { copySha: 'Copy the full hash' },
     pipelinePage: {
       title: 'Pipeline',
@@ -512,6 +600,7 @@ export const COPY = {
         conflict: 'It has merge conflicts',
         need_rebase: 'It needs a rebase',
         blocked_status: 'Another merge request blocks it',
+        branch_protection: 'Branch protection rules are not met yet',
         requested_changes: 'A reviewer requested changes',
         jira_association_missing: 'It needs a linked issue',
         external_status_checks: 'External checks have not passed',
@@ -535,6 +624,13 @@ export const COPY = {
       tool: 'Suggest a change'
     },
     activity: 'Activity',
+    orderToggle: (latestFirst: boolean) =>
+      latestFirst
+        ? 'Showing latest first. Click for oldest first.'
+        : 'Showing oldest first. Click for latest first.',
+    noActivity: 'Nothing has happened here yet.',
+    resolvedLine: (name: string) => `${name} resolved a thread`,
+    showThread: 'Show the thread',
     filters: { everything: 'Everything', comments: 'Comments', openThreads: 'Open threads' },
     placeholder: 'Leave a comment… (Enter to send)',
     replyPlaceholder: 'Reply… (Enter to send)',
@@ -1770,6 +1866,21 @@ export const COPY = {
         'A push that touches a file you marked as viewed can unmark it, or leave the mark.',
       viewedUnmark: 'Unmark it',
       viewedKeep: 'Keep the mark',
+      commentsGroup: 'Comments and activity',
+      commentOrder: 'Order of comments',
+      commentOrderHint: 'How the activity of a request is listed, on the overview.',
+      replyOrder: 'Order of replies in a thread',
+      replyOrderHint: 'The first comment of a thread always stays on top.',
+      oldestFirst: 'Oldest first',
+      latestFirst: 'Latest first',
+      collapseResolved: 'Collapse resolved threads',
+      collapseResolvedHint: 'A resolved thread shows as one line. Click it to open it.',
+      systemEvents: 'Show system events',
+      systemEventsHint: 'Pushes, label changes and the other lines the host writes by itself.',
+      commentTimes: 'Comment times',
+      commentTimesHint: 'How the time of a comment is written.',
+      timesRelative: 'Relative, such as 2 h ago',
+      timesAbsolute: 'Exact date and time',
       openSince: 'Open re-reviews on what changed',
       openSinceHint:
         'When you have reviewed a request before, start on the pushes since your last comment.',
@@ -1995,6 +2106,7 @@ export const COPY = {
       openWeb: 'Open this merge request on the web',
       checkOut: 'Check out this merge request',
       approve: 'Approve this merge request',
+      requestReview: 'Request a review from someone',
       nextFile: 'Next file in the review',
       prevFile: 'Previous file in the review',
       toggleViewed: 'Mark the file in view as viewed',

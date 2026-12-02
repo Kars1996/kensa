@@ -20,6 +20,25 @@ export function formatAgo(unixSeconds: number | null, wrap: (age: string) => str
   return unixSeconds === null ? '' : formatMoment(unixSeconds, wrap);
 }
 
+/**
+ * When something happened, as a comment shows it: `2 d ago` or a full local date and time.
+ * `null` gives an empty text.
+ */
+export function formatCommentTime(unixSeconds: number | null, mode: 'relative' | 'absolute') {
+  if (unixSeconds === null) return '';
+  if (mode === 'absolute') {
+    return new Date(unixSeconds * 1000).toLocaleString(undefined, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+  const age = formatAge(unixSeconds);
+  return age === 'now' ? age : `${age} ago`;
+}
+
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(0)} KB`;

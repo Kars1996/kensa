@@ -12,6 +12,7 @@ import { checksFixtures, FIXTURE_STAGED, NOT_HANDLED } from '@/lib/dev-mock-chec
 import { diffFixtures } from '@/lib/dev-mock-diff';
 import { fileCommentFixtures } from '@/lib/dev-mock-files';
 import { NOT_PR, prFixtures, prInstances } from '@/lib/dev-mock-pr';
+import { reviewFixtures } from '@/lib/dev-mock-review';
 import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
 
 const person = { id: 1, name: 'Sam Rivera', username: 'sam.rivera@example.com', avatarUrl: null };
@@ -71,7 +72,8 @@ const REQUEST: MergeRequestDetail = {
   removeSourceBranch: false,
   mergeError: null,
   approvals: null,
-  reviewerVotes: []
+  reviewerVotes: [],
+  warnings: []
 };
 
 const commit = (sha: string, summary: string, body = ''): CommitInfo => ({
@@ -169,6 +171,8 @@ export function installBrowserMock() {
   mockIPC(
     (command, args) => {
       const payload = (args ?? {}) as { key?: string; value?: string; sha?: string };
+      const review = reviewFixtures(command, (args ?? {}) as Record<string, unknown>);
+      if (review !== NOT_HANDLED) return review;
       const requests = prFixtures(command, (args ?? {}) as Record<string, unknown>);
       if (requests !== NOT_PR) return requests;
       const checks = checksFixtures(command, (args ?? {}) as Record<string, unknown>);

@@ -35,11 +35,8 @@ export const queryKeys = {
   drafts: (instanceId: number, projectId: number, iid: number) =>
     ['merge-request', instanceId, projectId, iid, 'drafts'] as const,
   pastMergeRequests: (state: string) => ['past-merge-requests', state] as const,
-  labels: (instanceId: number, projectId: number) => ['labels', instanceId, projectId] as const,
   milestones: (instanceId: number, projectId: number) =>
     ['milestones', instanceId, projectId] as const,
-  members: (instanceId: number, projectId: number, query: string) =>
-    ['members', instanceId, projectId, query] as const,
   mergeRequest: (instanceId: number, projectId: number, iid: number) =>
     ['merge-request', instanceId, projectId, iid] as const,
   mergeRequestPatch: (instanceId: number, projectId: number, iid: number, sha: string) =>

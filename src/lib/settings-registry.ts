@@ -849,6 +849,62 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['re-review', 'since last review', 'new changes', 'version'],
     page: 'diff'
   }),
+  choice(
+    'commentOrder',
+    [
+      { value: 'oldest', label: diff.oldestFirst },
+      { value: 'latest', label: diff.latestFirst }
+    ],
+    {
+      id: 'comment-order',
+      title: diff.commentOrder,
+      hint: diff.commentOrderHint,
+      keywords: ['comments', 'activity', 'newest', 'latest', 'oldest', 'sort', 'order', 'timeline'],
+      page: 'diff'
+    }
+  ),
+  choice(
+    'replyOrder',
+    [
+      { value: 'oldest', label: diff.oldestFirst },
+      { value: 'latest', label: diff.latestFirst }
+    ],
+    {
+      id: 'reply-order',
+      title: diff.replyOrder,
+      hint: diff.replyOrderHint,
+      keywords: ['replies', 'thread', 'newest', 'latest', 'oldest', 'sort', 'order'],
+      page: 'diff'
+    }
+  ),
+  toggle('collapseResolved', {
+    id: 'collapse-resolved',
+    title: diff.collapseResolved,
+    hint: diff.collapseResolvedHint,
+    keywords: ['resolved', 'threads', 'fold', 'hide', 'comments'],
+    page: 'diff'
+  }),
+  toggle('showSystemEvents', {
+    id: 'system-events',
+    title: diff.systemEvents,
+    hint: diff.systemEventsHint,
+    keywords: ['events', 'pushes', 'label changes', 'activity', 'timeline', 'system notes'],
+    page: 'diff'
+  }),
+  choice(
+    'commentTimes',
+    [
+      { value: 'relative', label: diff.timesRelative },
+      { value: 'absolute', label: diff.timesAbsolute }
+    ],
+    {
+      id: 'comment-times',
+      title: diff.commentTimes,
+      hint: diff.commentTimesHint,
+      keywords: ['time', 'timestamp', 'date', 'ago', 'relative', 'absolute', 'comments'],
+      page: 'diff'
+    }
+  ),
   // Flag rules and file categories
   action(
     {

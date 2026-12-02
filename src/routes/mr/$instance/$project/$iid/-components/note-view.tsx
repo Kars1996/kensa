@@ -18,8 +18,9 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useCommentDisplay } from '@/hooks/use-comment-display';
 import { glyphOf } from '@/lib/emoji';
-import { formatAgo } from '@/lib/format';
+import { formatCommentTime } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError, type Note } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
@@ -227,6 +228,7 @@ export function NoteView({ note, discussionId, context }: Props) {
   );
   const me = instances.find((instance) => instance.id === context.instanceId)?.username;
   const own = me !== undefined && note.author.username === me;
+  const display = useCommentDisplay();
   const role = useRole({ note, discussionId, context });
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -289,7 +291,7 @@ export function NoteView({ note, discussionId, context }: Props) {
                 </span>
               )}
               <span className='text-xs text-foreground-subtle'>
-                {formatAgo(toUnixSeconds(note.createdAt), (age) => `${age} ago`)}
+                {formatCommentTime(toUnixSeconds(note.createdAt), display.times)}
               </span>
             </div>
             {editing ? (
