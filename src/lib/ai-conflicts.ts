@@ -1,14 +1,27 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { askAi, extractJson } from '@/lib/ai';
+import { askAiJson } from '@/lib/ai';
 import { aiSkipReason, trimForAi } from '@/lib/ai-input';
+import { JsonAnswerError, type JsonSchema } from '@/lib/ai-json';
 import type { Segment } from '@/lib/bindings.gen';
 import { contextAround, plainLine, type ConflictSegment } from '@/lib/conflicts';
 
 export const CONFLICTS_SYSTEM = `You help a developer merge one conflict in a source file. You are given the conflict only: the common ancestor (when known), the version on the developer's branch ("source"), the version on the target branch ("target"), and a few lines of code before and after it.
-Answer with one JSON object and nothing else, in this form:
-{"merged": "the text that replaces the whole conflict, without conflict markers", "explanation": "one short sentence on what you kept and why", "confidence": "high" | "medium" | "low"}
+Give the text that replaces the whole conflict (no conflict markers), one short sentence on what you kept and why, and your confidence.
 Rules: keep the indentation and the line endings style of the code around it. Keep every change that both sides made unless they contradict each other. Never invent code that neither side has, except the glue needed to join them. Say "low" when the two sides disagree about behaviour and a person must decide. Do not repeat the lines before and after the conflict.`;
+
+const CONFLICT_SCHEMA: JsonSchema = {
+  type: 'object',
+  properties: {
+    merged: {
+      type: 'string',
+      description: 'The text that replaces the whole conflict, without markers.'
+    },
+    explanation: { type: 'string' },
+    confidence: { type: 'string', enum: ['high', 'medium', 'low'] }
+  },
+  required: ['merged', 'explanation', 'confidence']
+};
 
 export type Suggestion = {
   merged: string;
@@ -57,18 +70,19 @@ export async function suggestResolution(
   segments: Segment[],
   conflict: ConflictSegment
 ): Promise<Suggestion | null> {
-  const answer = await askAi(
-    queryClient,
-    CONFLICTS_SYSTEM,
-    buildConflictPrompt(path, segments, conflict)
-  );
-  const found = extractJson<Partial<Suggestion>>(answer);
-  if (!found || typeof found.merged !== 'string') return null;
-  const confidence =
-    found.confidence === 'high' || found.confidence === 'medium' ? found.confidence : 'low';
-  return {
-    merged: found.merged,
-    explanation: typeof found.explanation === 'string' ? found.explanation : '',
-    confidence
-  };
+  let found: Suggestion;
+  try {
+    found = await askAiJson<Suggestion>(queryClient, {
+      name: 'conflict',
+      schema: CONFLICT_SCHEMA,
+      system: CONFLICTS_SYSTEM,
+      prompt: buildConflictPrompt(path, segments, conflict),
+      maxTokens: 3000
+    });
+  } catch (error) {
+    // An answer that never matched the schema is "no suggestion". Anything else is a real failure.
+    if (error instanceof JsonAnswerError) return null;
+    throw error;
+  }
+  return { merged: found.merged, explanation: found.explanation, confidence: found.confidence };
 }

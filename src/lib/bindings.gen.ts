@@ -1386,6 +1386,16 @@ export type PersonRef = {
 	username: string,
 };
 
+export type Phase = 
+/**  Some files still have conflicts. */
+"resolving" | 
+/**  Every file is resolved. The next step is the commit. */
+"readyToCommit" | 
+/**  The commit exists in the worktree and is not pushed yet. */
+"committed" | 
+/**  The target is already part of the source. There is nothing to do. */
+"upToDate";
+
 /**  The latest pipeline of a merge request with its jobs. */
 export type PipelineInfo = {
 	id: number,
