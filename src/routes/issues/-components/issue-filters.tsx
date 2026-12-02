@@ -160,13 +160,15 @@ export function ViewsMenu({
   saved,
   onApply,
   onSave,
-  onDelete
+  onDelete,
+  onShowDeleted
 }: {
   view: IssuesView;
   saved: SavedIssuesView[];
   onApply: (view: IssuesView) => void;
   onSave: (name: string) => void;
   onDelete: (id: string) => void;
+  onShowDeleted: () => void;
 }) {
   const copy = COPY.issues.views;
   const [naming, setNaming] = useState(false);
@@ -224,6 +226,10 @@ export function ViewsMenu({
           <DropdownMenuItem onClick={() => onApply(DEFAULT_ISSUES_VIEW)}>
             {copy.reset}
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={onShowDeleted}>
+            {COPY.issues.display.recentlyDeleted}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Dialog open={naming} onOpenChange={setNaming}>
@@ -254,7 +260,18 @@ export function ViewsMenu({
 }
 
 /** Which properties issues show on rows and cards, like Linear's display options. */
-export function DisplayMenu() {
+export function DisplayMenu({
+  unresolved,
+  loading,
+  onLoad,
+  onShowDeleted
+}: {
+  /** Rows whose pull request state is not known yet. */
+  unresolved: number;
+  loading: boolean;
+  onLoad: () => void;
+  onShowDeleted: () => void;
+}) {
   const copy = COPY.issues.display;
   const { shows, set, reset } = useIssueDisplay();
   return (
@@ -278,6 +295,12 @@ export function DisplayMenu() {
           </DropdownMenuCheckboxItem>
         ))}
         <DropdownMenuSeparator />
+        {unresolved > 0 && shows('pullRequests') && (
+          <DropdownMenuItem disabled={loading} onClick={onLoad}>
+            {loading ? copy.loadingStatus : copy.loadStatus(unresolved)}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onClick={onShowDeleted}>{copy.recentlyDeleted}</DropdownMenuItem>
         <DropdownMenuItem onClick={reset}>{copy.reset}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

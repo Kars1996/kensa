@@ -14,11 +14,16 @@ import {
   FaRegCircle,
   FaPlus,
   FaCodeBranch,
+  FaMagic,
   FaRegCopy,
-  FaTerminal
+  FaRegStickyNote,
+  FaTerminal,
+  FaUserPlus
 } from 'react-icons/fa';
 
 import { CommandSettings } from '@/components/global/command-menu-settings';
+import { toast } from '@/components/global/toaster';
+import { PersonalCommands } from '@/components/personal/command-items';
 import { Button } from '@/components/ui/button';
 import {
   CommandDialog,
@@ -40,13 +45,16 @@ import { Input } from '@/components/ui/input';
 import { openCreateIssue } from '@/hooks/use-create-issue';
 import { openCreatePr } from '@/hooks/use-create-pr';
 import { useFocus, useInboxRows } from '@/hooks/use-focus';
+import { openHandover } from '@/hooks/use-handover';
 import { useRefMark } from '@/hooks/use-ref-mark';
-import { useSetting } from '@/hooks/use-setting';
+import { openWorkFlow } from '@/hooks/use-work-flow';
 import type { Issue, MergeRequestRow } from '@/lib/bindings.gen';
 import { hostTitle } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { asArray, issuesFrom } from '@/lib/issue-cache';
-import { useIssueInstances } from '@/lib/issues-queries';
+import { issueDetailQuery, useIssueFixtures, useIssueInstances } from '@/lib/issues-queries';
+import { requestJudgeAll, requestJudgeLast } from '@/lib/judge-bus';
+import { parseScope, stepBack, type PaletteScope } from '@/lib/palette-scope';
 import {
   instancesQuery,
   localReposQuery,
@@ -54,12 +62,13 @@ import {
   mergeRequestQuery
 } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
+import { openRequestReview } from '@/lib/request-review';
 import type { SettingEntry } from '@/lib/settings-registry';
 import { useShellActions } from '@/lib/shell-context';
 import { useShell } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
 
-import { COPY, PR_COPY } from '@/constants';
+import { CONFLICT_COPY, COPY, PR_COPY, WORK_COPY } from '@/constants';
 
 /** Every issue any list has loaded, once each, the newest change first. */
 function readCachedIssues(client: QueryClient): Issue[] {
@@ -193,20 +202,49 @@ function OpenPullDialog({
 
 /** The ⌘K menu: jump to a screen or a local repo, or run an action. */
 export function CommandMenu() {
-  const { commandMenuOpen, setCommandMenuOpen, toggleSidebar, toggleDevToolbar, addLocalRepo } =
-    useShell();
+  const {
+    commandMenuOpen,
+    setCommandMenuOpen,
+    commandMenuScope,
+    toggleSidebar,
+    toggleDevToolbar,
+    addLocalRepo
+  } = useShell();
   const navigate = useNavigate();
   const { showError } = useShellActions();
   const { keys, label } = useShortcuts();
   const queryClient = useQueryClient();
-  const [method] = useSetting('checkoutMethod');
-  const [worktreeFolder] = useSetting('worktreeFolder');
-  const [stashFirst] = useSetting('stashFirst');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [openPullOpen, setOpenPullOpen] = useState(false);
   const [query, setQuery] = useState('');
   // A choice setting, such as the theme, shows its options in place of the normal list.
   const [choiceFor, setChoiceFor] = useState<SettingEntry | null>(null);
+  // The scope narrows the menu to settings. A key opens it there, or a typed prefix puts it there.
+  // `override` is set once the person types a prefix or leaves the scope, and beats the key's scope.
+  const [override, setOverride] = useState<PaletteScope | null>(null);
+  const scope = override ?? commandMenuScope;
+  const scopeOrigin = override === 'settings' ? 'typed' : 'opened';
+  const scoped = scope === 'settings';
+  const changeQuery = (text: string) => {
+    if (!scoped && !choiceFor) {
+      const parsed = parseScope(text);
+      if (parsed.scoped) {
+        setOverride('settings');
+        setQuery(parsed.rest);
+        return;
+      }
+    }
+    setQuery(text);
+  };
+  // Escape goes back one level at a time: the options of a setting, then the scope, then closed.
+  const stepBackOrClose = (): boolean => {
+    const step = stepBack({ choiceOpen: choiceFor !== null, scope, scopeOrigin });
+    if (step === 'leave-choice') setChoiceFor(null);
+    else if (step === 'leave-scope') setOverride('all');
+    else return false;
+    setQuery('');
+    return true;
+  };
   const [status, setStatus] = useState('');
   const statusTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const announce = (text: string) => {
@@ -232,6 +270,7 @@ export function CommandMenu() {
     project?: string;
     iid?: string;
     repo?: string;
+    id?: string;
   };
   const onMergeRequest = params.instance && params.project && params.iid;
   const { data: commits = [] } = useQuery({
@@ -243,46 +282,29 @@ export function CommandMenu() {
     enabled: Boolean(onMergeRequest)
   });
   const lastCommit = commits.at(-1);
+  const onIssue = Boolean(params.id && params.instance && !params.iid);
+  const issueFixtures = useIssueFixtures();
+  const { data: issueDetail } = useQuery({
+    ...issueDetailQuery(issueFixtures, Number(params.instance), Number(params.id)),
+    enabled: onIssue
+  });
   const { data: current } = useQuery({
     ...mergeRequestQuery(Number(params.instance), Number(params.project), Number(params.iid)),
     enabled: Boolean(onMergeRequest)
   });
 
-  /** Fetch and switch the user's clone of this project to the branch of the open merge request. */
-  const checkOut = async () => {
+  /** Go to the clone and the source branch of the open merge request. */
+  const workOnRequest = () => {
     if (!current) return;
-    const instance = instances.find((item) => item.id === current.row.instanceId);
-    const host = instance ? new URL(instance.baseUrl).host : '';
-    try {
-      const repo = await commands.matchLocalRepo(host, current.row.projectPath);
-      if (!repo) {
-        showError(COPY.commandMenu.checkOut(current.row.sourceBranch), COPY.commandMenu.noClone);
-        return;
-      }
-      await commands.fetchRemote(repo.id);
-      if (method === 'worktree') {
-        // The branch goes in its own folder, which then opens as a repo of its own.
-        const folder = worktreeFolder.trim() || `${repo.path}/../.worktrees`;
-        const path = await commands.addWorktree(repo.id, folder, current.row.sourceBranch);
-        const added = await commands.addLocalRepo(path);
-        await queryClient.invalidateQueries({ queryKey: queryKeys.localRepos });
-        void navigate({ to: '/local/$repo/changes', params: { repo: String(added.id) } });
-        return;
-      }
-      if (stashFirst) {
-        const status = await commands.getStatus(repo.id).catch(() => null);
-        if (status && status.staged.length + status.unstaged.length > 0) {
-          await commands.stashChanges(
-            repo.id,
-            COPY.commandMenu.stashMessage(current.row.sourceBranch)
-          );
-        }
-      }
-      await commands.switchBranch(repo.id, current.row.sourceBranch);
-      void navigate({ to: '/local/$repo/changes', params: { repo: String(repo.id) } });
-    } catch (error) {
-      showError(COPY.commandMenu.checkOut(current.row.sourceBranch), describeError(error));
-    }
+    openWorkFlow({
+      kind: 'request',
+      instanceId: current.row.instanceId,
+      projectId: current.row.projectId,
+      iid: current.row.iid,
+      projectPath: current.row.projectPath,
+      sourceBranch: current.row.sourceBranch,
+      title: current.row.title
+    });
   };
   /** Apply the newest commit of the merge request to whatever the user has checked out. */
   const cherryPick = async () => {
@@ -305,13 +327,20 @@ export function CommandMenu() {
     preventDefault: true,
     enabled: Boolean(current)
   });
-  useHotkeys(keys('checkOut'), () => void checkOut(), {
+  useHotkeys(keys('checkOut'), workOnRequest, {
     enabled: Boolean(current && current.state === 'opened')
   });
 
+  // Close the menu and forget what was typed, so the next time it opens clean.
+  const closeMenu = () => {
+    setCommandMenuOpen(false);
+    setQuery('');
+    setChoiceFor(null);
+    setOverride(null);
+  };
   // Close first so the menu is gone before the action runs.
   const run = (action: () => void) => () => {
-    setCommandMenuOpen(false);
+    closeMenu();
     action();
   };
 
@@ -319,42 +348,62 @@ export function CommandMenu() {
     <>
       <CommandDialog
         open={commandMenuOpen}
-        onOpenChange={(open) => {
-          setCommandMenuOpen(open);
-          if (!open) {
-            setQuery('');
-            setChoiceFor(null);
+        onOpenChange={(open, details) => {
+          // Escape steps back a level before it closes the menu.
+          if (!open && details.reason === 'escape-key' && stepBackOrClose()) {
+            details.cancel();
+            return;
           }
+          if (open) setCommandMenuOpen(true);
+          else closeMenu();
         }}
         title={COPY.titleBar.search}
         description={COPY.commandMenu.placeholder}
       >
         <CommandInput
           value={query}
-          onValueChange={setQuery}
+          onValueChange={changeQuery}
           placeholder={
             choiceFor
               ? COPY.commandMenu.settings.choose(choiceFor.title)
-              : COPY.commandMenu.placeholder
+              : scoped
+                ? COPY.commandMenu.settings.scopePlaceholder
+                : COPY.commandMenu.placeholder
           }
           onKeyDown={(event) => {
-            // Backspace on an empty box steps back out of a list of options.
-            if (choiceFor && event.key === 'Backspace' && query === '') setChoiceFor(null);
+            // Backspace on an empty box steps back out of a list of options, or out of the scope.
+            if (event.key !== 'Backspace' || query !== '') return;
+            if (choiceFor) setChoiceFor(null);
+            else if (scoped) setOverride('all');
           }}
         />
+        {scoped && (
+          <div className='flex items-center gap-2 border-b border-line-subtle px-4 py-1.5 text-xs text-foreground-subtle'>
+            <span className='rounded bg-surface-3 px-1.5 py-0.5 text-[11px] text-foreground-muted'>
+              {COPY.commandMenu.settings.scopeLabel}
+            </span>
+            {choiceFor && (
+              <>
+                <span aria-hidden>›</span>
+                <span className='text-foreground-muted'>{choiceFor.title}</span>
+              </>
+            )}
+          </div>
+        )}
         <CommandList>
-          <CommandEmpty>{COPY.commandMenu.empty}</CommandEmpty>
+          {!scoped && <CommandEmpty>{COPY.commandMenu.empty}</CommandEmpty>}
           <CommandSettings
             query={query}
+            scope={scope}
             choiceFor={choiceFor}
             onChoiceFor={(entry) => {
               setChoiceFor(entry);
               setQuery('');
             }}
-            onClose={() => setCommandMenuOpen(false)}
+            onClose={closeMenu}
             announce={announce}
           />
-          {!choiceFor && (
+          {!choiceFor && !scoped && (
             <>
               {onMergeRequest && current && (
                 <CommandGroup heading={COPY.commandMenu.onThis(current.row.iid)}>
@@ -375,10 +424,51 @@ export function CommandMenu() {
                   />
                   <Action
                     icon={<FaCodeBranch />}
-                    label={COPY.commandMenu.checkOut(current.row.sourceBranch)}
+                    label={WORK_COPY.workOn}
                     shortcut={label('checkOut')}
-                    onSelect={run(() => void checkOut())}
+                    onSelect={run(workOnRequest)}
                   />
+                  <Action
+                    icon={<FaRegStickyNote />}
+                    label={WORK_COPY.handover}
+                    onSelect={run(() =>
+                      openHandover({
+                        kind: 'request',
+                        instanceId: current.row.instanceId,
+                        projectId: current.row.projectId,
+                        iid: current.row.iid
+                      })
+                    )}
+                  />
+                  <Action
+                    icon={<FaMagic />}
+                    label={WORK_COPY.judge.batch.all}
+                    onSelect={run(() => requestJudgeAll())}
+                  />
+                  <Action
+                    icon={<FaMagic />}
+                    label={WORK_COPY.judge.command}
+                    onSelect={run(() => {
+                      if (!requestJudgeLast()) toast(WORK_COPY.judge.commandNone);
+                    })}
+                  />
+                  {current.row.hasConflicts && current.state === 'opened' && (
+                    <Action
+                      icon={<FaCodeBranch />}
+                      label={CONFLICT_COPY.menu}
+                      onSelect={run(
+                        () =>
+                          void navigate({
+                            to: '/mr/$instance/$project/$iid/conflicts',
+                            params: {
+                              instance: params.instance!,
+                              project: params.project!,
+                              iid: params.iid!
+                            }
+                          })
+                      )}
+                    />
+                  )}
                   {lastCommit && (
                     <Action
                       icon={<FaRegCopy />}
@@ -386,11 +476,49 @@ export function CommandMenu() {
                       onSelect={run(() => void cherryPick())}
                     />
                   )}
+                  {current.state === 'opened' && (
+                    <Action
+                      icon={<FaUserPlus />}
+                      label={COPY.mr.people.requestReviewFrom}
+                      shortcut={label('requestReview')}
+                      onSelect={run(openRequestReview)}
+                    />
+                  )}
                   <Action
                     icon={<FaExternalLinkAlt />}
                     label={COPY.commandMenu.openWeb(current.row.iid)}
                     shortcut={label('openWeb')}
                     onSelect={run(() => void openUrl(current.row.webUrl))}
+                  />
+                </CommandGroup>
+              )}
+              {onIssue && issueDetail && (
+                <CommandGroup heading={issueDetail.issue.key}>
+                  <Action
+                    icon={<FaCodeBranch />}
+                    label={WORK_COPY.workOn}
+                    onSelect={run(() =>
+                      openWorkFlow({
+                        kind: 'issue',
+                        instanceId: issueDetail.issue.instanceId,
+                        id: issueDetail.issue.id,
+                        key: issueDetail.issue.key,
+                        title: issueDetail.issue.title,
+                        issueKind: issueDetail.issue.kind,
+                        project: issueDetail.issue.project
+                      })
+                    )}
+                  />
+                  <Action
+                    icon={<FaRegStickyNote />}
+                    label={WORK_COPY.handover}
+                    onSelect={run(() =>
+                      openHandover({
+                        kind: 'issue',
+                        instanceId: issueDetail.issue.instanceId,
+                        id: issueDetail.issue.id
+                      })
+                    )}
                   />
                 </CommandGroup>
               )}
@@ -413,6 +541,7 @@ export function CommandMenu() {
                   onSelect={run(() => void navigate({ to: '/settings' }))}
                 />
               </CommandGroup>
+              <PersonalCommands query={query} run={run} />
               {inbox.length > 0 && (
                 <CommandGroup heading={COPY.commandMenu.mergeRequests}>
                   {inbox.slice(0, 40).map((row) => (
@@ -560,10 +689,18 @@ export function CommandMenu() {
             <Key>↵</Key> {COPY.commandMenu.run}
           </span>
           <span>
-            <Key>Esc</Key> {COPY.commandMenu.close}
+            <Key>Esc</Key>{' '}
+            {choiceFor || (scoped && scopeOrigin === 'typed')
+              ? COPY.commandMenu.settings.stepBack
+              : COPY.commandMenu.close}
           </span>
           <span className='ml-auto' role='status' aria-live='polite'>
-            {status || COPY.commandMenu.shortcutsHint}
+            {status ||
+              (scoped
+                ? COPY.commandMenu.settings.scopeFooter
+                : query === ''
+                  ? COPY.commandMenu.settings.scopeTip
+                  : COPY.commandMenu.shortcutsHint)}
           </span>
         </div>
       </CommandDialog>

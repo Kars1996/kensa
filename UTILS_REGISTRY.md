@@ -160,7 +160,7 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `pr_create::gitlab_body()`, `github_body()`, `azure_body()`, `NewRequest::for_host()`, `is_existing_request()` | `src-tauri/src/providers/pr_create.rs` | Build the create request of each host, clear what a host cannot take, and spot a refusal for a request that exists |
 | `commands::pull_requests::*` | `src-tauri/src/commands/pull_requests.rs` | Context, branches, templates, commits of a range, people, labels, create and find-existing for a pull request |
 | `openCreatePr()`, `CreatePrDialog` | `src/hooks/use-create-pr.ts`, `src/components/global/create-pr-dialog.tsx` | Open the create pull request dialog from the toolbar, a push result, a branch row or ⌘K |
-| `deriveTitle()`, `withClosingLine()`, `startTarget()`, `startTemplate()`, `draftKey()`, `parsePrDraft()` | `src/lib/pr-create.ts` | Title, description, closing line, target branch and cache key rules of the create dialog |
+| `deriveTitle()`, `withClosingLine()`, `startTarget()`, `startTemplate()`, `draftKey()`, `toPrDraft()` | `src/lib/pr-create.ts` | Title, description, closing line, target branch and cache key rules of the create dialog |
 | `buildPrPrompt()`, `PR_SYSTEM` | `src/lib/ai-pr.ts` | What the model sees when it writes a pull request title and description |
 | `prContextQuery()` and the other `pr*Query()` | `src/lib/pr-queries.ts` | Query options for the create dialog |
 | `HOSTS[kind].create` | `src/lib/hosts.ts` | What a new request can set on each host: labels, assignee, merge options, work items |
@@ -173,3 +173,75 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `useMrSelection()` | `src/components/global/mr-selection.tsx` | Selection and bulk actions (mark read or unread, snooze, open, copy links) for the merge request tables |
 | `markUnread()` | `src/lib/notify.ts` | Put the unread mark back on requests |
 | `SettingsGroup` (`title`, `description`) | `src/routes/settings/-components/settings-page.tsx` | A settings panel with an optional heading above it; rows put their control in a right-aligned column |
+| `askAiJson()`, `useAi().completeJson()` | `src/lib/ai.ts` | Ask the saved model for a JSON answer that matches a schema. The core enforces the schema where the provider can, and the answer is checked again and asked once more when wrong |
+| `runJson()`, `validateJson()`, `parseAnswer()`, `extractJson()`, `JsonAnswerError` | `src/lib/ai-json.ts` | Check a model answer against the JSON Schema subset Kensa uses (object, array, string, number, boolean, enum, nullable, required), retry once with the mistake, and read JSON out of text as the last resort |
+| `GUIDE_SCHEMA`, `REVIEW_SCHEMA`, `PR_DRAFT_SCHEMA` | `src/lib/ai-schemas.ts` | The one JSON Schema of each answer Kensa asks a model for, with its TypeScript type. Add a schema here before a new feature asks for JSON |
+| `AI_TOKENS` | `src/constants/ai.ts` | The most output tokens each AI feature may ask for |
+| `ai_structured::strictify()`, `*_body()`, `parse_anthropic()`, `parse_openai()`, `parse_claude_envelope()`, `rejects_*()` | `src-tauri/src/commands/ai_structured.rs` | Build the request of each provider for a structured answer (forced tool, `output_config`, `response_format`, agent schema flag), rewrite a schema for strict mode, read replies and agent envelopes, and spot an unsupported mode |
+
+## Shell and settings (shell-settings change)
+
+| Name | Location | Purpose |
+| ---- | -------- | ------- |
+| `formatWhen()`, `formatAgo()` | `src/lib/format.ts` | Show a moment as the Dates setting says: relative, absolute or both |
+| `relativeAge()`, `absoluteDate()`, `formatMoment()`, `setDatePreferences()` | `src/lib/display.ts` | Date text helpers behind `formatWhen()` |
+| `clampScale()`, `stepScale()`, `listRowHeight()`, `cleanFontFamily()`, `resolveReducedMotion()` | `src/lib/display.ts` | Pure helpers for zoom, density, fonts and motion |
+| `useApplyDisplay()` | `src/hooks/use-apply-display.ts` | Put zoom, density, motion, fonts, spell check, dates and always-on-top on the page |
+| `useReduceMotion()` | `src/hooks/use-reduce-motion.ts` | Whether motion is cut down (setting plus system) |
+| `isPrintKey()`, `conflictsOf()`, `shortcutScope()` | `src/lib/shortcuts.ts` | Print key check, and shortcut conflicts by screen |
+| `parseScope()`, `stepBack()` | `src/lib/palette-scope.ts` | Command menu scope prefix and Escape levels |
+| `noteRecentSetting()`, `recentIds()` | `src/lib/settings-recent.ts` | Track the settings changed last |
+| `buildExport()`, `parseImport()`, `resettableKeys()` | `src/lib/settings-io.ts` | Settings export, import and reset |
+| `startTarget()` | `src/lib/start-page.ts` | The page Kensa opens on |
+| `write_settings_file`, `read_settings_file` | `src-tauri/src/commands/settings.rs` | Save and load a settings JSON file |
+| `useIssueDeletion()`, `useDeleteFlow()`, `RecentlyDeleted`, `useDeletedIssues()` | `src/lib/issues-queries.ts`, `src/routes/issues/-components/issue-delete.tsx` | Delete issues with an optimistic removal, a per-issue rollback and a 10 s Undo line, ask first by a setting, and list and restore the recycle bin |
+| `useIssueRequests()`, `RequestChip`, `RequestsContext`, `StatePill` | `src/lib/issues-queries.ts`, `src/routes/issues/-components/request-chip.tsx` | The state of the pull requests an issue links, from the inbox, saved lists and a click, shown as a chip with a tip |
+| `withKnownRequests()`, `summarizeStates()`, `fitsRequestFilter()`, `childrenOfIssue()` | `src/lib/issues-requests.ts` | Pure rules for pull request state of an issue, its filter and the sub-issue count of a delete. Tested with `node --test src/lib/issues-requests.test.mjs` |
+| `ConfirmDialog` | `src/components/global/confirm-dialog.tsx` | A question with Cancel and a confirm button that is red when it destroys |
+| `azure_boards_model::delete_path()`, `recycle_bin_path()`, `deleted_from()`, `request_state_of()`, `reviewer_tally()`, `state_of_requests()` | `src-tauri/src/providers/azure_boards_model.rs` | Delete and restore requests, recycle bin rows, and the state and reviewer tally of linked pull requests |
+| `issue_cache::remove_issue()`, `cache::delete()` | `src-tauri/src/store/issue_cache.rs`, `cache.rs` | Take a deleted issue out of every saved list and page |
+| `HOSTS[kind].reviewers`, `.assignees`, `.labels`, `.milestones`, `.requiredReviewers` | `src/lib/hosts.ts` | What the people and labels panel of a request offers on each host. Replaces `projectPickers`. The same flags are in `HostKind` in `host.rs` |
+| `useReviewPeople()` | `src/hooks/use-review-people.ts` | Add and remove reviewers, assignees and labels on any host, with an optimistic update and a rollback with a toast on refusal |
+| `ReviewersSection`, `AssigneesSection`, `LabelsSection`, `ReviewerPicker`, `PersonSearch` | `src/routes/mr/$instance/$project/$iid/-components/pickers.tsx` | The details card of a request: reviewers with the host's own words, searchable pickers that show who already voted, and the label picker |
+| `RequestReviewButton`, `openRequestReview()` | `src/routes/mr/$instance/$project/$iid/-components/request-review.tsx`, `src/lib/request-review.ts` | The Request review button of the request header, its shortcut, and the call that opens it from the command menu |
+| `LoadError`, `LoadWarnings` | `src/routes/mr/$instance/$project/$iid/-components/load-error.tsx` | The page for a request that did not load, with the real reason, and the quiet banner for parts that could not load |
+| `classifyFailure()`, `statusIn()`, `failureDetails()` | `src/lib/load-error.ts` | Sort a load failure into a kind, find its HTTP status, and write details to paste into an issue. Tested with `node --test src/lib/load-error.test.mjs` |
+| `openDevTab()`, `onDevTab()`, `takePendingDevTab()` | `src/lib/dev-link.ts` | Open the dev toolbar on a tab, such as the network log, from any screen in a debug build |
+| `useCommentDisplay()`, `formatWhen()` | `src/hooks/use-comment-display.ts`, `src/lib/format.ts` | The comment order, reply order, resolved folding, system events and time style settings, and a time written as relative or exact |
+| `reviewFixtures()` | `src/lib/dev-mock-review.ts` | Request pages on three hosts and three failing ones for the `?fixtures` browser mode |
+| `lenient::nullable()` | `src-tauri/src/providers/lenient.rs` | Read a `null` field as the default of its type. Use it where a host sends `null` for a deleted user or a missing fork |
+| `AppError::unreadable()` | `src-tauri/src/error.rs` | An error for a reply Kensa could not read, with the host, the call and the reason |
+| `github_pulls::reviewers_call()`, `assignees_call()`, `labels_call()` | `src-tauri/src/providers/github_pulls.rs` | The GitHub write calls of the people panel as data, so tests can check them |
+| `azure_pulls::reviewer_put()`, `reviewer_delete()`, `label_post()`, `label_delete()`, `label_diff()` | `src-tauri/src/providers/azure_pulls.rs` | The Azure DevOps write calls of the people panel as data, and the labels to add and remove for a wanted set |
+| `reviewers::next_ids()`, `is_guid()` | `src-tauri/src/providers/reviewers.rs` | The GitLab user ids a request holds after a reviewer or assignee change, and a check for an Azure identity id |
+| `commands::reviewers::*` | `src-tauri/src/commands/reviewers.rs` | Change reviewers, assignees and labels on GitLab, GitHub and Azure DevOps and return the request |
+| `git::conflict_markers::parse()`, `resolve_all()`, `count()` | `src-tauri/src/git/conflict_markers.rs` | Read the conflict markers of a file (merge and diff3 style, CRLF, nested) into plain lines and conflicts, and settle every conflict with one side. Tested with fixtures |
+| `git::conflicts::prepare()`, `status()`, `file()`, `save()`, `choose()`, `choose_all()`, `reopen()`, `remove()`, `cleanup_stale()` | `src-tauri/src/git/conflicts.rs` | Resolve the conflicts of a request in a throwaway worktree under the app data folder, by merge or rebase. The user's own folder is never touched. Tested against real repos |
+| `commands::conflicts::*` | `src-tauri/src/commands/conflicts.rs` | The typed commands behind the Conflicts tab, with commit and push through the streaming runner |
+| `composeResult()`, `markerCount()`, `unresolvedCount()`, `contextAround()` | `src/lib/conflicts.ts` | Build the file text from the choices on each conflict, count leftover markers, and cut the lines around a conflict. Tested with `node --test src/lib/conflicts.test.mjs` |
+| `suggestResolution()`, `buildConflictPrompt()`, `suggestSkipReason()` | `src/lib/ai-conflicts.ts` | Ask the user's model to merge one conflict. It sees that conflict and 20 lines around it, never a whole file |
+| `useConflictRepo()`, `useConflictSession()` | `src/hooks/use-conflicts.ts` | Find the clone of a request's project, and hold the conflict session with the mutations that change it |
+| `useAutoOpenConflicts()` | `src/hooks/use-conflict-auto-open.ts` | Open the Conflicts tab once per request when the setting asks for it |
+| `ConflictBanner`, `ResolveConflictsButton` | `src/routes/mr/$instance/$project/$iid/-components/conflict-banner.tsx` | The overview warning and the button that opens the Conflicts tab |
+| `conflictFixtures()`, `conflictRequest()` | `src/lib/dev-mock-conflicts.ts` | Canned conflict sessions for `?fixtures&conflicts`, with `?noclone` and `?prepfail` |
+| `store::personal::*`, `commands::personal::*` | `src-tauri/src/store/personal.rs`, `src-tauri/src/commands/personal.rs` | Personal notes and todos in SQLite on this machine: create, change, list by many places, reorder, search, export. Never sent to a host and not cleared with the cache |
+| `resolveScopes()`, `scopeLabel()`, `groupByScope()`, `dueState()`, `sortItems()` | `src/lib/personal-model.ts` | Pure rules for personal notes: the places that relate to a branch, request or issue, their labels, grouping, due dates and sorting. Tested with `node --test src/lib/personal-model.test.mjs` |
+| `usePersonalScopes()`, `usePersonalItems()`, `usePersonalActions()`, `useOpenTodoCount()` | `src/lib/personal-queries.ts` | The related places of where the user is, and reading and changing personal items |
+| `useRegisterPlace()`, `usePlace()`, `openQuickAdd()` | `src/hooks/use-personal-place.ts` | The place of the page for the T key and the command menu, and the quick add dialog |
+| `PersonalNotesCard`, `RequestNotes`, `IssueNotes`, `IssuePeekTodos`, `BranchTodos`, `BranchTodoBadge` | `src/components/personal/` | The Your notes card, its mounts on requests and issues, and the todo strip and count beside a local branch |
+| `TodoAdder`, `TodoGroup`, `NoteBlock`, `DueButton`, `ScopeChip` | `src/components/personal/` | The add line, a reorderable list of todos, an autosaving note, the due date picker and the chip that says where an item lives |
+| `personalFixtures()` | `src/lib/dev-mock-personal.ts` | In-memory personal notes for the `?fixtures` browser mode |
+| `notificationsQuiet()` | `src/lib/notify.ts` | Whether pop-ups wait now: paused from the tray or in quiet hours |
+| `work_branch::work_on()`, `branch_name()`, `slugify()`, `plan()`, `matching_requests()` | `src-tauri/src/git/work_branch.rs` | Put a branch in front of the user (switch, tracking branch or worktree) with a dirty-tree plan that never drops changes; name an issue's branch from a template; find the requests that carry a branch |
+| `work_flow::checkout_request_branch`, `prepare_work_branch`, `linked_for_branch`, `save_text_file` | `src-tauri/src/commands/work_flow.rs` | The commands behind Work on this, the linked chips and the handover save |
+| `openWorkFlow()`, `WorkFlowDialog`, `findRepos()`, `cloneUrlFor()`, `startedState()` | `src/hooks/use-work-flow.ts`, `src/components/global/work-flow-dialog.tsx`, `src/lib/work-flow.ts`, `src/lib/work-flow-model.ts` | Go from a request or an issue to the right clone and branch. Open it from any screen with `openWorkFlow(target)` |
+| `WorkButtons` | `src/components/global/work-buttons.tsx` | The Work on this and Handover icon buttons for a request or an issue header |
+| `LinkedChips` | `src/routes/local/$repo/-components/linked-chips.tsx` | The requests and work items a branch belongs to, one click back to Kensa |
+| `buildHandover()`, `extractHints()`, `uncheckedItems()` | `src/lib/handover-model.ts` | The handover note as markdown from facts, with no model and no network |
+| `collectFacts()`, `writeNarrative()`, `openHandover()`, `HandoverDialog` | `src/lib/handover.ts`, `src/hooks/use-handover.ts`, `src/components/global/handover-dialog.tsx` | Gather the facts for a request, an issue or a branch, and the AI narrative cached by head commit |
+| `readCached()`, `writeCached()`, `removeCached()` | `src/lib/ai-cache.ts` | Saved answers in a setting of their own (`judgeCache`, `handoverCache`) so they do not push out the guide |
+| `parseJudge()`, `JUDGE_SCHEMA`, `judgePrompt()`, `runPool()`, `summarize()` | `src/lib/judge-model.ts` | The comment judge: the answer shape as a JSON schema, a parser that caps trust, the prompt, and a bounded pool for batches |
+| `judgeComment()`, `loadJudge()` | `src/lib/judge.ts` | Judge one thread or draft with the user's model, from the diff rows, 30 lines of the file and later changes. Cached by thread and head commit |
+| `useThreadJudge()`, `JudgeControl`, `JudgeDetail`, `JudgeBatch` | `src/routes/mr/$instance/$project/$iid/-components/judge-thread.tsx`, `judge-batch.tsx` | The verdict chip, its detail and the Judge all open threads button |
+| `requestJudgeThread()`, `requestJudgeAll()`, `noteJudgeTarget()` | `src/lib/judge-bus.ts` | Let the command menu and the thread menu ask a thread to be judged |
+| `toast(text, { action, more })` | `src/components/global/toaster.tsx` | A message with one or more buttons, such as Open in editor and Show in folder |

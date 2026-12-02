@@ -156,31 +156,12 @@ export function defaultReviewers<T>(
   return saved[reviewerKey(instanceId, project)] ?? saved[reviewerKey(instanceId)] ?? [];
 }
 
-/** The JSON object in a model's answer, which may have words or a code fence around it. */
-function jsonIn(text: string): { title?: unknown; description?: unknown } | null {
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start === -1 || end <= start) return null;
-  try {
-    return JSON.parse(text.slice(start, end + 1)) as { title?: unknown; description?: unknown };
-  } catch {
-    return null;
-  }
-}
-
 export type PrDraft = { title: string; description: string };
 
-/** The title and description in a model's answer. A plain answer becomes its first line and the rest. */
-export function parsePrDraft(text: string): PrDraft | null {
-  const json = jsonIn(text);
-  if (json && typeof json.title === 'string') {
-    return {
-      title: json.title.trim().replace(/\s+/g, ' '),
-      description: typeof json.description === 'string' ? json.description.trim() : ''
-    };
-  }
-  const lines = text.trim().split('\n');
-  const title = lines[0]?.replace(/^#+\s*|^title:\s*/i, '').trim();
-  if (!title) return null;
-  return { title, description: lines.slice(1).join('\n').trim() };
+/** The draft in a checked answer, with the title on one line. */
+export function toPrDraft(answer: { title: string; description: string }): PrDraft {
+  return {
+    title: answer.title.trim().replace(/\s+/g, ' '),
+    description: answer.description.trim()
+  };
 }

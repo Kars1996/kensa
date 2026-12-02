@@ -5,11 +5,12 @@ import {
   FaFlag,
   FaFolderOpen,
   FaInbox,
+  FaRegCheckCircle,
   FaRegCircle,
   FaRegEye
 } from 'react-icons/fa';
 
-import { COPY } from '@/constants';
+import { COPY, PERSONAL_COPY } from '@/constants';
 
 /** How an item shows in the sidebar. `active` hides it while it has nothing to show. */
 export type Visibility = 'always' | 'active' | 'never';
@@ -18,8 +19,8 @@ export type Visibility = 'always' | 'active' | 'never';
 export type BadgeStyle = 'count' | 'dot' | 'none';
 
 export type SidebarPage = {
-  id: 'inbox' | 'reviewing' | 'mine' | 'mentions' | 'flagged' | 'issues';
-  to: '/inbox' | '/reviewing' | '/mine' | '/mentions' | '/flagged' | '/issues';
+  id: 'inbox' | 'reviewing' | 'mine' | 'mentions' | 'flagged' | 'issues' | 'todos';
+  to: '/inbox' | '/reviewing' | '/mine' | '/mentions' | '/flagged' | '/issues' | '/todos';
   icon: IconType;
   label: string;
 };
@@ -31,7 +32,8 @@ export const SIDEBAR_PAGES: SidebarPage[] = [
   { id: 'mine', to: '/mine', icon: FaCodeBranch, label: COPY.sidebar.mine },
   { id: 'mentions', to: '/mentions', icon: FaAt, label: COPY.sidebar.mentions },
   { id: 'flagged', to: '/flagged', icon: FaFlag, label: COPY.sidebar.flagged },
-  { id: 'issues', to: '/issues', icon: FaRegCircle, label: COPY.sidebar.issues }
+  { id: 'issues', to: '/issues', icon: FaRegCircle, label: COPY.sidebar.issues },
+  { id: 'todos', to: '/todos', icon: FaRegCheckCircle, label: PERSONAL_COPY.page.title }
 ];
 
 /** The local repositories section, which can be hidden as a whole. */

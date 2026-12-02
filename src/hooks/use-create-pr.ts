@@ -4,6 +4,8 @@ export type CreatePrRequest = {
   repoId: number;
   /** The branch to open the request from. The checked out branch when absent. */
   source?: string;
+  /** A work item to link, as when the request is made from an issue. */
+  workItemId?: number;
 };
 
 type State = { open: boolean; request: CreatePrRequest | null };

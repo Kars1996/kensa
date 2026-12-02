@@ -349,6 +349,37 @@ export const COPY = {
     branches: (source: string, target: string) => `${source} → ${target}`,
     loading: 'Loading…',
     loadFailed: 'Could not load this merge request.',
+    loadError: {
+      title: 'Could not load this request',
+      lead: 'Kensa asked the host for this request and the answer did not work.',
+      reason: 'The reason',
+      noReason: 'The host gave no reason.',
+      host: 'Host',
+      request: 'Request',
+      status: 'HTTP status',
+      retry: 'Retry',
+      retrying: 'Retrying…',
+      copy: 'Copy details',
+      copied: 'Copied',
+      openWeb: 'Open in browser',
+      networkLog: 'Show in the network log',
+      // The page reads these words in the reason to say what kind of problem it is.
+      hints: {
+        unauthorized: 'The token may have expired, or it may lack the scope to read this request.',
+        notFound:
+          'The request, the repository or the token access was not found. Refresh the inbox, and check the token.',
+        unreadable:
+          'The host answered, but with a shape Kensa does not expect. This is a Kensa bug. Copy the details into an issue.',
+        network: 'Kensa could not reach the host. Check the network and the VPN.',
+        other: 'Retry first. Copy the details if it keeps failing.'
+      }
+    },
+    warnings: {
+      banner: 'Some details could not load',
+      retry: 'Retry',
+      show: 'Show what failed',
+      hide: 'Hide'
+    },
     actionFailed: 'GitLab could not finish that',
     noChanges: 'This merge request has no changes.',
     markDraft: 'Mark as draft',
@@ -360,6 +391,63 @@ export const COPY = {
     editTitle: 'Edit title',
     editTitleHint: 'Double-click to edit the title',
     rerequest: 'Ask to review again',
+    people: {
+      details: 'People and labels',
+      addAsRequired: 'Add as a required reviewer',
+      requestReview: 'Request review',
+      requestReviewFrom: 'Request review from…',
+      requestReviewHint: 'Ask someone to review this request',
+      reviewers: 'Reviewers',
+      assignees: 'Assignees',
+      labels: 'Labels',
+      milestone: 'Milestone',
+      noReviewers: 'No one has been asked to review yet.',
+      noAssignees: 'No one is assigned.',
+      noLabels: 'No labels.',
+      noMilestone: 'No milestone.',
+      searchPeople: 'Find a person…',
+      searchLabels: 'Find or add a label…',
+      searchMinimum: 'Type at least two letters to search GitHub.',
+      noMatches: 'No matches.',
+      add: (what: string) => `Add ${what.toLowerCase()}`,
+      remove: (name: string) => `Remove ${name}`,
+      addLabel: (name: string) => `Add the label "${name}"`,
+      required: 'Required',
+      optional: 'Optional',
+      makeRequired: 'Make required',
+      makeOptional: 'Make optional',
+      askAgain: 'Ask to review again',
+      you: 'you',
+      alreadyAsked: 'Already asked',
+      author: 'Author',
+      // The words of each host for what a reviewer decided or has not decided yet.
+      status: {
+        gitlab: {
+          approved: 'Approved',
+          approvedWithSuggestions: 'Approved',
+          none: 'Requested',
+          waiting: 'Waiting',
+          rejected: 'Changes requested'
+        },
+        github: {
+          approved: 'Approved',
+          approvedWithSuggestions: 'Approved',
+          none: 'Requested',
+          waiting: 'Waiting',
+          rejected: 'Changes requested'
+        },
+        azure: {
+          approved: 'Approved',
+          approvedWithSuggestions: 'Approved with suggestions',
+          none: 'No vote',
+          waiting: 'Waiting for the author',
+          rejected: 'Rejected'
+        }
+      },
+      failed: 'The host could not change the reviewers',
+      assigneeFailed: 'The host could not change the assignees',
+      labelsFailed: 'The host could not change the labels'
+    },
     commitList: { copySha: 'Copy the full hash' },
     pipelinePage: {
       title: 'Pipeline',
@@ -512,6 +600,7 @@ export const COPY = {
         conflict: 'It has merge conflicts',
         need_rebase: 'It needs a rebase',
         blocked_status: 'Another merge request blocks it',
+        branch_protection: 'Branch protection rules are not met yet',
         requested_changes: 'A reviewer requested changes',
         jira_association_missing: 'It needs a linked issue',
         external_status_checks: 'External checks have not passed',
@@ -535,6 +624,13 @@ export const COPY = {
       tool: 'Suggest a change'
     },
     activity: 'Activity',
+    orderToggle: (latestFirst: boolean) =>
+      latestFirst
+        ? 'Showing latest first. Click for oldest first.'
+        : 'Showing oldest first. Click for latest first.',
+    noActivity: 'Nothing has happened here yet.',
+    resolvedLine: (name: string) => `${name} resolved a thread`,
+    showThread: 'Show the thread',
     filters: { everything: 'Everything', comments: 'Comments', openThreads: 'Open threads' },
     placeholder: 'Leave a comment… (Enter to send)',
     replyPlaceholder: 'Reply… (Enter to send)',
@@ -1155,6 +1251,8 @@ export const COPY = {
       fetching: 'Fetching…',
       pulling: 'Pulling…',
       pushing: 'Pushing…',
+      nothingToPush: 'Nothing to push',
+      nothingToPull: 'Nothing to pull',
       createPr: 'Create pull request',
       noRemote: 'This repo has no remote to open a pull request on.',
       behind: (count: number) => `${count} behind`,
@@ -1302,6 +1400,16 @@ export const COPY = {
     title: 'Settings',
     back: 'Back to reviews',
     soon: 'Soon',
+    groups: {
+      you: 'You',
+      accounts: 'Signed in',
+      device: 'This device',
+      alerts: 'Alerts',
+      delivery: 'Delivery',
+      look: 'How code looks',
+      reviewing: 'While reviewing'
+    },
+    searchHint: 'Search settings…',
     nav: {
       overview: 'All settings',
       account: 'Account',
@@ -1314,25 +1422,33 @@ export const COPY = {
       fileCategories: 'File categories',
       ai: 'AI',
       pullRequests: 'Pull requests',
+      issues: 'Issues',
       desktop: 'Desktop',
       privacy: 'Privacy',
       editor: 'Editor and local repos',
       providers: 'Providers',
       connections: 'Accounts & hosts',
+      appearance: 'Appearance',
       general: 'General'
     },
     overview: {
       title: 'Settings',
-      description: 'Everything you can change in Kensa. Pick a page, or search for one setting.',
+      description:
+        'Everything you can change in Kensa. Pick a page, or search for one setting from the command menu.',
+      recent: 'Recently changed',
+      suggested: 'Suggested',
+      noRecent: 'Settings you change will show here.',
       open: 'Open',
       pages: {
         profile: 'Your name, your picture and the accounts you are signed in with.',
+        appearance: 'Interface size, density, motion, fonts, and how dates and times read.',
         notifications: 'Which events show a pop-up, a dot or a sound, and when Kensa stays quiet.',
         keyboard: 'Choose a set of shortcuts, and change any single shortcut.',
         diff: 'How changes look, and how a review behaves: layout, theme, font and viewed marks.',
         flags: 'The rules that flag risky changes, such as migrations or edits to CI.',
         categories: 'Which kinds of file are shown, collapsed or hidden.',
         pullRequests: 'What the create pull request dialog fills in, and what it does by default.',
+        issues: 'How the Issues page opens, and what deleting an issue asks.',
         ai: 'Bring your own model for guides and summaries. Off until you turn it on.',
         editor:
           'The editor Kensa opens files in, your local clones, and how a branch is checked out.',
@@ -1369,24 +1485,115 @@ export const COPY = {
       trayIs: (on: boolean) => `Close to tray: ${on ? 'on' : 'off'}`,
       updatesIs: (on: boolean) => `Updates: ${on ? 'automatic' : 'by hand'}`,
       versionIs: (version: string) => `Version ${version}`,
-      privacyIs: (name: string) => `Private mode: ${name}`
+      privacyIs: (name: string) => `Private mode: ${name}`,
+      scaleIs: (percent: number) => `Size ${percent}%`
+    },
+    issues: {
+      title: 'Issues',
+      description: 'How the Issues page opens, and what deleting an issue asks.',
+      confirmDelete: 'Ask before deleting an issue',
+      noConfirmDelete: 'Deletes without asking',
+      confirmDeleteHint:
+        'Deleting moves an issue to the recycle bin, so you can turn the question off.',
+      allowDestroy: 'Allow permanent delete',
+      allowDestroyHint:
+        'Adds Delete permanently to Recently deleted. It cannot be undone, and the host may refuse it.',
+      openAs: 'Open Issues as',
+      openAsHint:
+        'The layout the page uses when Kensa starts. Last used keeps the way you left it.',
+      openAsOptions: { last: 'Last used', list: 'List', board: 'Board', tree: 'Parent tree' },
+      openScope: 'Start with',
+      openScopeHint: 'Which issues the page starts from when Kensa starts.',
+      openScopeOptions: {
+        last: 'Last used',
+        assigned: 'Assigned to me',
+        sprint: 'Current sprint',
+        recent: 'Recently changed',
+        created: 'Created by me',
+        all: 'All issues'
+      },
+      openClosed: 'Finished issues',
+      openClosedHint: 'Whether done and canceled issues show when Kensa starts.',
+      openClosedOptions: { last: 'Last used', show: 'Show', hide: 'Hide' },
+      pullRequests: 'Pull request chip',
+      pullRequestsHint: 'Show the linked pull requests on rows and cards. Also in the Display menu.'
     },
     privacyTitle: 'Private mode',
     privacyModes: { off: 'Off', blur: 'Blur', hide: 'Hide' },
     search: {
-      placeholder: 'Search settings',
-      label: 'Search all settings',
-      hint: 'Press / to search',
-      empty: 'No setting matches.',
-      emptyHelp:
-        'Try one word, such as "theme", "sound" or "key". Check the spelling, or pick a page from the list.',
-      pageIn: (page: string) => `in ${page}`,
-      move: 'Move',
-      go: 'Go to setting',
-      clear: 'Clear',
       on: 'On',
-      off: 'Off',
-      resultsCount: (count: number) => `${count} ${count === 1 ? 'setting' : 'settings'} found`
+      off: 'Off'
+    },
+    appearance: {
+      title: 'Appearance',
+      description: 'Size, spacing, motion, fonts and how dates read, everywhere in Kensa.',
+      nav: 'Appearance',
+      displayGroup: 'Display',
+      scale: 'Interface size',
+      scaleHint:
+        'Zoom the whole app from 90% to 125%. Ctrl or Cmd with = and - change it, with 0 to reset.',
+      scaleValue: (percent: number) => `${percent}%`,
+      density: 'Density',
+      densityHint: 'Compact makes rows in lists and tables shorter, so more fit on screen.',
+      densities: { comfortable: 'Comfortable', compact: 'Compact' },
+      motion: 'Reduce motion',
+      motionHint: 'Cut down animations. System follows the setting of your operating system.',
+      motions: { system: 'Follow system', on: 'On', off: 'Off' },
+      fontsGroup: 'Fonts',
+      uiFont: 'Interface font',
+      uiFontHint: 'Geist, or the font your operating system uses for its own windows.',
+      uiFonts: { geist: 'Geist', system: 'System font' },
+      monoFont: 'Code font',
+      monoFontHint:
+        'A font family for code, diffs and hashes, such as "JetBrains Mono". Leave it empty for Geist Mono.',
+      monoFontPlaceholder: 'Geist Mono',
+      datesGroup: 'Dates and times',
+      dateFormat: 'Show dates as',
+      dateFormatHint:
+        'How ages show in lists and on comments. A date inside a sentence changes too.',
+      dateFormats: { relative: 'Relative (2 d)', absolute: 'Date and time', both: 'Both' },
+      timeFormat: 'Clock',
+      timeFormatHint: 'The clock for dates and times. Automatic follows your system.',
+      timeFormats: { auto: 'Automatic', '12': '12-hour', '24': '24-hour' },
+      writingGroup: 'Writing',
+      spellcheck: 'Check spelling',
+      spellcheckHint: 'Underline misspelt words in text fields and comment boxes.'
+    },
+    shell: {
+      startGroup: 'Startup',
+      startPage: 'Start page',
+      startPageHint: 'The screen Kensa opens on.',
+      startPages: { inbox: 'Review requests', issues: 'Issues', last: 'Where I left off' },
+      sidebarCollapsed: 'Start with the sidebar hidden',
+      sidebarCollapsedHint:
+        'The sidebar is closed when Kensa opens. Press the sidebar key to show it.',
+      windowGroup: 'Window',
+      alwaysOnTop: 'Keep the window on top',
+      alwaysOnTopHint: 'Kensa stays above other windows.',
+      devBadge: 'Show the DEV badge',
+      devBadgeHint: 'The small badge in debug builds that opens the dev toolbar.',
+      safetyGroup: 'Safety',
+      confirmDestructive: 'Ask before destructive actions',
+      confirmDestructiveHint:
+        'Show a question before a discard or a delete. Off makes these actions run at once.',
+      dataGroup: 'Your settings',
+      export: 'Export settings',
+      exportHint: 'Save your settings as a JSON file. Accounts, tokens and caches are not in it.',
+      exportButton: 'Export…',
+      exported: (count: number) => `Exported ${count} settings`,
+      import: 'Import settings',
+      importHint: 'Load a settings file made by Export. It replaces the settings it contains.',
+      importButton: 'Import…',
+      imported: (count: number) => `Imported ${count} settings`,
+      importFailed: 'That file is not a Kensa settings file.',
+      reset: 'Reset all settings',
+      resetHint: 'Put every setting back to its default. Accounts and local repositories stay.',
+      resetButton: 'Reset…',
+      resetTitle: 'Reset all settings?',
+      resetBody: 'Every setting goes back to its default. This cannot be undone.',
+      resetConfirm: 'Reset settings',
+      resetDone: 'Settings reset',
+      cancel: 'Cancel'
     },
     ai: {
       title: 'AI',
@@ -1421,6 +1628,10 @@ export const COPY = {
       otherModel: 'Another model…',
       modelPlaceholder: 'Model name',
       modelDefault: 'Default',
+      structured: 'Structured output',
+      structuredHint:
+        'How Kensa asks for answers it must read, such as the guide, the review and the pull request text. Automatic uses what your provider enforces: a tool call, a JSON schema or the schema flag of an agent. Prompt only asks in words, for a provider that misbehaves.',
+      structuredOptions: { automatic: 'Automatic', prompt: 'Prompt only' },
       test: 'Test it',
       testHint: 'Sends one short question and shows the answer.',
       testing: 'Asking…',
@@ -1457,6 +1668,14 @@ export const COPY = {
         prDescription: {
           title: 'Pull request description',
           hint: 'Writes the title and description of a new pull request from the commits and the diff, filling in your template. You review it before anything is created.'
+        },
+        conflicts: {
+          title: 'Suggest a conflict resolution',
+          hint: 'Suggests how to merge one conflict. It sees only that conflict with a few lines around it, never a whole file. You read the suggestion and apply it with a click.',
+        },
+        judge: {
+          title: 'Judge review comments',
+          hint: 'Reads a comment next to the code it points at and says if it looks valid, already fixed or a nit. It can draft a reply. Nothing is posted unless you choose to.'
         },
         checks: {
           title: 'Explain a failed hook or push',
@@ -1607,6 +1826,16 @@ export const COPY = {
       pressKeys: 'Press the new keys. Escape cancels.',
       recording: 'Press keys…',
       taken: (name: string) => `Already used for: ${name}`,
+      sharedWith: (names: string) => `Shares its key with: ${names}`,
+      groups: {
+        global: 'Everywhere',
+        repo: 'Local repositories',
+        review: 'Reviewing',
+        issues: 'Issues'
+      },
+      noMatch: 'No shortcut matches.',
+      printNote:
+        'Kensa never opens the print dialog. Ctrl or Cmd with P is for Push, and the web view cannot print on it.',
       defaultsNote: (palette: string) =>
         `Click a shortcut to change it. The command menu is ${palette} by default.`,
       description: 'Every shortcut in Kensa. The command menu searches the same list.',
@@ -1645,6 +1874,21 @@ export const COPY = {
         'A push that touches a file you marked as viewed can unmark it, or leave the mark.',
       viewedUnmark: 'Unmark it',
       viewedKeep: 'Keep the mark',
+      commentsGroup: 'Comments and activity',
+      commentOrder: 'Order of comments',
+      commentOrderHint: 'How the activity of a request is listed, on the overview.',
+      replyOrder: 'Order of replies in a thread',
+      replyOrderHint: 'The first comment of a thread always stays on top.',
+      oldestFirst: 'Oldest first',
+      latestFirst: 'Latest first',
+      collapseResolved: 'Collapse resolved threads',
+      collapseResolvedHint: 'A resolved thread shows as one line. Click it to open it.',
+      systemEvents: 'Show system events',
+      systemEventsHint: 'Pushes, label changes and the other lines the host writes by itself.',
+      commentTimes: 'Comment times',
+      commentTimesHint: 'How the time of a comment is written.',
+      timesRelative: 'Relative, such as 2 h ago',
+      timesAbsolute: 'Exact date and time',
       openSince: 'Open re-reviews on what changed',
       openSinceHint:
         'When you have reviewed a request before, start on the pushes since your last comment.',
@@ -1701,9 +1945,6 @@ export const COPY = {
       worktreeFolder: 'Worktree folder',
       worktreeFolderHint: 'Each branch gets its own folder inside this one.',
       worktreePlaceholder: 'C:/Users/you/code/.worktrees',
-      stashFirst: 'Stash uncommitted changes first',
-      stashFirstHint:
-        'When switching branches, set your changes aside so the switch cannot fail on them.',
       git: 'Git',
       gitMissing: 'Git was not found on your PATH.',
       atLine: 'Open at the line',
@@ -1736,7 +1977,9 @@ export const COPY = {
       cacheHint:
         'Diffs and file versions kept on disk so repeat visits are instant. Kensa keeps the cache under 512 MB.',
       clearCache: 'Clear cache',
-      cleared: 'Cleared'
+      cleared: 'Cleared',
+      updatesGroup: 'Updates',
+      storageGroup: 'Storage'
     },
     soonPage: {
       flagRules: 'Flag rules arrive in milestone 3.',
@@ -1831,7 +2074,18 @@ export const COPY = {
       openIt: 'Open',
       change: 'Change',
       moveHint: 'Enter changes a setting here',
-      choiceHint: 'Enter picks an option'
+      choiceHint: 'Enter picks an option',
+      scopePlaceholder: 'Search settings…',
+      scopeLabel: 'Settings',
+      scopeFooter: 'Searching settings',
+      scopeTip: 'Type s and a space, or a comma, to search only settings',
+      recent: 'Recently changed',
+      toggles: '↵ turns it on or off',
+      chooses: '↵ shows the options',
+      opens: '↵ opens the page',
+      stepBack: 'Back',
+      noResults: 'No setting matches. Try one word, such as "theme", "sound" or "key".',
+      allSettings: 'All settings pages'
     },
     empty: 'Nothing matches.',
     goTo: 'Go to',
@@ -1857,6 +2111,7 @@ export const COPY = {
       openWeb: 'Open this merge request on the web',
       checkOut: 'Check out this merge request',
       approve: 'Approve this merge request',
+      requestReview: 'Request a review from someone',
       nextFile: 'Next file in the review',
       prevFile: 'Previous file in the review',
       toggleViewed: 'Mark the file in view as viewed',
@@ -1883,7 +2138,17 @@ export const COPY = {
       issueLeft: 'Issues: board, go to the column on the left',
       issueRight: 'Issues: board, go to the column on the right',
       issueMoveLeft: 'Issues: board, move the card one column left',
-      issueMoveRight: 'Issues: board, move the card one column right'
+      issueMoveRight: 'Issues: board, move the card one column right',
+      push: 'Push the branch (in a local repository)',
+      pull: 'Pull, or fetch when nothing is behind (in a local repository)',
+      focusCommit: 'Go to the commit summary (in a local repository)',
+      settingsSearch: 'Search settings',
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      zoomReset: 'Reset the zoom',
+      issueDelete: 'Issues: delete the issue',
+      personalAddTodo: 'Add a todo for this place',
+      personalOpenTodos: 'Open your todos'
     },
     onThis: (iid: number) => `On !${iid}`,
     openPipeline: 'Open the pipeline',
@@ -1918,7 +2183,11 @@ export const COPY = {
       iteration: 'Sprint and project',
       estimate: 'Estimate',
       assignee: 'Assignee',
-      comments: 'Comment count'
+      comments: 'Comment count',
+      pullRequests: 'Pull requests',
+      loadStatus: (count: number) => `Load pull request status (${count})`,
+      loadingStatus: 'Loading pull request status…',
+      recentlyDeleted: 'Recently deleted…'
     },
     title: 'Issues',
     nav: 'Issues',
@@ -1992,7 +2261,14 @@ export const COPY = {
         projects: 'Project',
         kinds: 'Type',
         iterations: 'Iteration',
+        requests: 'Pull request',
         updated: 'Updated'
+      },
+      requestOptions: {
+        has: 'Has a pull request',
+        none: 'No pull request',
+        open: 'Pull request open',
+        merged: 'Pull request merged'
       },
       updated: {
         any: 'Any time',
@@ -2085,6 +2361,7 @@ export const COPY = {
       priority: 'Set priority…',
       labels: 'Set labels…',
       edit: 'Rename',
+      delete: 'Delete…',
       select: 'Select',
       unselect: 'Unselect',
       web: 'Open on the web',
@@ -2206,6 +2483,7 @@ export const COPY = {
       noAzureResults: 'Azure DevOps has no pull request for that.',
       unlinkRequest: 'Unlink pull request',
       commits: 'Commits',
+      more: 'More actions',
       openOnWeb: 'Open on the web',
       copyLink: 'Copy link',
       copyKey: 'Copy number',
@@ -2300,7 +2578,82 @@ export const COPY = {
         requirement: 'Something the product must do'
       } as Record<string, string>
     },
+    delete: {
+      title: (count: number) => (count === 1 ? 'Delete this issue?' : `Delete ${count} issues?`),
+      body: (count: number, single: string) =>
+        count === 1
+          ? `${single} moves to the recycle bin of the host. You can restore it from Recently deleted.`
+          : `${count} issues move to the recycle bin of the host. You can restore them from Recently deleted.`,
+      children: (count: number) =>
+        count === 1
+          ? 'This issue has 1 sub-issue. It stays and loses its parent.'
+          : `This issue has ${count} sub-issues. They stay and lose their parent.`,
+      childrenMany: (count: number) => `${count} sub-issues stay and lose their parent.`,
+      confirm: 'Delete',
+      cancel: 'Cancel',
+      done: (single: string) => `Deleted ${single}`,
+      doneMany: (count: number) => `Deleted ${count} issues`,
+      undo: 'Undo',
+      restored: (single: string) => `Restored ${single}`,
+      restoredMany: (count: number) => `Restored ${count} issues`,
+      deleting: 'Deleting…',
+      recentTitle: 'Recently deleted',
+      recentBody: 'Issues in the recycle bin of the host. Restore one to bring it back.',
+      recentEmpty: 'Nothing was deleted lately',
+      recentEmptyBody: 'Issues you delete go to the recycle bin and show up here.',
+      restore: 'Restore',
+      destroy: 'Delete permanently',
+      destroyTitle: (key: string) => `Delete ${key} permanently?`,
+      destroyBody: 'It is removed from the host for good. Restore cannot bring it back.',
+      deletedBy: (name: string, age: string) => `Deleted by ${name}, ${age} ago`,
+      deletedAgo: (age: string) => `Deleted ${age} ago`,
+      loadFailed: 'Could not read the recycle bin. Check your connection and try again.',
+      permissionHint:
+        'Permanent delete needs a permission on the host that most people do not have.',
+      menuHint: 'Delete'
+    },
+    requests: {
+      none: 'No pull request',
+      count: (count: number) => (count === 1 ? '1 pull request' : `${count} pull requests`),
+      state: {
+        none: 'None',
+        unknown: 'Not loaded',
+        open: 'Open',
+        merged: 'Merged',
+        closed: 'Closed'
+      },
+      stateLabel: (state: string) =>
+        ({ unknown: 'Status not loaded', open: 'Open', merged: 'Merged', closed: 'Closed' })[
+          state
+        ] ?? state,
+      draft: 'Draft',
+      by: (name: string) => `by ${name}`,
+      notLoaded: (id: number) => `!${id} · status not loaded`,
+      loadStatus: 'Load pull request status',
+      loading: 'Loading…',
+      openInKensa: 'Open in Kensa',
+      openOnWeb: 'Open on the web',
+      reviewers: (approved: number, rejected: number, waiting: number) => {
+        const parts = [
+          approved > 0 ? `${approved} approved` : '',
+          rejected > 0 ? `${rejected} rejected` : '',
+          waiting > 0 ? `${waiting} waiting` : ''
+        ].filter(Boolean);
+        return parts.length > 0 ? parts.join(', ') : 'No review yet';
+      },
+      create: 'Create pull request',
+      createHint:
+        'Open the pull request dialog for a clone of this project, with this issue linked',
+      noClone: 'No local clone of this project is known.',
+      locate: 'Locate a clone…',
+      clone: 'Clone it…',
+      located: 'Clone added'
+    },
     errors: {
+      delete: 'Could not delete the issue',
+      restore: 'Could not restore the issue',
+      loadDeleted: 'Could not read the recycle bin',
+      loadRequests: 'Could not read the pull requests',
       update: 'Could not update the issue',
       comment: 'Could not post the comment',
       editComment: 'Could not change the comment',

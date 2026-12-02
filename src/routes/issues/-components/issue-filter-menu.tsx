@@ -10,6 +10,7 @@ import {
   FaTag,
   FaTimes
 } from 'react-icons/fa';
+import { FaCodePullRequest } from 'react-icons/fa6';
 
 import {
   DropdownMenu,
@@ -55,6 +56,7 @@ const FIELD_ICONS: Record<FilterField | 'updated', ReactNode> = {
   projects: <FaFolder size={12} />,
   kinds: <FaShapes size={12} />,
   iterations: <FaRegCalendarAlt size={12} />,
+  requests: <FaCodePullRequest size={12} />,
   updated: <FaRegClock size={12} />
 };
 

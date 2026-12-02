@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Outlet, redirect, useLocation } from '@tanstack/react-router';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 
 import { DevBadge, DevToolbar } from '@/components/dev/dev-toolbar';
 import { CommandMenu } from '@/components/global/command-menu';
 import { CreateIssueDialog } from '@/components/global/create-issue-dialog';
 import { CreatePrDialog } from '@/components/global/create-pr-dialog';
 import { ErrorDialog } from '@/components/global/error-dialog';
+import { HandoverDialog } from '@/components/global/handover-dialog';
 import { LightboxProvider } from '@/components/global/lightbox';
 import { PrivacyIndicator, PrivacyProvider, usePrivacyShortcut } from '@/components/global/private';
 import { Sidebar } from '@/components/global/sidebar';
@@ -18,12 +19,17 @@ import { TitleBarWin } from '@/components/global/title-bar-win';
 import { Toaster } from '@/components/global/toaster';
 import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { UpdatePrompt, useAutoUpdate } from '@/components/global/update-prompt';
+import { PersonalHost } from '@/components/personal/personal-host';
+import { WorkFlowDialog } from '@/components/global/work-flow-dialog';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { useApplyDisplay } from '@/hooks/use-apply-display';
 import { useAttention } from '@/hooks/use-attention';
 import { useAutoGuides } from '@/hooks/use-auto-guides';
 import { useInboxSync } from '@/hooks/use-inbox-sync';
 import { useNativeMenuBlock } from '@/hooks/use-native-menu-block';
 import { useOnboardingWindow } from '@/hooks/use-onboarding-window';
+import { useRememberPage } from '@/hooks/use-remember-page';
+import { useSetting } from '@/hooks/use-setting';
 import { useShellShortcuts } from '@/hooks/use-shell-shortcuts';
 import { useApplyTheme } from '@/hooks/use-theme';
 import { useWarmRepos } from '@/hooks/use-warm-repos';
@@ -71,6 +77,9 @@ function RootLayout() {
   );
 }
 
+/** How the Reduce motion setting maps to the motion library. */
+const MOTION_CONFIG = { system: 'user', on: 'always', off: 'never' } as const;
+
 function Shell() {
   const {
     sidebarCollapsed,
@@ -82,6 +91,10 @@ function Shell() {
   useShellShortcuts();
   usePrivacyShortcut();
   useApplyTheme();
+  useApplyDisplay();
+  useRememberPage();
+  const [motionMode] = useSetting('reduceMotion');
+  const [showDevBadge] = useSetting('showDevBadge');
   useAttention();
   useAutoUpdate();
   useNativeMenuBlock();
@@ -107,61 +120,66 @@ function Shell() {
   useWarmRepos();
   useAutoGuides();
   return (
-    <div className='flex h-screen flex-col bg-background'>
-      {!onboarding && !isMac && <TitleBarWin />}
-      {onboarding ? (
-        <motion.main
-          initial={{ opacity: 0, scale: 0.99 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className='relative m-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] ring-1 ring-line-subtle'
-        >
-          <OnboardingControls />
-          <Outlet />
-        </motion.main>
-      ) : (
-        <SidebarProvider
-          open={!sidebarCollapsed}
-          onOpenChange={(open) => setSidebarCollapsed(!open)}
-          data-dragging={sidebarDragging || undefined}
-          className={cn(
-            'min-h-0 flex-1',
-            arriving && 'kensa-arrive',
-            // No width animation while the edge follows the pointer.
-            'data-dragging:[&_[data-slot=sidebar-container]]:transition-none data-dragging:[&_[data-slot=sidebar-gap]]:transition-none'
-          )}
-          style={
-            {
-              '--sidebar-width': `${sidebarWidth}px`,
-              '--shell-top': isMac ? '0px' : `${WIN_TITLE_BAR_HEIGHT}px`
-            } as React.CSSProperties
-          }
-        >
-          <Sidebar />
-          <SidebarInset
-            className={cn(
-              'mr-2 mb-2 min-w-0 flex-1 overflow-hidden rounded-[14px] bg-inset ring-1 ring-line-subtle',
-              isMac && 'mt-2',
-              sidebarCollapsed && 'ml-2'
-            )}
+    <MotionConfig reducedMotion={MOTION_CONFIG[motionMode]}>
+      <div className='flex h-screen flex-col bg-background'>
+        {!onboarding && !isMac && <TitleBarWin />}
+        {onboarding ? (
+          <motion.main
+            initial={{ opacity: 0, scale: 0.99 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            className='relative m-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[14px] ring-1 ring-line-subtle'
           >
-            {isMac && sidebarCollapsed && <CollapsedToolbarMac />}
+            <OnboardingControls />
             <Outlet />
-          </SidebarInset>
-        </SidebarProvider>
-      )}
-      <CommandMenu />
-      <CreateIssueDialog />
-      <CreatePrDialog />
-      <ErrorDialog />
-      <UpdatePrompt />
-      <TooltipLayer />
-      <Toaster />
-      <PrivacyIndicator className={isMac ? 'top-1.5 right-3' : 'top-[10px] right-[150px]'} />
-      <AnimatePresence initial={false}>
-        {import.meta.env.DEV && devToolbarVisible && <DevToolbar key='dev' />}
-      </AnimatePresence>
-      {import.meta.env.DEV && <DevBadge />}
-    </div>
+          </motion.main>
+        ) : (
+          <SidebarProvider
+            open={!sidebarCollapsed}
+            onOpenChange={(open) => setSidebarCollapsed(!open)}
+            data-dragging={sidebarDragging || undefined}
+            className={cn(
+              'min-h-0 flex-1',
+              arriving && 'kensa-arrive',
+              // No width animation while the edge follows the pointer.
+              'data-dragging:[&_[data-slot=sidebar-container]]:transition-none data-dragging:[&_[data-slot=sidebar-gap]]:transition-none'
+            )}
+            style={
+              {
+                '--sidebar-width': `${sidebarWidth}px`,
+                '--shell-top': isMac ? '0px' : `${WIN_TITLE_BAR_HEIGHT}px`
+              } as React.CSSProperties
+            }
+          >
+            <Sidebar />
+            <SidebarInset
+              className={cn(
+                'mr-2 mb-2 min-w-0 flex-1 overflow-hidden rounded-[14px] bg-inset ring-1 ring-line-subtle',
+                isMac && 'mt-2',
+                sidebarCollapsed && 'ml-2'
+              )}
+            >
+              {isMac && sidebarCollapsed && <CollapsedToolbarMac />}
+              <Outlet />
+            </SidebarInset>
+          </SidebarProvider>
+        )}
+        <CommandMenu />
+        <PersonalHost />
+        <WorkFlowDialog />
+        <HandoverDialog />
+        <CreateIssueDialog />
+        <CreatePrDialog />
+        <ErrorDialog />
+        <UpdatePrompt />
+        <TooltipLayer />
+        <Toaster />
+        <PrivacyIndicator className={isMac ? 'top-1.5 right-3' : 'top-[10px] right-[150px]'} />
+        <AnimatePresence initial={false}>
+          {import.meta.env.DEV && devToolbarVisible && <DevToolbar key='dev' />}
+        </AnimatePresence>
+        {import.meta.env.DEV && showDevBadge && <DevBadge />}
+      </div>
+    </MotionConfig>
   );
 }

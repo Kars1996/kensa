@@ -29,8 +29,16 @@ export type HostInfo = {
   mark: '!' | '#';
   /** Comments can wait in a pending review and go out together. */
   draftNotes: boolean;
-  /** Reviewers, assignees, labels and milestones can be set from the request. */
-  projectPickers: boolean;
+  /** People can be asked for a review, and taken off again. */
+  reviewers: boolean;
+  /** A request can have assignees. Azure DevOps has none. */
+  assignees: boolean;
+  /** A request can carry labels. */
+  labels: boolean;
+  /** A request can have a milestone. */
+  milestones: boolean;
+  /** A reviewer can be marked as required, as Azure DevOps allows. */
+  requiredReviewers: boolean;
   /** Jobs can be opened for their log, retried and explained. */
   jobControls: boolean;
   /** A review can also approve with suggestions or reject, as Azure DevOps votes allow. */
@@ -81,7 +89,11 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     requestShort: 'MR',
     mark: '!',
     draftNotes: true,
-    projectPickers: true,
+    reviewers: true,
+    assignees: true,
+    labels: true,
+    milestones: true,
+    requiredReviewers: false,
     jobControls: true,
     extraVotes: false,
     reactions: 'gitlab',
@@ -104,7 +116,11 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     requestShort: 'PR',
     mark: '#',
     draftNotes: false,
-    projectPickers: false,
+    reviewers: true,
+    assignees: true,
+    labels: true,
+    milestones: false,
+    requiredReviewers: false,
     jobControls: false,
     extraVotes: false,
     reactions: 'github',
@@ -127,7 +143,11 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     requestShort: 'PR',
     mark: '!',
     draftNotes: false,
-    projectPickers: false,
+    reviewers: true,
+    assignees: false,
+    labels: true,
+    milestones: false,
+    requiredReviewers: true,
     jobControls: false,
     extraVotes: true,
     reactions: 'like',

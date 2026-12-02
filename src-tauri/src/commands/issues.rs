@@ -15,12 +15,12 @@ use crate::providers::gitlab::UploadedFile;
 use crate::providers::host::HostKind;
 use crate::providers::uploads::Payload;
 use crate::providers::issues::{
-    Issue, IssueComment, IssueDetail, IssueFilter, IssueOptions, IssuePage, IssuePatch, IssuePerson,
-    NewIssue,
+    DeletedIssue, Issue, IssueComment, IssueDetail, IssueFilter, IssueOptions, IssuePage, IssuePatch,
+    IssuePerson, LinkedRequest, NewIssue, mark_open_requests,
 };
 use crate::secrets;
 use crate::state::AppState;
-use crate::store::{instances, issue_cache};
+use crate::store::{instances, issue_cache, merge_requests};
 
 type CommandResult<T> = Result<T, AppError>;
 
@@ -76,7 +76,12 @@ async fn fresh_page(
     org: &Org,
     filter: &IssueFilter,
 ) -> CommandResult<IssuePage> {
-    let (issues, total) = azure_boards::list_issues(org, filter).await?;
+    let (mut issues, total) = azure_boards::list_issues(org, filter).await?;
+    // The inbox holds open requests. A row that links one of them knows its state without a call.
+    if let Ok(rows) = merge_requests::all(state.db().await?).await {
+        let open: Vec<(i32, i32)> = rows.iter().map(|row| (row.instance_id, row.iid)).collect();
+        mark_open_requests(&mut issues, &open);
+    }
     let page = IssuePage { issues, total, me: me_of(state, org).await?, fetched_at: now_ms() };
     if filter.offset == 0 {
         // A cache that cannot be written must not fail a list that was read fine.
@@ -290,4 +295,61 @@ pub async fn list_issue_options(
 ) -> CommandResult<IssueOptions> {
     let org = azure_org(&state, instance_id).await?;
     azure_boards::list_options(&org, project.as_deref()).await
+}
+
+/// Delete an issue. It goes to the recycle bin of the host, and `restore_issue` brings it back. With
+/// `destroy` it is deleted for good, which the host may refuse. Saved lists and pages lose it.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_issue(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project: String,
+    id: i32,
+    destroy: bool,
+) -> CommandResult<()> {
+    let org = azure_org(&state, instance_id).await?;
+    azure_boards::delete_issue(&org, &project, id, destroy).await?;
+    let _ = issue_cache::remove_issue(state.db().await?, instance_id, id).await;
+    Ok(())
+}
+
+/// Bring an issue back from the recycle bin. Saved lists are read again, as it can belong in any.
+#[tauri::command]
+#[specta::specta]
+pub async fn restore_issue(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project: String,
+    id: i32,
+) -> CommandResult<Issue> {
+    let org = azure_org(&state, instance_id).await?;
+    let issue = azure_boards::restore_issue(&org, &project, id).await?;
+    let _ = issue_cache::drop_lists(state.db().await?, instance_id).await;
+    Ok(issue)
+}
+
+/// The issues in the recycle bin of one project, or of the first projects of the host.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_deleted_issues(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project: Option<String>,
+) -> CommandResult<Vec<DeletedIssue>> {
+    let org = azure_org(&state, instance_id).await?;
+    azure_boards::list_deleted(&org, project.as_deref()).await
+}
+
+/// The state, author and reviewers of some pull requests, read from the host. Only a click on
+/// "Load PR status" asks for this, so a list never makes a call for each request.
+#[tauri::command]
+#[specta::specta]
+pub async fn load_issue_requests(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    ids: Vec<i32>,
+) -> CommandResult<Vec<LinkedRequest>> {
+    let org = azure_org(&state, instance_id).await?;
+    Ok(azure_boards::requests_by_id(&org, &ids).await)
 }

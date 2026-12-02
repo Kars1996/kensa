@@ -43,7 +43,7 @@ function ProfilePage() {
   const system = isMac ? 'macOS' : isWindows ? 'Windows' : 'Linux';
   return (
     <SettingsPage title={copy.title} description={copy.description}>
-      <SettingsGroup>
+      <SettingsGroup title={COPY.settings.groups.you}>
         <SettingsRow settingId='profile-name' title={copy.you} hint={copy.youHint}>
           <Avatar
             name={profile.name || '?'}
@@ -86,7 +86,7 @@ function ProfilePage() {
       {instances.length === 0 ? (
         <p className='text-[13px] text-foreground-subtle'>{copy.empty}</p>
       ) : (
-        <SettingsGroup>
+        <SettingsGroup title={COPY.settings.groups.accounts}>
           {instances.map((instance) => (
             <SettingsRow
               key={instance.id}
@@ -108,7 +108,7 @@ function ProfilePage() {
           ))}
         </SettingsGroup>
       )}
-      <SettingsGroup>
+      <SettingsGroup title={COPY.settings.groups.device}>
         <SettingsRow
           settingId='device-data'
           title={copy.device}

@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
-import { formatAge } from '@/lib/format';
+import { formatWhen } from '@/lib/format';
 import { toUnixSeconds } from '@/lib/people';
 import { mergeRequestCommitsQuery } from '@/lib/queries';
 
@@ -48,7 +48,7 @@ function CommitsPage() {
                 <Private kind='name'>{commit.authorName}</Private>
               </span>
               <span className='w-12 text-right text-xs text-foreground-subtle tabular-nums'>
-                {formatAge(toUnixSeconds(commit.committedAt))}
+                {formatWhen(toUnixSeconds(commit.committedAt))}
               </span>
               <button
                 type='button'

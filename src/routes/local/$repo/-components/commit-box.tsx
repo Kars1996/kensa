@@ -242,6 +242,7 @@ export function CommitBox({ repoId }: { repoId: number }) {
   return (
     <div className='flex flex-col gap-2 border-t border-line-subtle p-2.5'>
       <Input
+        data-commit-summary
         value={summary}
         onChange={(event) => setSummary(event.target.value)}
         onKeyDown={(event) => {

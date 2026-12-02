@@ -26,6 +26,11 @@ function DiffSettingsPage() {
   const [collapseLong, setCollapseLong] = useSetting('collapseLong');
   const [autoSplit, setAutoSplit] = useSetting('autoSplit');
   const [openSince, setOpenSince] = useSetting('openSinceReview');
+  const [commentOrder, setCommentOrder] = useSetting('commentOrder');
+  const [replyOrder, setReplyOrder] = useSetting('replyOrder');
+  const [collapseResolved, setCollapseResolved] = useSetting('collapseResolved');
+  const [systemEvents, setSystemEvents] = useSetting('showSystemEvents');
+  const [commentTimes, setCommentTimes] = useSetting('commentTimes');
   const [viewedPolicy, setViewedPolicy] = useSetting('viewedPolicy');
   const [viewedScroll, setViewedScroll] = useSetting('markViewedOnScroll');
   const [ignoreSpace, setIgnoreSpace] = useSetting('ignoreWhitespace');
@@ -51,7 +56,7 @@ function DiffSettingsPage() {
           collapsible={false}
         />
       </div>
-      <SettingsGroup>
+      <SettingsGroup title={COPY.settings.groups.look}>
         <SettingsRow settingId='diff-layout' title={copy.layout} hint={copy.layoutHint}>
           <Segmented
             value={diffStyle}
@@ -152,7 +157,7 @@ function DiffSettingsPage() {
           <Toggle checked={wrap} onChange={setWrap} label={copy.wrap} />
         </SettingsRow>
       </SettingsGroup>
-      <SettingsGroup>
+      <SettingsGroup title={COPY.settings.groups.reviewing}>
         <SettingsRow settingId='auto-split' title={copy.autoSplit} hint={copy.autoSplitHint}>
           <Toggle checked={autoSplit} onChange={setAutoSplit} label={copy.autoSplit} />
         </SettingsRow>
@@ -211,6 +216,65 @@ function DiffSettingsPage() {
         </SettingsRow>
         <SettingsRow settingId='open-since' title={copy.openSince} hint={copy.openSinceHint}>
           <Toggle checked={openSince} onChange={setOpenSince} label={copy.openSince} />
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title={copy.commentsGroup}>
+        <SettingsRow
+          settingId='comment-order'
+          title={copy.commentOrder}
+          hint={copy.commentOrderHint}
+        >
+          <Segmented
+            value={commentOrder}
+            onChange={setCommentOrder}
+            options={[
+              { value: 'oldest', label: copy.oldestFirst },
+              { value: 'latest', label: copy.latestFirst }
+            ]}
+          />
+        </SettingsRow>
+        <SettingsRow settingId='reply-order' title={copy.replyOrder} hint={copy.replyOrderHint}>
+          <Segmented
+            value={replyOrder}
+            onChange={setReplyOrder}
+            options={[
+              { value: 'oldest', label: copy.oldestFirst },
+              { value: 'latest', label: copy.latestFirst }
+            ]}
+          />
+        </SettingsRow>
+        <SettingsRow
+          settingId='collapse-resolved'
+          title={copy.collapseResolved}
+          hint={copy.collapseResolvedHint}
+        >
+          <Toggle
+            checked={collapseResolved}
+            onChange={setCollapseResolved}
+            label={copy.collapseResolved}
+          />
+        </SettingsRow>
+        <SettingsRow
+          settingId='system-events'
+          title={copy.systemEvents}
+          hint={copy.systemEventsHint}
+        >
+          <Toggle checked={systemEvents} onChange={setSystemEvents} label={copy.systemEvents} />
+        </SettingsRow>
+        <SettingsRow
+          settingId='comment-times'
+          title={copy.commentTimes}
+          hint={copy.commentTimesHint}
+        >
+          <SelectField
+            aria-label={copy.commentTimes}
+            value={commentTimes}
+            onValueChange={setCommentTimes}
+            options={[
+              { value: 'relative', label: copy.timesRelative },
+              { value: 'absolute', label: copy.timesAbsolute }
+            ]}
+          />
         </SettingsRow>
       </SettingsGroup>
     </SettingsPage>

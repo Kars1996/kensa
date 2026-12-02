@@ -10,6 +10,7 @@ import {
 
 import { useAddLocalRepo } from '@/hooks/use-add-local-repo';
 import { useSetting } from '@/hooks/use-setting';
+import type { PaletteScope } from '@/lib/palette-scope';
 import { clampSidebarWidth } from '@/lib/sidebar-width';
 
 export type ErrorDialogState = { title: string; message: string };
@@ -26,6 +27,10 @@ type ShellState = {
   toggleDevToolbar: () => void;
   commandMenuOpen: boolean;
   setCommandMenuOpen: (open: boolean) => void;
+  /** The scope the menu opens in. It goes back to all when the menu closes. */
+  commandMenuScope: PaletteScope;
+  /** Open the command menu, looking at settings only. */
+  openSettingsSearch: () => void;
   addLocalRepo: () => void;
   errorDialog: ErrorDialogState | null;
   showError: (title: string, message: string) => void;
@@ -41,6 +46,7 @@ type ShellActions = Pick<
   | 'setSidebarDragging'
   | 'toggleDevToolbar'
   | 'setCommandMenuOpen'
+  | 'openSettingsSearch'
   | 'addLocalRepo'
   | 'showError'
   | 'clearError'
@@ -59,7 +65,8 @@ const ShellActionsContext = (store.__KENSA_SHELL_ACTIONS__ ??= createContext<She
 ));
 
 export function ShellProvider({ children }: { children: ReactNode }) {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [startsCollapsed] = useSetting('sidebarStartsCollapsed');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(startsCollapsed);
   const [savedWidth, saveWidth] = useSetting('sidebarWidth');
   const [sidebarWidth, setWidthState] = useState(() => clampSidebarWidth(savedWidth));
   const [errorDialog, setErrorDialog] = useState<ErrorDialogState | null>(null);
@@ -71,7 +78,16 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   const { addLocalRepo } = useAddLocalRepo(showError);
   const [sidebarDragging, setSidebarDragging] = useState(false);
   const [devToolbarVisible, setDevToolbarVisible] = useState(true);
-  const [commandMenuOpen, setCommandMenuOpen] = useState(false);
+  const [commandMenuOpen, setMenuOpen] = useState(false);
+  const [commandMenuScope, setCommandMenuScope] = useState<PaletteScope>('all');
+  const setCommandMenuOpen = useCallback((open: boolean) => {
+    setMenuOpen(open);
+    if (!open) setCommandMenuScope('all');
+  }, []);
+  const openSettingsSearch = useCallback(() => {
+    setCommandMenuScope('settings');
+    setMenuOpen(true);
+  }, []);
   const toggleDevToolbar = useCallback(() => setDevToolbarVisible((value) => !value), []);
   const toggleSidebar = useCallback(() => setSidebarCollapsed((value) => !value), []);
   const setSidebarWidth = useCallback(
@@ -95,6 +111,8 @@ export function ShellProvider({ children }: { children: ReactNode }) {
       toggleDevToolbar,
       commandMenuOpen,
       setCommandMenuOpen,
+      commandMenuScope,
+      openSettingsSearch,
       addLocalRepo,
       errorDialog,
       showError,
@@ -109,6 +127,9 @@ export function ShellProvider({ children }: { children: ReactNode }) {
       devToolbarVisible,
       toggleDevToolbar,
       commandMenuOpen,
+      setCommandMenuOpen,
+      commandMenuScope,
+      openSettingsSearch,
       addLocalRepo,
       errorDialog,
       showError,
@@ -123,11 +144,21 @@ export function ShellProvider({ children }: { children: ReactNode }) {
       setSidebarDragging,
       toggleDevToolbar,
       setCommandMenuOpen,
+      openSettingsSearch,
       addLocalRepo,
       showError,
       clearError
     }),
-    [toggleSidebar, setSidebarWidth, toggleDevToolbar, addLocalRepo, showError, clearError]
+    [
+      toggleSidebar,
+      setSidebarWidth,
+      toggleDevToolbar,
+      setCommandMenuOpen,
+      openSettingsSearch,
+      addLocalRepo,
+      showError,
+      clearError
+    ]
   );
   return (
     <ShellActionsContext.Provider value={actions}>

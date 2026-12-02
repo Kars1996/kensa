@@ -23,6 +23,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::settings::get_cache_size,
         commands::settings::get_cache_breakdown,
         commands::settings::clear_cache,
+        commands::settings::write_settings_file,
+        commands::settings::read_settings_file,
         commands::local::list_local_repos,
         commands::local::add_local_repo,
         commands::local::remove_local_repo,
@@ -65,6 +67,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::inbox::refresh_inbox,
         commands::inbox::get_merge_request,
         commands::inbox::rerequest_review,
+        commands::reviewers::change_reviewer,
+        commands::reviewers::change_assignee,
+        commands::reviewers::change_labels,
         commands::inbox::get_merge_request_patch,
         commands::inbox::get_merge_request_commits,
         commands::inbox::get_merge_request_pipeline,
@@ -95,8 +100,6 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::inbox::merge_merge_request,
         commands::inbox::rebase_merge_request,
         commands::inbox::open_pull_request,
-        commands::inbox::search_members,
-        commands::inbox::list_labels,
         commands::inbox::list_milestones,
         commands::instances::list_instances,
         commands::instances::add_gitlab_instance,
@@ -113,6 +116,10 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::issues::upload_issue_attachment,
         commands::issues::create_issue,
         commands::issues::list_issue_options,
+        commands::issues::delete_issue,
+        commands::issues::restore_issue,
+        commands::issues::list_deleted_issues,
+        commands::issues::load_issue_requests,
         commands::issue_links::list_request_issues,
         commands::issue_links::suggest_request_issues,
         commands::issue_links::link_issue_to_request,
@@ -144,6 +151,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::ai::ai_clear_key,
         commands::ai::ai_agents,
         commands::ai::ai_complete,
+        commands::ai::ai_complete_json,
         commands::local::match_local_repo,
         commands::local::set_remote_url,
         commands::local::detect_editors,
@@ -173,11 +181,36 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::git_ops::get_repo_hooks,
         commands::git_ops::parse_git_output,
         commands::git_ops::read_context_lines,
+        commands::conflicts::prepare_conflicts,
+        commands::conflicts::conflict_status,
+        commands::conflicts::get_conflict_file,
+        commands::conflicts::save_conflict_resolution,
+        commands::conflicts::choose_conflict_side,
+        commands::conflicts::resolve_all_conflicts,
+        commands::conflicts::reopen_conflict_file,
+        commands::conflicts::commit_conflicts,
+        commands::conflicts::push_conflicts,
+        commands::conflicts::abort_conflicts,
+        commands::work_flow::work_branch_name,
+        commands::work_flow::checkout_request_branch,
+        commands::work_flow::prepare_work_branch,
+        commands::work_flow::linked_for_branch,
+        commands::work_flow::save_text_file,
         commands::dev::get_dev_logs,
         commands::dev::clear_dev_logs,
         commands::dev::get_network_log,
         commands::dev::clear_network_log,
         commands::dev::log_ui_event,
+        commands::personal::personal_list,
+        commands::personal::personal_list_todos,
+        commands::personal::personal_open_count,
+        commands::personal::personal_create,
+        commands::personal::personal_update,
+        commands::personal::personal_delete,
+        commands::personal::personal_reorder,
+        commands::personal::personal_search,
+        commands::personal::personal_export,
+        commands::personal::personal_repo_origin,
     ])
 }
 
@@ -245,6 +278,8 @@ pub fn run() {
             // Open the database while the window loads, so the first command does not wait for it.
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
+                // Old conflict worktrees go first, so they never pile up on disk.
+                git::conflicts::cleanup_stale(handle.state::<AppState>().data_dir()).await;
                 let _ = handle.state::<AppState>().db().await;
             });
             Ok(())

@@ -31,7 +31,7 @@ const UNSAFE_CSS = `
   --diffs-addition-base: #5cc98a !important;
   --diffs-deletion-base: #f28b9b !important;
   --diffs-modified-base: #6ea8f7 !important;
-  --diffs-font-family: 'Geist Mono Variable', ui-monospace, monospace !important;
+  --diffs-font-family: var(--user-mono, 'Geist Mono Variable', ui-monospace, monospace) !important;
 }
 /* The rows that fold unchanged lines: one flat colour from edge to edge, no rounded corners. */
 [data-separator],
@@ -119,7 +119,7 @@ const UNSAFE_CSS_LIGHT = LIGHT_SWAPS.reduce(
 
 // Any other theme brings its own colours, so only the layout rules stay and the colours come from it.
 const THEMED_FONT = `* {
-  --diffs-font-family: 'Geist Mono Variable', ui-monospace, monospace !important;
+  --diffs-font-family: var(--user-mono, 'Geist Mono Variable', ui-monospace, monospace) !important;
 }
 `;
 const UNSAFE_CSS_THEMED = (

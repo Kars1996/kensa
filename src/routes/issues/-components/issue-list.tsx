@@ -14,7 +14,7 @@ import { COPY } from '@/constants';
 
 import { StatusIcon } from './issue-icons';
 import type { PickerKind } from './issue-picker';
-import { IssueRow, ROW_GRID, ROW_HEIGHT } from './issue-row';
+import { IssueRow, ROW_GRID, rowHeight } from './issue-row';
 import { useIssueDrag, useStatusDrag, useStatusDrop } from './status-drag';
 
 const HEADER_HEIGHT = 36;
@@ -57,7 +57,7 @@ type Motion = { category: StatusCategory; opening: boolean; shown: number };
 
 const sizeOf = (item: Item, motion: Motion | null) => {
   if (item.type === 'group') return HEADER_HEIGHT + (item.first ? 0 : GROUP_GAP);
-  return motion?.category === item.category ? Math.round(ROW_HEIGHT * motion.shown) : ROW_HEIGHT;
+  return motion?.category === item.category ? Math.round(rowHeight() * motion.shown) : rowHeight();
 };
 
 /**
@@ -419,7 +419,11 @@ export function IssueListSkeleton({ rows = 14 }: { rows?: number }) {
   return (
     <div aria-busy aria-label={COPY.issues.states.loading} className='flex flex-col'>
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} style={{ height: ROW_HEIGHT }} className={cn(ROW_GRID, 'rounded-lg px-3')}>
+        <div
+          key={index}
+          style={{ height: rowHeight() }}
+          className={cn(ROW_GRID, 'rounded-lg px-3')}
+        >
           <Skeleton className='size-3.5 rounded-sm bg-white/6' />
           <Skeleton className='h-2.5 w-10 bg-white/6' />
           <Skeleton className='size-3.5 rounded-full bg-white/6' />

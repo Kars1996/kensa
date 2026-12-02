@@ -7,6 +7,9 @@ export const queryKeys = {
   cacheSize: ['cache-size'] as const,
   inbox: ['inbox'] as const,
   issues: ['issues'] as const,
+  /** The pull requests of issues whose state was read: a record by `instanceId:iid`. */
+  issueRequests: (fixtures: boolean) => ['issues', 'requests', fixtures] as const,
+  issueDeleted: (fixtures: boolean) => ['issues', 'deleted', fixtures] as const,
   issueList: (fixtures: boolean, instanceId: number, filter: unknown) =>
     ['issues', 'list', fixtures, instanceId, filter] as const,
   issueDetail: (fixtures: boolean, instanceId: number, id: number) =>
@@ -32,11 +35,8 @@ export const queryKeys = {
   drafts: (instanceId: number, projectId: number, iid: number) =>
     ['merge-request', instanceId, projectId, iid, 'drafts'] as const,
   pastMergeRequests: (state: string) => ['past-merge-requests', state] as const,
-  labels: (instanceId: number, projectId: number) => ['labels', instanceId, projectId] as const,
   milestones: (instanceId: number, projectId: number) =>
     ['milestones', instanceId, projectId] as const,
-  members: (instanceId: number, projectId: number, query: string) =>
-    ['members', instanceId, projectId, query] as const,
   mergeRequest: (instanceId: number, projectId: number, iid: number) =>
     ['merge-request', instanceId, projectId, iid] as const,
   mergeRequestPatch: (instanceId: number, projectId: number, iid: number, sha: string) =>

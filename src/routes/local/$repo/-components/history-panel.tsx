@@ -20,7 +20,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useRepoActions } from '@/hooks/use-repo-actions';
 import { useRepoWorkItems } from '@/hooks/use-repo-work-items';
 import type { Issue } from '@/lib/bindings.gen';
-import { formatAge } from '@/lib/format';
+import { formatWhen } from '@/lib/format';
 import type { GraphRow, RefLabel } from '@/lib/ipc';
 import { mentionedWorkItems } from '@/lib/issues-model';
 import { useCommitLinks } from '@/lib/issues-queries';
@@ -165,7 +165,7 @@ function Row({
         to='/local/$repo/history'
         params={{ repo: String(repoId) }}
         search={{ sha: row.sha }}
-        data-tip={`${row.shortSha} · ${row.author} · ${formatAge(row.committedAt)}\n${row.summary}`}
+        data-tip={`${row.shortSha} · ${row.author} · ${formatWhen(row.committedAt)}\n${row.summary}`}
         className={cn(
           'flex h-full items-center rounded-lg pr-3 transition-colors hover:bg-surface-1',
           selected && 'bg-sidebar-active edge-t hover:bg-sidebar-active'
@@ -201,7 +201,7 @@ function Row({
             <span className='font-mono'>{row.shortSha}</span>
             <span className='min-w-0 flex-1 truncate'>{row.author}</span>
             {unpushed && <span className='text-info'>{COPY.localRepo.history.unpushedTag}</span>}
-            <span className='tabular-nums'>{formatAge(row.committedAt)}</span>
+            <span className='tabular-nums'>{formatWhen(row.committedAt)}</span>
           </span>
         </span>
       </Link>

@@ -18,17 +18,19 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { useCommentDisplay } from '@/hooks/use-comment-display';
 import { glyphOf } from '@/lib/emoji';
-import { formatAge } from '@/lib/format';
+import { formatCommentTime } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError, type Note } from '@/lib/ipc';
+import { requestJudgeThread } from '@/lib/judge-bus';
 import { toUnixSeconds } from '@/lib/people';
 import { instancesQuery, mergeRequestQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { COPY, WORK_COPY } from '@/constants';
 
 import type { Context } from './activity';
 import { NoteBody } from './suggestion-card';
@@ -227,6 +229,7 @@ export function NoteView({ note, discussionId, context }: Props) {
   );
   const me = instances.find((instance) => instance.id === context.instanceId)?.username;
   const own = me !== undefined && note.author.username === me;
+  const display = useCommentDisplay();
   const role = useRole({ note, discussionId, context });
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -261,6 +264,11 @@ export function NoteView({ note, discussionId, context }: Props) {
             hidden: link === null,
             onSelect: () => link && void navigator.clipboard.writeText(link)
           },
+          {
+            label: WORK_COPY.judge.action,
+            hidden: own || !note.position,
+            onSelect: () => requestJudgeThread(discussionId)
+          },
           'separator',
           { label: copy.edit, hidden: !own, onSelect: () => setEditing(true) },
           {
@@ -289,7 +297,7 @@ export function NoteView({ note, discussionId, context }: Props) {
                 </span>
               )}
               <span className='text-xs text-foreground-subtle'>
-                {formatAge(toUnixSeconds(note.createdAt))} ago
+                {formatCommentTime(toUnixSeconds(note.createdAt), display.times)}
               </span>
             </div>
             {editing ? (

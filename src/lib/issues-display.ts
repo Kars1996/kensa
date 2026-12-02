@@ -12,7 +12,8 @@ export const DISPLAY_KEYS = [
   'iteration',
   'estimate',
   'assignee',
-  'comments'
+  'comments',
+  'pullRequests'
 ] as const;
 export type DisplayKey = (typeof DISPLAY_KEYS)[number];
 
@@ -26,7 +27,8 @@ export const DISPLAY_DEFAULTS: Record<DisplayKey, boolean> = {
   iteration: true,
   estimate: true,
   assignee: true,
-  comments: true
+  comments: true,
+  pullRequests: true
 };
 
 /** Which issue properties show. The choice is saved, and it applies to the list, the tree and the board. */

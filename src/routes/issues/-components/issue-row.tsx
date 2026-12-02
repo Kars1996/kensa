@@ -4,7 +4,8 @@ import { FaCheck, FaChevronRight, FaGripVertical, FaRegComment } from 'react-ico
 
 import { Input } from '@/components/ui/input';
 import type { Issue } from '@/lib/bindings.gen';
-import { formatAge } from '@/lib/format';
+import { listRowHeight } from '@/lib/display';
+import { formatWhen } from '@/lib/format';
 import { useIssueDisplay } from '@/lib/issues-display';
 import { ageSeconds, issueKey, selectModeOf, type SelectMode } from '@/lib/issues-model';
 import { cn } from '@/lib/utils';
@@ -15,8 +16,10 @@ import { LabelPill, PersonAvatar } from './issue-chips';
 import { PriorityIcon, StatusIcon } from './issue-icons';
 import { ParentChip, useParents } from './issue-parents';
 import type { PickerKind } from './issue-picker';
+import { RequestChip } from './request-chip';
 
-export const ROW_HEIGHT = 36;
+/** The height of one issue row, by the density setting. */
+export const rowHeight = () => listRowHeight();
 
 /**
  * The columns every row and the skeleton share, so a column lines up across groups and nothing
@@ -162,7 +165,7 @@ export function IssueRow({
         tree?.context && 'opacity-60'
       )}
       style={{
-        height: ROW_HEIGHT,
+        height: rowHeight(),
         paddingLeft: tree ? 12 + tree.depth * TREE_INDENT : undefined
       }}
     >
@@ -285,6 +288,7 @@ export function IssueRow({
                 {issue.commentCount}
               </span>
             )}
+            <RequestChip issue={issue} />
             <span className='flex shrink-0 items-center gap-1.5'>
               {shows('labels') &&
                 shownLabels.map((label) => (
@@ -323,7 +327,7 @@ export function IssueRow({
         <PersonAvatar person={issue.assignee} instanceId={issue.instanceId} size={20} />
       </button>
       <span className='text-right text-xs text-foreground-subtle tabular-nums'>
-        {age === null ? '' : formatAge(age)}
+        {age === null ? '' : formatWhen(age)}
       </span>
     </div>
   );

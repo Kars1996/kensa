@@ -7,7 +7,7 @@ use crate::error::AppError;
 use crate::providers::host::HostKind;
 use crate::providers::{azure, azure_pulls, github, github_pulls};
 use crate::providers::gitlab::{
-    self, Api, CommentPosition, Discussion, DraftNote, PositionKind, LabelInfo, Member, MergeOptions,
+    self, Api, CommentPosition, Discussion, DraftNote, PositionKind, MergeOptions,
     MergeRequestDetail, MergeRequestRow, MergeRequestUpdate, Milestone,
 };
 use crate::secrets;
@@ -893,41 +893,12 @@ pub async fn rebase_merge_request(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn search_members(
-    state: State<'_, AppState>,
-    instance_id: i32,
-    project_id: i32,
-    query: String,
-) -> CommandResult<Vec<Member>> {
-    if !host_of(&state, instance_id).await?.project_pickers() {
-        return Ok(Vec::new());
-    }
-    let api = api_for(&state, instance_id).await?;
-    gitlab::search_members(&api, project_id, &query).await
-}
-
-#[tauri::command]
-#[specta::specta]
-pub async fn list_labels(
-    state: State<'_, AppState>,
-    instance_id: i32,
-    project_id: i32,
-) -> CommandResult<Vec<LabelInfo>> {
-    if !host_of(&state, instance_id).await?.project_pickers() {
-        return Ok(Vec::new());
-    }
-    let api = api_for(&state, instance_id).await?;
-    gitlab::labels(&api, project_id).await
-}
-
-#[tauri::command]
-#[specta::specta]
 pub async fn list_milestones(
     state: State<'_, AppState>,
     instance_id: i32,
     project_id: i32,
 ) -> CommandResult<Vec<Milestone>> {
-    if !host_of(&state, instance_id).await?.project_pickers() {
+    if !host_of(&state, instance_id).await?.milestones() {
         return Ok(Vec::new());
     }
     let api = api_for(&state, instance_id).await?;
@@ -1182,7 +1153,7 @@ pub async fn resolve_thread(
         return azure_pulls::resolve_thread(&target, iid, &discussion_id, resolved).await;
     }
     let host = host_of(&state, instance_id).await?;
-    if !host.project_pickers() {
+    if host != HostKind::Gitlab {
         return Err(host.unsupported());
     }
     let api = api_for(&state, instance_id).await?;

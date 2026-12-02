@@ -1,15 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 
-import { useOpenSettingsPage, useSettingsPages } from '@/hooks/use-open-setting';
+import {
+  useOpenSetting,
+  useOpenSettingsPage,
+  useSettingEntries,
+  useSettingsPages
+} from '@/hooks/use-open-setting';
 import { useSetting } from '@/hooks/use-setting';
-import { instancesQuery, localReposQuery } from '@/lib/queries';
-import type { SettingsPageId, SettingsPageInfo } from '@/lib/settings-registry';
+import { instancesQuery, localReposQuery, settingsQuery } from '@/lib/queries';
+import { recentIds } from '@/lib/settings-recent';
+import {
+  SETTINGS_PAGE_BY_ID,
+  type SettingEntry,
+  type SettingsPageId,
+  type SettingsPageInfo
+} from '@/lib/settings-registry';
+import { describeValue, readEntry } from '@/lib/settings-values';
 
-import { COPY, PR_COPY } from '@/constants';
+import { COPY, PERSONAL_COPY, PR_COPY } from '@/constants';
 
 import { SettingsPage } from './-components/settings-page';
-import { SettingsSearch } from './-components/settings-search';
 
 export const Route = createFileRoute('/settings/')({ component: SettingsOverview });
 
@@ -42,6 +53,15 @@ function useHighlights(): Record<SettingsPageId, string[]> {
   const [privacy] = useSetting('privacyMode');
   const [prStrategy] = useSetting('prTargetStrategy');
   const [prDraft] = useSetting('prDraftDefault');
+  const [scale] = useSetting('uiScale');
+  const [density] = useSetting('density');
+  const [dateFormat] = useSetting('dateFormat');
+  const [confirmDelete] = useSetting('issuesConfirmDelete');
+  const [openAs] = useSetting('issuesOpenAs');
+  const [notesRequests] = useSetting('personalOnRequests');
+  const [notesIssues] = useSetting('personalOnIssues');
+  const [notesBranches] = useSetting('personalOnBranches');
+  const notesOn = notesRequests || notesIssues || notesBranches;
 
   const accounts = copy.accounts(instances.length);
   const name = profileName || instances[0]?.name || instances[0]?.username || '';
@@ -72,6 +92,10 @@ function useHighlights(): Record<SettingsPageId, string[]> {
       PR_COPY.settings.targetOptions[prStrategy],
       prDraft ? PR_COPY.settings.draftsOn : PR_COPY.settings.draftsOff
     ],
+    issues: [
+      settings.issues.openAsOptions[openAs],
+      confirmDelete ? settings.issues.confirmDelete : settings.issues.noConfirmDelete
+    ],
     editor: [
       copy.editorIs(editor === 'custom' ? settings.editor.custom : COPY.editorOpen.names[editor]),
       copy.checkoutIs(
@@ -85,7 +109,13 @@ function useHighlights(): Record<SettingsPageId, string[]> {
       copy.trayIs(closeToTray),
       copy.versionIs(__APP_VERSION__)
     ],
-    privacy: [copy.privacyIs(settings.privacyModes[privacy])]
+    privacy: [copy.privacyIs(settings.privacyModes[privacy])],
+    appearance: [
+      copy.scaleIs(scale),
+      settings.appearance.densities[density],
+      settings.appearance.dateFormats[dateFormat]
+    ],
+    notes: [notesOn ? PERSONAL_COPY.settings.onShort : PERSONAL_COPY.settings.offShort]
   };
 }
 
@@ -126,17 +156,78 @@ function PageCard({
   );
 }
 
-/** The first screen of settings: every page as a card, grouped like the navigation, and a search. */
+/** A few settings to start from. An id that this build does not have is left out. */
+const SUGGESTED = ['theme', 'privacy-mode', 'ui-scale', 'density', 'notify-review-desktop'];
+
+/** A plain list of settings: the name, where it lives and its value. A click opens the setting. */
+function SettingList({
+  title,
+  entries,
+  empty
+}: {
+  title: string;
+  entries: SettingEntry[];
+  empty?: string;
+}) {
+  const { data: saved } = useQuery(settingsQuery);
+  const openSetting = useOpenSetting();
+  return (
+    <section className='flex flex-col gap-3'>
+      <h2 className='text-xs font-medium text-foreground-subtle'>{title}</h2>
+      {entries.length === 0 ? (
+        <p className='text-[12.5px] text-foreground-subtle'>{empty}</p>
+      ) : (
+        <ul className='surface-card divide-y divide-line-subtle overflow-hidden rounded-[14px]'>
+          {entries.map((entry) => {
+            const page = SETTINGS_PAGE_BY_ID.get(entry.page);
+            const value =
+              entry.control.kind === 'action' ? '' : describeValue(entry, readEntry(saved, entry));
+            return (
+              <li key={entry.id}>
+                <button
+                  type='button'
+                  onClick={() => openSetting(entry)}
+                  className='flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface-2'
+                >
+                  <span className='min-w-0 flex-1 truncate text-[13px]'>{entry.title}</span>
+                  <span className='shrink-0 text-xs text-foreground-subtle'>{page?.title}</span>
+                  {value && (
+                    <span className='max-w-40 shrink-0 truncate rounded bg-surface-2 px-1.5 py-0.5 text-[11px] text-foreground-muted'>
+                      {value}
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The first screen of settings: what changed last, a few starting points, and every page as a card. */
 function SettingsOverview() {
   const copy = COPY.settings.overview;
   const pages = useSettingsPages();
+  const entries = useSettingEntries();
   const open = useOpenSettingsPage();
   const highlights = useHighlights();
+  const { data: saved } = useQuery(settingsQuery);
+  const recent = recentIds(saved)
+    .map((id) => entries.find((entry) => entry.id === id))
+    .filter((entry): entry is SettingEntry => entry !== undefined)
+    .slice(0, 5);
+  const shown = new Set(recent.map((entry) => entry.id));
+  const suggested = SUGGESTED.map((id) => entries.find((entry) => entry.id === id)).filter(
+    (entry): entry is SettingEntry => entry !== undefined && !shown.has(entry.id)
+  );
   // Groups keep the order of the navigation, which is the order of the page list.
   const groups = [...new Set(pages.map((page) => page.group))];
   return (
     <SettingsPage title={copy.title} description={copy.description}>
-      <SettingsSearch size='large' />
+      <SettingList title={copy.recent} entries={recent} empty={copy.noRecent} />
+      <SettingList title={copy.suggested} entries={suggested.slice(0, 5)} />
       {groups.map((group) => (
         <section key={group} className='flex flex-col gap-3'>
           <h2 className='text-xs font-medium text-foreground-subtle'>{group}</h2>

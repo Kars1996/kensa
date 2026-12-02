@@ -4,6 +4,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-q
 
 import { commands } from '@/lib/ipc';
 import { settingsQuery } from '@/lib/queries';
+import { noteRecentSetting } from '@/lib/settings-recent';
 
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
@@ -25,7 +26,13 @@ export function useSetting<K extends SettingKey>(key: K) {
       }));
     }
   });
-  const setValue = useCallback((next: SettingValue<K>) => mutate(next), [mutate]);
+  const setValue = useCallback(
+    (next: SettingValue<K>) => {
+      mutate(next);
+      if (key !== 'settingsRecent') noteRecentSetting(queryClient, key);
+    },
+    [mutate, queryClient, key]
+  );
 
   return [value, setValue] as const;
 }

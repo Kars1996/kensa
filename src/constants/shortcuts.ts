@@ -8,6 +8,7 @@ export const SHORTCUTS = {
   checkOut: { keys: 'shift+c', mac: '⇧C', other: 'Shift C' },
   filesPanel: { keys: 'mod+b', mac: '⌘B', other: 'Ctrl B' },
   approve: { keys: 'shift+a', mac: '⇧A', other: 'Shift A' },
+  requestReview: { keys: 'shift+r', mac: '⇧R', other: 'Shift R' },
   nextFile: { keys: ']', mac: ']', other: ']' },
   prevFile: { keys: '[', mac: '[', other: '[' },
   toggleViewed: { keys: 'v', mac: 'V', other: 'V' },
@@ -25,6 +26,7 @@ export const SHORTCUTS = {
   issuePriority: { keys: 'p', mac: 'P', other: 'P' },
   issueLabels: { keys: 'l', mac: 'L', other: 'L' },
   issueEdit: { keys: 'e', mac: 'E', other: 'E' },
+  issueDelete: { keys: 'delete', mac: '⌫', other: 'Del' },
   issueSearch: { keys: '/', mac: '/', other: '/' },
   issueFilter: { keys: 'f', mac: 'F', other: 'F' },
   issueRefresh: { keys: 'r', mac: 'R', other: 'R' },
@@ -34,7 +36,16 @@ export const SHORTCUTS = {
   issueRight: { keys: 'shift+l', mac: '⇧L', other: 'Shift L' },
   issueMoveLeft: { keys: 'alt+left', mac: '⌥←', other: 'Alt Left' },
   createPullRequest: { keys: 'mod+alt+p', mac: '⌘⌥P', other: 'Ctrl Alt P' },
-  issueMoveRight: { keys: 'alt+right', mac: '⌥→', other: 'Alt Right' }
+  issueMoveRight: { keys: 'alt+right', mac: '⌥→', other: 'Alt Right' },
+  push: { keys: 'mod+p', mac: '⌘P', other: 'Ctrl P' },
+  pull: { keys: 'mod+shift+l', mac: '⌘⇧L', other: 'Ctrl Shift L' },
+  focusCommit: { keys: 'mod+alt+c', mac: '⌘⌥C', other: 'Ctrl Alt C' },
+  settingsSearch: { keys: 'mod+comma', mac: '⌘,', other: 'Ctrl ,' },
+  zoomIn: { keys: 'mod+equal', mac: '⌘=', other: 'Ctrl =' },
+  zoomOut: { keys: 'mod+minus', mac: '⌘-', other: 'Ctrl -' },
+  zoomReset: { keys: 'mod+0', mac: '⌘0', other: 'Ctrl 0' },
+  personalAddTodo: { keys: 't', mac: 'T', other: 'T' },
+  personalOpenTodos: { keys: 'shift+t', mac: '⇧T', other: 'Shift T' }
 } as const;
 
 /** Sets of keys that replace the defaults. A user's own choices go on top of the chosen set. */

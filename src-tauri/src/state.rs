@@ -27,6 +27,11 @@ impl AppState {
         }
     }
 
+    /// The app data folder, where throwaway conflict worktrees live.
+    pub fn data_dir(&self) -> &std::path::Path {
+        &self.data_dir
+    }
+
     /// The database. The first call opens it. Calls that run at the same time share one open.
     pub async fn db(&self) -> AppResult<&SqlitePool> {
         self.db

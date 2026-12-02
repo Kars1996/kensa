@@ -9,7 +9,11 @@ type Toast = {
   id: number;
   text: string;
   action?: { label: string; run: () => void };
+  /** More buttons after `action`, such as "Show in folder". */
+  more?: Array<{ label: string; run: () => void }>;
   tone?: 'error';
+  /** How long it stays, in milliseconds. */
+  ms?: number;
 };
 
 const SHOWN_MS = 6000;
@@ -33,11 +37,14 @@ function dismiss(id: number) {
 }
 
 /** Show a short message at the bottom of the window. It goes away by itself. */
-export function toast(text: string, options: Pick<Toast, 'action' | 'tone'> = {}) {
+export function toast(
+  text: string,
+  options: Pick<Toast, 'action' | 'more' | 'tone' | 'ms'> = {}
+) {
   const id = nextId++;
   toasts = [...toasts.slice(-2), { id, text, ...options }];
   emit();
-  window.setTimeout(() => dismiss(id), SHOWN_MS);
+  window.setTimeout(() => dismiss(id), options.ms ?? SHOWN_MS);
   return id;
 }
 
@@ -65,18 +72,19 @@ export function Toaster() {
             )}
           >
             <span className='min-w-0 [overflow-wrap:anywhere]'>{item.text}</span>
-            {item.action && (
+            {[...(item.action ? [item.action] : []), ...(item.more ?? [])].map((action) => (
               <button
+                key={action.label}
                 type='button'
                 onClick={() => {
-                  item.action?.run();
+                  action.run();
                   dismiss(item.id);
                 }}
                 className='shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium text-foreground underline-offset-2 hover:bg-surface-3 hover:underline'
               >
-                {item.action.label}
+                {action.label}
               </button>
-            )}
+            ))}
           </motion.div>
         ))}
       </AnimatePresence>

@@ -216,8 +216,12 @@ export function prFixtures(command: string, payload: Record<string, unknown>): u
       };
       return created;
     }
+    case 'ai_complete_json':
+      return String(payload.system ?? '').includes('pull request')
+        ? { text: reply, mode: 'tool', retried: false }
+        : NOT_PR;
     case 'ai_complete':
-      return String(payload.system ?? '').includes('pull request') ? reply : NOT_PR;
+      return NOT_PR;
     default:
       return NOT_PR;
   }

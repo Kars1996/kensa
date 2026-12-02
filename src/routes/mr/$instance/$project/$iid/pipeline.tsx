@@ -16,7 +16,7 @@ import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { AI_TOKENS, COPY } from '@/constants';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid/pipeline')({
   component: PipelinePage
@@ -79,7 +79,7 @@ function JobLog({
       const tail = (data ?? '').slice(-8000);
       ai.remember(
         explainKey,
-        await ai.complete(JOB_SYSTEM, `Job: ${jobName}\n\nLog end:\n${tail}`)
+        await ai.complete(JOB_SYSTEM, `Job: ${jobName}\n\nLog end:\n${tail}`, AI_TOKENS.jobs)
       );
     } catch (failure) {
       setProblem(describeError(failure));

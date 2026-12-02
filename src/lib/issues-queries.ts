@@ -10,8 +10,10 @@ import {
   type UseQueryResult
 } from '@tanstack/react-query';
 
+import { toast } from '@/components/global/toaster';
 import { useSetting } from '@/hooks/use-setting';
 import type {
+  DeletedIssue,
   Instance,
   Issue,
   IssueComment,
@@ -30,7 +32,12 @@ import {
   fixtureCommitIssues,
   fixtureComment,
   fixtureCreate,
+  fixtureDelete,
   fixtureDeleteComment,
+  fixtureDestroy,
+  fixtureListDeleted,
+  fixtureLoadRequests,
+  fixtureRestore,
   fixtureEditComment,
   fixtureGet,
   fixtureLinkCommit,
@@ -57,8 +64,14 @@ import {
   SAVED_STALE_MS,
   type RowChange
 } from '@/lib/issues-model';
+import {
+  requestKey,
+  unresolvedIds,
+  withKnownRequests,
+  type KnownRequest
+} from '@/lib/issues-requests';
 import { missingParents } from '@/lib/issues-tree';
-import { instancesQuery } from '@/lib/queries';
+import { inboxQuery, instancesQuery, pastMergeRequestsQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 
@@ -117,6 +130,12 @@ function api(fixtures: boolean) {
       upload: (_instanceId: number, fileName: string) => fixtureUpload(fileName),
       create: (_instanceId: number, issue: NewIssue) => fixtureCreate(issue),
       options: () => fixtureOptions(),
+      remove: (_instanceId: number, _project: string, id: number, destroy: boolean) =>
+        fixtureDelete(id, destroy),
+      restore: (_instanceId: number, _project: string, id: number) => fixtureRestore(id),
+      destroy: (_instanceId: number, _project: string, id: number) => fixtureDestroy(id),
+      listDeleted: () => fixtureListDeleted(),
+      loadRequests: (_instanceId: number, ids: number[]) => fixtureLoadRequests(ids),
       requestIssues: (_instanceId: number, projectId: number, iid: number) =>
         fixtureRequestIssues(projectId, iid),
       suggestions: (_instanceId: number, projectId: number, iid: number) =>
@@ -136,6 +155,14 @@ function api(fixtures: boolean) {
       commands.uploadIssueAttachment(instanceId, fileName, data, issueId),
     create: commands.createIssue,
     options: commands.listIssueOptions,
+    remove: (instanceId: number, project: string, id: number, destroy: boolean) =>
+      commands.deleteIssue(instanceId, project, id, destroy),
+    restore: commands.restoreIssue,
+    // Permanent delete of an item that is in the bin is the same call with `destroy` set.
+    destroy: (instanceId: number, project: string, id: number) =>
+      commands.deleteIssue(instanceId, project, id, true),
+    listDeleted: (instanceId: number) => commands.listDeletedIssues(instanceId, null),
+    loadRequests: commands.loadIssueRequests,
     requestIssues: commands.listRequestIssues,
     suggestions: commands.suggestRequestIssues
   };
@@ -426,6 +453,11 @@ export function useIssueDetail(instanceId: number, id: number) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, fixtures, instanceId, id]);
+
+  const requests = query.data?.requests;
+  useEffect(() => {
+    if (requests && requests.length > 0) learnRequests(client, fixtures, requests);
+  }, [client, fixtures, requests]);
 
   const hasData = query.data !== undefined;
   useEffect(() => {
@@ -994,4 +1026,244 @@ export function useAncestors(parent: Issue | null | undefined) {
     retry: false
   });
   return [third.data?.issue ?? null, above, parent ?? null].flatMap((item) => item ?? []);
+}
+
+// ---- delete and restore ----
+
+type ListSnapshot = Array<[readonly unknown[], IssuePage | undefined]>;
+
+/** Take issues out of every cached list, and let their sub-issues lose the parent. */
+function dropRows(client: QueryClient, issues: Issue[]) {
+  const gone = new Set(issues.map(issueKey));
+  client.setQueriesData<IssuePage>({ queryKey: [...queryKeys.issues, 'list'] }, (old) => {
+    if (!old) return old;
+    const kept = old.issues
+      .filter((row) => !gone.has(issueKey(row)))
+      .map((row) =>
+        row.parentId !== null &&
+        gone.has(issueKey({ instanceId: row.instanceId, id: row.parentId }))
+          ? { ...row, parentId: null }
+          : row
+      );
+    return {
+      ...old,
+      issues: kept,
+      total: Math.max(0, old.total - (old.issues.length - kept.length))
+    };
+  });
+}
+
+/**
+ * Delete issues. They leave the lists at once. Each is asked of the host on its own, so one that is
+ * refused comes back while the others stay gone. A success says so with a line that can undo it.
+ */
+export function useIssueDeletion() {
+  const client = useQueryClient();
+  const fixtures = useIssueFixtures();
+  const { showError } = useShellActions();
+
+  const restoreRows = useCallback(
+    async (
+      items: Array<Pick<Issue, 'instanceId' | 'project' | 'id' | 'key'>>,
+      snapshot: ListSnapshot
+    ) => {
+      // The rows are back on screen first. The host brings them back after.
+      for (const [key, data] of snapshot) client.setQueryData(key, data);
+      const settled = await Promise.allSettled(
+        items.map((item) => api(fixtures).restore(item.instanceId, item.project, item.id))
+      );
+      const failed = items.filter((_item, index) => settled[index].status === 'rejected');
+      if (failed.length > 0) {
+        const first = settled.find((result) => result.status === 'rejected');
+        showError(
+          COPY.issues.errors.restore,
+          describeError(first?.status === 'rejected' ? first.reason : '')
+        );
+      }
+      void client.invalidateQueries({ queryKey: [...queryKeys.issues] });
+      return failed.length;
+    },
+    [client, fixtures, showError]
+  );
+
+  const remove = useCallback(
+    async (issues: Issue[]) => {
+      if (issues.length === 0) return;
+      const snapshot: ListSnapshot = client.getQueriesData<IssuePage>({
+        queryKey: [...queryKeys.issues, 'list']
+      });
+      dropRows(client, issues);
+      const settled = await Promise.allSettled(
+        issues.map((issue) =>
+          api(fixtures).remove(issue.instanceId, issue.project, issue.id, false)
+        )
+      );
+      const done = issues.filter((_issue, index) => settled[index].status === 'fulfilled');
+      const failed = issues.filter((_issue, index) => settled[index].status === 'rejected');
+      if (failed.length > 0) {
+        // The failed rows return with the lists as they were. The deleted ones go again.
+        for (const [key, data] of snapshot) client.setQueryData(key, data);
+        dropRows(client, done);
+        const first = settled.find((result) => result.status === 'rejected');
+        showError(
+          COPY.issues.errors.delete,
+          describeError(first?.status === 'rejected' ? first.reason : '')
+        );
+      }
+      for (const issue of done) {
+        client.removeQueries({
+          queryKey: queryKeys.issueDetail(fixtures, issue.instanceId, issue.id)
+        });
+      }
+      void client.invalidateQueries({ queryKey: queryKeys.issueDeleted(fixtures) });
+      if (done.length === 0) return;
+      const copy = COPY.issues.delete;
+      toast(done.length === 1 ? copy.done(done[0].key) : copy.doneMany(done.length), {
+        ms: UNDO_TOAST_MS,
+        action: { label: copy.undo, run: () => void restoreRows(done, snapshot) }
+      });
+    },
+    [client, fixtures, restoreRows, showError]
+  );
+
+  return { remove };
+}
+
+/** How long the "Deleted" line offers Undo. */
+const UNDO_TOAST_MS = 10_000;
+
+/** The issues in the recycle bin of every connected host. Read when the view opens. */
+export function useDeletedIssues(enabled: boolean) {
+  const fixtures = useIssueFixtures();
+  const { instances } = useIssueInstances();
+  return useQuery({
+    queryKey: [...queryKeys.issueDeleted(fixtures), instances.map((instance) => instance.id)],
+    queryFn: async (): Promise<DeletedIssue[]> => {
+      const lists = await Promise.all(
+        instances.map((instance) => api(fixtures).listDeleted(instance.id))
+      );
+      return lists.flat().sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+    },
+    enabled: enabled && instances.length > 0,
+    staleTime: 0
+  });
+}
+
+/** Restore or permanently delete items of the recycle bin. */
+export function useDeletedActions() {
+  const client = useQueryClient();
+  const fixtures = useIssueFixtures();
+  const { showError } = useShellActions();
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: queryKeys.issueDeleted(fixtures) });
+    void client.invalidateQueries({ queryKey: [...queryKeys.issues, 'list'] });
+  };
+  const restore = useMutation({
+    mutationFn: (item: DeletedIssue) =>
+      api(fixtures).restore(item.instanceId, item.project, item.id),
+    onSuccess: (_issue, item) => {
+      toast(COPY.issues.delete.restored(item.key));
+      refresh();
+    },
+    onError: (error) => showError(COPY.issues.errors.restore, describeError(error))
+  });
+  const destroy = useMutation({
+    mutationFn: (item: DeletedIssue) =>
+      api(fixtures).destroy(item.instanceId, item.project, item.id),
+    onSuccess: refresh,
+    onError: (error) => showError(COPY.issues.errors.delete, describeError(error))
+  });
+  return { restore, destroy };
+}
+
+// ---- pull requests of issues ----
+
+type KnownRecord = Record<string, KnownRequest>;
+
+/** Keep what was read about some pull requests, so every row that links them can show it. */
+export function learnRequests(client: QueryClient, fixtures: boolean, list: KnownRequest[]) {
+  client.setQueryData<KnownRecord>(queryKeys.issueRequests(fixtures), (old) => {
+    const next = { ...(old ?? {}) };
+    let changed = false;
+    for (const item of list) {
+      const key = requestKey(item.instanceId, item.iid);
+      if (next[key]?.state !== item.state || next[key]?.title !== item.title) {
+        next[key] = item;
+        changed = true;
+      }
+    }
+    return changed ? next : old;
+  });
+}
+
+/**
+ * What is known about pull requests with no call to the host: the open ones of the inbox, the
+ * merged and closed ones of lists that were opened before, and what a page or a click read. The
+ * rows come back with the state of their requests refined, and `load` reads the rest on a click.
+ */
+export function useIssueRequests(issues: Issue[]) {
+  const fixtures = useIssueFixtures();
+  const client = useQueryClient();
+  const { showError } = useShellActions();
+  const { data: inbox } = useQuery(inboxQuery);
+  // These two never ask the host here. They only show what an earlier visit saved.
+  const merged = useQuery({ ...pastMergeRequestsQuery('merged'), enabled: false });
+  const closed = useQuery({ ...pastMergeRequestsQuery('closed'), enabled: false });
+  const { data: loaded } = useQuery({
+    queryKey: queryKeys.issueRequests(fixtures),
+    queryFn: () => ({}) as KnownRecord,
+    initialData: {} as KnownRecord,
+    staleTime: Infinity
+  });
+  const [loading, setLoading] = useState(false);
+
+  const known = useMemo(() => {
+    const map = new Map<string, KnownRequest>();
+    const add = (rows: typeof inbox, state: KnownRequest['state']) => {
+      for (const row of rows ?? []) {
+        map.set(requestKey(row.instanceId, row.iid), {
+          instanceId: row.instanceId,
+          projectId: row.projectId,
+          iid: row.iid,
+          title: row.title,
+          webUrl: row.webUrl,
+          state,
+          repo: row.projectPath,
+          author: row.author.name,
+          draft: row.draft
+        });
+      }
+    };
+    add(merged.data, 'merged');
+    add(closed.data, 'closed');
+    add(inbox, 'open');
+    for (const [key, item] of Object.entries(loaded)) map.set(key, item);
+    return map;
+  }, [inbox, merged.data, closed.data, loaded]);
+
+  const refined = useMemo(() => withKnownRequests(issues, known), [issues, known]);
+
+  /** Read the state of the requests of these rows from the host, one call for each request. */
+  const load = useCallback(
+    async (rows: Issue[]) => {
+      const byHost = new Map<number, Issue[]>();
+      for (const row of rows)
+        byHost.set(row.instanceId, [...(byHost.get(row.instanceId) ?? []), row]);
+      setLoading(true);
+      try {
+        for (const [instanceId, group] of byHost) {
+          const ids = unresolvedIds(group, known);
+          if (ids.length === 0) continue;
+          learnRequests(client, fixtures, await api(fixtures).loadRequests(instanceId, ids));
+        }
+      } catch (error) {
+        showError(COPY.issues.errors.loadRequests, describeError(error));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [client, fixtures, known, showError]
+  );
+
+  return { issues: refined, known, load, loading };
 }

@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 
+import { isPrintKey } from '@/lib/shortcuts';
+
 // Right-click stays for the places that need it: our own menus, and anything you type in.
 const KEEPS_NATIVE =
   '[data-slot="context-menu-trigger"], [data-slot="context-menu-content"], input, textarea, [contenteditable="true"], [data-native-menu]';
@@ -29,10 +31,17 @@ export function useNativeMenuBlock() {
         event.preventDefault();
       }
     };
+    // The web view prints on Ctrl or Cmd with P. Kensa never prints, and that key pushes instead.
+    // This listener runs first (capture) and only cancels the print. Other listeners still run.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isPrintKey(event)) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('contextmenu', onContextMenu);
     document.addEventListener('click', onClick, true);
     document.addEventListener('auxclick', onAuxClick, true);
     return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('contextmenu', onContextMenu);
       document.removeEventListener('click', onClick, true);
       document.removeEventListener('auxclick', onAuxClick, true);

@@ -88,7 +88,7 @@ async fn repo_path(state: &State<'_, AppState>, repo_id: i32) -> CommandResult<P
 }
 
 /// The silence limit the user chose in Settings.
-async fn inactivity(state: &State<'_, AppState>) -> std::time::Duration {
+pub(crate) async fn inactivity(state: &State<'_, AppState>) -> std::time::Duration {
     let saved = match state.db().await {
         Ok(db) => settings::all(db).await.unwrap_or_default(),
         Err(_) => Default::default(),
@@ -146,7 +146,7 @@ fn blank(op_id: &str, op: &str) -> GitRun {
 }
 
 /// Run git, streaming, and turn the result into a `GitRun`.
-async fn execute(
+pub(crate) async fn execute(
     app: &AppHandle,
     repo: &Path,
     op_id: &str,

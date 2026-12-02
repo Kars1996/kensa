@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Issue, IssuePatch } from '@/lib/bindings.gen';
-import { formatAge } from '@/lib/format';
+import { formatAgo } from '@/lib/format';
 import { ageSeconds, type RowChange } from '@/lib/issues-model';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
@@ -75,10 +75,12 @@ type Props = {
   onOpen: (kind: FieldPickerKind | null) => void;
   /** An edit made from the sidebar: the patch for the host and how the row looks meanwhile. */
   onPatch: (patch: IssuePatch, change: RowChange) => void;
+  /** More below the properties, such as the personal notes card. */
+  children?: React.ReactNode;
 };
 
 /** The properties down the right side. Each value is a button that opens its picker. */
-export function IssueProperties({ issue, parent, open, onOpen, onPatch }: Props) {
+export function IssueProperties({ issue, parent, open, onOpen, onPatch, children }: Props) {
   const copy = COPY.issues.detail;
   const set = (kind: FieldPickerKind) => (next: boolean) => onOpen(next ? kind : null);
   const created = ageSeconds(issue.createdAt);
@@ -163,14 +165,15 @@ export function IssueProperties({ issue, parent, open, onOpen, onPatch }: Props)
       <div className='my-2 h-px bg-white/6' />
       <Row label={copy.created}>
         <span className='flex min-h-8 items-center px-2 text-[13px] text-foreground-muted'>
-          {created === null ? '' : COPY.issues.ago(formatAge(created))}
+          {created === null ? '' : formatAgo(created, COPY.issues.ago)}
         </span>
       </Row>
       <Row label={copy.updated}>
         <span className='flex min-h-8 items-center px-2 text-[13px] text-foreground-muted'>
-          {updated === null ? '' : COPY.issues.ago(formatAge(updated))}
+          {updated === null ? '' : formatAgo(updated, COPY.issues.ago)}
         </span>
       </Row>
+      {children}
     </aside>
   );
 }

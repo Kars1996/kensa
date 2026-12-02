@@ -29,6 +29,8 @@ type Props = {
   onSubmit: (body: string, mode: 'draft' | 'now') => void;
   /** Texts for the two buttons. */
   labels?: { draft: string; now: string };
+  /** Put text in the box, such as a drafted reply. A new `nonce` puts it in again. */
+  seed?: { text: string; nonce: number };
 };
 
 /** Write a comment, then add it to the review or post it now. */
@@ -43,11 +45,21 @@ export function CommentComposer({
   onCancel,
   lineText,
   onSubmit,
-  labels
+  labels,
+  seed
 }: Props) {
   const [body, setBody] = useState('');
   // A new key empties the editor after a send.
   const [version, setVersion] = useState(0);
+  // A new seed starts the editor again with its text. It is adjusted while rendering, so no effect runs.
+  const [seen, setSeen] = useState(seed?.nonce ?? 0);
+  const [initial, setInitial] = useState('');
+  if (seed && seed.nonce !== seen) {
+    setSeen(seed.nonce);
+    setInitial(seed.text);
+    setBody(seed.text);
+    setVersion((value) => value + 1);
+  }
   const profile = useProfile();
   const { data: instances = [] } = useQuery(instancesQuery);
   // GitHub has no pending review in the API Kensa uses, so there is only Comment now.
@@ -57,6 +69,7 @@ export function CommentComposer({
     if (!body.trim()) return;
     onSubmit(body, mode);
     setBody('');
+    setInitial('');
     setVersion((value) => value + 1);
   };
   return (
@@ -71,7 +84,7 @@ export function CommentComposer({
           size={reply ? 28 : 36}
         />
       }
-      value=''
+      value={initial}
       onChange={setBody}
       instanceId={instanceId}
       projectId={projectId}

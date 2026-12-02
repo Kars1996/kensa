@@ -11,6 +11,8 @@ pub mod github_pulls;
 pub mod gitlab;
 pub mod host;
 pub mod issues;
+pub mod lenient;
 pub mod pr_create;
 pub mod remote;
+pub mod reviewers;
 pub mod uploads;

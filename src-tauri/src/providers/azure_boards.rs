@@ -16,15 +16,17 @@ use crate::providers::azure::{self, API_VERSION, key};
 use crate::providers::azure_links;
 use crate::providers::azure_boards_model::{
     LIST_FIELDS, PullRequestLink, assignee_value, attachment_markdown, build_wiql, closed_names,
-    comment_from, create_operations, description_of, events_from, is_identity_id,
-    issue_from, iteration_paths_from, me_from_connection, order_ids_wiql, page_of, parse_relations,
-    patch_needs_item, patch_operations, person_from, states_from, team_wiql_path, teams_from,
-    type_and_project, union_ids, wiql_ids,
+    comment_from, create_operations, deleted_from, delete_path, description_of, events_from,
+    is_identity_id, issue_from, iteration_paths_from, me_from_connection, order_ids_wiql, page_of,
+    parse_relations, patch_needs_item, patch_operations, person_from, recycle_bin_details_path,
+    recycle_bin_path, request_state_of, restore_body, reviewer_tally, states_from, team_wiql_path,
+    teams_from, type_and_project, union_ids, wiql_ids,
 };
 use crate::providers::gitlab::{UploadedFile, percent_encode as encode};
 use crate::providers::issues::{
-    Field, Issue, IssueComment, IssueDetail, IssueFilter, IssueLabel, IssueOptions, IssuePatch, IssuePerson,
-    IssueScope, IssueState, KindStates, LinkedRequest, NewIssue, StatusCategory,
+    DeletedIssue, Field, Issue, IssueComment, IssueDetail, IssueFilter, IssueLabel, IssueOptions,
+    IssuePatch, IssuePerson, IssueScope, IssueState, KindStates, LinkedRequest, NewIssue,
+    StatusCategory,
 };
 
 /// Azure answers a batch of at most 200 work items.
@@ -161,12 +163,27 @@ pub async fn current_user(org: &Org) -> Option<IssuePerson> {
 
 // ---- rows ----
 
+/// The work items of some ids. The relations come with them, as they hold the sub-issues and the
+/// pull requests of each row. Azure may refuse relations together with a field list, so the
+/// rows are read once more by field and then have no relations. They show as having no requests.
 async fn fetch_items(org: &Org, ids: &[i32]) -> AppResult<Vec<Value>> {
+    match fetch_batches(org, ids, true).await {
+        Ok(items) => Ok(items),
+        Err(AppError::InvalidInput(_) | AppError::NotFound(_)) => fetch_batches(org, ids, false).await,
+        Err(error) => Err(error),
+    }
+}
+
+async fn fetch_batches(org: &Org, ids: &[i32], with_relations: bool) -> AppResult<Vec<Value>> {
     let path = format!("_apis/wit/workitemsbatch?api-version={API_VERSION}");
     let path = path.as_str();
     let calls = ids.chunks(BATCH_SIZE).map(|chunk| async move {
         // `Omit` drops the numbers that are no work item. By default one of them fails the batch.
-        let body = json!({ "ids": chunk, "fields": LIST_FIELDS, "errorPolicy": "Omit" });
+        let body = if with_relations {
+            json!({ "ids": chunk, "$expand": "relations", "errorPolicy": "Omit" })
+        } else {
+            json!({ "ids": chunk, "fields": LIST_FIELDS, "errorPolicy": "Omit" })
+        };
         send(org, Method::POST, path, &body).await
     });
     let answers = try_join_all(calls).await?;
@@ -372,35 +389,41 @@ async fn history_of(org: &Org, id: i32) -> AppResult<Vec<crate::providers::issue
     Ok(events_from(&get(org, &path).await?))
 }
 
-/// A pull request linked to a work item, with its title. A request that cannot be read is left out.
-async fn linked_request(org: &Org, link: &PullRequestLink) -> Option<LinkedRequest> {
-    let path = format!("_apis/git/pullrequests/{}?api-version={API_VERSION}", link.id);
+/// A pull request by its number, with its title, state, author and what the reviewers decided. A
+/// request that cannot be read is left out.
+async fn linked_request(org: &Org, id: i32) -> Option<LinkedRequest> {
+    let path = format!("_apis/git/pullrequests/{id}?api-version={API_VERSION}");
     let pull = get(org, &path).await.ok()?;
     let repo = pull["repository"]["name"].as_str()?;
     let project = pull["repository"]["project"]["name"].as_str()?;
     Some(LinkedRequest {
         instance_id: org.instance_id,
         project_id: key(&format!("{project}/{repo}")),
-        iid: link.id,
+        iid: id,
         title: pull["title"].as_str().unwrap_or_default().to_owned(),
-        web_url: format!(
-            "{}/{}/_git/{}/pullrequest/{}",
-            org.url,
-            encode(project),
-            encode(repo),
-            link.id
-        ),
+        web_url: format!("{}/{}/_git/{}/pullrequest/{}", org.url, encode(project), encode(repo), id),
+        state: request_state_of(&pull),
+        repo: format!("{project}/{repo}"),
+        author: pull["createdBy"]["displayName"].as_str().map(str::to_owned),
+        draft: pull["isDraft"].as_bool().unwrap_or(false),
+        reviewers: reviewer_tally(&pull),
     })
 }
 
 async fn linked_requests(org: &Org, links: &[PullRequestLink]) -> Vec<LinkedRequest> {
     let mut seen = HashSet::new();
-    let unique: Vec<&PullRequestLink> = links.iter().filter(|link| seen.insert(link.id)).collect();
-    join_all(unique.into_iter().map(|link| linked_request(org, link)))
-        .await
-        .into_iter()
-        .flatten()
-        .collect()
+    let unique: Vec<i32> = links.iter().map(|link| link.id).filter(|id| seen.insert(*id)).collect();
+    join_all(unique.into_iter().map(|id| linked_request(org, id))).await.into_iter().flatten().collect()
+}
+
+/// The most pull requests one "load status" call reads. Each one is a call to the host.
+const REQUEST_CAP: usize = 60;
+
+/// Pull requests by number, for the list's "Load PR status". It is asked for only by that action.
+pub async fn requests_by_id(org: &Org, ids: &[i32]) -> Vec<LinkedRequest> {
+    let mut seen = HashSet::new();
+    let unique: Vec<i32> = ids.iter().copied().filter(|id| seen.insert(*id)).take(REQUEST_CAP).collect();
+    join_all(unique.into_iter().map(|id| linked_request(org, id))).await.into_iter().flatten().collect()
 }
 
 pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
@@ -426,6 +449,9 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
         related.into_iter().partition(|row| Some(row.id) == parent_id);
     // A pull request that cannot be read is left out of the list, so a short list is a partial one.
     let unique_requests = relations.pull_requests.iter().map(|link| link.id).collect::<HashSet<_>>().len();
+    // The page read each request, so its row knows the state a list could only guess.
+    let known: Vec<_> = requests.iter().map(|request| request.state).collect();
+    issue.request_state = crate::providers::azure_boards_model::state_of_requests(&known, unique_requests);
     Ok(IssueDetail {
         description: description_of(&item),
         comments: comments?,
@@ -443,6 +469,67 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
 }
 
 // ---- writes ----
+
+/// Delete a work item. It goes to the recycle bin and can be restored. With `destroy` it is gone for
+/// good, and Azure asks the user for a permission that most people do not have.
+pub async fn delete_issue(org: &Org, project: &str, id: i32, destroy: bool) -> AppResult<()> {
+    let path = delete_path(project, id, destroy, API_VERSION);
+    let answer: Value = azure::request(Method::DELETE, &org.url, &org.token, &path, None).await?;
+    drop(answer);
+    Ok(())
+}
+
+/// Take a work item out of the recycle bin, and read it as an issue row.
+pub async fn restore_issue(org: &Org, project: &str, id: i32) -> AppResult<Issue> {
+    let path = recycle_bin_path(project, Some(id), API_VERSION);
+    send(org, Method::PATCH, &path, &restore_body()).await?;
+    fetched_issue(org, id).await
+}
+
+/// The most projects whose recycle bins are read when no project is named.
+const BIN_PROJECT_CAP: usize = 25;
+
+/// The deleted work items of a project, or of the first projects of the organisation. A project
+/// whose bin cannot be read is left out, as one without the permission is no failure of the others.
+pub async fn list_deleted(org: &Org, project: Option<&str>) -> AppResult<Vec<DeletedIssue>> {
+    let projects: Vec<String> = match project.filter(|project| !project.is_empty()) {
+        Some(project) => vec![project.to_owned()],
+        None => {
+            let path = format!("_apis/projects?$top=200&api-version={API_VERSION}");
+            names_of(&get(org, &path).await?, "name").into_iter().take(BIN_PROJECT_CAP).collect()
+        }
+    };
+    let named = project.is_some_and(|project| !project.is_empty());
+    let loaded = join_all(projects.iter().map(|project| deleted_of_project(org, project))).await;
+    let mut deleted: Vec<DeletedIssue> = Vec::new();
+    for answer in loaded {
+        match answer {
+            Ok(items) => deleted.extend(items),
+            // With one project named, its failure is the answer. Among many, one that cannot be read
+            // is left out.
+            Err(error) if named => return Err(error),
+            Err(_) => {}
+        }
+    }
+    deleted.sort_by(|a, b| b.deleted_at.cmp(&a.deleted_at));
+    Ok(deleted)
+}
+
+async fn deleted_of_project(org: &Org, project: &str) -> AppResult<Vec<DeletedIssue>> {
+    let listed = get(org, &recycle_bin_path(project, None, API_VERSION)).await?;
+    // The list may name the items only by id. The details come from a second read.
+    let direct = deleted_from(org.instance_id, project, &listed);
+    let ids: Vec<i32> = crate::providers::azure_boards_model::pull_work_item_ids(&listed);
+    if ids.is_empty() || direct.len() == ids.len() {
+        return Ok(direct);
+    }
+    let mut deleted = Vec::new();
+    for chunk in ids.chunks(BATCH_SIZE) {
+        let answer = get(org, &recycle_bin_details_path(project, chunk, API_VERSION)).await?;
+        deleted.extend(deleted_from(org.instance_id, project, &answer));
+    }
+    Ok(deleted)
+}
 
 pub async fn update_issue(org: &Org, id: i32, patch: &IssuePatch) -> AppResult<IssueDetail> {
     // Only an edit that depends on the work item as it is now reads it first.

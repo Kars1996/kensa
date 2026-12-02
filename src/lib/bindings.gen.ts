@@ -14,6 +14,10 @@ export const commands = {
 	getCacheBreakdown: (options?: InvokeOptions) => __TAURI_INVOKE<CacheBreakdown>("get_cache_breakdown", undefined, options),
 	/**  Delete cached diffs and file versions. They load again from git when needed. */
 	clearCache: (options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_cache", undefined, options),
+	/**  Write the settings export to a file the user picked in the save dialog. */
+	writeSettingsFile: (path: string, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("write_settings_file", { path, contents }, options),
+	/**  Read a settings file the user picked in the open dialog. */
+	readSettingsFile: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("read_settings_file", { path }, options),
 	listLocalRepos: (options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo[]>("list_local_repos", undefined, options),
 	/**  Add the repo that contains `path`. A known repo is returned as it is. */
 	addLocalRepo: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo>("add_local_repo", { path }, options),
@@ -114,6 +118,12 @@ export const commands = {
 	getMergeRequest: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("get_merge_request", { instanceId, projectId, iid }, options),
 	/**  Ask a reviewer to look at a merge request again, for example after pushing changes. */
 	rerequestReview: (instanceId: number, projectId: number, iid: number, username: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("rerequest_review", { instanceId, projectId, iid, username }, options),
+	/**  Ask a person for a review, take the request back, or mark the reviewer as required. */
+	changeReviewer: (instanceId: number, projectId: number, iid: number, action: ReviewerAction, person: PersonRef, required: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("change_reviewer", { instanceId, projectId, iid, action, person, required }, options),
+	/**  Add or remove an assignee. Azure DevOps has none. */
+	changeAssignee: (instanceId: number, projectId: number, iid: number, add: boolean, person: PersonRef, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("change_assignee", { instanceId, projectId, iid, add, person }, options),
+	/**  Make the labels of a request exactly this list. */
+	changeLabels: (instanceId: number, projectId: number, iid: number, labels: string[], options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("change_labels", { instanceId, projectId, iid, labels }, options),
 	/**
 	 *  The changes of a merge request as one git patch. A head commit never changes, so the patch
 	 *  is cached by that commit and later opens need no request.
@@ -193,8 +203,6 @@ export const commands = {
 	 *  can open it. This asks Azure DevOps, which the user did by typing it.
 	 */
 	openPullRequest: (input: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedPull>("open_pull_request", { input }, options),
-	searchMembers: (instanceId: number, projectId: number, query: string, options?: InvokeOptions) => __TAURI_INVOKE<Member[]>("search_members", { instanceId, projectId, query }, options),
-	listLabels: (instanceId: number, projectId: number, options?: InvokeOptions) => __TAURI_INVOKE<LabelInfo[]>("list_labels", { instanceId, projectId }, options),
 	listMilestones: (instanceId: number, projectId: number, options?: InvokeOptions) => __TAURI_INVOKE<Milestone[]>("list_milestones", { instanceId, projectId }, options),
 	listInstances: (options?: InvokeOptions) => __TAURI_INVOKE<Instance[]>("list_instances", undefined, options),
 	/**
@@ -236,6 +244,20 @@ export const commands = {
 	createIssue: (instanceId: number, issue: NewIssue, options?: InvokeOptions) => __TAURI_INVOKE<Issue>("create_issue", { instanceId, issue }, options),
 	/**  What the pickers can offer: projects, kinds, states of each kind, people, labels and sprints. */
 	listIssueOptions: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IssueOptions>("list_issue_options", { instanceId, project }, options),
+	/**
+	 *  Delete an issue. It goes to the recycle bin of the host, and `restore_issue` brings it back. With
+	 *  `destroy` it is deleted for good, which the host may refuse. Saved lists and pages lose it.
+	 */
+	deleteIssue: (instanceId: number, project: string, id: number, destroy: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_issue", { instanceId, project, id, destroy }, options),
+	/**  Bring an issue back from the recycle bin. Saved lists are read again, as it can belong in any. */
+	restoreIssue: (instanceId: number, project: string, id: number, options?: InvokeOptions) => __TAURI_INVOKE<Issue>("restore_issue", { instanceId, project, id }, options),
+	/**  The issues in the recycle bin of one project, or of the first projects of the host. */
+	listDeletedIssues: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<DeletedIssue[]>("list_deleted_issues", { instanceId, project }, options),
+	/**
+	 *  The state, author and reviewers of some pull requests, read from the host. Only a click on
+	 *  "Load PR status" asks for this, so a list never makes a call for each request.
+	 */
+	loadIssueRequests: (instanceId: number, ids: number[], options?: InvokeOptions) => __TAURI_INVOKE<LinkedRequest[]>("load_issue_requests", { instanceId, ids }, options),
 	/**  The issues linked to a request. */
 	listRequestIssues: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<Issue[]>("list_request_issues", { instanceId, projectId, iid }, options),
 	/**
@@ -320,9 +342,15 @@ export const commands = {
 	aiAgents: (options?: InvokeOptions) => __TAURI_INVOKE<AgentInfo[]>("ai_agents", undefined, options),
 	/**
 	 *  Ask the chosen model one question and return its answer as text. Nothing is posted anywhere.
-	 *  The call shows in the dev toolbar: an API request in the network log, an agent run in the logs.
+	 *  `max_tokens` caps the length of the answer. The call shows in the dev toolbar.
 	 */
-	aiComplete: (config: AiConfig, system: string, prompt: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("ai_complete", { config, system, prompt }, options),
+	aiComplete: (config: AiConfig, system: string, prompt: string, maxTokens: number | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("ai_complete", { config, system, prompt, maxTokens }, options),
+	/**
+	 *  Ask the chosen model for a JSON answer that matches a JSON Schema, using the strongest way the
+	 *  provider offers. `schema` is JSON text. `attempt` is 2 when the webview asks again after a wrong
+	 *  answer, so the dev toolbar can show it. Nothing is posted anywhere.
+	 */
+	aiCompleteJson: (config: AiConfig, system: string, prompt: string, schemaName: string, jsonSchema: string, maxTokens: number | null, attempt: number, options?: InvokeOptions) => __TAURI_INVOKE<JsonReply>("ai_complete_json", { config, system, prompt, schemaName, jsonSchema, maxTokens, attempt }, options),
 	/**  The local repo whose `origin` is this project on this host, if there is one. */
 	matchLocalRepo: (host: string, projectPath: string, options?: InvokeOptions) => __TAURI_INVOKE<LocalRepo | null>("match_local_repo", { host, projectPath }, options),
 	/**  Point the repo's `origin` at another address. A repo with no `origin` gets one. */
@@ -403,6 +431,47 @@ export const commands = {
 	 *  repo, never ones that look like they hold secrets, and never more than a small window.
 	 */
 	readContextLines: (repoId: number, path: string, line: number, radius: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("read_context_lines", { repoId, path, line, radius }, options),
+	/**
+	 *  Fetch both branches and start the merge (or the rebase) in a throwaway worktree. A session that
+	 *  exists for this request is reused, unless `restart` is set.
+	 */
+	prepareConflicts: (repoId: number, sourceBranch: string, targetBranch: string, strategy: Strategy, diff3: boolean, restart: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("prepare_conflicts", { repoId, sourceBranch, targetBranch, strategy, diff3, restart }, options),
+	conflictStatus: (session: string, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("conflict_status", { session }, options),
+	/**  The three versions of a file, the file as it is now and its conflicts. */
+	getConflictFile: (session: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ConflictFileContent>("get_conflict_file", { session, path }, options),
+	/**  Write the text the user settled on and stage the file. */
+	saveConflictResolution: (session: string, path: string, text: string, crlf: boolean, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("save_conflict_resolution", { session, path, text, crlf }, options),
+	/**  Settle one file with the source, the target, or both. */
+	chooseConflictSide: (session: string, path: string, side: Side, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("choose_conflict_side", { session, path, side }, options),
+	/**  Settle every open file with one side. */
+	resolveAllConflicts: (session: string, side: Side, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("resolve_all_conflicts", { session, side }, options),
+	/**  Put the conflict back in a file that was resolved. */
+	reopenConflictFile: (session: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<ConflictStatus>("reopen_conflict_file", { session, path }, options),
+	/**  Make the merge commit, or continue the rebase. Hooks run and stream into the checks panel. */
+	commitConflicts: (session: string, opId: string, message: string, noVerify: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GitRun>("commit_conflicts", { session, opId, message, noVerify }, options),
+	/**  Push the result to the source branch. This is a user action. When it passes, the worktree goes. */
+	pushConflicts: (session: string, opId: string, noVerify: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GitRun>("push_conflicts", { session, opId, noVerify }, options),
+	/**  Give up: stop the merge, remove the worktree and forget the session. */
+	abortConflicts: (session: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("abort_conflicts", { session }, options),
+	/**  The name an issue's branch gets from the naming template. */
+	workBranchName: (template: string, kind: string, id: string, title: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("work_branch_name", { template, kind, id, title }, options),
+	/**
+	 *  Read the source branch of a request from `origin` and check it out as a tracking branch, or in a
+	 *  worktree. A dirty working tree is never touched without the user's choice.
+	 */
+	checkoutRequestBranch: (repoId: number, branch: string, opId: string, options: WorkOptions, _options?: InvokeOptions) => __TAURI_INVOKE<WorkResult>("checkout_request_branch", { repoId, branch, opId, options }, _options),
+	/**
+	 *  Start a branch for an issue from the default branch. A branch that exists already is used as
+	 *  it is. `work_branch_name` gives the name from the naming template.
+	 */
+	prepareWorkBranch: (repoId: number, name: string, opId: string, options: WorkOptions, _options?: InvokeOptions) => __TAURI_INVOKE<WorkResult>("prepare_work_branch", { repoId, name, opId, options }, _options),
+	/**
+	 *  The requests whose source branch is `branch` on the project this repo's `origin` points at.
+	 *  It reads the saved inbox, so it works offline.
+	 */
+	linkedForBranch: (repoId: number, branch: string, options?: InvokeOptions) => __TAURI_INVOKE<LinkedRequestRef[]>("linked_for_branch", { repoId, branch }, options),
+	/**  Write text to a file the user chose in the save dialog. It is for the handover note. */
+	saveTextFile: (path: string, content: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_text_file", { path, content }, options),
 	/**  Dev log lines, oldest first. Release builds return none. */
 	getDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<LogEntry[]>("get_dev_logs", undefined, options),
 	clearDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<void>("clear_dev_logs", undefined, options),
@@ -414,6 +483,22 @@ export const commands = {
 	 *  marks the line as failed. Release builds keep no log.
 	 */
 	logUiEvent: (kind: string, command: string, detail: string | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("log_ui_event", { kind, command, detail }, options),
+	/**  The items of many places at once. */
+	personalList: (scopes: PersonalScope[], options?: InvokeOptions) => __TAURI_INVOKE<PersonalItem[]>("personal_list", { scopes }, options),
+	/**  Every todo. Done ones come only when asked for. */
+	personalListTodos: (includeDone: boolean, options?: InvokeOptions) => __TAURI_INVOKE<PersonalItem[]>("personal_list_todos", { includeDone }, options),
+	/**  The number of open todos, for the badge in the sidebar. */
+	personalOpenCount: (options?: InvokeOptions) => __TAURI_INVOKE<number>("personal_open_count", undefined, options),
+	personalCreate: (item: NewPersonalItem, options?: InvokeOptions) => __TAURI_INVOKE<PersonalItem>("personal_create", { item }, options),
+	personalUpdate: (id: number, patch: PersonalPatch, options?: InvokeOptions) => __TAURI_INVOKE<PersonalItem>("personal_update", { id, patch }, options),
+	personalDelete: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("personal_delete", { id }, options),
+	/**  Put the items in this order. */
+	personalReorder: (ids: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("personal_reorder", { ids }, options),
+	/**  Notes and todos whose text holds all the words. */
+	personalSearch: (query: string, options?: InvokeOptions) => __TAURI_INVOKE<PersonalItem[]>("personal_search", { query }, options),
+	/**  All notes and todos as Markdown. */
+	personalExport: (options?: InvokeOptions) => __TAURI_INVOKE<string>("personal_export", undefined, options),
+	personalRepoOrigin: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<RepoOrigin | null>("personal_repo_origin", { repoId }, options),
 };
 
 /* Types */
@@ -431,6 +516,8 @@ export type AiConfig = {
 	model: string,
 	/**  For `openai`: the address of the endpoint. Empty means OpenAI itself. */
 	baseUrl: string,
+	/**  Settings, AI, Structured output: "Prompt only". Ask for JSON in words and skip API enforcement. */
+	promptOnly?: boolean,
 };
 
 /**  Error sent to the UI as `{ code, message }`. */
@@ -563,6 +650,67 @@ export type CommitRequest = {
 	noVerify: boolean,
 };
 
+export type ConflictFileContent = {
+	path: string,
+	kind: ConflictKind,
+	resolved: boolean,
+	binary: boolean,
+	tooLarge: boolean,
+	crlf: boolean,
+	base: string | null,
+	source: string | null,
+	target: string | null,
+	/**  The file in the worktree, with markers where it is not resolved. */
+	merged: string,
+	segments: Segment[],
+};
+
+export type ConflictFileInfo = {
+	path: string,
+	kind: ConflictKind,
+	binary: boolean,
+	tooLarge: boolean,
+	resolved: boolean,
+	/**  How many conflicts are left in a text file. */
+	hunks: number,
+};
+
+export type ConflictKind = "bothModified" | "bothAdded" | 
+/**  The source branch deleted the file and the target changed it. */
+"deletedBySource" | 
+/**  The target deleted the file and the source changed it. */
+"deletedByTarget" | "bothDeleted" | "rename";
+
+/**  The session, as the UI needs to name it. */
+export type ConflictSession = {
+	id: string,
+	repoId: number,
+	sourceBranch: string,
+	targetBranch: string,
+	strategy: Strategy,
+	diff3: boolean,
+	sourceSha: string,
+	targetSha: string,
+	/**  The worktree folder. */
+	path: string,
+};
+
+export type ConflictStatus = {
+	session: ConflictSession,
+	phase: Phase,
+	files: ConflictFileInfo[],
+	resolved: number,
+	total: number,
+	/**  The step of a rebase that is in progress, and how many there are. */
+	step: number | null,
+	steps: number | null,
+	/**  The remote branches moved after the session started. */
+	stale: boolean,
+	mergeMessage: string,
+	/**  The commit at the tip of the worktree. */
+	head: string,
+};
+
 /**  What a check of a connection found, for the onboarding checklist. */
 export type ConnectionReport = {
 	/**  How long the host took to answer, in milliseconds. */
@@ -587,6 +735,18 @@ export type CreatedRequest = {
 	row: MergeRequestRow,
 	/**  Things the host refused after the request was made, such as a reviewer who cannot review. */
 	warnings: string[],
+};
+
+/**  An issue that is in the recycle bin of its host. */
+export type DeletedIssue = {
+	instanceId: number,
+	project: string,
+	id: number,
+	key: string,
+	title: string,
+	kind: string,
+	deletedBy: string | null,
+	deletedAt: string,
 };
 
 export type Discussion = {
@@ -785,9 +945,9 @@ export type Instance = {
 };
 
 /**
- *  A row of the issue list. `comment_count` is read with every row. `child_count` costs a relation
- *  read per row, so lists leave it `None` and only `get_issue` fills it; the list screens count
- *  sub-issues from the rows they have loaded instead.
+ *  A row of the issue list. `comment_count` is read with every row. `child_count` and the linked
+ *  pull requests come from the relations of the work item, which a list reads with its rows. A row
+ *  that was read without relations leaves them empty.
  */
 export type Issue = {
 	instanceId: number,
@@ -812,6 +972,11 @@ export type Issue = {
 	estimate: number | null,
 	commentCount: number,
 	childCount: number | null,
+	/**  How many pull requests are linked to the issue. */
+	linkedRequests: number,
+	/**  The numbers of those pull requests. They are unique over a host. */
+	requestIds: number[],
+	requestState: RequestState,
 	createdAt: string,
 	updatedAt: string,
 	webUrl: string,
@@ -965,6 +1130,16 @@ export type IssueState = {
 	category: StatusCategory,
 };
 
+/**  An answer that should be JSON, and how it was asked for. */
+export type JsonReply = {
+	/**  The model's JSON as text. The webview checks it against the schema. */
+	text: string,
+	/**  `tool`, `output_schema`, `json_schema`, `json_object`, `prompt` or `agent-schema`. */
+	mode: string,
+	/**  A step was asked again: more tokens, another mode, or a corrected answer. */
+	retried: boolean,
+};
+
 /**  The states of one kind of issue. */
 export type KindStates = {
 	kind: string,
@@ -992,6 +1167,23 @@ export type LinkedRequest = {
 	iid: number,
 	title: string,
 	webUrl: string,
+	state: RequestState,
+	/**  The repository, written `Project/repo`. */
+	repo: string,
+	author: string | null,
+	draft: boolean,
+	reviewers: ReviewerTally,
+};
+
+/**  A request that carries a branch. */
+export type LinkedRequestRef = {
+	instanceId: number,
+	projectId: number,
+	iid: number,
+	title: string,
+	webUrl: string,
+	draft: boolean,
+	targetBranch: string,
 };
 
 export type LocalRepo = {
@@ -1010,12 +1202,6 @@ export type LogEntry = {
 	ok: boolean,
 	/**  Error text from a failed command. */
 	detail: string | null,
-};
-
-export type Member = {
-	id: number,
-	name: string,
-	username: string,
 };
 
 export type MergeOptions = {
@@ -1058,8 +1244,10 @@ export type MergeRequestDetail = {
 	mergeError: string | null,
 	/**  `None` when the host has no approval feature or the call failed. */
 	approvals: ApprovalState | null,
-	/**  What each reviewer decided. Only Azure DevOps fills it, since its votes are per person. */
+	/**  What each reviewer decided. Azure DevOps and GitHub fill it, since their reviews are per person. */
 	reviewerVotes: ReviewerVote[],
+	/**  Parts of the page that could not load, in plain words. The request still shows without them. */
+	warnings: string[],
 };
 
 /**  A merge request as the inbox shows it. */
@@ -1138,6 +1326,17 @@ export type NewIssue = {
 	state: string | null,
 	iteration: string | null,
 	parentId: number | null,
+};
+
+export type NewPersonalItem = {
+	scopeKind: string,
+	scopeKey: string,
+	scopeLabel: string,
+	repoId: number | null,
+	kind: string,
+	body: string,
+	due: string | null,
+	pinned: boolean,
 };
 
 /**  What the create dialog sends. A field a host cannot use is left out of its request. */
@@ -1234,6 +1433,62 @@ export type PersonHit = {
 	/**  The host the person was found on, such as `gitlab.com`. */
 	host: string,
 };
+
+/**
+ *  A person picked in the panel. `id` is what a host adds by: a GitLab user id or an Azure identity
+ *  id. `username` is how the page lists them, and it is the GitHub login (or `org/team`).
+ */
+export type PersonRef = {
+	id: string,
+	username: string,
+};
+
+export type PersonalItem = {
+	id: number,
+	scopeKind: string,
+	scopeKey: string,
+	scopeLabel: string,
+	repoId: number | null,
+	/**  `note` or `todo`. */
+	kind: string,
+	body: string,
+	done: boolean,
+	due: string | null,
+	pinned: boolean,
+	position: number,
+	/**  Unix milliseconds. */
+	createdAt: number | null,
+	updatedAt: number | null,
+	doneAt: number | null,
+};
+
+/**  A change to an item. A field left out stays as it is. An empty `due` clears the date. */
+export type PersonalPatch = {
+	body: string | null,
+	done: boolean | null,
+	due: string | null,
+	pinned: boolean | null,
+	/**  Move the item to another place. */
+	scope: PersonalScope | null,
+	scopeLabel: string | null,
+	repoId: number | null,
+};
+
+/**  One place an item belongs to. */
+export type PersonalScope = {
+	kind: string,
+	key: string,
+};
+
+export type Phase = 
+/**  Some files still have conflicts. */
+"resolving" | 
+/**  Every file is resolved. The next step is the commit. */
+"readyToCommit" | 
+/**  The commit exists in the worktree and is not pushed yet. */
+"committed" | 
+/**  The target is already part of the source. There is nothing to do. */
+"upToDate";
 
 /**  The latest pipeline of a merge request with its jobs. */
 export type PipelineInfo = {
@@ -1359,6 +1614,15 @@ export type RepoHooks = {
 };
 
 /**
+ *  Where a local repo lives on its host, so a branch note can be kept under a name that survives a
+ *  new clone. It reads the remote and the connected accounts and asks no host.
+ */
+export type RepoOrigin = {
+	instanceId: number,
+	projectPath: string,
+};
+
+/**
  *  Everything the repo page needs to paint: status, unpushed commits and branches.
  *  One call replaces three, and the three reads run at the same time.
  */
@@ -1389,12 +1653,36 @@ export type RequestPerson = {
 	username: string,
 };
 
+/**
+ *  The state of the pull requests linked to an issue, as one word. Any open request makes it
+ *  `Open`. Otherwise a merged one makes it `Merged`, and only closed ones make it `Closed`. A row of
+ *  a list knows how many requests it has but not their state, so it says `Unknown` until the state
+ *  is found in the local copies or read for the issue.
+ */
+export type RequestState = "none" | "unknown" | "open" | "merged" | "closed";
+
 /**  What the reviewer decides when sending a review. */
 export type ReviewDecision = "comment" | "approve" | "requestChanges" | 
 /**  Azure DevOps only: approve and say there is something to improve. */
 "approveWithSuggestions" | 
 /**  Azure DevOps only: a stronger no than waiting for the author. */
 "reject";
+
+/**  What to do with one reviewer. */
+export type ReviewerAction = 
+/**  Ask for a review. */
+"add" | 
+/**  Take the request back. */
+"remove" | 
+/**  Mark the reviewer as required or optional. Azure DevOps only. */
+"setRequired";
+
+/**  What the reviewers of a pull request decided, counted. */
+export type ReviewerTally = {
+	approved: number,
+	rejected: number,
+	waiting: number,
+};
 
 export type ReviewerVote = {
 	person: Person,
@@ -1407,6 +1695,13 @@ export type RunOutcome = "passed" | "failed" | "cancelled" | "timedOut";
 
 export type RunState = "running" | "passed" | "failed";
 
+export type Segment = { type: "text"; lines: string[] } | { type: "conflict"; id: number; source: string[]; target: string[]; base: string[] | null; sourceLabel: string; targetLabel: string; startLine: number };
+
+/**  What to keep of a conflict. */
+export type Side = "source" | "target" | 
+/**  The source lines, then the target lines. */
+"both";
+
 /**
  *  Where an issue sits in its life, in the host-independent words the screens group by. A host's own
  *  state names (Azure's "Active", "Resolved") map onto one of these, and the host's name is kept too.
@@ -1414,6 +1709,12 @@ export type RunState = "running" | "passed" | "failed";
 export type StatusCategory = "backlog" | "todo" | "started" | "done" | "canceled";
 
 export type StepStatus = "running" | "passed" | "failed" | "skipped";
+
+export type Strategy = 
+/**  One merge commit that brings the target into the source branch. */
+"merge" | 
+/**  Replay the source commits on the target. Conflicts arrive commit by commit. */
+"rebase";
 
 export type Unpushed = {
 	/**  `None` when HEAD is detached. */
@@ -1445,3 +1746,31 @@ export type WorkItemTarget = {
 	project: string,
 	repo: string,
 };
+
+/**  How the branch is put in front of the user, and what to do with uncommitted work. */
+export type WorkOptions = {
+	/**  `switch` changes the clone's own folder. `worktree` adds a folder beside it. */
+	method: string,
+	/**  Where worktrees go. Empty means a `.worktrees` folder beside the clone. */
+	worktreeFolder: string,
+	/**  `ask`, `stash`, `worktree` or `switch`. `ask` stops with `needsDecision` when work is open. */
+	dirty: string,
+	stashMessage: string,
+};
+
+export type WorkResult = {
+	status: WorkStatus,
+	/**  The repo to open. It is the worktree's own repo when a worktree was used. */
+	repoId: number,
+	path: string,
+	branch: string,
+	worktree: boolean,
+	stashed: boolean,
+	created: boolean,
+	/**  The branch was checked out already. */
+	alreadyThere: boolean,
+	/**  How many paths have changes, when the answer is `needsDecision`. */
+	dirtyFiles: number,
+};
+
+export type WorkStatus = "done" | "needsDecision";

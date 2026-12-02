@@ -17,6 +17,7 @@ import {
   type InboxSyncState
 } from '@/hooks/use-inbox-sync';
 import { useSetting } from '@/hooks/use-setting';
+import { onDevTab, takePendingDevTab } from '@/lib/dev-link';
 import { formatAge, formatBytes } from '@/lib/format';
 import { commands, type HttpEntry, type LogEntry } from '@/lib/ipc';
 import { isMac } from '@/lib/platform';
@@ -669,7 +670,8 @@ function Divider() {
  * AnimatePresence so it slides in and out.
  */
 export function DevToolbar() {
-  const [tab, setTab] = useState<Tab | null>(null);
+  // A screen can ask for a tab before the toolbar mounts, such as the network log after a failed load.
+  const [tab, setTab] = useState<Tab | null>(takePendingDevTab);
   const rootRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
   const { data: logs = [] } = useQuery(devLogsQuery);
@@ -691,6 +693,8 @@ export function DevToolbar() {
     }
   };
   const toggle = (id: Tab) => setTab((current) => (current === id ? null : id));
+
+  useEffect(() => onDevTab(setTab), []);
 
   useEffect(() => {
     const root = rootRef.current;

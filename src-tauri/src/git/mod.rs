@@ -1,6 +1,8 @@
 pub mod branches;
 pub mod changes;
 pub mod checks;
+pub mod conflict_markers;
+pub mod conflicts;
 pub mod diff;
 pub mod exec;
 pub mod graph;
@@ -10,4 +12,5 @@ pub mod scan;
 pub mod stream;
 pub mod templates;
 pub mod unpushed;
+pub mod work_branch;
 pub mod editor;

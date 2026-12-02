@@ -11,7 +11,7 @@ import { COPY } from '@/constants';
 
 import { listMemory } from './issue-list';
 import type { PickerKind } from './issue-picker';
-import { IssueRow, ROW_HEIGHT } from './issue-row';
+import { IssueRow, rowHeight } from './issue-row';
 import { useIssueDrag, useParentDrop, useStatusDrag } from './status-drag';
 
 const HEADER_HEIGHT = 36;
@@ -98,7 +98,7 @@ export function IssueTree({
     getScrollElement: () => scroller,
     estimateSize: (index) => {
       const row = rows[index];
-      return row.type === 'group' ? HEADER_HEIGHT + GROUP_GAP : ROW_HEIGHT;
+      return row.type === 'group' ? HEADER_HEIGHT + GROUP_GAP : rowHeight();
     },
     overscan: 14,
     rangeExtractor: (range: Range) => {

@@ -20,7 +20,7 @@ import {
   type FileChange,
   type StatKind
 } from '@/lib/flags';
-import { formatAge } from '@/lib/format';
+import { formatWhen } from '@/lib/format';
 import { describeError } from '@/lib/ipc';
 import {
   mergeRequestCommitsQuery,
@@ -30,7 +30,7 @@ import {
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { AI_TOKENS, COPY } from '@/constants';
 import type { FlagSeverity } from '@/constants/flags';
 
 type Ids = { instanceId: number; projectId: number; iid: number; headSha: string };
@@ -137,7 +137,8 @@ export function SummaryPanel({ instanceId, projectId, iid, headSha }: Ids) {
           `Commits:\n${commits.map((commit) => commit.title).join('\n')}`,
           skippedNote(prepared?.skipped ?? []),
           `Diff:\n${prepared?.text ?? ''}`
-        ].join('\n\n')
+        ].join('\n\n'),
+        AI_TOKENS.summary
       );
       ai.remember(key, answer);
     } catch (failure) {
@@ -328,7 +329,7 @@ export function CommitsPanel({
           </span>
           <span className='font-mono text-xs text-foreground-subtle'>{commit.shortSha}</span>
           <span className='w-[50px] text-right text-xs text-foreground-muted'>
-            {formatAge(Math.floor(Date.parse(commit.committedAt) / 1000))}
+            {formatWhen(Math.floor(Date.parse(commit.committedAt) / 1000))}
           </span>
         </div>
       ))}

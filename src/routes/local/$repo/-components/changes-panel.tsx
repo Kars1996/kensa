@@ -6,6 +6,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { FaMinus, FaPlus, FaUndo } from 'react-icons/fa';
 
 import { SelectionAction, SelectionBar } from '@/components/global/selection-bar';
+import { BranchTodos } from '@/components/personal/branch-todos';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -18,6 +19,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { useRangeSelection } from '@/hooks/use-range-selection';
 import { useRepoActions } from '@/hooks/use-repo-actions';
+import { useSetting } from '@/hooks/use-setting';
 import type { ChangeEntry, ChangeStatus } from '@/lib/ipc';
 import { localReposQuery, statusQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -169,6 +171,7 @@ export function ChangesPanel({ repoId, file, source }: Props) {
   const { stage, unstage, discard } = useRepoActions(repoId);
   const [filter, setFilter] = useState('');
   const [pendingDiscard, setPendingDiscard] = useState<ChangeEntry[] | null>(null);
+  const [confirmDestructive] = useSetting('confirmDestructive');
   const repoPath = repos?.find((repo) => repo.id === repoId)?.path ?? '';
 
   const match = (entry: ChangeEntry) =>
@@ -254,12 +257,17 @@ export function ChangesPanel({ repoId, file, source }: Props) {
     overscan: 12
   });
 
+  const runDiscard = (entries: ChangeEntry[]) =>
+    discard.mutate({
+      tracked: entries.filter((entry) => entry.status !== 'untracked').map((e) => e.path),
+      untracked: entries.filter((entry) => entry.status === 'untracked').map((e) => e.path)
+    });
+  // The Ask before destructive actions setting turns the question off.
+  const requestDiscard = (entries: ChangeEntry[]) =>
+    confirmDestructive ? setPendingDiscard(entries) : runDiscard(entries);
   const confirmDiscard = () => {
     if (!pendingDiscard) return;
-    discard.mutate({
-      tracked: pendingDiscard.filter((entry) => entry.status !== 'untracked').map((e) => e.path),
-      untracked: pendingDiscard.filter((entry) => entry.status === 'untracked').map((e) => e.path)
-    });
+    runDiscard(pendingDiscard);
     setPendingDiscard(null);
   };
 
@@ -310,7 +318,7 @@ export function ChangesPanel({ repoId, file, source }: Props) {
                           ? unstage.mutate([row.entry.path])
                           : stage.mutate([row.entry.path])
                       }
-                      onDiscard={setPendingDiscard}
+                      onDiscard={requestDiscard}
                     />
                   )}
                 </div>
@@ -339,12 +347,13 @@ export function ChangesPanel({ repoId, file, source }: Props) {
                 destructive
                 label={COPY.selection.discard}
                 icon={<FaUndo size={10} />}
-                onClick={() => setPendingDiscard(chosenOpen.map((row) => row.entry))}
+                onClick={() => requestDiscard(chosenOpen.map((row) => row.entry))}
               />
             )}
           </SelectionBar>
         )}
       </div>
+      <BranchTodos repoId={repoId} />
       <CommitBox repoId={repoId} />
       <Dialog
         open={pendingDiscard !== null}

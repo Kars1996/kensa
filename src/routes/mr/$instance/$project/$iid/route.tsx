@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute, Link, Outlet, useRouterState } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  useRouterState,
+  type ErrorComponentProps
+} from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import {
   FaCheck,
@@ -13,7 +19,9 @@ import {
 
 import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
+import { WorkButtons } from '@/components/global/work-buttons';
 import { Input } from '@/components/ui/input';
+import { useAutoOpenConflicts } from '@/hooks/use-conflict-auto-open';
 import { useGuideOnOpen } from '@/hooks/use-guide-on-open';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useRefMark } from '@/hooks/use-ref-mark';
@@ -22,20 +30,41 @@ import { markRead } from '@/lib/notify';
 import { instancesQuery, mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { CONFLICT_COPY, COPY } from '@/constants';
 
+import { LoadError } from './-components/load-error';
 import { PatchTotals } from './-components/patch-totals';
+import { RequestReviewButton } from './-components/request-review';
 import { SubmitReview } from './-components/submit-review';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid')({
-  // Start the request and return. The header paints first and the details fill in.
+  // Start the requests and return. The header paints first and the details fill in. Each query
+  // answers for itself: one that fails shows its own error where it is read, and never stops the page.
   loader: ({ context, params }) => {
-    void context.queryClient.prefetchQuery(
-      mergeRequestQuery(Number(params.instance), Number(params.project), Number(params.iid))
-    );
+    const ids = [Number(params.instance), Number(params.project), Number(params.iid)] as const;
+    void Promise.allSettled([
+      context.queryClient.prefetchQuery(mergeRequestQuery(...ids)),
+      context.queryClient.prefetchQuery(mergeRequestCommitsQuery(...ids))
+    ]);
   },
-  component: MergeRequestLayout
+  component: MergeRequestLayout,
+  errorComponent: MergeRequestRouteError
 });
+
+/** A drawing or routing error inside the page. It shows the reason, not a blank window. */
+function MergeRequestRouteError({ error, reset }: ErrorComponentProps) {
+  const params = Route.useParams();
+  return (
+    <LoadError
+      error={error}
+      instanceId={Number(params.instance)}
+      projectId={Number(params.project)}
+      iid={Number(params.iid)}
+      retrying={false}
+      onRetry={reset}
+    />
+  );
+}
 
 // The same tab pill as the design's merge request header.
 const TAB_CLASS = cn(
@@ -62,10 +91,14 @@ function MergeRequestLayout() {
   const onChanges = useRouterState({
     select: (state) => state.location.pathname.endsWith('/changes')
   });
+  const onConflicts = useRouterState({
+    select: (state) => state.location.pathname.endsWith('/conflicts')
+  });
   const instanceId = Number(params.instance);
   const projectId = Number(params.project);
   const iid = Number(params.iid);
   const { data } = useQuery(mergeRequestQuery(instanceId, projectId, iid));
+  useAutoOpenConflicts(params, data?.row.hasConflicts === true && data.state === 'opened');
   const { data: instances = [] } = useQuery(instancesQuery);
   const refMark = useRefMark();
   const { data: commits } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
@@ -171,6 +204,18 @@ function MergeRequestLayout() {
               <span className='text-foreground-subtle'>→</span>
               <Private kind='branch'>{row.targetBranch}</Private>
             </span>
+            <WorkButtons
+              target={{
+                kind: 'request',
+                instanceId,
+                projectId,
+                iid,
+                projectPath: row.projectPath,
+                sourceBranch: row.sourceBranch,
+                title: row.title
+              }}
+              subject={{ kind: 'request', instanceId, projectId, iid }}
+            />
             <button
               type='button'
               onClick={copyLink}
@@ -237,10 +282,29 @@ function MergeRequestLayout() {
         >
           {COPY.mr.tabs.pipeline}
         </Link>
+        {(row?.hasConflicts || onConflicts) && (
+          <Link
+            to='/mr/$instance/$project/$iid/conflicts'
+            params={params}
+            activeProps={{ className: 'active' }}
+            className={TAB_CLASS}
+          >
+            {CONFLICT_COPY.tab}
+            {row?.hasConflicts && (
+              <span
+                role='img'
+                aria-label={CONFLICT_COPY.tabWarning}
+                data-tip={CONFLICT_COPY.tabWarning}
+                className='size-1.5 rounded-full bg-warning'
+              />
+            )}
+          </Link>
+        )}
         <span className='flex-1' />
-        {row && !onChanges && (
+        {row && (
           <div className='flex items-center gap-2'>
-            <SubmitReview instanceId={instanceId} projectId={projectId} iid={iid} />
+            <RequestReviewButton instanceId={instanceId} projectId={projectId} iid={iid} />
+            {!onChanges && <SubmitReview instanceId={instanceId} projectId={projectId} iid={iid} />}
           </div>
         )}
       </nav>

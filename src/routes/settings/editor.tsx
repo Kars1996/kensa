@@ -18,10 +18,12 @@ import { inboxQuery, instancesQuery, localReposQuery, statusQuery } from '@/lib/
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 import { cn } from '@/lib/utils';
+import { cloneUrlFor } from '@/lib/work-flow-model';
 
 import { COPY } from '@/constants';
 
 import { SettingsPage } from './-components/settings-page';
+import { WorkFlowSettings } from './-components/work-flow-settings';
 
 export const Route = createFileRoute('/settings/editor')({ component: EditorPage });
 
@@ -225,7 +227,6 @@ function EditorPage() {
   const [cloneDir, setCloneDir] = useSetting('cloneDirectory');
   const [method, setMethod] = useSetting('checkoutMethod');
   const [worktreeFolder, setWorktreeFolder] = useSetting('worktreeFolder');
-  const [stashFirst, setStashFirst] = useSetting('stashFirst');
   const [hookTimeout, setHookTimeout] = useSetting('gitHookTimeoutSecs');
   const [skipHooks, setSkipHooks] = useSetting('gitNoVerifyDefault');
   const [checksPanel, setChecksPanel] = useSetting('gitChecksPanel');
@@ -257,13 +258,7 @@ function EditorPage() {
   /** The address to clone a project from, and to give its remote. */
   const urlOf = (row: (typeof projects)[number]) => {
     const instance = instances.find((item) => item.id === row.instanceId);
-    if (instance?.kind === 'github') return `https://github.com/${row.projectPath}.git`;
-    if (instance?.kind === 'azure') {
-      // An Azure repository is written project/repository.
-      const [project = '', ...rest] = row.projectPath.split('/');
-      return `${instance.baseUrl}/${encodeURIComponent(project)}/_git/${encodeURIComponent(rest.join('/') || project)}`;
-    }
-    return `${instance?.baseUrl ?? ''}/${row.projectPath}.git`;
+    return cloneUrlFor(instance?.kind ?? '', instance?.baseUrl ?? '', row.projectPath);
   };
   // A clone found by its remote wins. Otherwise the folder the user pointed at, if it is still known.
   const resolved = projects.map((row, index) => {
@@ -493,14 +488,12 @@ function EditorPage() {
               />
             </Row>
           )}
-          <Row settingId='stash-first' title={copy.stashFirst} hint={copy.stashFirstHint}>
-            <Toggle checked={stashFirst} onChange={setStashFirst} label={copy.stashFirst} />
-          </Row>
           <Row title={copy.git} hint={git?.path ?? copy.gitMissing}>
             <span className='font-mono text-xs text-foreground-muted'>{git?.version ?? '—'}</span>
           </Row>
         </Frame>
       </Section>
+      <WorkFlowSettings />
     </SettingsPage>
   );
 }

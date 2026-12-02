@@ -167,25 +167,11 @@ export const pastMergeRequestsQuery = (state: 'merged' | 'closed') =>
     staleTime: 60_000
   });
 
-export const labelsQuery = (instanceId: number, projectId: number) =>
-  queryOptions({
-    queryKey: queryKeys.labels(instanceId, projectId),
-    queryFn: () => commands.listLabels(instanceId, projectId),
-    staleTime: 5 * 60_000
-  });
-
 export const milestonesQuery = (instanceId: number, projectId: number) =>
   queryOptions({
     queryKey: queryKeys.milestones(instanceId, projectId),
     queryFn: () => commands.listMilestones(instanceId, projectId),
     staleTime: 5 * 60_000
-  });
-
-export const membersQuery = (instanceId: number, projectId: number, query: string) =>
-  queryOptions({
-    queryKey: queryKeys.members(instanceId, projectId, query),
-    queryFn: () => commands.searchMembers(instanceId, projectId, query),
-    staleTime: 60_000
   });
 
 export const discussionsQuery = (instanceId: number, projectId: number, iid: number) =>

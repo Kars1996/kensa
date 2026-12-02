@@ -19,6 +19,8 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { ResolveConflictsButton } from './conflict-banner';
+
 const copy = COPY.mr.merge;
 
 type Blockers = keyof typeof copy.blockers;
@@ -156,7 +158,8 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
           <p className='text-xs leading-4 text-foreground-subtle'>
             {picksStrategy ? copy.openToResolve : copy.conflictHint}
           </p>
-          <div className='flex gap-2'>
+          <div className='flex flex-wrap gap-2'>
+            <ResolveConflictsButton row={row} />
             {!picksStrategy && (
               <Button variant='secondary' size='sm' disabled={rebasing} onClick={onRebase}>
                 {rebasing ? copy.rebasing : copy.rebase}

@@ -1,37 +1,66 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { useSetting } from '@/hooks/use-setting';
+import { runJson, type JsonAsk } from '@/lib/ai-json';
 import { commands } from '@/lib/ipc';
 import { read, write } from '@/lib/notify';
 
-export type AiFeature = 'guide' | 'summary' | 'jobs' | 'review' | 'checks' | 'prDescription';
+export type AiFeature =
+  | 'guide'
+  | 'summary'
+  | 'jobs'
+  | 'review'
+  | 'checks'
+  | 'prDescription'
+  | 'conflicts'
+  | 'judge';
 
 const CACHE_LIMIT = 40;
 
-/** The JSON object in a model's answer, which may have words or a code fence around it. */
-export function extractJson<T>(text: string): T | null {
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start === -1 || end <= start) return null;
-  try {
-    return JSON.parse(text.slice(start, end + 1)) as T;
-  } catch {
-    return null;
-  }
-}
+type AiConfig = Parameters<typeof commands.aiComplete>[0];
 
-/** Ask the saved model, from anywhere. Background work uses it, since it has no component to read settings from. */
-export function askAi(queryClient: QueryClient, system: string, prompt: string) {
+/** Ask the saved model for plain text, from anywhere. */
+export function askAi(queryClient: QueryClient, system: string, prompt: string, maxTokens = 3000) {
   return commands.aiComplete(
     {
       provider: read(queryClient, 'aiProvider'),
       model: read(queryClient, 'aiModel'),
-      baseUrl: read(queryClient, 'aiBaseUrl')
+      baseUrl: read(queryClient, 'aiBaseUrl'),
+      promptOnly: read(queryClient, 'aiStructured') === 'prompt'
     },
     system,
-    prompt
+    prompt,
+    maxTokens
+  );
+}
+
+export { extractJson } from '@/lib/ai-json';
+
+/** Ask the saved model for a JSON answer, from anywhere. Background work uses it, since it has no component to read settings from. */
+export function askAiJson<T>(queryClient: QueryClient, ask: JsonAsk<T>): Promise<T> {
+  const config: AiConfig = {
+    provider: read(queryClient, 'aiProvider'),
+    model: read(queryClient, 'aiModel'),
+    baseUrl: read(queryClient, 'aiBaseUrl'),
+    promptOnly: read(queryClient, 'aiStructured') === 'prompt'
+  };
+  return sendJson(config, ask);
+}
+
+/** One schema-checked answer. The core enforces the schema where the provider can, and this checks it again. */
+function sendJson<T>(config: AiConfig, ask: JsonAsk<T>): Promise<T> {
+  return runJson(ask, (prompt, attempt) =>
+    commands.aiCompleteJson(
+      config,
+      ask.system,
+      prompt,
+      ask.name,
+      JSON.stringify(ask.schema),
+      ask.maxTokens,
+      attempt
+    )
   );
 }
 
@@ -73,6 +102,7 @@ export function useAi() {
   const [provider] = useSetting('aiProvider');
   const [model] = useSetting('aiModel');
   const [baseUrl] = useSetting('aiBaseUrl');
+  const [structured] = useSetting('aiStructured');
   const [features] = useSetting('aiFeatures');
   const [cache] = useSetting('aiCache');
   const queryClient = useQueryClient();
@@ -93,11 +123,16 @@ export function useAi() {
         ? keySaved || baseUrl.trim() !== ''
         : (agents.find((agent) => agent.id === provider)?.installed ?? false);
   const ready = enabled && usable;
-  const complete = useCallback(
-    (system: string, prompt: string) =>
-      commands.aiComplete({ provider, model, baseUrl }, system, prompt),
-    [provider, model, baseUrl]
+  const config = useMemo<AiConfig>(
+    () => ({ provider, model, baseUrl, promptOnly: structured === 'prompt' }),
+    [provider, model, baseUrl, structured]
   );
+  const complete = useCallback(
+    (system: string, prompt: string, maxTokens: number) =>
+      commands.aiComplete(config, system, prompt, maxTokens),
+    [config]
+  );
+  const completeJson = useCallback(<T>(ask: JsonAsk<T>) => sendJson(config, ask), [config]);
   const remember = useCallback(
     (key: string, value: string) => storeAi(queryClient, key, value),
     [queryClient]
@@ -118,6 +153,7 @@ export function useAi() {
     /** `true` when AI is usable and this feature is switched on. */
     on: (feature: AiFeature) => ready && features[feature] !== false,
     complete,
+    completeJson,
     cached: (key: string) => cache[key] ?? null,
     remember,
     forget: forgetKey

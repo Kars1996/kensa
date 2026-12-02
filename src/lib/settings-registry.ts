@@ -7,14 +7,17 @@ import {
   FaEyeSlash,
   FaFlag,
   FaKeyboard,
+  FaListUl,
+  FaRegStickyNote,
   FaMagic,
+  FaPalette,
   FaPlug,
   FaTags,
   FaUser,
   FaColumns
 } from 'react-icons/fa';
 
-import { COPY, PR_COPY } from '@/constants';
+import { CONFLICT_COPY, COPY, PERSONAL_COPY, PR_COPY, WORK_COPY } from '@/constants';
 import { DARK_DIFF_THEMES, LIGHT_DIFF_THEMES } from '@/constants/diff-themes';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
@@ -38,10 +41,13 @@ export type SettingsPageId =
   | 'categories'
   | 'ai'
   | 'pullRequests'
+  | 'issues'
   | 'editor'
   | 'connections'
   | 'general'
-  | 'privacy';
+  | 'privacy'
+  | 'appearance'
+  | 'notes';
 
 export type SettingsPageInfo = {
   id: SettingsPageId;
@@ -140,6 +146,15 @@ export const SETTINGS_PAGES: SettingsPageInfo[] = [
     ]
   },
   {
+    id: 'issues',
+    path: '/settings/issues',
+    title: nav.issues,
+    description: pages.issues,
+    group: nav.review,
+    icon: FaListUl,
+    keywords: ['work items', 'azure boards', 'delete', 'recycle bin', 'board', 'tickets']
+  },
+  {
     id: 'editor',
     path: '/settings/editor',
     title: nav.editor,
@@ -158,6 +173,15 @@ export const SETTINGS_PAGES: SettingsPageInfo[] = [
     keywords: ['gitlab', 'github', 'azure', 'token', 'login', 'host', 'connection']
   },
   {
+    id: 'appearance',
+    path: '/settings/appearance',
+    title: nav.appearance,
+    description: pages.appearance,
+    group: nav.general,
+    icon: FaPalette,
+    keywords: ['zoom', 'scale', 'density', 'compact', 'motion', 'font', 'date', 'time', 'look']
+  },
+  {
     id: 'general',
     path: '/settings/general',
     title: nav.general,
@@ -174,6 +198,15 @@ export const SETTINGS_PAGES: SettingsPageInfo[] = [
     group: nav.general,
     icon: FaEyeSlash,
     keywords: ['private', 'blur', 'hide', 'screen share', 'streaming']
+  },
+  {
+    id: 'notes',
+    path: '/settings/notes',
+    title: PERSONAL_COPY.settings.nav,
+    description: PERSONAL_COPY.settings.description,
+    group: nav.desktop,
+    icon: FaRegStickyNote,
+    keywords: ['notes', 'todo', 'todos', 'checklist', 'reminder', 'personal', 'tasks']
   }
 ];
 
@@ -236,11 +269,13 @@ const notifications = COPY.settings.notifications;
 const keyboard = COPY.settings.keyboard;
 const diff = COPY.settings.diff;
 const ai = COPY.settings.ai;
+const work = WORK_COPY.settings;
 const editor = COPY.settings.editor;
 const connections = COPY.settings.connections;
 const categories = COPY.settings.categories;
 const flags = COPY.settings.flags;
 const pr = PR_COPY.settings;
+const issuesCopy = COPY.settings.issues;
 
 const KINDS = ['review', 'rereview', 'mention', 'comments'] as const;
 const DESKTOP_KEY = {
@@ -318,7 +353,310 @@ const categoryEntries: SettingEntry[] = (
 
 const sizes = ['11', '12', '12.5', '13', '14', '15', '16'];
 
+const look = COPY.settings.appearance;
+const shell = COPY.settings.shell;
+
+/** Settings of the shell: size, density, motion, fonts, dates, startup, window and your data. */
+const shellEntries: SettingEntry[] = [
+  choice(
+    'uiScale',
+    [90, 95, 100, 105, 110, 115, 120, 125].map((value) => ({
+      value,
+      label: look.scaleValue(value)
+    })),
+    {
+      id: 'ui-scale',
+      title: look.scale,
+      hint: look.scaleHint,
+      keywords: ['zoom', 'size', 'bigger', 'smaller', 'scale', 'magnify', 'text size', 'dpi'],
+      page: 'appearance'
+    }
+  ),
+  choice(
+    'density',
+    (['comfortable', 'compact'] as const).map((value) => ({
+      value,
+      label: look.densities[value]
+    })),
+    {
+      id: 'density',
+      title: look.density,
+      hint: look.densityHint,
+      keywords: ['compact', 'rows', 'spacing', 'padding', 'tight', 'dense', 'table'],
+      page: 'appearance'
+    }
+  ),
+  choice(
+    'reduceMotion',
+    (['system', 'on', 'off'] as const).map((value) => ({ value, label: look.motions[value] })),
+    {
+      id: 'reduce-motion',
+      title: look.motion,
+      hint: look.motionHint,
+      keywords: ['animation', 'animations', 'motion', 'transition', 'accessibility', 'calm'],
+      page: 'appearance'
+    }
+  ),
+  choice(
+    'uiFont',
+    (['geist', 'system'] as const).map((value) => ({ value, label: look.uiFonts[value] })),
+    {
+      id: 'ui-font',
+      title: look.uiFont,
+      hint: look.uiFontHint,
+      keywords: ['font', 'typeface', 'geist', 'system font', 'text'],
+      page: 'appearance'
+    }
+  ),
+  text('monoFont', {
+    id: 'mono-font',
+    title: look.monoFont,
+    hint: look.monoFontHint,
+    keywords: ['font', 'monospace', 'code', 'diff', 'typeface', 'jetbrains', 'fira', 'consolas'],
+    page: 'appearance'
+  }),
+  choice(
+    'dateFormat',
+    (['relative', 'absolute', 'both'] as const).map((value) => ({
+      value,
+      label: look.dateFormats[value]
+    })),
+    {
+      id: 'date-format',
+      title: look.dateFormat,
+      hint: look.dateFormatHint,
+      keywords: ['date', 'age', 'ago', 'time', 'relative', 'absolute', 'timestamp'],
+      page: 'appearance'
+    }
+  ),
+  choice(
+    'timeFormat',
+    (['auto', '12', '24'] as const).map((value) => ({ value, label: look.timeFormats[value] })),
+    {
+      id: 'time-format',
+      title: look.timeFormat,
+      hint: look.timeFormatHint,
+      keywords: ['12 hour', '24 hour', 'clock', 'am pm', 'time'],
+      page: 'appearance'
+    }
+  ),
+  toggle('spellcheck', {
+    id: 'spellcheck',
+    title: look.spellcheck,
+    hint: look.spellcheckHint,
+    keywords: ['spelling', 'spell check', 'typo', 'editor', 'comment', 'underline'],
+    page: 'appearance'
+  }),
+  choice(
+    'startPage',
+    (['inbox', 'issues', 'last'] as const).map((value) => ({
+      value,
+      label: shell.startPages[value]
+    })),
+    {
+      id: 'start-page',
+      title: shell.startPage,
+      hint: shell.startPageHint,
+      keywords: ['home', 'startup', 'open on', 'launch', 'landing', 'inbox', 'issues', 'last page'],
+      page: 'general'
+    }
+  ),
+  toggle('sidebarStartsCollapsed', {
+    id: 'sidebar-collapsed',
+    title: shell.sidebarCollapsed,
+    hint: shell.sidebarCollapsedHint,
+    keywords: ['sidebar', 'hide', 'collapse', 'startup', 'panel'],
+    page: 'general'
+  }),
+  toggle('alwaysOnTop', {
+    id: 'always-on-top',
+    title: shell.alwaysOnTop,
+    hint: shell.alwaysOnTopHint,
+    keywords: ['pin', 'float', 'topmost', 'window', 'above'],
+    page: 'general'
+  }),
+  ...(import.meta.env.DEV
+    ? [
+        toggle('showDevBadge', {
+          id: 'dev-badge',
+          title: shell.devBadge,
+          hint: shell.devBadgeHint,
+          keywords: ['debug', 'developer', 'dev toolbar', 'badge'],
+          page: 'general'
+        })
+      ]
+    : []),
+  toggle('confirmDestructive', {
+    id: 'confirm-destructive',
+    title: shell.confirmDestructive,
+    hint: shell.confirmDestructiveHint,
+    keywords: [
+      'confirm',
+      'ask',
+      'discard',
+      'delete',
+      'warning',
+      'dialog',
+      'are you sure',
+      'safety'
+    ],
+    page: 'general'
+  }),
+  action({
+    id: 'export-settings',
+    title: shell.export,
+    hint: shell.exportHint,
+    keywords: ['backup', 'save', 'json', 'download', 'settings file'],
+    page: 'general'
+  }),
+  action({
+    id: 'import-settings',
+    title: shell.import,
+    hint: shell.importHint,
+    keywords: ['restore', 'load', 'json', 'settings file', 'migrate'],
+    page: 'general'
+  }),
+  action({
+    id: 'reset-settings',
+    title: shell.reset,
+    hint: shell.resetHint,
+    keywords: ['defaults', 'restore', 'clear', 'factory', 'start over'],
+    page: 'general'
+  })
+];
+/** The rows of the notes and todos page. */
+function personalEntries(): SettingEntry[] {
+  const copy = PERSONAL_COPY.settings;
+  const words = ['notes', 'todo', 'todos', 'personal'];
+  const page = 'notes' as const;
+  return [
+    toggle('personalOnRequests', {
+      id: 'notes-on-requests',
+      title: copy.showRequests,
+      hint: copy.showRequestsHint,
+      keywords: [...words, 'request', 'pull request', 'merge request', 'card'],
+      page
+    }),
+    toggle('personalOnIssues', {
+      id: 'notes-on-issues',
+      title: copy.showIssues,
+      hint: copy.showIssuesHint,
+      keywords: [...words, 'issue', 'work item', 'card'],
+      page
+    }),
+    toggle('personalOnBranches', {
+      id: 'notes-on-branches',
+      title: copy.showBranches,
+      hint: copy.showBranchesHint,
+      keywords: [...words, 'branch', 'local', 'strip'],
+      page
+    }),
+    toggle('personalBadge', {
+      id: 'notes-badge',
+      title: copy.badge,
+      hint: copy.badgeHint,
+      keywords: [...words, 'count', 'badge', 'number'],
+      page
+    }),
+    choice(
+      'personalPlacement',
+      (['side', 'below'] as const).map((value) => ({ value, label: copy.placements[value] })),
+      {
+        id: 'notes-placement',
+        title: copy.placement,
+        hint: copy.placementHint,
+        keywords: [...words, 'place', 'position', 'column', 'layout'],
+        page
+      }
+    ),
+    choice(
+      'personalDefaultScope',
+      (['here', 'general'] as const).map((value) => ({ value, label: copy.defaultScopes[value] })),
+      {
+        id: 'notes-default-scope',
+        title: copy.defaultScope,
+        hint: copy.defaultScopeHint,
+        keywords: [...words, 'new', 'add', 'general', 'where'],
+        page
+      }
+    ),
+    choice(
+      'personalSort',
+      (['manual', 'newest', 'oldest'] as const).map((value) => ({
+        value,
+        label: copy.sorts[value]
+      })),
+      {
+        id: 'notes-sort',
+        title: copy.sort,
+        hint: copy.sortHint,
+        keywords: [...words, 'order', 'sort', 'newest', 'oldest'],
+        page
+      }
+    ),
+    choice(
+      'personalDoneMode',
+      (['show', 'hide', 'afterDays'] as const).map((value) => ({
+        value,
+        label: copy.doneModes[value]
+      })),
+      {
+        id: 'notes-done',
+        title: copy.doneMode,
+        hint: copy.doneModeHint,
+        keywords: [...words, 'done', 'finished', 'completed', 'hide'],
+        page
+      }
+    ),
+    choice(
+      'personalDoneDays',
+      [1, 3, 7, 14, 30].map((value) => ({ value, label: copy.days(value) })),
+      {
+        id: 'notes-done-days',
+        title: copy.doneDays,
+        hint: copy.doneDaysHint,
+        keywords: [...words, 'done', 'days', 'hide'],
+        page
+      }
+    ),
+    choice(
+      'personalFormat',
+      (['markdown', 'plain'] as const).map((value) => ({ value, label: copy.formats[value] })),
+      {
+        id: 'notes-format',
+        title: copy.format,
+        hint: copy.formatHint,
+        keywords: [...words, 'markdown', 'plain text', 'format'],
+        page
+      }
+    ),
+    toggle('personalConfirmDelete', {
+      id: 'notes-confirm-delete',
+      title: copy.confirmDelete,
+      hint: copy.confirmDeleteHint,
+      keywords: [...words, 'delete', 'confirm', 'ask'],
+      page
+    }),
+    toggle('personalRemind', {
+      id: 'notes-remind',
+      title: copy.remind,
+      hint: copy.remindHint,
+      keywords: [...words, 'remind', 'reminder', 'due', 'notification', 'alert'],
+      page
+    }),
+    action({
+      id: 'notes-export',
+      title: copy.export,
+      hint: copy.exportHint,
+      keywords: [...words, 'export', 'backup', 'markdown', 'copy'],
+      page
+    })
+  ];
+}
+
 export const SETTING_ENTRIES: SettingEntry[] = [
+  // Shell and appearance
+  ...shellEntries,
   // General
   action({
     id: 'sidebar-customize',
@@ -652,6 +990,62 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['re-review', 'since last review', 'new changes', 'version'],
     page: 'diff'
   }),
+  choice(
+    'commentOrder',
+    [
+      { value: 'oldest', label: diff.oldestFirst },
+      { value: 'latest', label: diff.latestFirst }
+    ],
+    {
+      id: 'comment-order',
+      title: diff.commentOrder,
+      hint: diff.commentOrderHint,
+      keywords: ['comments', 'activity', 'newest', 'latest', 'oldest', 'sort', 'order', 'timeline'],
+      page: 'diff'
+    }
+  ),
+  choice(
+    'replyOrder',
+    [
+      { value: 'oldest', label: diff.oldestFirst },
+      { value: 'latest', label: diff.latestFirst }
+    ],
+    {
+      id: 'reply-order',
+      title: diff.replyOrder,
+      hint: diff.replyOrderHint,
+      keywords: ['replies', 'thread', 'newest', 'latest', 'oldest', 'sort', 'order'],
+      page: 'diff'
+    }
+  ),
+  toggle('collapseResolved', {
+    id: 'collapse-resolved',
+    title: diff.collapseResolved,
+    hint: diff.collapseResolvedHint,
+    keywords: ['resolved', 'threads', 'fold', 'hide', 'comments'],
+    page: 'diff'
+  }),
+  toggle('showSystemEvents', {
+    id: 'system-events',
+    title: diff.systemEvents,
+    hint: diff.systemEventsHint,
+    keywords: ['events', 'pushes', 'label changes', 'activity', 'timeline', 'system notes'],
+    page: 'diff'
+  }),
+  choice(
+    'commentTimes',
+    [
+      { value: 'relative', label: diff.timesRelative },
+      { value: 'absolute', label: diff.timesAbsolute }
+    ],
+    {
+      id: 'comment-times',
+      title: diff.commentTimes,
+      hint: diff.commentTimesHint,
+      keywords: ['time', 'timestamp', 'date', 'ago', 'relative', 'absolute', 'comments'],
+      page: 'diff'
+    }
+  ),
   // Flag rules and file categories
   action(
     {
@@ -731,6 +1125,20 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['sonnet', 'opus', 'haiku', 'gpt', 'llm', 'name'],
     page: 'ai'
   }),
+  choice(
+    'aiStructured',
+    (['automatic', 'prompt'] as const).map((value) => ({
+      value,
+      label: ai.structuredOptions[value]
+    })),
+    {
+      id: 'ai-structured',
+      title: ai.structured,
+      hint: ai.structuredHint,
+      keywords: ['json', 'schema', 'structured output', 'tool call', 'prompt only', 'format'],
+      page: 'ai'
+    }
+  ),
   action({
     id: 'ai-test',
     title: ai.test,
@@ -738,14 +1146,33 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['check', 'try', 'connection', 'works'],
     page: 'ai'
   }),
-  ...(['guide', 'summary', 'jobs', 'review', 'prDescription'] as const).map((feature) =>
-    toggleIn('aiFeatures', feature, true, {
-      id: `ai-feature-${feature}`,
-      title: ai.features[feature].title,
-      hint: ai.features[feature].hint,
-      keywords: ['ai', 'feature', 'llm', feature],
+  ...(['guide', 'summary', 'jobs', 'review', 'prDescription', 'conflicts', 'judge'] as const).map(
+    (feature) =>
+      toggleIn('aiFeatures', feature, true, {
+        id: `ai-feature-${feature}`,
+        title: ai.features[feature].title,
+        hint: ai.features[feature].hint,
+        keywords: ['ai', 'feature', 'llm', feature],
+        page: 'ai'
+      })
+  ),
+  toggle('judgeAuto', {
+    id: 'judge-auto',
+    title: WORK_COPY.judge.settings.auto,
+    hint: WORK_COPY.judge.settings.autoHint,
+    keywords: ['judge', 'comments', 'threads', 'automatic', 'open a request', 'tokens'],
+    page: 'ai'
+  }),
+  choice(
+    'judgeMaxThreads',
+    [6, 12, 24, 48].map((value) => ({ value, label: String(value) })),
+    {
+      id: 'judge-max',
+      title: WORK_COPY.judge.settings.max,
+      hint: WORK_COPY.judge.settings.maxHint,
+      keywords: ['judge', 'batch', 'limit', 'threads', 'cap'],
       page: 'ai'
-    })
+    }
   ),
   choice(
     'aiAutoGuide',
@@ -858,6 +1285,41 @@ export const SETTING_ENTRIES: SettingEntry[] = [
       page: 'pullRequests'
     }
   ),
+  choice(
+    'conflictStrategy',
+    (['merge', 'rebase'] as const).map((value) => ({
+      value,
+      label: CONFLICT_COPY.settings.strategyOptions[value]
+    })),
+    {
+      id: 'conflict-strategy',
+      title: CONFLICT_COPY.settings.strategy,
+      hint: CONFLICT_COPY.settings.strategyHint,
+      keywords: ['conflict', 'merge', 'rebase', 'linear history', 'resolve'],
+      page: 'pullRequests'
+    }
+  ),
+  toggle('conflictPush', {
+    id: 'conflict-push',
+    title: CONFLICT_COPY.settings.push,
+    hint: CONFLICT_COPY.settings.pushHint,
+    keywords: ['conflict', 'merge commit', 'push', 'resolve'],
+    page: 'pullRequests'
+  }),
+  toggle('conflictDiff3', {
+    id: 'conflict-diff3',
+    title: CONFLICT_COPY.settings.diff3,
+    hint: CONFLICT_COPY.settings.diff3Hint,
+    keywords: ['conflict', 'diff3', 'ancestor', 'base', 'conflict style'],
+    page: 'pullRequests'
+  }),
+  toggle('conflictAutoOpen', {
+    id: 'conflict-auto-open',
+    title: CONFLICT_COPY.settings.autoOpen,
+    hint: CONFLICT_COPY.settings.autoOpenHint,
+    keywords: ['conflict', 'tab', 'automatic', 'open'],
+    page: 'pullRequests'
+  }),
   toggle('prAutoDescription', {
     id: 'pr-ai-auto',
     title: pr.aiAuto,
@@ -899,6 +1361,70 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     hint: pr.aiNoFilesHint,
     keywords: ['ai', 'file list', 'paths', 'description'],
     page: 'pullRequests'
+  }),
+  // Issues
+  toggle('issuesConfirmDelete', {
+    id: 'issues-confirm-delete',
+    title: issuesCopy.confirmDelete,
+    hint: issuesCopy.confirmDeleteHint,
+    keywords: ['delete', 'confirm', 'ask', 'recycle bin', 'work item', 'issue'],
+    page: 'issues'
+  }),
+  toggle('issuesAllowDestroy', {
+    id: 'issues-allow-destroy',
+    title: issuesCopy.allowDestroy,
+    hint: issuesCopy.allowDestroyHint,
+    keywords: ['permanent', 'destroy', 'delete for good', 'recycle bin', 'work item', 'issue'],
+    page: 'issues'
+  }),
+  choice(
+    'issuesOpenAs',
+    (['last', 'list', 'board', 'tree'] as const).map((value) => ({
+      value,
+      label: issuesCopy.openAsOptions[value]
+    })),
+    {
+      id: 'issues-open-as',
+      title: issuesCopy.openAs,
+      hint: issuesCopy.openAsHint,
+      keywords: ['issues', 'default view', 'list', 'board', 'tree', 'layout', 'start'],
+      page: 'issues'
+    }
+  ),
+  choice(
+    'issuesOpenScope',
+    (['last', 'assigned', 'sprint', 'recent', 'created', 'all'] as const).map((value) => ({
+      value,
+      label: issuesCopy.openScopeOptions[value]
+    })),
+    {
+      id: 'issues-open-scope',
+      title: issuesCopy.openScope,
+      hint: issuesCopy.openScopeHint,
+      keywords: ['issues', 'scope', 'assigned', 'sprint', 'recent', 'created', 'default'],
+      page: 'issues'
+    }
+  ),
+  choice(
+    'issuesOpenClosed',
+    (['last', 'show', 'hide'] as const).map((value) => ({
+      value,
+      label: issuesCopy.openClosedOptions[value]
+    })),
+    {
+      id: 'issues-open-closed',
+      title: issuesCopy.openClosed,
+      hint: issuesCopy.openClosedHint,
+      keywords: ['issues', 'closed', 'done', 'finished', 'canceled', 'show'],
+      page: 'issues'
+    }
+  ),
+  action({
+    id: 'issues-pull-requests',
+    title: issuesCopy.pullRequests,
+    hint: issuesCopy.pullRequestsHint,
+    keywords: ['issues', 'pull request', 'chip', 'display', 'linked'],
+    page: 'issues'
   }),
   // Editor and local repos
   choice(
@@ -957,13 +1483,57 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['directory', 'path', 'branch', 'folder'],
     page: 'editor'
   }),
-  toggle('stashFirst', {
-    id: 'stash-first',
-    title: editor.stashFirst,
-    hint: editor.stashFirstHint,
-    keywords: ['stash', 'uncommitted', 'changes', 'switch', 'git'],
+  text('workBranchTemplate', {
+    id: 'work-branch-template',
+    title: work.template,
+    hint: work.templateHint,
+    keywords: ['branch name', 'naming', 'slug', 'issue', 'work on this', 'template'],
     page: 'editor'
   }),
+  choice(
+    'workDirty',
+    (['ask', 'stash', 'worktree'] as const).map((value) => ({
+      value,
+      label: work.dirtyOptions[value]
+    })),
+    {
+      id: 'work-dirty',
+      title: work.dirty,
+      hint: work.dirtyHint,
+      keywords: ['stash', 'uncommitted', 'changes', 'switch', 'git', 'dirty', 'work on this'],
+      page: 'editor'
+    }
+  ),
+  toggle('workOpenEditor', {
+    id: 'work-open-editor',
+    title: work.openEditor,
+    hint: work.openEditorHint,
+    keywords: ['editor', 'open', 'work on this', 'checkout'],
+    page: 'editor'
+  }),
+  choice(
+    'workIssueStart',
+    (['off', 'ask', 'auto'] as const).map((value) => ({
+      value,
+      label: work.issueStartOptions[value]
+    })),
+    {
+      id: 'work-issue-start',
+      title: work.issueStart,
+      hint: work.issueStartHint,
+      keywords: ['in progress', 'assign', 'work item', 'issue', 'state', 'work on this'],
+      page: 'editor'
+    }
+  ),
+  ...(Object.keys(work.sections) as Array<keyof typeof work.sections>).map((section) =>
+    toggleIn('handoverSections', section, true, {
+      id: `handover-section-${section}`,
+      title: `${work.handoverSections}: ${work.sections[section]}`,
+      hint: work.handoverSectionsHint,
+      keywords: ['handover', 'note', 'summary', 'export', section],
+      page: 'editor'
+    })
+  ),
   choice(
     'gitPushSound',
     [
@@ -1027,7 +1597,9 @@ export const SETTING_ENTRIES: SettingEntry[] = [
       ],
       page: 'privacy'
     }
-  )
+  ),
+  // Notes and todos
+  ...personalEntries()
 ];
 
 export const SETTING_BY_ID = new Map(SETTING_ENTRIES.map((entry) => [entry.id, entry]));

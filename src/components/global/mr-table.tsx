@@ -8,17 +8,19 @@ import { Avatar } from '@/components/global/avatar';
 import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { RowCheckbox } from '@/components/global/selection-bar';
+import { openHandover } from '@/hooks/use-handover';
 import type { ClickModifiers } from '@/hooks/use-range-selection';
 import { useSetting } from '@/hooks/use-setting';
+import { openWorkFlow } from '@/hooks/use-work-flow';
 import { evaluateFlags, summarizePatch } from '@/lib/flags';
-import { formatAge } from '@/lib/format';
+import { formatWhen } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { toUnixSeconds } from '@/lib/people';
 import { instancesQuery, mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { COPY, WORK_COPY } from '@/constants';
 
 /** What a table needs to show and change the selection of its rows. */
 export type RowSelection = {
@@ -182,6 +184,29 @@ export function TableRow({
     <RowMenu
       items={() => [
         { label: COPY.inbox.menu.open, onSelect: onOpen },
+        {
+          label: WORK_COPY.workOn,
+          onSelect: () =>
+            openWorkFlow({
+              kind: 'request',
+              instanceId: row.instanceId,
+              projectId: row.projectId,
+              iid: row.iid,
+              projectPath: row.projectPath,
+              sourceBranch: row.sourceBranch,
+              title: row.title
+            })
+        },
+        {
+          label: WORK_COPY.handover,
+          onSelect: () =>
+            openHandover({
+              kind: 'request',
+              instanceId: row.instanceId,
+              projectId: row.projectId,
+              iid: row.iid
+            })
+        },
         { label: COPY.inbox.menu.web, onSelect: () => void openUrl(row.webUrl) },
         {
           label: COPY.inbox.menu.copyLink,
@@ -213,7 +238,7 @@ export function TableRow({
           aria-selected={selection?.selected}
           className={cn(
             TABLE_COLUMNS,
-            'h-[38px] w-full items-center rounded-lg px-2.5 text-left row-hover',
+            'h-(--row-h) w-full items-center rounded-lg px-2.5 text-left row-hover',
             selection?.selected && 'bg-selected hover:bg-selected'
           )}
         >
@@ -272,7 +297,7 @@ export function TableRow({
               snooze && 'group-hover/row:invisible'
             )}
           >
-            {formatAge(toUnixSeconds(row.updatedAt))}
+            {formatWhen(toUnixSeconds(row.updatedAt))}
           </span>
           <Avatar
             name={row.author.name}

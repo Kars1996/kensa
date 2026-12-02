@@ -23,6 +23,8 @@ export type IssuesView = {
   updated: 'any' | '1d' | '7d' | '30d' | '90d';
   /** The fields whose chip reads "is not": the issues that have none of the chosen values. */
   exclude: string[];
+  /** Pull request filters: `has`, `none`, `open` or `merged`. */
+  requests: string[];
   showClosed: boolean;
 };
 
@@ -37,6 +39,7 @@ export const DEFAULT_ISSUES_VIEW: IssuesView = {
   iterations: [],
   updated: 'any',
   exclude: [],
+  requests: [],
   showClosed: false
 };
 
@@ -73,6 +76,26 @@ export const DEFAULT_PRIVACY_SCOPE: Record<PrivateKind, boolean> = {
 /** Every saved setting with its default. The value is stored as JSON. */
 export const SETTING_DEFAULTS = {
   sidebarWidth: SIDEBAR_WIDTH,
+  // Shell and appearance
+  /** The page zoom in percent, 90 to 125. */
+  uiScale: 100,
+  density: 'comfortable' as 'comfortable' | 'compact',
+  /** `system` follows the operating system. */
+  reduceMotion: 'system' as 'system' | 'on' | 'off',
+  uiFont: 'geist' as 'geist' | 'system',
+  /** A font family for code and diffs. Empty uses Geist Mono. */
+  monoFont: '',
+  dateFormat: 'relative' as 'relative' | 'absolute' | 'both',
+  timeFormat: 'auto' as 'auto' | '12' | '24',
+  spellcheck: true,
+  startPage: 'inbox' as 'inbox' | 'issues' | 'last',
+  sidebarStartsCollapsed: false,
+  /** The master switch for the questions that come before a discard or a delete. */
+  confirmDestructive: true,
+  alwaysOnTop: false,
+  showDevBadge: true,
+  /** The ids of the settings changed last, newest first. The command menu lists them. */
+  settingsRecent: [] as string[],
   localReposOpen: true,
   repoListWidth: 320,
   diffStyle: 'unified' as 'unified' | 'split',
@@ -114,6 +137,7 @@ export const SETTING_DEFAULTS = {
   aiProvider: 'anthropic' as 'anthropic' | 'openai' | 'claude-code' | 'codex',
   aiModel: 'claude-sonnet-5-5',
   aiBaseUrl: '',
+  aiStructured: 'automatic' as 'automatic' | 'prompt',
   aiMaxLines: 4000,
   aiAutoGuide: 'off' as 'off' | 'open' | 'review' | 'all',
   aiFeatures: {
@@ -122,7 +146,9 @@ export const SETTING_DEFAULTS = {
     jobs: true,
     review: true,
     checks: true,
-    prDescription: true
+    prDescription: true,
+    conflicts: true,
+    judge: true
   } as Record<string, boolean>,
   aiCache: {} as Record<string, string>,
   guideReviewed: {} as Record<string, string[]>,
@@ -132,11 +158,17 @@ export const SETTING_DEFAULTS = {
   collapseLong: 400,
   autoSplit: false,
   openSinceReview: false,
+  /** Activity of a request: oldest first or latest first. */
+  commentOrder: 'oldest' as 'oldest' | 'latest',
+  /** Replies inside a thread. The first comment stays on top. */
+  replyOrder: 'oldest' as 'oldest' | 'latest',
+  collapseResolved: false,
+  showSystemEvents: true,
+  commentTimes: 'relative' as 'relative' | 'absolute',
   snoozeHour: 9,
   editorOpenAtLine: true,
   checkoutMethod: 'switch' as 'switch' | 'worktree',
   worktreeFolder: '',
-  stashFirst: true,
   projectRepoLinks: {} as Record<string, number>,
   diffWrap: false,
   diffLineNumbers: true,
@@ -175,6 +207,14 @@ export const SETTING_DEFAULTS = {
   /** Which properties issues show on rows and cards. Missing ones use the defaults in `issues-display.ts`. */
   issuesDisplay: {} as Record<string, boolean>,
   issuesFixtures: false,
+  /** Ask before an issue is deleted. It goes to the recycle bin, so the question can be turned off. */
+  issuesConfirmDelete: true,
+  /** Offer Delete permanently in Recently deleted. It cannot be undone. */
+  issuesAllowDestroy: false,
+  /** What the Issues page starts with when Kensa starts. `last` keeps the way it was left. */
+  issuesOpenAs: 'last' as 'last' | 'list' | 'board' | 'tree',
+  issuesOpenScope: 'last' as 'last' | 'assigned' | 'sprint' | 'recent' | 'created' | 'all',
+  issuesOpenClosed: 'last' as 'last' | 'show' | 'hide',
   privacyMode: 'off' as 'off' | 'blur' | 'hide',
   privacyScope: DEFAULT_PRIVACY_SCOPE,
   privacyBlurOnBlur: false,
@@ -208,7 +248,45 @@ export const SETTING_DEFAULTS = {
   prAiTestPlan: false,
   prAiNoFileList: true,
   /** Draft the title and description with the model as soon as the dialog opens. */
-  prAutoDescription: false
+  prAutoDescription: false,
+  /** Merge conflicts: how a conflict is brought together, and what happens after the commit. */
+  conflictStrategy: 'merge' as 'merge' | 'rebase',
+  conflictPush: true,
+  conflictDiff3: true,
+  conflictAutoOpen: false,
+  /** Personal notes and todos: where the card shows, and how its lists behave. */
+  personalOnRequests: true,
+  personalOnIssues: true,
+  personalOnBranches: true,
+  personalBadge: true,
+  personalPlacement: 'side' as 'side' | 'below',
+  personalConfirmDelete: true,
+  personalDefaultScope: 'here' as 'here' | 'general',
+  personalSort: 'manual' as 'manual' | 'newest' | 'oldest',
+  personalDoneMode: 'show' as 'show' | 'hide' | 'afterDays',
+  personalDoneDays: 7,
+  personalFormat: 'markdown' as 'markdown' | 'plain',
+  /** A desktop notification when a todo comes due. Off until the user turns it on. */
+  personalRemind: false,
+  /** The todos already reminded, by id, with the due text they were reminded for. */
+  personalReminded: {} as Record<string, string>,
+  /** Whether the strip beside the branch is open. */
+  personalStripOpen: true,
+  /** Work on this: the name of a branch made for an issue. `{type}`, `{id}` and `{slug}` are filled in. */
+  workBranchTemplate: '{type}/{id}-{slug}',
+  /** What to do with uncommitted changes when the clone itself switches branch. */
+  workDirty: 'ask' as 'ask' | 'stash' | 'worktree',
+  workOpenEditor: false,
+  /** Move the work item to its in-progress state and assign it to me when a branch starts from it. */
+  workIssueStart: 'ask' as 'off' | 'ask' | 'auto',
+  /** The sections of the instant handover note. A section is on unless it is set to `false`. */
+  handoverSections: {} as Record<string, boolean>,
+  /** AI narratives of handover notes, by request and head commit. The newest few are kept. */
+  handoverCache: {} as Record<string, string>,
+  /** Verdicts of the comment judge, by thread and head commit. The newest few are kept. */
+  judgeCache: {} as Record<string, string>,
+  judgeAuto: false,
+  judgeMaxThreads: 12
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

@@ -8,7 +8,6 @@ export type PrTweak = 'shorter' | 'detail' | null;
 
 export const PR_SYSTEM = `You write the title and description of a pull request (or merge request) for a developer who will read and edit it before sending.
 You are given the commit messages, a summary of the diff, the repository's pull request template if it has one, and linked work items.
-Reply with one JSON object and nothing else: {"title": string, "description": string}.
 Rules:
 - The title is one line, under 72 characters, in the imperative mood, with no trailing full stop and no issue number unless a work item is linked.
 - The description is markdown. Say what changed and why. Never invent a reason, a test, a ticket or a result that you were not shown.

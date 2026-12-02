@@ -30,7 +30,7 @@ type CommandResult<T> = Result<T, AppError>;
 const MAX_PATCH_BYTES: usize = 3 * 1024 * 1024;
 const MAX_COMMITS: usize = 100;
 
-async fn repo_root(state: &State<'_, AppState>, repo_id: i32) -> CommandResult<PathBuf> {
+pub(crate) async fn repo_root(state: &State<'_, AppState>, repo_id: i32) -> CommandResult<PathBuf> {
     let repo = local_repos::find(state.db().await?, repo_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("local repo {repo_id}")))?;
@@ -46,7 +46,7 @@ fn bare_host(url: &str) -> String {
 }
 
 /// Which connected account a repository belongs to, and the project path on it.
-async fn resolve(
+pub(crate) async fn resolve(
     state: &State<'_, AppState>,
     root: &Path,
 ) -> CommandResult<(instances::Instance, String)> {

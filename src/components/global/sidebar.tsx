@@ -32,6 +32,7 @@ import { useSetting } from '@/hooks/use-setting';
 import { formatAge } from '@/lib/format';
 import { commands } from '@/lib/ipc';
 import { useIssueInstances } from '@/lib/issues-queries';
+import { useOpenTodoCount } from '@/lib/personal-queries';
 import { isMac } from '@/lib/platform';
 import { instancesQuery, localReposQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
@@ -57,7 +58,15 @@ const NAV_BUTTON_CLASS = cn(
 );
 
 type ItemProps = {
-  to: '/inbox' | '/reviewing' | '/mine' | '/mentions' | '/flagged' | '/issues' | '/settings';
+  to:
+    | '/inbox'
+    | '/reviewing'
+    | '/mine'
+    | '/mentions'
+    | '/flagged'
+    | '/issues'
+    | '/todos'
+    | '/settings';
   icon: IconType;
   label: string;
   count?: number;
@@ -404,12 +413,15 @@ export function Sidebar() {
   const { instances: issueHosts } = useIssueInstances();
   const [order] = useSetting('sidebarOrder');
   const [customizing, setCustomizing] = useState(false);
+  const [todoBadge] = useSetting('personalBadge');
+  const openTodos = useOpenTodoCount();
   const numbers: Record<string, number> = {
     inbox: counts.review,
     reviewing: counts.reviewing,
     mine: counts.mine,
     mentions: counts.mentions,
-    flagged: counts.flagged
+    flagged: counts.flagged,
+    todos: todoBadge ? openTodos : 0
   };
   const attention: Record<string, boolean> = {
     inbox: counts.unreadReview,

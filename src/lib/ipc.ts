@@ -13,7 +13,6 @@ export type {
   NotePosition,
   UploadedFile,
   LabelInfo,
-  Member,
   MergeOptions,
   MergeRequestUpdate,
   Milestone,

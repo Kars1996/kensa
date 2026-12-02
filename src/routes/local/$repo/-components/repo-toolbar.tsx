@@ -16,6 +16,8 @@ import {
 
 import { EditorIcon } from '@/components/global/editor-icon';
 import { Private } from '@/components/global/private';
+import { toast } from '@/components/global/toaster';
+import { BranchTodoBadge } from '@/components/personal/branch-todos';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -43,6 +45,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { openCreatePr } from '@/hooks/use-create-pr';
+import { openHandover } from '@/hooks/use-handover';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useRemoteLink } from '@/hooks/use-remote-link';
 import { isDirtySwitchError, useRepoActions } from '@/hooks/use-repo-actions';
@@ -54,9 +57,10 @@ import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
 
-import { COPY, PR_COPY } from '@/constants';
+import { COPY, PR_COPY, WORK_COPY } from '@/constants';
 
 import { DiffStyleToggle } from './diff-style-toggle';
+import { LinkedChips } from './linked-chips';
 import { NewBranchDialog } from './new-branch-dialog';
 
 type ConfirmProps = {
@@ -156,10 +160,14 @@ function BranchPicker({ repoId }: { repoId: number }) {
   const [creating, setCreating] = useState(false);
   const [stashFor, setStashFor] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [confirmDestructive] = useSetting('confirmDestructive');
   const { showError } = useShellActions();
   const { data: status } = useQuery(statusQuery(repoId));
   const { data: branches = [] } = useQuery(branchesQuery(repoId));
   const { switchBranch, stashAndSwitch, createBranch, deleteBranch } = useRepoActions(repoId);
+  // The Ask before destructive actions setting turns the question off.
+  const requestDelete = (name: string) =>
+    confirmDestructive ? setDeleting(name) : deleteBranch.mutate(name);
   const label = status ? (status.branch ?? COPY.localRepo.toolbar.detached) : '…';
   const local = branches.filter((branch) => !branch.remoteOnly);
   const remote = branches.filter((branch) => branch.remoteOnly);
@@ -185,6 +193,7 @@ function BranchPicker({ repoId }: { repoId: number }) {
           <span className='max-w-[220px] truncate font-medium'>
             <Private kind='branch'>{label}</Private>
           </span>
+          <BranchTodoBadge repoId={repoId} />
           <FaChevronDown size={9} className='text-foreground-subtle' />
         </PopoverTrigger>
         <PopoverContent align='start' className='w-80 p-0'>
@@ -198,7 +207,7 @@ function BranchPicker({ repoId }: { repoId: number }) {
                     key={branch.name}
                     branch={branch}
                     onSwitch={() => (branch.current ? setOpen(false) : switchTo(branch.name))}
-                    onDelete={branch.current ? undefined : () => setDeleting(branch.name)}
+                    onDelete={branch.current ? undefined : () => requestDelete(branch.name)}
                     onCreatePr={() => {
                       setOpen(false);
                       openCreatePr({ repoId, source: branch.name });
@@ -271,8 +280,8 @@ function BranchPicker({ repoId }: { repoId: number }) {
   );
 }
 
-/** Pull when the branch is behind. Otherwise fetch. */
-function PullButton({ repoId }: { repoId: number }) {
+/** What the pull button shows and does. The button and its shortcut share it. */
+function usePull(repoId: number) {
   const { data: status } = useQuery(statusQuery(repoId));
   const { pull, fetch } = useRepoActions(repoId);
   const gitRun = useGitRun(repoId);
@@ -286,19 +295,16 @@ function PullButton({ repoId }: { repoId: number }) {
       : behind > 0
         ? `${COPY.localRepo.toolbar.pull} ${behind}`
         : COPY.localRepo.toolbar.fetch;
-  return (
-    <Button
-      variant='secondary'
-      size='sm'
-      disabled={busy || !status}
-      onClick={() => (behind > 0 ? pull.mutate(false) : fetch.mutate())}
-    >
-      {label}
-    </Button>
-  );
+  const run = () => {
+    if (busy || !status) return;
+    if (behind > 0) pull.mutate(false);
+    else fetch.mutate();
+  };
+  return { label, disabled: busy || !status, run };
 }
 
-function PushButton({ repoId }: { repoId: number }) {
+/** What the push button shows and does. The button and its shortcut share it. */
+function usePush(repoId: number) {
   const { data: status } = useQuery(statusQuery(repoId));
   const { push } = useRepoActions(repoId);
   const gitRun = useGitRun(repoId);
@@ -312,21 +318,55 @@ function PushButton({ repoId }: { repoId: number }) {
       : ahead > 0
         ? `${COPY.localRepo.toolbar.push} ${ahead}`
         : COPY.localRepo.toolbar.pushed;
+  const nothing = !status || status.branch === null || (!unpublished && ahead === 0);
+  const busy = pushing || isRunning(gitRun);
+  // A branch with no upstream is published by the core, with `-u`, as the button does.
+  const run = () => {
+    if (busy) return;
+    if (nothing) {
+      toast(COPY.localRepo.toolbar.nothingToPush);
+      return;
+    }
+    push.mutate({});
+  };
+  return { label, disabled: busy || nothing, run };
+}
+
+/** Pull when the branch is behind. Otherwise fetch. */
+function PullButton({ repoId }: { repoId: number }) {
+  const { label, disabled, run } = usePull(repoId);
   return (
-    <Button
-      variant='secondary'
-      size='sm'
-      disabled={
-        pushing ||
-        isRunning(gitRun) ||
-        !status ||
-        status.branch === null ||
-        (!unpublished && ahead === 0)
-      }
-      onClick={() => push.mutate({})}
-    >
+    <Button variant='secondary' size='sm' disabled={disabled} onClick={run}>
       {label}
     </Button>
+  );
+}
+
+function PushButton({ repoId }: { repoId: number }) {
+  const { label, disabled, run } = usePush(repoId);
+  return (
+    <Button variant='secondary' size='sm' disabled={disabled} onClick={run}>
+      {label}
+    </Button>
+  );
+}
+
+/**
+ * Keys for the repo actions. They also work while the cursor is in the commit box. Ctrl or Cmd
+ * with P never reaches the web view's print dialog, whatever the key is set to (see the native
+ * menu block).
+ */
+function useRepoShortcuts(repoId: number) {
+  const { keys } = useShortcuts();
+  const push = usePush(repoId);
+  const pull = usePull(repoId);
+  const inFields = { preventDefault: true, enableOnFormTags: true, enableOnContentEditable: true };
+  useHotkeys(keys('push'), push.run, inFields);
+  useHotkeys(keys('pull'), pull.run, inFields);
+  useHotkeys(
+    keys('focusCommit'),
+    () => document.querySelector<HTMLElement>('[data-commit-summary]')?.focus(),
+    inFields
   );
 }
 
@@ -347,6 +387,7 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
   useHotkeys(keys('createPullRequest'), () => openCreatePr({ repoId }), {
     preventDefault: true
   });
+  useRepoShortcuts(repoId);
 
   const remove = useMutation({
     mutationFn: () => commands.removeLocalRepo(repoId),
@@ -363,6 +404,7 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
       </h1>
       <span className='text-foreground-subtle'>/</span>
       <BranchPicker repoId={repoId} />
+      <LinkedChips repoId={repoId} />
       <span className='flex-1' />
       <DiffStyleToggle />
       <PullButton repoId={repoId} />
@@ -395,6 +437,14 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
             onClick={() => openPullRequest.mutate()}
           >
             {PR_COPY.openOnWeb}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!status?.branch}
+            onClick={() =>
+              status?.branch && openHandover({ kind: 'branch', repoId, branch: status.branch })
+            }
+          >
+            {WORK_COPY.linked.handover}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => repo && void openPath(repo.path)}>
             {COPY.editorOpen.openFolder}

@@ -9,6 +9,7 @@ import type {
   StatusCategory
 } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
+import { fitsRequestFilter } from '@/lib/issues-requests';
 
 import type { IssuesView } from '@/constants/settings';
 
@@ -165,6 +166,8 @@ export function matchesView(issue: Issue, view: IssuesView) {
   if (!holds('assignee', view.assignee, view.assignee.includes(who))) return false;
   const tagged = issue.labels.some((label) => view.labels.includes(label.name));
   if (!holds('labels', view.labels, tagged)) return false;
+  const fitsRequest = view.requests.some((value) => fitsRequestFilter(issue, value));
+  if (!holds('requests', view.requests, fitsRequest)) return false;
   const days = UPDATED_DAYS[view.updated];
   if (days !== undefined && Date.now() - Date.parse(issue.updatedAt) > days * 86_400_000) {
     return false;
@@ -189,7 +192,8 @@ export const viewIsFiltered = (view: IssuesView) =>
     view.labels.length +
     view.projects.length +
     view.kinds.length +
-    view.iterations.length >
+    view.iterations.length +
+    view.requests.length >
     0 || view.updated !== 'any';
 
 /** What a change to an issue looks like on the row, so a picker can show it before the host answers. */
