@@ -20,6 +20,7 @@ import {
 } from 'react-icons/fa';
 
 import { CommandSettings } from '@/components/global/command-menu-settings';
+import { PersonalCommands } from '@/components/personal/command-items';
 import { Button } from '@/components/ui/button';
 import {
   CommandDialog,
@@ -500,6 +501,7 @@ export function CommandMenu() {
                   onSelect={run(() => void navigate({ to: '/settings' }))}
                 />
               </CommandGroup>
+              <PersonalCommands query={query} run={run} />
               {inbox.length > 0 && (
                 <CommandGroup heading={COPY.commandMenu.mergeRequests}>
                   {inbox.slice(0, 40).map((row) => (

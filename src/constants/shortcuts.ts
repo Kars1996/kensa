@@ -43,7 +43,9 @@ export const SHORTCUTS = {
   settingsSearch: { keys: 'mod+comma', mac: '⌘,', other: 'Ctrl ,' },
   zoomIn: { keys: 'mod+equal', mac: '⌘=', other: 'Ctrl =' },
   zoomOut: { keys: 'mod+minus', mac: '⌘-', other: 'Ctrl -' },
-  zoomReset: { keys: 'mod+0', mac: '⌘0', other: 'Ctrl 0' }
+  zoomReset: { keys: 'mod+0', mac: '⌘0', other: 'Ctrl 0' },
+  personalAddTodo: { keys: 't', mac: 'T', other: 'T' },
+  personalOpenTodos: { keys: 'shift+t', mac: '⇧T', other: 'Shift T' }
 } as const;
 
 /** Sets of keys that replace the defaults. A user's own choices go on top of the chosen set. */

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 
+import { RequestNotes } from '@/components/personal/place-cards';
 import { Button } from '@/components/ui/button';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { hostOf } from '@/lib/hosts';
@@ -66,6 +67,15 @@ function OverviewPage() {
 
   const ids = { instanceId, projectId, iid, headSha: data.headSha };
   const host = hostOf(instances.find((item) => item.id === instanceId));
+  const notesProps = {
+    instanceId,
+    projectId,
+    iid,
+    title: data.row.title,
+    projectPath: data.row.projectPath,
+    sourceBranch: data.row.sourceBranch,
+    description: data.description
+  };
   const open = data.state === 'opened';
   const draft = DRAFT_PREFIX.test(data.row.title) || data.row.draft;
   const toggleDraft = () =>
@@ -96,6 +106,7 @@ function OverviewPage() {
           labels={data.labels}
           onSave={(description) => update.mutate({ description })}
         />
+        <RequestNotes {...notesProps} slot='below' />
         <SummaryPanel {...ids} />
         <ReviewPanel {...ids} />
         <FlaggedPanel {...ids} />
@@ -119,6 +130,7 @@ function OverviewPage() {
         </div>
       </div>
       <aside className='flex flex-col gap-5'>
+        <RequestNotes {...notesProps} slot='side' />
         <PipelinePanel {...ids} />
         <MergeBox
           key={data.headSha}

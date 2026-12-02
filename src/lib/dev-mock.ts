@@ -12,6 +12,7 @@ import { checksFixtures, FIXTURE_STAGED, NOT_HANDLED } from '@/lib/dev-mock-chec
 import { conflictFixtures, conflictRequest } from '@/lib/dev-mock-conflicts';
 import { diffFixtures } from '@/lib/dev-mock-diff';
 import { fileCommentFixtures } from '@/lib/dev-mock-files';
+import { personalFixtures } from '@/lib/dev-mock-personal';
 import { NOT_PR, prFixtures, prInstances } from '@/lib/dev-mock-pr';
 import { reviewFixtures } from '@/lib/dev-mock-review';
 import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
@@ -184,6 +185,8 @@ export function installBrowserMock() {
       if (diff !== NOT_HANDLED) return diff;
       const files = fileCommentFixtures(command, (args ?? {}) as Record<string, unknown>);
       if (files !== NOT_HANDLED) return files;
+      const personal = personalFixtures(command, (args ?? {}) as Record<string, unknown>);
+      if (personal !== NOT_HANDLED) return personal;
       if (command === 'get_settings') return { ...settings };
       if (command === 'set_setting' && payload.key !== undefined) {
         settings[payload.key] = payload.value ?? '';

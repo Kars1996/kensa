@@ -6,6 +6,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { FaMinus, FaPlus, FaUndo } from 'react-icons/fa';
 
 import { SelectionAction, SelectionBar } from '@/components/global/selection-bar';
+import { BranchTodos } from '@/components/personal/branch-todos';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -352,6 +353,7 @@ export function ChangesPanel({ repoId, file, source }: Props) {
           </SelectionBar>
         )}
       </div>
+      <BranchTodos repoId={repoId} />
       <CommitBox repoId={repoId} />
       <Dialog
         open={pendingDiscard !== null}

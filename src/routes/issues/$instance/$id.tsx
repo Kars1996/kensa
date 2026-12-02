@@ -13,6 +13,7 @@ import {
   FaSyncAlt
 } from 'react-icons/fa';
 
+import { IssueNotes } from '@/components/personal/place-cards';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -348,7 +349,15 @@ function IssuePage() {
             open={picker}
             onOpen={setPicker}
             onPatch={(patch, change) => update.mutate({ issue, patch, change })}
-          />
+          >
+            <IssueNotes
+              instanceId={issue.instanceId}
+              id={issue.id}
+              issueRef={issue.key}
+              title={issue.title}
+              requests={detail.requests}
+            />
+          </IssueProperties>
         ) : (
           <aside className='w-[280px] shrink-0 shadow-[inset_1px_0_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]' />
         )}

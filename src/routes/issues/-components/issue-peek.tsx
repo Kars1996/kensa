@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { FaExternalLinkAlt, FaRegTrashAlt, FaTimes } from 'react-icons/fa';
 
 import { Markdown } from '@/components/global/markdown';
+import { IssuePeekTodos } from '@/components/personal/place-cards';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Issue } from '@/lib/bindings.gen';
@@ -151,6 +152,13 @@ export function IssuePeek({
             </Property>
           )}
         </div>
+        <IssuePeekTodos
+          instanceId={issue.instanceId}
+          id={issue.id}
+          issueRef={issue.key}
+          title={issue.title}
+          requests={data?.requests}
+        />
         <section aria-label={copy.description}>
           <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>{copy.description}</h3>
           {data ? (

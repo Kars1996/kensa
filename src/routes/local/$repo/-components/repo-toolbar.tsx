@@ -17,6 +17,7 @@ import {
 import { EditorIcon } from '@/components/global/editor-icon';
 import { Private } from '@/components/global/private';
 import { toast } from '@/components/global/toaster';
+import { BranchTodoBadge } from '@/components/personal/branch-todos';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -190,6 +191,7 @@ function BranchPicker({ repoId }: { repoId: number }) {
           <span className='max-w-[220px] truncate font-medium'>
             <Private kind='branch'>{label}</Private>
           </span>
+          <BranchTodoBadge repoId={repoId} />
           <FaChevronDown size={9} className='text-foreground-subtle' />
         </PopoverTrigger>
         <PopoverContent align='start' className='w-80 p-0'>

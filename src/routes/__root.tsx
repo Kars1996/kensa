@@ -18,6 +18,7 @@ import { TitleBarWin } from '@/components/global/title-bar-win';
 import { Toaster } from '@/components/global/toaster';
 import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { UpdatePrompt, useAutoUpdate } from '@/components/global/update-prompt';
+import { PersonalHost } from '@/components/personal/personal-host';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useApplyDisplay } from '@/hooks/use-apply-display';
 import { useAttention } from '@/hooks/use-attention';
@@ -162,6 +163,7 @@ function Shell() {
           </SidebarProvider>
         )}
         <CommandMenu />
+        <PersonalHost />
         <CreateIssueDialog />
         <CreatePrDialog />
         <ErrorDialog />

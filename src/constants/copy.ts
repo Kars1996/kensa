@@ -2145,7 +2145,9 @@ export const COPY = {
       zoomIn: 'Zoom in',
       zoomOut: 'Zoom out',
       zoomReset: 'Reset the zoom',
-      issueDelete: 'Issues: delete the issue'
+      issueDelete: 'Issues: delete the issue',
+      personalAddTodo: 'Add a todo for this place',
+      personalOpenTodos: 'Open your todos'
     },
     onThis: (iid: number) => `On !${iid}`,
     openPipeline: 'Open the pipeline',

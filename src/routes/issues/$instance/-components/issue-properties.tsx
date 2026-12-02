@@ -75,10 +75,12 @@ type Props = {
   onOpen: (kind: FieldPickerKind | null) => void;
   /** An edit made from the sidebar: the patch for the host and how the row looks meanwhile. */
   onPatch: (patch: IssuePatch, change: RowChange) => void;
+  /** More below the properties, such as the personal notes card. */
+  children?: React.ReactNode;
 };
 
 /** The properties down the right side. Each value is a button that opens its picker. */
-export function IssueProperties({ issue, parent, open, onOpen, onPatch }: Props) {
+export function IssueProperties({ issue, parent, open, onOpen, onPatch, children }: Props) {
   const copy = COPY.issues.detail;
   const set = (kind: FieldPickerKind) => (next: boolean) => onOpen(next ? kind : null);
   const created = ageSeconds(issue.createdAt);
@@ -171,6 +173,7 @@ export function IssueProperties({ issue, parent, open, onOpen, onPatch }: Props)
           {updated === null ? '' : formatAgo(updated, COPY.issues.ago)}
         </span>
       </Row>
+      {children}
     </aside>
   );
 }

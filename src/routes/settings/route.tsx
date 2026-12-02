@@ -9,7 +9,7 @@ import { useShellActions } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { COPY, PERSONAL_COPY } from '@/constants';
 
 export const Route = createFileRoute('/settings')({ component: SettingsLayout });
 

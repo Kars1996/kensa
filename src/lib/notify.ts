@@ -259,6 +259,10 @@ export async function sendTest(
   await announce(queryClient, events, true);
 }
 
+/** Whether pop-ups and sounds wait now: the user paused them from the tray, or it is quiet hours. */
+export const notificationsQuiet = (queryClient: QueryClient) =>
+  read(queryClient, 'pausedUntil') > Date.now() || inQuietHours(queryClient);
+
 /** The notification sound, for work the user started and walked away from. It waits while paused or in quiet hours. */
 export function chime(queryClient: QueryClient) {
   if (read(queryClient, 'pausedUntil') > Date.now() || inQuietHours(queryClient)) return;

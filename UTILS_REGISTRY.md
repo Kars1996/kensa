@@ -224,3 +224,11 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `useAutoOpenConflicts()` | `src/hooks/use-conflict-auto-open.ts` | Open the Conflicts tab once per request when the setting asks for it |
 | `ConflictBanner`, `ResolveConflictsButton` | `src/routes/mr/$instance/$project/$iid/-components/conflict-banner.tsx` | The overview warning and the button that opens the Conflicts tab |
 | `conflictFixtures()`, `conflictRequest()` | `src/lib/dev-mock-conflicts.ts` | Canned conflict sessions for `?fixtures&conflicts`, with `?noclone` and `?prepfail` |
+| `store::personal::*`, `commands::personal::*` | `src-tauri/src/store/personal.rs`, `src-tauri/src/commands/personal.rs` | Personal notes and todos in SQLite on this machine: create, change, list by many places, reorder, search, export. Never sent to a host and not cleared with the cache |
+| `resolveScopes()`, `scopeLabel()`, `groupByScope()`, `dueState()`, `sortItems()` | `src/lib/personal-model.ts` | Pure rules for personal notes: the places that relate to a branch, request or issue, their labels, grouping, due dates and sorting. Tested with `node --test src/lib/personal-model.test.mjs` |
+| `usePersonalScopes()`, `usePersonalItems()`, `usePersonalActions()`, `useOpenTodoCount()` | `src/lib/personal-queries.ts` | The related places of where the user is, and reading and changing personal items |
+| `useRegisterPlace()`, `usePlace()`, `openQuickAdd()` | `src/hooks/use-personal-place.ts` | The place of the page for the T key and the command menu, and the quick add dialog |
+| `PersonalNotesCard`, `RequestNotes`, `IssueNotes`, `IssuePeekTodos`, `BranchTodos`, `BranchTodoBadge` | `src/components/personal/` | The Your notes card, its mounts on requests and issues, and the todo strip and count beside a local branch |
+| `TodoAdder`, `TodoGroup`, `NoteBlock`, `DueButton`, `ScopeChip` | `src/components/personal/` | The add line, a reorderable list of todos, an autosaving note, the due date picker and the chip that says where an item lives |
+| `personalFixtures()` | `src/lib/dev-mock-personal.ts` | In-memory personal notes for the `?fixtures` browser mode |
+| `notificationsQuiet()` | `src/lib/notify.ts` | Whether pop-ups wait now: paused from the tray or in quiet hours |

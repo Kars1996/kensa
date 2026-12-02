@@ -254,6 +254,24 @@ export const SETTING_DEFAULTS = {
   conflictPush: true,
   conflictDiff3: true,
   conflictAutoOpen: false
+  /** Personal notes and todos: where the card shows, and how its lists behave. */
+  personalOnRequests: true,
+  personalOnIssues: true,
+  personalOnBranches: true,
+  personalBadge: true,
+  personalPlacement: 'side' as 'side' | 'below',
+  personalConfirmDelete: true,
+  personalDefaultScope: 'here' as 'here' | 'general',
+  personalSort: 'manual' as 'manual' | 'newest' | 'oldest',
+  personalDoneMode: 'show' as 'show' | 'hide' | 'afterDays',
+  personalDoneDays: 7,
+  personalFormat: 'markdown' as 'markdown' | 'plain',
+  /** A desktop notification when a todo comes due. Off until the user turns it on. */
+  personalRemind: false,
+  /** The todos already reminded, by id, with the due text they were reminded for. */
+  personalReminded: {} as Record<string, string>,
+  /** Whether the strip beside the branch is open. */
+  personalStripOpen: true
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

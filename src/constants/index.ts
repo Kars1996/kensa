@@ -1,6 +1,7 @@
 export { AI_TOKENS } from './ai';
 export { COPY } from './copy';
 export { CONFLICT_COPY } from './copy-conflicts';
+export { PERSONAL_COPY } from './copy-personal';
 export { PR_COPY } from './copy-pr';
 export { SHORTCUT_PRESETS, SHORTCUTS } from './shortcuts';
 
