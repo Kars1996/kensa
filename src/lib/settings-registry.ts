@@ -17,8 +17,7 @@ import {
   FaColumns
 } from 'react-icons/fa';
 
-import { CONFLICT_COPY, COPY, PERSONAL_COPY, PR_COPY } from '@/constants';
-import { COPY, PR_COPY, WORK_COPY } from '@/constants';
+import { CONFLICT_COPY, COPY, PERSONAL_COPY, PR_COPY, WORK_COPY } from '@/constants';
 import { DARK_DIFF_THEMES, LIGHT_DIFF_THEMES } from '@/constants/diff-themes';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
@@ -1147,7 +1146,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['check', 'try', 'connection', 'works'],
     page: 'ai'
   }),
-  ...(['guide', 'summary', 'jobs', 'review', 'prDescription', 'conflicts'] as const).map(
+  ...(['guide', 'summary', 'jobs', 'review', 'prDescription', 'conflicts', 'judge'] as const).map(
     (feature) =>
       toggleIn('aiFeatures', feature, true, {
         id: `ai-feature-${feature}`,
@@ -1155,15 +1154,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
         hint: ai.features[feature].hint,
         keywords: ['ai', 'feature', 'llm', feature],
         page: 'ai'
-      }),
-  ...(['guide', 'summary', 'jobs', 'review', 'prDescription', 'judge'] as const).map((feature) =>
-    toggleIn('aiFeatures', feature, true, {
-      id: `ai-feature-${feature}`,
-      title: ai.features[feature].title,
-      hint: ai.features[feature].hint,
-      keywords: ['ai', 'feature', 'llm', feature],
-      page: 'ai'
-    })
+      })
   ),
   toggle('judgeAuto', {
     id: 'judge-auto',

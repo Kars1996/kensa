@@ -453,6 +453,25 @@ export const commands = {
 	pushConflicts: (session: string, opId: string, noVerify: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GitRun>("push_conflicts", { session, opId, noVerify }, options),
 	/**  Give up: stop the merge, remove the worktree and forget the session. */
 	abortConflicts: (session: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("abort_conflicts", { session }, options),
+	/**  The name an issue's branch gets from the naming template. */
+	workBranchName: (template: string, kind: string, id: string, title: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("work_branch_name", { template, kind, id, title }, options),
+	/**
+	 *  Read the source branch of a request from `origin` and check it out as a tracking branch, or in a
+	 *  worktree. A dirty working tree is never touched without the user's choice.
+	 */
+	checkoutRequestBranch: (repoId: number, branch: string, opId: string, options: WorkOptions, _options?: InvokeOptions) => __TAURI_INVOKE<WorkResult>("checkout_request_branch", { repoId, branch, opId, options }, _options),
+	/**
+	 *  Start a branch for an issue from the default branch. A branch that exists already is used as
+	 *  it is. `work_branch_name` gives the name from the naming template.
+	 */
+	prepareWorkBranch: (repoId: number, name: string, opId: string, options: WorkOptions, _options?: InvokeOptions) => __TAURI_INVOKE<WorkResult>("prepare_work_branch", { repoId, name, opId, options }, _options),
+	/**
+	 *  The requests whose source branch is `branch` on the project this repo's `origin` points at.
+	 *  It reads the saved inbox, so it works offline.
+	 */
+	linkedForBranch: (repoId: number, branch: string, options?: InvokeOptions) => __TAURI_INVOKE<LinkedRequestRef[]>("linked_for_branch", { repoId, branch }, options),
+	/**  Write text to a file the user chose in the save dialog. It is for the handover note. */
+	saveTextFile: (path: string, content: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_text_file", { path, content }, options),
 	/**  Dev log lines, oldest first. Release builds return none. */
 	getDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<LogEntry[]>("get_dev_logs", undefined, options),
 	clearDevLogs: (options?: InvokeOptions) => __TAURI_INVOKE<void>("clear_dev_logs", undefined, options),

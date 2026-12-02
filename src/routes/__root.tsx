@@ -167,6 +167,7 @@ function Shell() {
         <CommandMenu />
         <PersonalHost />
         <WorkFlowDialog />
+        <HandoverDialog />
         <CreateIssueDialog />
         <CreatePrDialog />
         <ErrorDialog />

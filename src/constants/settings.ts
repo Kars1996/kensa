@@ -271,7 +271,7 @@ export const SETTING_DEFAULTS = {
   /** The todos already reminded, by id, with the due text they were reminded for. */
   personalReminded: {} as Record<string, string>,
   /** Whether the strip beside the branch is open. */
-  personalStripOpen: true
+  personalStripOpen: true,
   /** Work on this: the name of a branch made for an issue. `{type}`, `{id}` and `{slug}` are filled in. */
   workBranchTemplate: '{type}/{id}-{slug}',
   /** What to do with uncommitted changes when the clone itself switches branch. */

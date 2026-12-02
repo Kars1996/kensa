@@ -16,21 +16,14 @@ import {
   FaCodeBranch,
   FaMagic,
   FaRegCopy,
-<<<<<<< HEAD
+  FaRegStickyNote,
   FaTerminal,
   FaUserPlus
 } from 'react-icons/fa';
 
 import { CommandSettings } from '@/components/global/command-menu-settings';
-import { PersonalCommands } from '@/components/personal/command-items';
-=======
-  FaRegStickyNote,
-  FaTerminal
-} from 'react-icons/fa';
-
-import { CommandSettings } from '@/components/global/command-menu-settings';
 import { toast } from '@/components/global/toaster';
->>>>>>> 7525fda (feat: work on this, handover note and AI comment judge in the UI)
+import { PersonalCommands } from '@/components/personal/command-items';
 import { Button } from '@/components/ui/button';
 import {
   CommandDialog,
@@ -59,13 +52,9 @@ import type { Issue, MergeRequestRow } from '@/lib/bindings.gen';
 import { hostTitle } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { asArray, issuesFrom } from '@/lib/issue-cache';
-<<<<<<< HEAD
-import { useIssueInstances } from '@/lib/issues-queries';
-import { parseScope, stepBack, type PaletteScope } from '@/lib/palette-scope';
-=======
 import { issueDetailQuery, useIssueFixtures, useIssueInstances } from '@/lib/issues-queries';
 import { requestJudgeAll, requestJudgeLast } from '@/lib/judge-bus';
->>>>>>> 7525fda (feat: work on this, handover note and AI comment judge in the UI)
+import { parseScope, stepBack, type PaletteScope } from '@/lib/palette-scope';
 import {
   instancesQuery,
   localReposQuery,
@@ -79,11 +68,7 @@ import { useShellActions } from '@/lib/shell-context';
 import { useShell } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
 
-<<<<<<< HEAD
-import { CONFLICT_COPY, COPY, PR_COPY } from '@/constants';
-=======
-import { COPY, PR_COPY, WORK_COPY } from '@/constants';
->>>>>>> 7525fda (feat: work on this, handover note and AI comment judge in the UI)
+import { CONFLICT_COPY, COPY, PR_COPY, WORK_COPY } from '@/constants';
 
 /** Every issue any list has loaded, once each, the newest change first. */
 function readCachedIssues(client: QueryClient): Issue[] {

@@ -21,6 +21,23 @@ const CACHE_LIMIT = 40;
 
 type AiConfig = Parameters<typeof commands.aiComplete>[0];
 
+/** Ask the saved model for plain text, from anywhere. */
+export function askAi(queryClient: QueryClient, system: string, prompt: string, maxTokens = 3000) {
+  return commands.aiComplete(
+    {
+      provider: read(queryClient, 'aiProvider'),
+      model: read(queryClient, 'aiModel'),
+      baseUrl: read(queryClient, 'aiBaseUrl'),
+      promptOnly: read(queryClient, 'aiStructured') === 'prompt'
+    },
+    system,
+    prompt,
+    maxTokens
+  );
+}
+
+export { extractJson } from '@/lib/ai-json';
+
 /** Ask the saved model for a JSON answer, from anywhere. Background work uses it, since it has no component to read settings from. */
 export function askAiJson<T>(queryClient: QueryClient, ask: JsonAsk<T>): Promise<T> {
   const config: AiConfig = {

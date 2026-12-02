@@ -37,11 +37,10 @@ function dismiss(id: number) {
 }
 
 /** Show a short message at the bottom of the window. It goes away by itself. */
-<<<<<<< HEAD
-export function toast(text: string, options: Pick<Toast, 'action' | 'tone' | 'ms'> = {}) {
-=======
-export function toast(text: string, options: Pick<Toast, 'action' | 'more' | 'tone'> = {}) {
->>>>>>> 7525fda (feat: work on this, handover note and AI comment judge in the UI)
+export function toast(
+  text: string,
+  options: Pick<Toast, 'action' | 'more' | 'tone' | 'ms'> = {}
+) {
   const id = nextId++;
   toasts = [...toasts.slice(-2), { id, text, ...options }];
   emit();

@@ -1672,6 +1672,7 @@ export const COPY = {
         conflicts: {
           title: 'Suggest a conflict resolution',
           hint: 'Suggests how to merge one conflict. It sees only that conflict with a few lines around it, never a whole file. You read the suggestion and apply it with a click.',
+        },
         judge: {
           title: 'Judge review comments',
           hint: 'Reads a comment next to the code it points at and says if it looks valid, already fixed or a nit. It can draft a reply. Nothing is posted unless you choose to.'
