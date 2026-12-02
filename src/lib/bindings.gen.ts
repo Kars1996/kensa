@@ -1472,6 +1472,15 @@ export type ReviewDecision = "comment" | "approve" | "requestChanges" |
 /**  Azure DevOps only: a stronger no than waiting for the author. */
 "reject";
 
+/**  What to do with one reviewer. */
+export type ReviewerAction = 
+/**  Ask for a review. */
+"add" | 
+/**  Take the request back. */
+"remove" | 
+/**  Mark the reviewer as required or optional. Azure DevOps only. */
+"setRequired";
+
 /**  What the reviewers of a pull request decided, counted. */
 export type ReviewerTally = {
 	approved: number,
