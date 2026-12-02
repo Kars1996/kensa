@@ -96,13 +96,18 @@ pub async fn origin_azure(repo: &Path) -> Option<(String, String, String)> {
     azure_remote(&remote)
 }
 
-/// Add a worktree for `branch` inside `folder`, in a subfolder named after the branch.
-pub async fn add_worktree(repo: &Path, folder: &Path, branch: &str) -> AppResult<String> {
+/// The subfolder of `folder` that holds the worktree of `branch`, named after the branch.
+pub fn worktree_dir(folder: &Path, branch: &str) -> std::path::PathBuf {
     let name: String = branch
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '-' })
         .collect();
-    let dest = folder.join(&name);
+    folder.join(name)
+}
+
+/// Add a worktree for `branch` inside `folder`, in a subfolder named after the branch.
+pub async fn add_worktree(repo: &Path, folder: &Path, branch: &str) -> AppResult<String> {
+    let dest = worktree_dir(folder, branch);
     if dest.exists() {
         // A worktree made earlier for this branch is reused.
         return Ok(dest.to_string_lossy().into_owned());

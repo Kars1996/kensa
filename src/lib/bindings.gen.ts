@@ -1156,6 +1156,17 @@ export type LinkedRequest = {
 	reviewers: ReviewerTally,
 };
 
+/**  A request that carries a branch. */
+export type LinkedRequestRef = {
+	instanceId: number,
+	projectId: number,
+	iid: number,
+	title: string,
+	webUrl: string,
+	draft: boolean,
+	targetBranch: string,
+};
+
 export type LocalRepo = {
 	id: number,
 	path: string,
@@ -1281,6 +1292,16 @@ export type MrVersion = {
 	baseSha: string,
 	startSha: string,
 	createdAt: string,
+};
+
+/**  An issue that needs a branch of its own. */
+export type NewBranch = {
+	/**  The naming template, such as `{type}/{id}-{slug}`. */
+	template: string,
+	/**  The kind of issue in the host's words: Bug, Task, User Story. */
+	kind: string,
+	id: string,
+	title: string,
 };
 
 export type NewIssue = {
@@ -1716,3 +1737,31 @@ export type WorkItemTarget = {
 	project: string,
 	repo: string,
 };
+
+/**  How the branch is put in front of the user, and what to do with uncommitted work. */
+export type WorkOptions = {
+	/**  `switch` changes the clone's own folder. `worktree` adds a folder beside it. */
+	method: string,
+	/**  Where worktrees go. Empty means a `.worktrees` folder beside the clone. */
+	worktreeFolder: string,
+	/**  `ask`, `stash`, `worktree` or `switch`. `ask` stops with `needsDecision` when work is open. */
+	dirty: string,
+	stashMessage: string,
+};
+
+export type WorkResult = {
+	status: WorkStatus,
+	/**  The repo to open. It is the worktree's own repo when a worktree was used. */
+	repoId: number,
+	path: string,
+	branch: string,
+	worktree: boolean,
+	stashed: boolean,
+	created: boolean,
+	/**  The branch was checked out already. */
+	alreadyThere: boolean,
+	/**  How many paths have changes, when the answer is `needsDecision`. */
+	dirtyFiles: number,
+};
+
+export type WorkStatus = "done" | "needsDecision";

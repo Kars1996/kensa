@@ -12,4 +12,5 @@ pub mod scan;
 pub mod stream;
 pub mod templates;
 pub mod unpushed;
+pub mod work_branch;
 pub mod editor;
