@@ -232,3 +232,16 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `TodoAdder`, `TodoGroup`, `NoteBlock`, `DueButton`, `ScopeChip` | `src/components/personal/` | The add line, a reorderable list of todos, an autosaving note, the due date picker and the chip that says where an item lives |
 | `personalFixtures()` | `src/lib/dev-mock-personal.ts` | In-memory personal notes for the `?fixtures` browser mode |
 | `notificationsQuiet()` | `src/lib/notify.ts` | Whether pop-ups wait now: paused from the tray or in quiet hours |
+| `work_branch::work_on()`, `branch_name()`, `slugify()`, `plan()`, `matching_requests()` | `src-tauri/src/git/work_branch.rs` | Put a branch in front of the user (switch, tracking branch or worktree) with a dirty-tree plan that never drops changes; name an issue's branch from a template; find the requests that carry a branch |
+| `work_flow::checkout_request_branch`, `prepare_work_branch`, `linked_for_branch`, `save_text_file` | `src-tauri/src/commands/work_flow.rs` | The commands behind Work on this, the linked chips and the handover save |
+| `openWorkFlow()`, `WorkFlowDialog`, `findRepos()`, `cloneUrlFor()`, `startedState()` | `src/hooks/use-work-flow.ts`, `src/components/global/work-flow-dialog.tsx`, `src/lib/work-flow.ts`, `src/lib/work-flow-model.ts` | Go from a request or an issue to the right clone and branch. Open it from any screen with `openWorkFlow(target)` |
+| `WorkButtons` | `src/components/global/work-buttons.tsx` | The Work on this and Handover icon buttons for a request or an issue header |
+| `LinkedChips` | `src/routes/local/$repo/-components/linked-chips.tsx` | The requests and work items a branch belongs to, one click back to Kensa |
+| `buildHandover()`, `extractHints()`, `uncheckedItems()` | `src/lib/handover-model.ts` | The handover note as markdown from facts, with no model and no network |
+| `collectFacts()`, `writeNarrative()`, `openHandover()`, `HandoverDialog` | `src/lib/handover.ts`, `src/hooks/use-handover.ts`, `src/components/global/handover-dialog.tsx` | Gather the facts for a request, an issue or a branch, and the AI narrative cached by head commit |
+| `readCached()`, `writeCached()`, `removeCached()` | `src/lib/ai-cache.ts` | Saved answers in a setting of their own (`judgeCache`, `handoverCache`) so they do not push out the guide |
+| `parseJudge()`, `JUDGE_SCHEMA`, `judgePrompt()`, `runPool()`, `summarize()` | `src/lib/judge-model.ts` | The comment judge: the answer shape as a JSON schema, a parser that caps trust, the prompt, and a bounded pool for batches |
+| `judgeComment()`, `loadJudge()` | `src/lib/judge.ts` | Judge one thread or draft with the user's model, from the diff rows, 30 lines of the file and later changes. Cached by thread and head commit |
+| `useThreadJudge()`, `JudgeControl`, `JudgeDetail`, `JudgeBatch` | `src/routes/mr/$instance/$project/$iid/-components/judge-thread.tsx`, `judge-batch.tsx` | The verdict chip, its detail and the Judge all open threads button |
+| `requestJudgeThread()`, `requestJudgeAll()`, `noteJudgeTarget()` | `src/lib/judge-bus.ts` | Let the command menu and the thread menu ask a thread to be judged |
+| `toast(text, { action, more })` | `src/components/global/toaster.tsx` | A message with one or more buttons, such as Open in editor and Show in folder |

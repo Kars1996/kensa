@@ -11,8 +11,6 @@ export const WORK_COPY = {
     noClone: (project: string) => `You have no local clone of ${project} yet.`,
     cloneIt: 'Clone it',
     locateIt: 'Locate it…',
-    locateWrong: (project: string) =>
-      `That folder is not a clone of ${project}. Its remote points somewhere else.`,
     cancel: 'Cancel',
     close: 'Close',
     working: 'Working…',
@@ -40,22 +38,18 @@ export const WORK_COPY = {
     useWorktreeHint: 'Leaves this folder as it is and opens the branch in a new folder.',
     stashMessage: (branch: string) => `Kensa: before working on ${branch}`,
     failed: 'Could not get to the branch',
-    noBranch: 'This request has no source branch Kensa can read.',
     ready: (branch: string) => `Ready on ${branch}`,
     readyWorktree: (branch: string) => `${branch} is open in a new worktree`,
     already: (branch: string) => `You were on ${branch} already`,
     stashedNote: 'Your changes are in the stash.',
     createdNote: (base: string) => `Started from ${base}.`,
     openEditor: 'Open in editor',
-    showFolder: 'Show in folder',
-    forkNote: 'The branch is not on origin. A request from a fork cannot be checked out here.'
+    showFolder: 'Show in folder'
   },
   linked: {
     label: 'Linked',
-    request: (mark: string) => `${mark}`,
     openRequest: 'Open the request in Kensa',
     openIssue: 'Open the work item in Kensa',
-    none: 'Nothing is linked to this branch yet',
     handover: 'Handover note for this branch'
   },
   settings: {
@@ -210,8 +204,7 @@ export const WORK_COPY = {
         `${total} judged: ${valid} look valid, ${addressed} look addressed`,
       capped: (limit: number, total: number) =>
         `Judged the first ${limit} of ${total} open threads. Change the limit in Settings.`,
-      none: 'There are no open threads from other people to judge.',
-      off: 'Turn on AI in Settings to judge comments.'
+      none: 'There are no open threads from other people to judge.'
     },
     command: 'Judge this comment',
     commandNone: 'Hover or focus a comment first',

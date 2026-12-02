@@ -86,7 +86,7 @@ function Body({ subject }: { subject: HandoverSubject }) {
   const saveFile = async () => {
     const path = await save({
       title: copy.saveTitle,
-      defaultPath: `handover-${(facts?.mark ?? 'note').replace(/[^\w.-]+/g, '-')}.md`,
+      defaultPath: `handover-${(facts?.mark ?? 'note').replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '')}.md`,
       filters: [{ name: 'Markdown', extensions: ['md'] }]
     });
     if (!path) return;

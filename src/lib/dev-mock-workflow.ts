@@ -240,7 +240,7 @@ export function workflowFixtures(command: string, args: Record<string, unknown>)
     case 'match_local_repo':
       return query().has('norepo') ? null : { id: 1, path: 'C:/work/web', name: 'web' };
     case 'get_repo_work_items':
-      return { instanceId: FIXTURE_INSTANCE_ID, project: 'Shop', repo: 'web' };
+      return { instanceId: FIXTURE_INSTANCE_ID, project: 'Platform', repo: 'web' };
     case 'linked_for_branch':
       return LINKED;
     case 'checkout_request_branch':

@@ -235,7 +235,7 @@ export function buildHandover(
       );
     }
     if (facts.hasConflicts) lines.push(`- ${words.conflicts}`);
-    else if (facts.mergeable) lines.push(`- ${words.mergeable}`);
+    else if (facts.mergeable && !facts.pipeline?.failed.length) lines.push(`- ${words.mergeable}`);
     if (facts.ahead || facts.behind) {
       lines.push(`- ${words.aheadBehind(facts.ahead ?? 0, facts.behind ?? 0)}`);
     }
