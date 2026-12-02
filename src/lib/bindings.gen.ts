@@ -1413,6 +1413,43 @@ export type PersonRef = {
 	username: string,
 };
 
+export type PersonalItem = {
+	id: number,
+	scopeKind: string,
+	scopeKey: string,
+	scopeLabel: string,
+	repoId: number | null,
+	/**  `note` or `todo`. */
+	kind: string,
+	body: string,
+	done: boolean,
+	due: string | null,
+	pinned: boolean,
+	position: number,
+	/**  Unix milliseconds. */
+	createdAt: number | null,
+	updatedAt: number | null,
+	doneAt: number | null,
+};
+
+/**  A change to an item. A field left out stays as it is. An empty `due` clears the date. */
+export type PersonalPatch = {
+	body: string | null,
+	done: boolean | null,
+	due: string | null,
+	pinned: boolean | null,
+	/**  Move the item to another place. */
+	scope: PersonalScope | null,
+	scopeLabel: string | null,
+	repoId: number | null,
+};
+
+/**  One place an item belongs to. */
+export type PersonalScope = {
+	kind: string,
+	key: string,
+};
+
 export type Phase = 
 /**  Some files still have conflicts. */
 "resolving" | 

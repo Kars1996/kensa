@@ -17,8 +17,7 @@ import {
   FaColumns
 } from 'react-icons/fa';
 
-import { CONFLICT_COPY, COPY, PR_COPY } from '@/constants';
-import { COPY, PERSONAL_COPY, PR_COPY } from '@/constants';
+import { CONFLICT_COPY, COPY, PERSONAL_COPY, PR_COPY } from '@/constants';
 import { DARK_DIFF_THEMES, LIGHT_DIFF_THEMES } from '@/constants/diff-themes';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
@@ -47,7 +46,7 @@ export type SettingsPageId =
   | 'connections'
   | 'general'
   | 'privacy'
-  | 'appearance';
+  | 'appearance'
   | 'notes';
 
 export type SettingsPageInfo = {

@@ -253,7 +253,7 @@ export const SETTING_DEFAULTS = {
   conflictStrategy: 'merge' as 'merge' | 'rebase',
   conflictPush: true,
   conflictDiff3: true,
-  conflictAutoOpen: false
+  conflictAutoOpen: false,
   /** Personal notes and todos: where the card shows, and how its lists behave. */
   personalOnRequests: true,
   personalOnIssues: true,
