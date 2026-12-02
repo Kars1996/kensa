@@ -14,13 +14,23 @@ import {
   FaRegCircle,
   FaPlus,
   FaCodeBranch,
+  FaMagic,
   FaRegCopy,
+<<<<<<< HEAD
   FaTerminal,
   FaUserPlus
 } from 'react-icons/fa';
 
 import { CommandSettings } from '@/components/global/command-menu-settings';
 import { PersonalCommands } from '@/components/personal/command-items';
+=======
+  FaRegStickyNote,
+  FaTerminal
+} from 'react-icons/fa';
+
+import { CommandSettings } from '@/components/global/command-menu-settings';
+import { toast } from '@/components/global/toaster';
+>>>>>>> 7525fda (feat: work on this, handover note and AI comment judge in the UI)
 import { Button } from '@/components/ui/button';
 import {
   CommandDialog,
@@ -42,14 +52,20 @@ import { Input } from '@/components/ui/input';
 import { openCreateIssue } from '@/hooks/use-create-issue';
 import { openCreatePr } from '@/hooks/use-create-pr';
 import { useFocus, useInboxRows } from '@/hooks/use-focus';
+import { openHandover } from '@/hooks/use-handover';
 import { useRefMark } from '@/hooks/use-ref-mark';
-import { useSetting } from '@/hooks/use-setting';
+import { openWorkFlow } from '@/hooks/use-work-flow';
 import type { Issue, MergeRequestRow } from '@/lib/bindings.gen';
 import { hostTitle } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { asArray, issuesFrom } from '@/lib/issue-cache';
+<<<<<<< HEAD
 import { useIssueInstances } from '@/lib/issues-queries';
 import { parseScope, stepBack, type PaletteScope } from '@/lib/palette-scope';
+=======
+import { issueDetailQuery, useIssueFixtures, useIssueInstances } from '@/lib/issues-queries';
+import { requestJudgeAll, requestJudgeLast } from '@/lib/judge-bus';
+>>>>>>> 7525fda (feat: work on this, handover note and AI comment judge in the UI)
 import {
   instancesQuery,
   localReposQuery,
@@ -63,7 +79,11 @@ import { useShellActions } from '@/lib/shell-context';
 import { useShell } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
 
+<<<<<<< HEAD
 import { CONFLICT_COPY, COPY, PR_COPY } from '@/constants';
+=======
+import { COPY, PR_COPY, WORK_COPY } from '@/constants';
+>>>>>>> 7525fda (feat: work on this, handover note and AI comment judge in the UI)
 
 /** Every issue any list has loaded, once each, the newest change first. */
 function readCachedIssues(client: QueryClient): Issue[] {
@@ -209,9 +229,6 @@ export function CommandMenu() {
   const { showError } = useShellActions();
   const { keys, label } = useShortcuts();
   const queryClient = useQueryClient();
-  const [method] = useSetting('checkoutMethod');
-  const [worktreeFolder] = useSetting('worktreeFolder');
-  const [stashFirst] = useSetting('stashFirst');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [openPullOpen, setOpenPullOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -268,6 +285,7 @@ export function CommandMenu() {
     project?: string;
     iid?: string;
     repo?: string;
+    id?: string;
   };
   const onMergeRequest = params.instance && params.project && params.iid;
   const { data: commits = [] } = useQuery({
@@ -279,46 +297,29 @@ export function CommandMenu() {
     enabled: Boolean(onMergeRequest)
   });
   const lastCommit = commits.at(-1);
+  const onIssue = Boolean(params.id && params.instance && !params.iid);
+  const issueFixtures = useIssueFixtures();
+  const { data: issueDetail } = useQuery({
+    ...issueDetailQuery(issueFixtures, Number(params.instance), Number(params.id)),
+    enabled: onIssue
+  });
   const { data: current } = useQuery({
     ...mergeRequestQuery(Number(params.instance), Number(params.project), Number(params.iid)),
     enabled: Boolean(onMergeRequest)
   });
 
-  /** Fetch and switch the user's clone of this project to the branch of the open merge request. */
-  const checkOut = async () => {
+  /** Go to the clone and the source branch of the open merge request. */
+  const workOnRequest = () => {
     if (!current) return;
-    const instance = instances.find((item) => item.id === current.row.instanceId);
-    const host = instance ? new URL(instance.baseUrl).host : '';
-    try {
-      const repo = await commands.matchLocalRepo(host, current.row.projectPath);
-      if (!repo) {
-        showError(COPY.commandMenu.checkOut(current.row.sourceBranch), COPY.commandMenu.noClone);
-        return;
-      }
-      await commands.fetchRemote(repo.id);
-      if (method === 'worktree') {
-        // The branch goes in its own folder, which then opens as a repo of its own.
-        const folder = worktreeFolder.trim() || `${repo.path}/../.worktrees`;
-        const path = await commands.addWorktree(repo.id, folder, current.row.sourceBranch);
-        const added = await commands.addLocalRepo(path);
-        await queryClient.invalidateQueries({ queryKey: queryKeys.localRepos });
-        void navigate({ to: '/local/$repo/changes', params: { repo: String(added.id) } });
-        return;
-      }
-      if (stashFirst) {
-        const status = await commands.getStatus(repo.id).catch(() => null);
-        if (status && status.staged.length + status.unstaged.length > 0) {
-          await commands.stashChanges(
-            repo.id,
-            COPY.commandMenu.stashMessage(current.row.sourceBranch)
-          );
-        }
-      }
-      await commands.switchBranch(repo.id, current.row.sourceBranch);
-      void navigate({ to: '/local/$repo/changes', params: { repo: String(repo.id) } });
-    } catch (error) {
-      showError(COPY.commandMenu.checkOut(current.row.sourceBranch), describeError(error));
-    }
+    openWorkFlow({
+      kind: 'request',
+      instanceId: current.row.instanceId,
+      projectId: current.row.projectId,
+      iid: current.row.iid,
+      projectPath: current.row.projectPath,
+      sourceBranch: current.row.sourceBranch,
+      title: current.row.title
+    });
   };
   /** Apply the newest commit of the merge request to whatever the user has checked out. */
   const cherryPick = async () => {
@@ -341,7 +342,7 @@ export function CommandMenu() {
     preventDefault: true,
     enabled: Boolean(current)
   });
-  useHotkeys(keys('checkOut'), () => void checkOut(), {
+  useHotkeys(keys('checkOut'), workOnRequest, {
     enabled: Boolean(current && current.state === 'opened')
   });
 
@@ -438,9 +439,33 @@ export function CommandMenu() {
                   />
                   <Action
                     icon={<FaCodeBranch />}
-                    label={COPY.commandMenu.checkOut(current.row.sourceBranch)}
+                    label={WORK_COPY.workOn}
                     shortcut={label('checkOut')}
-                    onSelect={run(() => void checkOut())}
+                    onSelect={run(workOnRequest)}
+                  />
+                  <Action
+                    icon={<FaRegStickyNote />}
+                    label={WORK_COPY.handover}
+                    onSelect={run(() =>
+                      openHandover({
+                        kind: 'request',
+                        instanceId: current.row.instanceId,
+                        projectId: current.row.projectId,
+                        iid: current.row.iid
+                      })
+                    )}
+                  />
+                  <Action
+                    icon={<FaMagic />}
+                    label={WORK_COPY.judge.batch.all}
+                    onSelect={run(() => requestJudgeAll())}
+                  />
+                  <Action
+                    icon={<FaMagic />}
+                    label={WORK_COPY.judge.command}
+                    onSelect={run(() => {
+                      if (!requestJudgeLast()) toast(WORK_COPY.judge.commandNone);
+                    })}
                   />
                   {current.row.hasConflicts && current.state === 'opened' && (
                     <Action
@@ -479,6 +504,36 @@ export function CommandMenu() {
                     label={COPY.commandMenu.openWeb(current.row.iid)}
                     shortcut={label('openWeb')}
                     onSelect={run(() => void openUrl(current.row.webUrl))}
+                  />
+                </CommandGroup>
+              )}
+              {onIssue && issueDetail && (
+                <CommandGroup heading={issueDetail.issue.key}>
+                  <Action
+                    icon={<FaCodeBranch />}
+                    label={WORK_COPY.workOn}
+                    onSelect={run(() =>
+                      openWorkFlow({
+                        kind: 'issue',
+                        instanceId: issueDetail.issue.instanceId,
+                        id: issueDetail.issue.id,
+                        key: issueDetail.issue.key,
+                        title: issueDetail.issue.title,
+                        issueKind: issueDetail.issue.kind,
+                        project: issueDetail.issue.project
+                      })
+                    )}
+                  />
+                  <Action
+                    icon={<FaRegStickyNote />}
+                    label={WORK_COPY.handover}
+                    onSelect={run(() =>
+                      openHandover({
+                        kind: 'issue',
+                        instanceId: issueDetail.issue.instanceId,
+                        id: issueDetail.issue.id
+                      })
+                    )}
                   />
                 </CommandGroup>
               )}

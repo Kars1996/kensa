@@ -23,13 +23,14 @@ import { glyphOf } from '@/lib/emoji';
 import { formatCommentTime } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError, type Note } from '@/lib/ipc';
+import { requestJudgeThread } from '@/lib/judge-bus';
 import { toUnixSeconds } from '@/lib/people';
 import { instancesQuery, mergeRequestQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { COPY, WORK_COPY } from '@/constants';
 
 import type { Context } from './activity';
 import { NoteBody } from './suggestion-card';
@@ -262,6 +263,11 @@ export function NoteView({ note, discussionId, context }: Props) {
             label: copy.copyLink,
             hidden: link === null,
             onSelect: () => link && void navigator.clipboard.writeText(link)
+          },
+          {
+            label: WORK_COPY.judge.action,
+            hidden: own || !note.position,
+            onSelect: () => requestJudgeThread(discussionId)
           },
           'separator',
           { label: copy.edit, hidden: !own, onSelect: () => setEditing(true) },

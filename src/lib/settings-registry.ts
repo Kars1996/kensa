@@ -18,6 +18,7 @@ import {
 } from 'react-icons/fa';
 
 import { CONFLICT_COPY, COPY, PERSONAL_COPY, PR_COPY } from '@/constants';
+import { COPY, PR_COPY, WORK_COPY } from '@/constants';
 import { DARK_DIFF_THEMES, LIGHT_DIFF_THEMES } from '@/constants/diff-themes';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
@@ -269,6 +270,7 @@ const notifications = COPY.settings.notifications;
 const keyboard = COPY.settings.keyboard;
 const diff = COPY.settings.diff;
 const ai = COPY.settings.ai;
+const work = WORK_COPY.settings;
 const editor = COPY.settings.editor;
 const connections = COPY.settings.connections;
 const categories = COPY.settings.categories;
@@ -1153,7 +1155,33 @@ export const SETTING_ENTRIES: SettingEntry[] = [
         hint: ai.features[feature].hint,
         keywords: ['ai', 'feature', 'llm', feature],
         page: 'ai'
-      })
+      }),
+  ...(['guide', 'summary', 'jobs', 'review', 'prDescription', 'judge'] as const).map((feature) =>
+    toggleIn('aiFeatures', feature, true, {
+      id: `ai-feature-${feature}`,
+      title: ai.features[feature].title,
+      hint: ai.features[feature].hint,
+      keywords: ['ai', 'feature', 'llm', feature],
+      page: 'ai'
+    })
+  ),
+  toggle('judgeAuto', {
+    id: 'judge-auto',
+    title: WORK_COPY.judge.settings.auto,
+    hint: WORK_COPY.judge.settings.autoHint,
+    keywords: ['judge', 'comments', 'threads', 'automatic', 'open a request', 'tokens'],
+    page: 'ai'
+  }),
+  choice(
+    'judgeMaxThreads',
+    [6, 12, 24, 48].map((value) => ({ value, label: String(value) })),
+    {
+      id: 'judge-max',
+      title: WORK_COPY.judge.settings.max,
+      hint: WORK_COPY.judge.settings.maxHint,
+      keywords: ['judge', 'batch', 'limit', 'threads', 'cap'],
+      page: 'ai'
+    }
   ),
   choice(
     'aiAutoGuide',
@@ -1464,13 +1492,57 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['directory', 'path', 'branch', 'folder'],
     page: 'editor'
   }),
-  toggle('stashFirst', {
-    id: 'stash-first',
-    title: editor.stashFirst,
-    hint: editor.stashFirstHint,
-    keywords: ['stash', 'uncommitted', 'changes', 'switch', 'git'],
+  text('workBranchTemplate', {
+    id: 'work-branch-template',
+    title: work.template,
+    hint: work.templateHint,
+    keywords: ['branch name', 'naming', 'slug', 'issue', 'work on this', 'template'],
     page: 'editor'
   }),
+  choice(
+    'workDirty',
+    (['ask', 'stash', 'worktree'] as const).map((value) => ({
+      value,
+      label: work.dirtyOptions[value]
+    })),
+    {
+      id: 'work-dirty',
+      title: work.dirty,
+      hint: work.dirtyHint,
+      keywords: ['stash', 'uncommitted', 'changes', 'switch', 'git', 'dirty', 'work on this'],
+      page: 'editor'
+    }
+  ),
+  toggle('workOpenEditor', {
+    id: 'work-open-editor',
+    title: work.openEditor,
+    hint: work.openEditorHint,
+    keywords: ['editor', 'open', 'work on this', 'checkout'],
+    page: 'editor'
+  }),
+  choice(
+    'workIssueStart',
+    (['off', 'ask', 'auto'] as const).map((value) => ({
+      value,
+      label: work.issueStartOptions[value]
+    })),
+    {
+      id: 'work-issue-start',
+      title: work.issueStart,
+      hint: work.issueStartHint,
+      keywords: ['in progress', 'assign', 'work item', 'issue', 'state', 'work on this'],
+      page: 'editor'
+    }
+  ),
+  ...(Object.keys(work.sections) as Array<keyof typeof work.sections>).map((section) =>
+    toggleIn('handoverSections', section, true, {
+      id: `handover-section-${section}`,
+      title: `${work.handoverSections}: ${work.sections[section]}`,
+      hint: work.handoverSectionsHint,
+      keywords: ['handover', 'note', 'summary', 'export', section],
+      page: 'editor'
+    })
+  ),
   choice(
     'gitPushSound',
     [

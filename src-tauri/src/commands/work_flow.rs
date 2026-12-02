@@ -28,18 +28,6 @@ pub struct WorkOptions {
     pub stash_message: String,
 }
 
-/// An issue that needs a branch of its own.
-#[derive(Debug, Clone, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct NewBranch {
-    /// The naming template, such as `{type}/{id}-{slug}`.
-    pub template: String,
-    /// The kind of issue in the host's words: Bug, Task, User Story.
-    pub kind: String,
-    pub id: String,
-    pub title: String,
-}
-
 #[derive(Debug, Clone, Copy, Serialize, Type, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum WorkStatus {
@@ -172,20 +160,19 @@ pub async fn checkout_request_branch(
     run_work(&app, &state, repo_id, &op_id, Target::Existing(branch.trim()), &options).await
 }
 
-/// Start a branch for an issue from the default branch, named by the template. A branch that
-/// exists already is used as it is.
+/// Start a branch for an issue from the default branch. A branch that exists already is used as
+/// it is. `work_branch_name` gives the name from the naming template.
 #[tauri::command]
 #[specta::specta]
 pub async fn prepare_work_branch(
     app: AppHandle,
     state: State<'_, AppState>,
     repo_id: i32,
-    new_branch: NewBranch,
+    name: String,
     op_id: String,
     options: WorkOptions,
 ) -> CommandResult<WorkResult> {
-    let name =
-        work_branch::branch_name(&new_branch.template, &new_branch.kind, &new_branch.id, &new_branch.title);
+    let name = work_branch::sanitize_ref(name.trim());
     run_work(&app, &state, repo_id, &op_id, Target::New(&name), &options).await
 }
 
@@ -221,4 +208,15 @@ pub async fn linked_for_branch(
             target_branch: row.target_branch,
         })
         .collect())
+}
+
+/// Write text to a file the user chose in the save dialog. It is for the handover note.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_text_file(path: String, content: String) -> CommandResult<()> {
+    if path.trim().is_empty() {
+        return Err(AppError::InvalidInput("Choose a file to save to.".to_owned()));
+    }
+    tokio::fs::write(&path, content).await?;
+    Ok(())
 }

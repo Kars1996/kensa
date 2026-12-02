@@ -5,6 +5,7 @@ import { FaExternalLinkAlt, FaRegTrashAlt, FaTimes } from 'react-icons/fa';
 
 import { Markdown } from '@/components/global/markdown';
 import { IssuePeekTodos } from '@/components/personal/place-cards';
+import { WorkButtons } from '@/components/global/work-buttons';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Issue } from '@/lib/bindings.gen';
@@ -82,6 +83,18 @@ export function IssuePeek({
       <header className='flex h-12 shrink-0 items-center gap-2 px-4 shadow-[inset_0_-1px_0_rgba(255,255,255,.06)]'>
         <span className='font-mono text-xs text-foreground-subtle'>{issue.key}</span>
         <span className='flex-1' />
+        <WorkButtons
+          target={{
+            kind: 'issue',
+            instanceId: issue.instanceId,
+            id: issue.id,
+            key: issue.key,
+            title: issue.title,
+            issueKind: issue.kind,
+            project: issue.project
+          }}
+          subject={{ kind: 'issue', instanceId: issue.instanceId, id: issue.id }}
+        />
         <Button variant='ghost' size='sm' onClick={onOpen}>
           <FaExternalLinkAlt size={10} />
           {copy.open}

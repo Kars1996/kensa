@@ -13,6 +13,7 @@ import { commands, describeError } from '@/lib/ipc';
 
 import { AI_TOKENS, COPY } from '@/constants';
 
+import { JudgeSettings } from './-components/judge-settings';
 import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings-page';
 
 export const Route = createFileRoute('/settings/ai')({ component: AiPage });
@@ -201,7 +202,7 @@ function AiPage() {
       </SettingsGroup>
       <SettingsGroup>
         {(
-          ['guide', 'summary', 'jobs', 'review', 'checks', 'prDescription', 'conflicts'] as const
+          ['guide', 'summary', 'jobs', 'review', 'checks', 'prDescription', 'conflicts', 'judge'] as const
         ).map((feature) => (
           <SettingsRow
             key={feature}
@@ -217,6 +218,7 @@ function AiPage() {
           </SettingsRow>
         ))}
       </SettingsGroup>
+      <JudgeSettings />
       <SettingsGroup>
         <SettingsRow settingId='ai-auto-guide' title={copy.autoGuide} hint={copy.autoGuideHint}>
           <SelectField

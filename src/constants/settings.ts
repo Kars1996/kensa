@@ -147,7 +147,8 @@ export const SETTING_DEFAULTS = {
     review: true,
     checks: true,
     prDescription: true,
-    conflicts: true
+    conflicts: true,
+    judge: true
   } as Record<string, boolean>,
   aiCache: {} as Record<string, string>,
   guideReviewed: {} as Record<string, string[]>,
@@ -168,7 +169,6 @@ export const SETTING_DEFAULTS = {
   editorOpenAtLine: true,
   checkoutMethod: 'switch' as 'switch' | 'worktree',
   worktreeFolder: '',
-  stashFirst: true,
   projectRepoLinks: {} as Record<string, number>,
   diffWrap: false,
   diffLineNumbers: true,
@@ -272,6 +272,21 @@ export const SETTING_DEFAULTS = {
   personalReminded: {} as Record<string, string>,
   /** Whether the strip beside the branch is open. */
   personalStripOpen: true
+  /** Work on this: the name of a branch made for an issue. `{type}`, `{id}` and `{slug}` are filled in. */
+  workBranchTemplate: '{type}/{id}-{slug}',
+  /** What to do with uncommitted changes when the clone itself switches branch. */
+  workDirty: 'ask' as 'ask' | 'stash' | 'worktree',
+  workOpenEditor: false,
+  /** Move the work item to its in-progress state and assign it to me when a branch starts from it. */
+  workIssueStart: 'ask' as 'off' | 'ask' | 'auto',
+  /** The sections of the instant handover note. A section is on unless it is set to `false`. */
+  handoverSections: {} as Record<string, boolean>,
+  /** AI narratives of handover notes, by request and head commit. The newest few are kept. */
+  handoverCache: {} as Record<string, string>,
+  /** Verdicts of the comment judge, by thread and head commit. The newest few are kept. */
+  judgeCache: {} as Record<string, string>,
+  judgeAuto: false,
+  judgeMaxThreads: 12
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

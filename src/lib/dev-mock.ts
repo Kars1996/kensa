@@ -15,6 +15,7 @@ import { fileCommentFixtures } from '@/lib/dev-mock-files';
 import { personalFixtures } from '@/lib/dev-mock-personal';
 import { NOT_PR, prFixtures, prInstances } from '@/lib/dev-mock-pr';
 import { reviewFixtures } from '@/lib/dev-mock-review';
+import { workflowFixtures } from '@/lib/dev-mock-workflow';
 import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
 
 const person = { id: 1, name: 'Sam Rivera', username: 'sam.rivera@example.com', avatarUrl: null };
@@ -177,6 +178,8 @@ export function installBrowserMock() {
       if (review !== NOT_HANDLED) return review;
       const conflicts = conflictFixtures(command, (args ?? {}) as Record<string, unknown>);
       if (conflicts !== NOT_HANDLED) return conflicts;
+      const flow = workflowFixtures(command, (args ?? {}) as Record<string, unknown>);
+      if (flow !== NOT_HANDLED) return flow;
       const requests = prFixtures(command, (args ?? {}) as Record<string, unknown>);
       if (requests !== NOT_PR) return requests;
       const checks = checksFixtures(command, (args ?? {}) as Record<string, unknown>);

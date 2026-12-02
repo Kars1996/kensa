@@ -14,7 +14,8 @@ export type AiFeature =
   | 'review'
   | 'checks'
   | 'prDescription'
-  | 'conflicts';
+  | 'conflicts'
+  | 'judge';
 
 const CACHE_LIMIT = 40;
 

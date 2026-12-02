@@ -1671,7 +1671,10 @@ export const COPY = {
         },
         conflicts: {
           title: 'Suggest a conflict resolution',
-          hint: 'Suggests how to merge one conflict. It sees only that conflict with a few lines around it, never a whole file. You read the suggestion and apply it with a click.'
+          hint: 'Suggests how to merge one conflict. It sees only that conflict with a few lines around it, never a whole file. You read the suggestion and apply it with a click.',
+        judge: {
+          title: 'Judge review comments',
+          hint: 'Reads a comment next to the code it points at and says if it looks valid, already fixed or a nit. It can draft a reply. Nothing is posted unless you choose to.'
         },
         checks: {
           title: 'Explain a failed hook or push',
@@ -1941,9 +1944,6 @@ export const COPY = {
       worktreeFolder: 'Worktree folder',
       worktreeFolderHint: 'Each branch gets its own folder inside this one.',
       worktreePlaceholder: 'C:/Users/you/code/.worktrees',
-      stashFirst: 'Stash uncommitted changes first',
-      stashFirstHint:
-        'When switching branches, set your changes aside so the switch cannot fail on them.',
       git: 'Git',
       gitMissing: 'Git was not found on your PATH.',
       atLine: 'Open at the line',

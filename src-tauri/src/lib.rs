@@ -195,6 +195,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::work_flow::checkout_request_branch,
         commands::work_flow::prepare_work_branch,
         commands::work_flow::linked_for_branch,
+        commands::work_flow::save_text_file,
         commands::dev::get_dev_logs,
         commands::dev::clear_dev_logs,
         commands::dev::get_network_log,

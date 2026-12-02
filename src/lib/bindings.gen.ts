@@ -1294,16 +1294,6 @@ export type MrVersion = {
 	createdAt: string,
 };
 
-/**  An issue that needs a branch of its own. */
-export type NewBranch = {
-	/**  The naming template, such as `{type}/{id}-{slug}`. */
-	template: string,
-	/**  The kind of issue in the host's words: Bug, Task, User Story. */
-	kind: string,
-	id: string,
-	title: string,
-};
-
 export type NewIssue = {
 	project: string,
 	kind: string,

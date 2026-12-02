@@ -19,6 +19,7 @@ import {
 
 import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
+import { WorkButtons } from '@/components/global/work-buttons';
 import { Input } from '@/components/ui/input';
 import { useAutoOpenConflicts } from '@/hooks/use-conflict-auto-open';
 import { useGuideOnOpen } from '@/hooks/use-guide-on-open';
@@ -203,6 +204,18 @@ function MergeRequestLayout() {
               <span className='text-foreground-subtle'>→</span>
               <Private kind='branch'>{row.targetBranch}</Private>
             </span>
+            <WorkButtons
+              target={{
+                kind: 'request',
+                instanceId,
+                projectId,
+                iid,
+                projectPath: row.projectPath,
+                sourceBranch: row.sourceBranch,
+                title: row.title
+              }}
+              subject={{ kind: 'request', instanceId, projectId, iid }}
+            />
             <button
               type='button'
               onClick={copyLink}

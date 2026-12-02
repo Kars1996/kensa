@@ -21,6 +21,7 @@ import { useReviewActions } from '@/hooks/use-review-actions';
 import { addedLines, codeAround, miniPatch, windowRows } from '@/lib/diff-context';
 import { formatCommentTime, shortenHashes } from '@/lib/format';
 import { commands, type Discussion, type DraftNote, type Note } from '@/lib/ipc';
+import { noteJudgeTarget } from '@/lib/judge-bus';
 import { toUnixSeconds } from '@/lib/people';
 import {
   discussionsQuery,
@@ -30,9 +31,18 @@ import {
 } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { COPY, WORK_COPY } from '@/constants';
 
 import { CommentComposer } from './comment-composer';
+import { JudgeBatch, toJudgeable } from './judge-batch';
+import {
+  DraftJudge,
+  JudgeControl,
+  JudgeDetail,
+  JudgeError,
+  useIsMine,
+  useThreadJudge
+} from './judge-thread';
 import { NoteView } from './note-view';
 
 export type Context = { instanceId: number; projectId: number; projectPath: string; iid: number };
@@ -120,20 +130,36 @@ function CodeContext({
 export function DraftView({
   draft,
   onRemove,
-  removing
+  removing,
+  context
 }: {
   draft: DraftNote;
   onRemove: () => void;
   removing: boolean;
+  /** With it, a comment on the diff can be judged before it is sent. */
+  context?: Context;
 }) {
   return (
     <div className='flex items-start gap-2.5 bg-warning/6 px-4 py-3'>
       <span className='mt-0.5 shrink-0 rounded bg-warning/15 px-1.5 py-px text-[10.5px] text-warning'>
         {copy.pending}
       </span>
-      <p className='min-w-0 flex-1 text-[13.5px] leading-5 whitespace-pre-wrap text-foreground-muted'>
-        <Private kind='body'>{draft.body}</Private>
-      </p>
+      <div className='min-w-0 flex-1'>
+        <p className='text-[13.5px] leading-5 whitespace-pre-wrap text-foreground-muted'>
+          <Private kind='body'>{draft.body}</Private>
+        </p>
+        {context && draft.position && !draft.replyTo && (
+          <div className='mt-2 flex flex-wrap items-center gap-2'>
+            <DraftJudge
+              draftId={draft.id}
+              body={draft.body}
+              position={draft.position}
+              author={WORK_COPY.judge.you}
+              context={context}
+            />
+          </div>
+        )}
+      </div>
       <button
         type='button'
         aria-label={copy.deleteDraft}
@@ -163,6 +189,11 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
   // A resolved thread can start as one line. A click on it opens the whole thread.
   const [opened, setOpened] = useState(false);
   const first = discussion.notes[0];
+  const isMine = useIsMine(context);
+  const judge = useThreadJudge(toJudgeable(discussion), context);
+  // A drafted reply from the judge goes in the reply box. It is never sent from here.
+  const [seed, setSeed] = useState<{ text: string; nonce: number } | undefined>();
+  const judgeable = Boolean(first) && !isMine(first.author);
   const path = pathOf(first?.position);
   const line = lineOf(first?.position);
   // The first comment stays on top. Only the replies change order.
@@ -186,6 +217,8 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
   }
   return (
     <article
+      onMouseEnter={() => noteJudgeTarget(discussion.id)}
+      onFocusCapture={() => noteJudgeTarget(discussion.id)}
       className={cn(
         'overflow-hidden rounded-[14px] bg-control ring-1 ring-line',
         discussion.resolved && 'opacity-75'
@@ -205,6 +238,7 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
             {discussion.resolved ? copy.resolvedThread : copy.thread}
           </span>
         )}
+        {(judgeable || judge.result) && <JudgeControl judge={judge} />}
         {discussion.resolvable && (
           <Button
             variant='ghost'
@@ -222,6 +256,16 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
           </Button>
         )}
       </header>
+      <JudgeError judge={judge} />
+      {judge.open && judge.result && (
+        <JudgeDetail
+          judge={judge}
+          result={judge.result}
+          context={context}
+          anchor={first ?? null}
+          onUseReply={(text) => setSeed({ text, nonce: Date.now() })}
+        />
+      )}
       {showCode && first?.position && line !== null && (
         <CodeContext position={first.position} context={context} />
       )}
@@ -247,6 +291,7 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
           projectPath={context.projectPath}
           pending={actions.comment.isPending || actions.draft.isPending}
           placeholder={copy.replyPlaceholder}
+          seed={seed}
           labels={{ draft: copy.addToReview, now: copy.reply }}
           onSubmit={(body, mode) => {
             const input = { body, replyTo: discussion.id };
@@ -395,6 +440,7 @@ export function Activity({ context }: { context: Context }) {
           {display.latestFirst ? <FaSortAmountUp size={12} /> : <FaSortAmountDown size={12} />}
         </button>
         <span className='flex-1' />
+        <JudgeBatch context={context} discussions={discussions} />
         <FilterSeg value={filter} openCount={openThreads.length} onChange={setFilter} />
       </div>
       <div className='relative flex flex-col'>
@@ -428,6 +474,7 @@ export function Activity({ context }: { context: Context }) {
             >
               <DraftView
                 draft={draft}
+                context={context}
                 removing={actions.removeDraft.isPending}
                 onRemove={() => actions.removeDraft.mutate(draft.id)}
               />

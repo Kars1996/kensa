@@ -9,6 +9,7 @@ import { CommandMenu } from '@/components/global/command-menu';
 import { CreateIssueDialog } from '@/components/global/create-issue-dialog';
 import { CreatePrDialog } from '@/components/global/create-pr-dialog';
 import { ErrorDialog } from '@/components/global/error-dialog';
+import { HandoverDialog } from '@/components/global/handover-dialog';
 import { LightboxProvider } from '@/components/global/lightbox';
 import { PrivacyIndicator, PrivacyProvider, usePrivacyShortcut } from '@/components/global/private';
 import { Sidebar } from '@/components/global/sidebar';
@@ -19,6 +20,7 @@ import { Toaster } from '@/components/global/toaster';
 import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { UpdatePrompt, useAutoUpdate } from '@/components/global/update-prompt';
 import { PersonalHost } from '@/components/personal/personal-host';
+import { WorkFlowDialog } from '@/components/global/work-flow-dialog';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useApplyDisplay } from '@/hooks/use-apply-display';
 import { useAttention } from '@/hooks/use-attention';
@@ -164,6 +166,7 @@ function Shell() {
         )}
         <CommandMenu />
         <PersonalHost />
+        <WorkFlowDialog />
         <CreateIssueDialog />
         <CreatePrDialog />
         <ErrorDialog />

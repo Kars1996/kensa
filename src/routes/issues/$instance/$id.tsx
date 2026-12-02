@@ -14,6 +14,7 @@ import {
 } from 'react-icons/fa';
 
 import { IssueNotes } from '@/components/personal/place-cards';
+import { WorkButtons } from '@/components/global/work-buttons';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -203,6 +204,18 @@ function IssuePage() {
         )}
         {issue && (
           <>
+            <WorkButtons
+              target={{
+                kind: 'issue',
+                instanceId,
+                id,
+                key: issue.key,
+                title: issue.title,
+                issueKind: issue.kind,
+                project: issue.project
+              }}
+              subject={{ kind: 'issue', instanceId, id }}
+            />
             <button
               type='button'
               onClick={() => void refresh()}

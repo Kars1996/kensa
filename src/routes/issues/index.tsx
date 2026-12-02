@@ -12,7 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { openCreateIssue, useCreateIssueState } from '@/hooks/use-create-issue';
 import { useDebounced } from '@/hooks/use-debounced';
+import { openHandover } from '@/hooks/use-handover';
 import { useSetting } from '@/hooks/use-setting';
+import { openWorkFlow } from '@/hooks/use-work-flow';
 import type { Issue, StatusCategory } from '@/lib/bindings.gen';
 import { hostOf, hostTitle } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
@@ -42,7 +44,7 @@ import { branchKeys, buildTree, ancestorsOf, wouldLoop } from '@/lib/issues-tree
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
-import { COPY } from '@/constants';
+import { COPY, WORK_COPY } from '@/constants';
 import { DEFAULT_ISSUES_VIEW, type IssuesView } from '@/constants/settings';
 
 import { FixturesButton } from './-components/fixtures-button';
@@ -507,6 +509,23 @@ function IssuesPage() {
       window.setTimeout(() => openPicker(kind, targets, document.getElementById(rowId(issue))), 60);
     return [
       { label: copy.row.open, onSelect: () => open(issue) },
+      {
+        label: WORK_COPY.workOn,
+        onSelect: () =>
+          openWorkFlow({
+            kind: 'issue',
+            instanceId: issue.instanceId,
+            id: issue.id,
+            key: issue.key,
+            title: issue.title,
+            issueKind: issue.kind,
+            project: issue.project
+          })
+      },
+      {
+        label: WORK_COPY.handover,
+        onSelect: () => openHandover({ kind: 'issue', instanceId: issue.instanceId, id: issue.id })
+      },
       'separator',
       { label: copy.row.status, shortcut: label('issueStatus'), onSelect: pick('status') },
       { label: copy.row.assignee, shortcut: label('issueAssign'), onSelect: pick('assignee') },
