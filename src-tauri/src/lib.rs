@@ -196,6 +196,16 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::dev::get_network_log,
         commands::dev::clear_network_log,
         commands::dev::log_ui_event,
+        commands::personal::personal_list,
+        commands::personal::personal_list_todos,
+        commands::personal::personal_open_count,
+        commands::personal::personal_create,
+        commands::personal::personal_update,
+        commands::personal::personal_delete,
+        commands::personal::personal_reorder,
+        commands::personal::personal_search,
+        commands::personal::personal_export,
+        commands::personal::personal_repo_origin,
     ])
 }
 

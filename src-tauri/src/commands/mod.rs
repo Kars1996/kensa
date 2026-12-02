@@ -11,6 +11,7 @@ pub mod instances;
 pub mod git_ops;
 pub mod local;
 pub mod notes;
+pub mod personal;
 pub mod pull_requests;
 pub mod reviewers;
 pub mod settings;

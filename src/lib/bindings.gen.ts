@@ -464,6 +464,22 @@ export const commands = {
 	 *  marks the line as failed. Release builds keep no log.
 	 */
 	logUiEvent: (kind: string, command: string, detail: string | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("log_ui_event", { kind, command, detail }, options),
+	/**  The items of many places at once. */
+	personalList: (scopes: PersonalScope[], options?: InvokeOptions) => __TAURI_INVOKE<PersonalItem[]>("personal_list", { scopes }, options),
+	/**  Every todo. Done ones come only when asked for. */
+	personalListTodos: (includeDone: boolean, options?: InvokeOptions) => __TAURI_INVOKE<PersonalItem[]>("personal_list_todos", { includeDone }, options),
+	/**  The number of open todos, for the badge in the sidebar. */
+	personalOpenCount: (options?: InvokeOptions) => __TAURI_INVOKE<number>("personal_open_count", undefined, options),
+	personalCreate: (item: NewPersonalItem, options?: InvokeOptions) => __TAURI_INVOKE<PersonalItem>("personal_create", { item }, options),
+	personalUpdate: (id: number, patch: PersonalPatch, options?: InvokeOptions) => __TAURI_INVOKE<PersonalItem>("personal_update", { id, patch }, options),
+	personalDelete: (id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("personal_delete", { id }, options),
+	/**  Put the items in this order. */
+	personalReorder: (ids: number[], options?: InvokeOptions) => __TAURI_INVOKE<null>("personal_reorder", { ids }, options),
+	/**  Notes and todos whose text holds all the words. */
+	personalSearch: (query: string, options?: InvokeOptions) => __TAURI_INVOKE<PersonalItem[]>("personal_search", { query }, options),
+	/**  All notes and todos as Markdown. */
+	personalExport: (options?: InvokeOptions) => __TAURI_INVOKE<string>("personal_export", undefined, options),
+	personalRepoOrigin: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<RepoOrigin | null>("personal_repo_origin", { repoId }, options),
 };
 
 /* Types */
@@ -1282,6 +1298,17 @@ export type NewIssue = {
 	parentId: number | null,
 };
 
+export type NewPersonalItem = {
+	scopeKind: string,
+	scopeKey: string,
+	scopeLabel: string,
+	repoId: number | null,
+	kind: string,
+	body: string,
+	due: string | null,
+	pinned: boolean,
+};
+
 /**  What the create dialog sends. A field a host cannot use is left out of its request. */
 export type NewRequest = {
 	sourceBranch: string,
@@ -1517,6 +1544,15 @@ export type RepoHooks = {
 	/**  The ids in `.pre-commit-config.yaml`, when the repo uses the pre-commit framework. */
 	preCommitHooks: string[],
 	hasPreCommitConfig: boolean,
+};
+
+/**
+ *  Where a local repo lives on its host, so a branch note can be kept under a name that survives a
+ *  new clone. It reads the remote and the connected accounts and asks no host.
+ */
+export type RepoOrigin = {
+	instanceId: number,
+	projectPath: string,
 };
 
 /**
