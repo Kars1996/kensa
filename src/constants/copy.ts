@@ -2028,7 +2028,7 @@ export const COPY = {
       settingsSearch: 'Search settings',
       zoomIn: 'Zoom in',
       zoomOut: 'Zoom out',
-      zoomReset: 'Reset the zoom'
+      zoomReset: 'Reset the zoom',
       issueDelete: 'Issues: delete the issue'
     },
     onThis: (iid: number) => `On !${iid}`,
