@@ -146,6 +146,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         crate::tray::show_main_window,
         crate::tray::hide_tray,
         crate::tray::quit_app,
+        crate::tray::fit_tray,
         commands::ai::ai_key_saved,
         commands::ai::ai_set_key,
         commands::ai::ai_clear_key,
