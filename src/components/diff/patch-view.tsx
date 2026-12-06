@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { hydratePartialDiff } from '@pierre/diffs';
 import type { FileDiffMetadata, FileDiffContentsLoader } from '@pierre/diffs';
@@ -13,11 +13,15 @@ import { cn } from '@/lib/utils';
 import { COPY } from '@/constants';
 
 import { DiffBoundary } from './diff-fallback';
+import { DiffFindBar } from './diff-find-bar';
 import { FileDownload } from './file-download';
+import { FIND_CSS } from './find-highlight';
 import { ImageDiff } from './image-diff';
 import { isDownloadable, isImagePath, isVideoPath, type MediaSource } from './media';
 import { hydrationFits } from './patch-repair';
 import { fileAnchor, fileStats, patchOfFile, splitPath, usePatchFiles } from './patch-stats';
+import { FindProvider, useDiffFind } from './use-diff-find';
+import { useFindPaint } from './use-find-paint';
 import { VideoDiff } from './video-diff';
 
 // Match the Kōbō tokens. The renderer sets these variables itself, so !important wins.
@@ -260,6 +264,15 @@ const FileSection = memo(function FileSection({
     };
   }, [near, needsFiles, loadFiles, file, patch]);
   const ready = near && (!needsFiles || hydrated !== null || failed);
+  const openFile = useCallback(() => setOpen(true), []);
+  useFindPaint({
+    anchor: fileAnchor(group, file.name),
+    name: file.name,
+    section: sectionRef,
+    open: open || Boolean(bare),
+    ready,
+    openFile
+  });
   const estimate =
     (diffStyle === 'split' ? file.splitLineCount : file.unifiedLineCount) * ROW_HEIGHT;
   const shownAsMedia = Boolean(media && (isImagePath(file.name) || isVideoPath(file.name)));
@@ -303,6 +316,7 @@ const FileSection = memo(function FileSection({
             : UNSAFE_CSS
           : UNSAFE_CSS_THEMED) +
         markedCss +
+        FIND_CSS +
         `
 * { --diffs-font-size: ${fontSize}px !important; --diffs-line-height: ${Math.round(fontSize * 1.75)}px !important; --diffs-tab-size: ${tabSize} !important; }`
     }),
@@ -462,29 +476,46 @@ export default function PatchView({
   media
 }: Props) {
   const files = usePatchFiles(patch);
+  const names = useMemo(() => files.map((file) => file.name), [files]);
+  const anchorOf = useCallback((name: string) => fileAnchor(group, name), [group]);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const find = useDiffFind({ patch, names, anchorOf, enabled: !bare, wrapper });
   return (
     <DiffBoundary name='(diff)' getPatch={() => patch}>
-      <div className='flex flex-col'>
-        {files.map((file) => (
-          <FileSection
-            key={`${file.prevName ?? ''}>${file.name}`}
-            file={file}
-            patch={patch}
-            group={group}
-            diffStyle={diffStyle}
-            collapsible={collapsible}
-            loadFiles={loadFiles}
-            renderActions={renderActions}
-            banner={banner}
-            collapsedFor={collapsedFor}
-            label={label}
-            notesFor={notesFor}
-            onLineComment={onLineComment}
-            bare={bare}
-            media={media}
-          />
-        ))}
-      </div>
+      <FindProvider value={find.share}>
+        <div
+          ref={wrapper}
+          className='flex flex-col'
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && find.open) find.close();
+          }}
+        >
+          {find.open && (
+            <div className='pointer-events-none sticky top-2 z-30 -mb-px flex h-0 justify-end overflow-visible pr-4'>
+              <DiffFindBar {...find.bar} />
+            </div>
+          )}
+          {files.map((file) => (
+            <FileSection
+              key={`${file.prevName ?? ''}>${file.name}`}
+              file={file}
+              patch={patch}
+              group={group}
+              diffStyle={diffStyle}
+              collapsible={collapsible}
+              loadFiles={loadFiles}
+              renderActions={renderActions}
+              banner={banner}
+              collapsedFor={collapsedFor}
+              label={label}
+              notesFor={notesFor}
+              onLineComment={onLineComment}
+              bare={bare}
+              media={media}
+            />
+          ))}
+        </div>
+      </FindProvider>
     </DiffBoundary>
   );
 }

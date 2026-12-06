@@ -2063,6 +2063,23 @@ export const COPY = {
       }
     }
   },
+  diffFind: {
+    label: 'Find in the diff',
+    placeholder: 'Find in the diff',
+    matchCase: 'Match case',
+    wholeWord: 'Whole word',
+    regex: 'Regular expression',
+    previous: 'Previous match',
+    next: 'Next match',
+    close: 'Close',
+    allFiles: 'All files',
+    thisFile: 'This file',
+    none: 'No results',
+    invalid: 'Invalid pattern',
+    position: (at: number, total: number, capped: boolean) =>
+      `${at} of ${total}${capped ? '+' : ''}`,
+    command: 'Find in the diff'
+  },
   commandMenu: {
     placeholder: 'Search or jump to…',
     settings: {
@@ -2122,6 +2139,7 @@ export const COPY = {
       prevFile: 'Previous file in the review',
       toggleViewed: 'Mark the file in view as viewed',
       commentOnFile: 'Comment on the file in view',
+      findInDiff: 'Find in the diff',
       toggleWhitespace: 'Ignore whitespace changes',
       cycleLineCount: 'Switch what the line count in the header shows',
       shortcutSheet: 'Show this list',
