@@ -227,6 +227,8 @@ export function TableRow({
       <div ref={ref} className='group/row relative'>
         <button
           type='button'
+          data-tab-path={`/mr/${row.instanceId}/${row.projectId}/${row.iid}`}
+          data-tab-title={row.title}
           onClick={(event) => {
             if (selection?.onSelect(event)) return;
             onOpen();

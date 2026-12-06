@@ -188,7 +188,15 @@ function RepoItem({
       <SidebarMenuItem>
         <SidebarMenuButton
           isActive={active}
-          render={<Link to='/local/$repo/changes' params={{ repo: String(id) }} />}
+          render={
+            <Link
+              to='/local/$repo/changes'
+              params={{ repo: String(id) }}
+              data-tab-path={`/local/${id}/changes`}
+              data-tab-title={name}
+              data-tab-link
+            />
+          }
           className={NAV_BUTTON_CLASS}
         >
           <FaFolderOpen size={14} />

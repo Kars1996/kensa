@@ -153,6 +153,20 @@ export const COPY = {
     restore: 'Restore',
     close: 'Close'
   },
+  tabs: {
+    strip: 'Open tabs',
+    untitled: 'Untitled',
+    close: 'Close tab',
+    closeOthers: 'Close other tabs',
+    closeRight: 'Close tabs to the right',
+    pin: 'Pin tab',
+    unpin: 'Unpin tab',
+    copyLink: 'Copy address',
+    unread: 'Has something new',
+    scrollLeft: 'Scroll tabs left',
+    scrollRight: 'Scroll tabs right',
+    kinds: { request: 'Request', issue: 'Issue', repo: 'Local repository' }
+  },
   inbox: {
     title: 'Review requests',
     refresh: 'Refresh',
@@ -1570,6 +1584,9 @@ export const COPY = {
       startPage: 'Start page',
       startPageHint: 'The screen Kensa opens on.',
       startPages: { inbox: 'Review requests', issues: 'Issues', last: 'Where I left off' },
+      tabs: 'Tabs',
+      tabsHint:
+        'Keep open requests, issues and local repositories in a tab strip. The search bar becomes a search icon.',
       sidebarCollapsed: 'Start with the sidebar hidden',
       sidebarCollapsedHint:
         'The sidebar is closed when Kensa opens. Press the sidebar key to show it.',
@@ -2172,7 +2189,11 @@ export const COPY = {
       zoomReset: 'Reset the zoom',
       issueDelete: 'Issues: delete the issue',
       personalAddTodo: 'Add a todo for this place',
-      personalOpenTodos: 'Open your todos'
+      personalOpenTodos: 'Open your todos',
+      tabNext: 'Tabs: next tab',
+      tabPrev: 'Tabs: previous tab',
+      tabClose: 'Tabs: close the tab',
+      tabGo: 'Tabs: go to tab 1 to 9 (9 is the last)'
     },
     onThis: (iid: number) => `On !${iid}`,
     openPipeline: 'Open the pipeline',

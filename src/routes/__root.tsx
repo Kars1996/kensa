@@ -13,14 +13,14 @@ import { HandoverDialog } from '@/components/global/handover-dialog';
 import { LightboxProvider } from '@/components/global/lightbox';
 import { PrivacyIndicator, PrivacyProvider, usePrivacyShortcut } from '@/components/global/private';
 import { Sidebar } from '@/components/global/sidebar';
-import { CollapsedToolbarMac } from '@/components/global/title-bar-mac';
+import { CollapsedToolbarMac, TabRowMac } from '@/components/global/title-bar-mac';
 import { OnboardingControls } from '@/components/global/title-bar-onboarding';
 import { TitleBarWin } from '@/components/global/title-bar-win';
 import { Toaster } from '@/components/global/toaster';
 import { TooltipLayer } from '@/components/global/tooltip-layer';
 import { UpdatePrompt, useAutoUpdate } from '@/components/global/update-prompt';
-import { PersonalHost } from '@/components/personal/personal-host';
 import { WorkFlowDialog } from '@/components/global/work-flow-dialog';
+import { PersonalHost } from '@/components/personal/personal-host';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useApplyDisplay } from '@/hooks/use-apply-display';
 import { useAttention } from '@/hooks/use-attention';
@@ -31,6 +31,7 @@ import { useOnboardingWindow } from '@/hooks/use-onboarding-window';
 import { useRememberPage } from '@/hooks/use-remember-page';
 import { useSetting } from '@/hooks/use-setting';
 import { useShellShortcuts } from '@/hooks/use-shell-shortcuts';
+import { useTabClicks, useTabSync } from '@/hooks/use-tabs';
 import { useApplyTheme } from '@/hooks/use-theme';
 import { useWarmRepos } from '@/hooks/use-warm-repos';
 import { isMac } from '@/lib/platform';
@@ -95,6 +96,9 @@ function Shell() {
   useRememberPage();
   const [motionMode] = useSetting('reduceMotion');
   const [showDevBadge] = useSetting('showDevBadge');
+  const [tabsOn] = useSetting('tabs');
+  useTabSync();
+  useTabClicks();
   useAttention();
   useAutoUpdate();
   useNativeMenuBlock();
@@ -160,6 +164,7 @@ function Shell() {
               )}
             >
               {isMac && sidebarCollapsed && <CollapsedToolbarMac />}
+              {isMac && !sidebarCollapsed && tabsOn && <TabRowMac />}
               <Outlet />
             </SidebarInset>
           </SidebarProvider>

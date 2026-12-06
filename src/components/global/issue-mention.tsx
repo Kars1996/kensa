@@ -37,6 +37,9 @@ export function IssueMention({
         type='button'
         aria-label={copy.open(id)}
         data-tip={issue.title}
+        data-tab-path={`/issues/${instanceId}/${id}`}
+        data-tab-title={issue.title}
+        data-tab-link
         onClick={() =>
           void navigate({
             to: '/issues/$instance/$id',

@@ -51,6 +51,7 @@ function GeneralPage() {
   });
   const [startPage, setStartPage] = useSetting('startPage');
   const [sidebarStartsCollapsed, setSidebarStartsCollapsed] = useSetting('sidebarStartsCollapsed');
+  const [tabs, setTabs] = useSetting('tabs');
   const [alwaysOnTop, setAlwaysOnTop] = useSetting('alwaysOnTop');
   const [showDevBadge, setShowDevBadge] = useSetting('showDevBadge');
   const [confirmDestructive, setConfirmDestructive] = useSetting('confirmDestructive');
@@ -79,6 +80,9 @@ function GeneralPage() {
             onChange={setSidebarStartsCollapsed}
             label={shell.sidebarCollapsed}
           />
+        </SettingsRow>
+        <SettingsRow settingId='tabs' title={shell.tabs} hint={shell.tabsHint}>
+          <Toggle checked={tabs} onChange={setTabs} label={shell.tabs} />
         </SettingsRow>
         <SettingsRow
           settingId='sidebar-customize'

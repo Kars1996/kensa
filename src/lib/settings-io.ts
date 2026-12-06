@@ -7,6 +7,7 @@
 /** Settings that are state, caches or device paths, not choices. They are not exported or imported. */
 export const NOT_EXPORTED = new Set([
   'unread',
+  'openTabs',
   'aiCache',
   'guideReviewed',
   'viewedFiles',

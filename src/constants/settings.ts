@@ -1,4 +1,5 @@
 import type { BadgeStyle, Visibility } from '@/lib/sidebar-items';
+import type { Tab } from '@/lib/tabs-model';
 
 import { SIDEBAR_WIDTH } from '@/constants';
 import {
@@ -90,6 +91,10 @@ export const SETTING_DEFAULTS = {
   spellcheck: true,
   startPage: 'inbox' as 'inbox' | 'issues' | 'last',
   sidebarStartsCollapsed: false,
+  /** A strip of tabs for open requests, issues and local repositories. */
+  tabs: false,
+  /** The open tabs, kept so they come back after a restart. */
+  openTabs: [] as Tab[],
   /** The master switch for the questions that come before a discard or a delete. */
   confirmDestructive: true,
   alwaysOnTop: false,

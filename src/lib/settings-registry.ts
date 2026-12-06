@@ -461,6 +461,13 @@ const shellEntries: SettingEntry[] = [
       page: 'general'
     }
   ),
+  toggle('tabs', {
+    id: 'tabs',
+    title: shell.tabs,
+    hint: shell.tabsHint,
+    keywords: ['tab strip', 'tabs', 'browser', 'open requests', 'search icon', 'pin'],
+    page: 'general'
+  }),
   toggle('sidebarStartsCollapsed', {
     id: 'sidebar-collapsed',
     title: shell.sidebarCollapsed,
