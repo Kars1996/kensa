@@ -35,7 +35,7 @@ function useHighlights(): Record<SettingsPageId, string[]> {
   const [reReviews] = useSetting('notifyReReviews');
   const [replies] = useSetting('notifyReplies');
   const [quiet] = useSetting('quietHours');
-  const [soundName] = useSetting('notifySoundName');
+  const [soundVolume] = useSetting('soundVolume');
   const [preset] = useSetting('shortcutPreset');
   const [overrides] = useSetting('shortcutOverrides');
   const [diffStyle] = useSetting('diffStyle');
@@ -71,7 +71,7 @@ function useHighlights(): Record<SettingsPageId, string[]> {
     notifications: [
       copy.alertsOn(popups, 3),
       quiet ? copy.quietOn : copy.quietOff,
-      copy.soundIs(settings.notifications.sounds[soundName])
+      copy.soundIs(soundVolume)
     ],
     keyboard: [
       copy.presetIs(settings.keyboard.presets[preset]),
