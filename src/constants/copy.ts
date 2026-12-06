@@ -883,7 +883,8 @@ export const COPY = {
     closeHint:
       'Closing hides Kensa instead of quitting, so notifications keep coming. Quit from the tray icon.',
     minimizedTitle: 'Start hidden in the tray',
-    minimizedHint: 'When Kensa starts at sign-in, it waits in the tray until you open it.'
+    minimizedHint:
+      'Kensa waits in the tray each time it starts, until you open it. The very first start after install always does.'
   },
   autostart: {
     title: 'Start when I sign in',
