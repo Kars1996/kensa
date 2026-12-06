@@ -722,6 +722,7 @@ export const COPY = {
     table: 'Insert a table',
     attach: 'Attach a file',
     mention: 'Mention someone',
+    mentionHeading: 'People',
     uploading: 'Uploading…',
     uploadFailed: 'Could not upload the file',
     imageUnavailable: 'Image unavailable',

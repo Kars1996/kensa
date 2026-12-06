@@ -166,6 +166,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::pull_requests::get_pr_templates,
         commands::pull_requests::get_branch_range,
         commands::pull_requests::search_request_people,
+        commands::mentions::search_mention_people,
         commands::pull_requests::list_request_labels,
         commands::pull_requests::create_merge_request,
         commands::pull_requests::find_existing_request,

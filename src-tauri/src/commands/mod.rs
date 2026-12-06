@@ -10,6 +10,7 @@ pub mod issues;
 pub mod instances;
 pub mod git_ops;
 pub mod local;
+pub mod mentions;
 pub mod notes;
 pub mod personal;
 pub mod pull_requests;

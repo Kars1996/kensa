@@ -236,6 +236,16 @@
   font-family: var(--user-mono, 'Geist Mono Variable', ui-monospace, monospace);
   font-size: 12.5px;
 }
+.kensa-editor .ProseMirror .kensa-mention {
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--info) 15%, transparent);
+  color: var(--info);
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.kensa-editor .ProseMirror .kensa-mention.ProseMirror-selectednode {
+  outline: 1px solid var(--info);
+}
 .kensa-editor .ProseMirror pre {
   overflow-x: auto;
   border-radius: 8px;

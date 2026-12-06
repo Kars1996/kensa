@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
+import { useQuery } from '@tanstack/react-query';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
 import { TableKit } from '@tiptap/extension-table';
@@ -25,8 +26,16 @@ import {
   FaTable
 } from 'react-icons/fa';
 
+import {
+  createMention,
+  mentionNode,
+  type MentionState
+} from '@/components/global/mention-extension';
+import { MentionPopup } from '@/components/global/mention-popup';
 import { UploadNotice } from '@/components/global/upload-notice';
 import { useEditorUploads, type CustomUpload } from '@/hooks/use-editor-uploads';
+import { hostOf } from '@/lib/hosts';
+import { instancesQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -243,12 +252,26 @@ export function MarkdownEditor({
   onUploading
 }: Props) {
   const fileInput = useRef<HTMLInputElement>(null);
+  // `@` opens a list of people of the host the text belongs to. A personal note has no host.
+  const { data: instances = [] } = useQuery(instancesQuery);
+  const instance = instances.find((item) => item.id === instanceId);
+  const hostKind = instance ? hostOf(instance).kind : null;
+  const hostRef = useRef(hostKind);
+  const [mention, setMention] = useState<MentionState | null>(null);
+  const mentionKeys = useRef<(event: KeyboardEvent) => boolean>(() => false);
+  // What the mention extension calls into. It is made once, with the editor.
+  const [mentionBridge] = useState(() => ({
+    host: () => hostRef.current,
+    onState: setMention,
+    onKey: (event: KeyboardEvent) => mentionKeys.current(event)
+  }));
   const editorRef = useRef<Editor | null>(null);
   // The editor is made once, so it reads the latest handler through a ref.
   const submitRef = useRef(onSubmit);
   const escapeRef = useRef(onEscape);
   const modEnterRef = useRef(onModEnter);
   useEffect(() => {
+    hostRef.current = hostKind;
     submitRef.current = onSubmit;
     escapeRef.current = onEscape;
     modEnterRef.current = onModEnter;
@@ -283,7 +306,8 @@ export function MarkdownEditor({
       // Cells hold inline text only, so a table round-trips as GFM. Tab and Shift+Tab move between cells.
       TableKit.configure({ table: { resizable: false } }),
       Placeholder.configure({ placeholder: placeholder ?? COPY.editor.placeholder }),
-      AssetImage.configure({ instanceId, projectId, projectPath } as never)
+      AssetImage.configure({ instanceId, projectId, projectPath } as never),
+      createMention(mentionBridge)
     ],
     content: value,
     contentType: 'markdown',
@@ -337,6 +361,30 @@ export function MarkdownEditor({
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
+
+  const popup = hostKind && (
+    <MentionPopup
+      state={mention}
+      host={hostKind}
+      instanceId={instanceId}
+      projectPath={projectPath}
+      onKeys={(handler) => {
+        mentionKeys.current = handler;
+      }}
+      onPick={(person) => {
+        const live = editorRef.current;
+        if (!live || !mention) return;
+        live
+          .chain()
+          .focus()
+          .insertContentAt({ from: mention.from, to: mention.to }, [
+            mentionNode(hostKind, person),
+            { type: 'text', text: ' ' }
+          ])
+          .run();
+      }}
+    />
+  );
 
   const fileField = (
     <input
@@ -395,6 +443,7 @@ export function MarkdownEditor({
       <div className={className}>
         <EditorContent editor={editor} className='kensa-editor kensa-editor-bare' />
         {fileField}
+        {popup}
       </div>
     );
   }
@@ -416,6 +465,7 @@ export function MarkdownEditor({
           {attach}
           {actions}
           {fileField}
+          {popup}
         </div>
         {notice}
       </div>
@@ -472,6 +522,7 @@ export function MarkdownEditor({
           {actions}
         </div>
         {fileField}
+        {popup}
       </div>
     );
   }
@@ -501,6 +552,7 @@ export function MarkdownEditor({
         {actions}
       </div>
       {fileField}
+      {popup}
     </div>
   );
 }

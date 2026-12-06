@@ -395,6 +395,7 @@ export const commands = {
 	 *  and Azure DevOps filters the people on the project's teams.
 	 */
 	searchRequestPeople: (instanceId: number, project: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RequestPerson[]>("search_request_people", { instanceId, project, query }, options),
+	searchMentionPeople: (instanceId: number, project: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RequestPerson[]>("search_mention_people", { instanceId, project, query }, options),
 	/**  The labels of a repository, for GitLab and GitHub. Azure DevOps has none that a request takes. */
 	listRequestLabels: (instanceId: number, project: string, options?: InvokeOptions) => __TAURI_INVOKE<LabelInfo[]>("list_request_labels", { instanceId, project }, options),
 	/**  Create the request, remember where it lives so its page opens, and return it. */
