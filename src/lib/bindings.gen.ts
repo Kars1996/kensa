@@ -1218,6 +1218,8 @@ export type MergeOptions = {
 	sha: string,
 	/**  Join by rebasing the branch first. Only hosts that list a rebase strategy accept this. */
 	rebase: RebaseMode | null,
+	/**  The full message of the squash commit: subject, blank line, body. Empty keeps the host's own. */
+	commitMessage: string | null,
 };
 
 export type MergeRequestDetail = {

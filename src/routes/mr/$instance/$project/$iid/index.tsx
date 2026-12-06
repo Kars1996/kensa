@@ -144,6 +144,7 @@ function OverviewPage() {
               rebase: options.rebase,
               removeSourceBranch: options.removeSourceBranch,
               whenPipelineSucceeds: options.whenPipelineSucceeds,
+              commitMessage: options.commitMessage,
               sha: data.headSha
             })
           }

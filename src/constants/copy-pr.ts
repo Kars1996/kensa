@@ -119,6 +119,14 @@ export const PR_COPY = {
     deleteSourceHint: 'GitLab and Azure DevOps. GitHub asks when you merge.',
     squash: 'Squash commits when merged',
     squashHint: 'GitLab and Azure DevOps. GitHub asks when you merge.',
+    mergeBody: 'Squash message body',
+    mergeBodyHint:
+      'What goes under the subject of a squash commit. You can still edit the message before you merge.',
+    mergeBodyOptions: {
+      description: 'The description',
+      commits: 'The commit list',
+      none: 'Nothing'
+    },
     reviewers: 'Default reviewers',
     reviewersHint:
       'Added to every new request on a host, or only on one project. Set them with Reviewers in the create dialog.',

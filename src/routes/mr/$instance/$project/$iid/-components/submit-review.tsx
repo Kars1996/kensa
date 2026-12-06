@@ -64,6 +64,8 @@ function AutoMerge({ instanceId, projectId, iid }: Props) {
               rebase: null,
               removeSourceBranch: detail.removeSourceBranch,
               whenPipelineSucceeds: true,
+              // The host writes its own message here. The merge box is where it gets edited.
+              commitMessage: null,
               sha: detail.headSha
             });
           } else {

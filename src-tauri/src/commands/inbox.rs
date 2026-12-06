@@ -803,17 +803,18 @@ pub async fn merge_merge_request(
         }
     }
     if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
-        github_pulls::merge(&token, &name, iid, options.squash, &options.sha).await?;
+        let message = options.squash_message();
+        github_pulls::merge(&token, &name, iid, options.squash, &options.sha, message).await?;
         return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
     }
     if let Some(target) = azure_target(&state, instance_id, project_id).await? {
         let strategy = azure_pulls::MergeStrategy::from_options(options.squash, options.rebase);
+        let message = options.squash_message();
+        let delete = options.remove_source_branch;
         if options.when_pipeline_succeeds {
-            azure_pulls::set_auto_complete(&target, iid, true, strategy, options.remove_source_branch)
-                .await?;
+            azure_pulls::set_auto_complete(&target, iid, true, strategy, delete, message).await?;
         } else {
-            azure_pulls::complete(&target, iid, &options.sha, strategy, options.remove_source_branch)
-                .await?;
+            azure_pulls::complete(&target, iid, &options.sha, strategy, delete, message).await?;
         }
         return azure_pulls::pull_detail(&target, instance_id, iid).await;
     }
@@ -853,8 +854,8 @@ pub async fn cancel_auto_merge(
     iid: i32,
 ) -> CommandResult<MergeRequestDetail> {
     if let Some(target) = azure_target(&state, instance_id, project_id).await? {
-        azure_pulls::set_auto_complete(&target, iid, false, azure_pulls::MergeStrategy::NoFastForward, false)
-            .await?;
+        let strategy = azure_pulls::MergeStrategy::NoFastForward;
+        azure_pulls::set_auto_complete(&target, iid, false, strategy, false, None).await?;
         return azure_pulls::pull_detail(&target, instance_id, iid).await;
     }
     if github_target(&state, instance_id, project_id).await?.is_some() {
