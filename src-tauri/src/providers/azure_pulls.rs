@@ -560,12 +560,17 @@ struct AzThread {
 struct AzThreadContext {
     file_path: Option<String>,
     right_file_start: Option<AzPosition>,
+    right_file_end: Option<AzPosition>,
     left_file_start: Option<AzPosition>,
+    left_file_end: Option<AzPosition>,
 }
 
+/// A point in a file. Azure counts lines and columns from 1.
 #[derive(Debug, Clone, Deserialize)]
 struct AzPosition {
     line: i32,
+    #[serde(default)]
+    offset: i32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -604,16 +609,31 @@ fn plain_path(path: &str) -> String {
     path.trim_start_matches('/').to_owned()
 }
 
+/// The lines a thread covers on one side, as the first and the last line.
+fn span_of(start: &AzPosition, end: Option<&AzPosition>) -> (i32, i32) {
+    let Some(end) = end else { return (start.line, start.line) };
+    let (first, mut last) = if end.line < start.line { (end.line, start.line) } else { (start.line, end.line) };
+    // A range that ends in column 1 of a later line stops before that line. Azure writes a
+    // selection of whole lines this way, so the last line is not part of the range.
+    if last > first && end.line == last && end.offset <= 1 {
+        last -= 1;
+    }
+    (first, last)
+}
+
 fn position_of(context: &AzThreadContext) -> Option<NotePosition> {
     let path = plain_path(context.file_path.as_deref()?);
-    let new_line = context.right_file_start.as_ref().map(|position| position.line);
     // A comment on the old side only has a left position.
-    let old_line = if new_line.is_none() {
-        context.left_file_start.as_ref().map(|position| position.line)
-    } else {
-        None
+    let right = context.right_file_start.as_ref().map(|start| span_of(start, context.right_file_end.as_ref()));
+    let left = context.left_file_start.as_ref().map(|start| span_of(start, context.left_file_end.as_ref()));
+    // The thread sits under the last line of its range, as it does on the Azure site.
+    let (new_line, old_line, first) = match (right, left) {
+        (Some((first, last)), _) => (Some(last), None, first),
+        (None, Some((first, last))) => (None, Some(last), first),
+        (None, None) => (None, None, 0)
     };
-    Some(NotePosition { old_path: path.clone(), new_path: path, old_line, new_line })
+    let start_line = new_line.or(old_line).filter(|last| first < *last).map(|_| first);
+    Some(NotePosition { old_path: path.clone(), new_path: path, old_line, new_line, start_line })
 }
 
 /// A note id has to be unique in the whole timeline, and Azure numbers comments from 1 in each
@@ -1791,6 +1811,56 @@ pub async fn search_pulls(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn position_in(context: &str) -> NotePosition {
+        let context: AzThreadContext = serde_json::from_str(context).unwrap();
+        position_of(&context).unwrap()
+    }
+
+    #[test]
+    fn a_single_line_thread_covers_one_line() {
+        // The web page ends a one-line selection in a later column of the same line.
+        let position = position_in(
+            r#"{ "filePath": "/src/a.ts", "rightFileStart": { "line": 12, "offset": 1 }, "rightFileEnd": { "line": 12, "offset": 40 } }"#,
+        );
+        assert_eq!((position.new_line, position.old_line, position.start_line), (Some(12), None, None));
+    }
+
+    #[test]
+    fn a_thread_with_no_end_covers_one_line() {
+        let position = position_in(r#"{ "filePath": "/a", "rightFileStart": { "line": 3, "offset": 1 } }"#);
+        assert_eq!((position.new_line, position.start_line), (Some(3), None));
+    }
+
+    #[test]
+    fn a_whole_line_selection_ending_in_column_one_stops_before_that_line() {
+        // One whole line: start 12:1 and end 13:1.
+        let one = position_in(
+            r#"{ "filePath": "/a", "rightFileStart": { "line": 12, "offset": 1 }, "rightFileEnd": { "line": 13, "offset": 1 } }"#,
+        );
+        assert_eq!((one.new_line, one.start_line), (Some(12), None));
+        // Three whole lines: start 10:1 and end 13:1.
+        let three = position_in(
+            r#"{ "filePath": "/a", "rightFileStart": { "line": 10, "offset": 1 }, "rightFileEnd": { "line": 13, "offset": 1 } }"#,
+        );
+        assert_eq!((three.new_line, three.start_line), (Some(12), Some(10)));
+    }
+
+    #[test]
+    fn a_multi_line_thread_covers_its_range() {
+        let position = position_in(
+            r#"{ "filePath": "/a", "rightFileStart": { "line": 10, "offset": 5 }, "rightFileEnd": { "line": 13, "offset": 9 } }"#,
+        );
+        assert_eq!((position.new_line, position.start_line), (Some(13), Some(10)));
+    }
+
+    #[test]
+    fn an_old_side_thread_keeps_its_side() {
+        let position = position_in(
+            r#"{ "filePath": "/a", "leftFileStart": { "line": 4, "offset": 1 }, "leftFileEnd": { "line": 6, "offset": 3 } }"#,
+        );
+        assert_eq!((position.old_line, position.new_line, position.start_line), (Some(6), None, Some(4)));
+    }
 
     const ME: &str = "11111111-1111-1111-1111-111111111111";
 

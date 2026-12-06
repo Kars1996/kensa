@@ -1387,25 +1387,16 @@ export type Note = {
 
 /**
  *  Where a comment sits in the diff. A new-side line has `new_line`. An old-side line has `old_line`.
- *  A position with neither line is a comment on the whole file.
+ *  A position with neither line is a comment on the whole file. A comment on several lines sits
+ *  on its last line, and `start_line` is the first one on the same side.
  */
-export type NotePosition = ({
-	oldPath?: string,
-} & {
-	old_path?: string,
-}) & ({
-	newPath?: string,
-} & {
-	new_path?: string,
-}) & ({
-	oldLine?: number | null,
-} & {
-	old_line?: number | null,
-}) & ({
-	newLine?: number | null,
-} & {
-	new_line?: number | null,
-});
+export type NotePosition = {
+	oldPath: string,
+	newPath: string,
+	oldLine: number | null,
+	newLine: number | null,
+	startLine: number | null,
+};
 
 /**  Where a pull request opened by its address lives. The page opens it from these three numbers. */
 export type OpenedPull = {

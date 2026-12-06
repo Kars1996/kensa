@@ -650,19 +650,69 @@ pub struct UploadedFile {
 }
 
 /// Where a comment sits in the diff. A new-side line has `new_line`. An old-side line has `old_line`.
-/// A position with neither line is a comment on the whole file.
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+/// A position with neither line is a comment on the whole file. A comment on several lines sits
+/// on its last line, and `start_line` is the first one on the same side.
+#[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct NotePosition {
-    // GitLab writes snake_case. The page gets camelCase.
-    #[serde(default, alias = "old_path")]
     pub old_path: String,
-    #[serde(default, alias = "new_path")]
     pub new_path: String,
-    #[serde(default, alias = "old_line")]
     pub old_line: Option<i32>,
-    #[serde(default, alias = "new_line")]
     pub new_line: Option<i32>,
+    pub start_line: Option<i32>,
+}
+
+/// The shapes a position comes in: GitLab's snake_case with a `line_range`, or the page's own.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawNotePosition {
+    #[serde(default, alias = "old_path")]
+    old_path: String,
+    #[serde(default, alias = "new_path")]
+    new_path: String,
+    #[serde(default, alias = "old_line")]
+    old_line: Option<i32>,
+    #[serde(default, alias = "new_line")]
+    new_line: Option<i32>,
+    #[serde(default, alias = "start_line")]
+    start_line: Option<i32>,
+    #[serde(default, alias = "line_range")]
+    line_range: Option<RawLineRange>,
+}
+
+#[derive(Deserialize)]
+struct RawLineRange {
+    start: Option<RawRangeEnd>,
+}
+
+#[derive(Deserialize)]
+struct RawRangeEnd {
+    old_line: Option<i32>,
+    new_line: Option<i32>,
+}
+
+impl<'de> Deserialize<'de> for NotePosition {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        RawNotePosition::deserialize(deserializer).map(Self::from)
+    }
+}
+
+impl From<RawNotePosition> for NotePosition {
+    fn from(raw: RawNotePosition) -> Self {
+        // The range start counts on the side of the line the comment sits on.
+        let from_range = raw.line_range.and_then(|range| range.start).and_then(|start| {
+            if raw.new_line.is_some() { start.new_line } else { start.old_line }
+        });
+        let last = raw.new_line.or(raw.old_line);
+        let start_line = raw.start_line.or(from_range).filter(|start| last.is_some_and(|end| *start < end));
+        NotePosition {
+            old_path: raw.old_path,
+            new_path: raw.new_path,
+            old_line: raw.old_line,
+            new_line: raw.new_line,
+            start_line
+        }
+    }
 }
 
 /// What a new comment is attached to: one line of the diff, or the whole file.
@@ -2390,6 +2440,42 @@ mod tests {
         assert!(merge_body(&merge_options(false, Some("Fix"))).get("squash_commit_message").is_none());
         assert!(merge_body(&merge_options(true, Some("  "))).get("squash_commit_message").is_none());
         assert!(merge_body(&merge_options(true, None)).get("squash_commit_message").is_none());
+    }
+
+    #[test]
+    fn reads_a_single_line_and_a_range_position() {
+        let single: NotePosition = serde_json::from_str(
+            r#"{ "old_path": "a.rs", "new_path": "a.rs", "old_line": null, "new_line": 7,
+                 "line_range": { "start": { "type": "new", "new_line": 7, "old_line": null },
+                                 "end": { "type": "new", "new_line": 7, "old_line": null } } }"#,
+        )
+        .unwrap();
+        assert_eq!((single.new_line, single.start_line), (Some(7), None));
+        let range: NotePosition = serde_json::from_str(
+            r#"{ "old_path": "a.rs", "new_path": "a.rs", "new_line": 9,
+                 "line_range": { "start": { "type": "new", "new_line": 6, "old_line": null },
+                                 "end": { "type": "new", "new_line": 9, "old_line": null } } }"#,
+        )
+        .unwrap();
+        assert_eq!((range.new_line, range.start_line), (Some(9), Some(6)));
+        let old_side: NotePosition = serde_json::from_str(
+            r#"{ "old_path": "a.rs", "new_path": "a.rs", "old_line": 4, "new_line": null,
+                 "line_range": { "start": { "type": "old", "new_line": null, "old_line": 2 } } }"#,
+        )
+        .unwrap();
+        assert_eq!((old_side.old_line, old_side.start_line), (Some(4), Some(2)));
+    }
+
+    #[test]
+    fn a_position_survives_a_round_trip() {
+        let position: NotePosition = serde_json::from_str(
+            r#"{ "oldPath": "a.rs", "newPath": "a.rs", "oldLine": null, "newLine": 9, "startLine": 6 }"#,
+        )
+        .unwrap();
+        assert_eq!(position.start_line, Some(6));
+        let json = serde_json::to_string(&position).unwrap();
+        let again: NotePosition = serde_json::from_str(&json).unwrap();
+        assert_eq!((again.new_line, again.start_line), (Some(9), Some(6)));
     }
 
     #[test]
