@@ -130,7 +130,7 @@ function PreferencesStep() {
       title={copy.title}
       subtitle={copy.subtitle}
       backTo='/onboarding/repos'
-      nextTo='/onboarding/flags'
+      nextTo='/onboarding/alerts'
       canContinue
       onContinue={() => undefined}
     >

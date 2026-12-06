@@ -15,11 +15,21 @@ uniform vec2 uGrid;      // columns and rows
 uniform float uPhase;    // radians, grows with time
 uniform float uStrength; // 0..1, for fades in and out
 uniform vec3 uInk;
+uniform float uReveal;   // ripple radius, in field heights. Large means fully shown.
+uniform float uTint;     // 0 for plain ink, 1 for the brand ramp
+uniform vec2 uC;         // ripple centre, 0..1 with y down
 uniform sampler2D uMask;
 uniform sampler2D uAtlas;
 out vec4 fragColor;
 
 const float PI = 3.14159265;
+
+// Dim grey, then muted foreground, then foreground: the ramp of the intro.
+vec3 pal(float x) {
+  x = clamp(x, 0.0, 1.0);
+  vec3 a = vec3(0.30, 0.298, 0.286), b = vec3(0.659, 0.651, 0.627), c = vec3(0.949, 0.945, 0.933);
+  return x < 0.62 ? mix(a, b, x / 0.62) : mix(b, c, (x - 0.62) / 0.38);
+}
 
 void main() {
   vec2 frag = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
@@ -39,6 +49,14 @@ void main() {
   float vignette = clamp(1.6 * pow(sin(PI * x), 0.6) * pow(sin(PI * y), 0.4), 0.0, 1.0);
   f *= vignette;
 
+  // The intro sends a ripple out from the mark. With uReveal large nothing here changes the field.
+  float aspect = uRes.x / uRes.y;
+  float dist = length(vec2((x - uC.x) * aspect, y - uC.y));
+  float front = uReveal - dist;
+  float shown = smoothstep(0.0, 0.16, front);
+  float crest = exp(-pow(front * 11.0, 2.0)) * step(0.001, uReveal) * (1.0 - smoothstep(1.2, 1.6, uReveal));
+  f = max(f * shown, crest * (0.7 + 0.3 * vignette));
+
   // How much of each glyph. The weights cross-fade, so a cell changes smoothly.
   float plus = smoothstep(0.66, 0.78, f);
   float minus = smoothstep(0.36, 0.48, f) * (1.0 - plus);
@@ -50,7 +68,11 @@ void main() {
   float gDot = texture(uAtlas, vec2(2.0 * third + local.x * third, local.y)).a;
 
   float alpha = (plus * 0.56 * gPlus + minus * 0.28 * gMinus + dot_ * 0.13 * gDot) * uStrength;
-  fragColor = vec4(uInk * alpha, alpha);
+  alpha *= 1.0 + crest * 1.2;
+  float hue = 0.5 + 0.5 * (x - 0.5) + 0.5 * (y - 0.5);
+  vec3 tint = mix(pal(hue), vec3(1.0), crest * 0.6);
+  vec3 color = mix(uInk, tint, clamp(uTint + crest, 0.0, 1.0));
+  fragColor = vec4(color * alpha, alpha);
 }`;
 
 const FONT = '11px "Geist Mono Variable", ui-monospace, monospace';
@@ -99,13 +121,16 @@ function buildAtlas(cellWidth: number, cellHeight: number, ratio: number) {
   return canvas;
 }
 
-type Props = { className?: string };
+/** What the intro tells the field each frame. Without it the field is fully shown in plain ink. */
+export type AsciiControl = { reveal: number; tint: number; cx: number; cy: number };
+
+type Props = { className?: string; control?: React.RefObject<AsciiControl | null> };
 
 /**
  * The background of onboarding: one field that keeps moving on every screen. The screens only
  * change how much of it shows. With reduced motion it is a still frame.
  */
-export function AsciiField({ className }: Props) {
+export function AsciiField({ className, control }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<{
     gl: WebGL2RenderingContext;
@@ -216,6 +241,10 @@ export function AsciiField({ className }: Props) {
     gl.uniform2f(pass.at('uGrid'), state.cols, state.rows);
     gl.uniform1f(pass.at('uPhase'), phase);
     gl.uniform1f(pass.at('uStrength'), 1);
+    const intro = control?.current;
+    gl.uniform1f(pass.at('uReveal'), intro?.reveal ?? 99);
+    gl.uniform1f(pass.at('uTint'), intro?.tint ?? 0);
+    gl.uniform2f(pass.at('uC'), intro?.cx ?? 0.5, intro?.cy ?? 0.5);
     const ink = getComputedStyle(canvas).getPropertyValue('--ascii-ink').trim() || '242, 241, 238';
     const [r, g, b] = ink.split(',').map((part) => Number(part) / 255);
     gl.uniform3f(pass.at('uInk'), r, g, b);

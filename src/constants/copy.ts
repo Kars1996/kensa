@@ -956,9 +956,17 @@ export const COPY = {
     },
     connect: {
       eyebrow: '1 of 5 · Connect',
-      title: 'Connect your GitLab',
+      title: 'Connect a host',
       subtitle:
-        'Kensa talks to GitLab directly from this computer. There is no Kensa server in between.',
+        'Kensa talks to your host directly from this computer. There is no Kensa server in between. Connect one now and add more later.',
+      providers: { gitlab: 'GitLab', github: 'GitHub', azure: 'Azure DevOps' },
+      addAnother: 'Connect another host',
+      githubHint: 'Needs read access to pull requests and repository contents.',
+      organisation: 'Organisation',
+      organisationHint: 'The name in dev.azure.com/your-organisation.',
+      azureHint: 'Needs Code, Pull Request Threads and Work Items, read and write.',
+      host: (kind: string) =>
+        kind === 'github' ? 'GitHub' : kind === 'azure' ? 'Azure DevOps' : 'GitLab',
       hosted: { self: 'Self-managed', com: 'GitLab.com' },
       url: 'Instance URL',
       token: 'Personal access token',
@@ -977,18 +985,8 @@ export const COPY = {
       expires: (date: string) => `expires ${date}`,
       neverExpires: 'does not expire'
     },
-    github: {
-      eyebrow: '2 of 5 · GitHub',
-      title: 'Add GitHub too?',
-      subtitle: 'Optional. Pull requests show up in the same list as your merge requests.',
-      token: 'Personal access token',
-      tokenHint: 'Needs read access to pull requests and repository contents.',
-      connect: 'Connect',
-      skip: 'Skip for now',
-      signedInAs: (name: string) => `Signed in as ${name}`
-    },
     repos: {
-      eyebrow: '3 of 5 · Repositories',
+      eyebrow: '2 of 5 · Repositories',
       title: 'Find your local clones',
       subtitle:
         'Point Kensa at the folders where you keep code. It matches each clone to its project, so you can open a review in your clone and see your unpushed commits.',
@@ -1002,7 +1000,7 @@ export const COPY = {
       add: (count: number) => `Add ${count} ${count === 1 ? 'repository' : 'repositories'}`
     },
     preferences: {
-      eyebrow: '4 of 5 · Preferences',
+      eyebrow: '3 of 5 · Preferences',
       title: 'Make it yours',
       subtitle: 'You can change any of this later in Settings.',
       theme: 'Theme',
@@ -1010,12 +1008,24 @@ export const COPY = {
       editor: 'Open files in',
       editorHint: 'Used by Open in editor. It must be on your PATH.'
     },
+    alerts: {
+      eyebrow: '4 of 5 · Alerts and AI',
+      title: 'Alerts and AI',
+      subtitle: 'Both are optional. Every switch here is also in Settings.',
+      notify: 'Tell me about',
+      aiTitle: 'Use AI in reviews',
+      aiHint: 'Bring your own model for guides and summaries. Off until you turn it on.',
+      aiNext: 'Pick the model and add a key later under Settings, AI.'
+    },
+    intro: {
+      title: 'Welcome to Kensa',
+      skip: 'Skip intro'
+    },
     flags: {
       eyebrow: '5 of 5 · Flags',
       title: 'Choose what gets flagged',
       subtitle:
         'Flags put the files that need a careful read at the top of a review: auth code, migrations, CI changes. Turn off any that do not matter to you.',
-      notify: 'Notify me about',
       finish: 'Finish'
     },
     ready: {

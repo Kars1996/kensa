@@ -41,7 +41,7 @@ function ConnectionsPage() {
             data-setting-id='run-setup'
             variant='ghost'
             size='sm'
-            onClick={() => void navigate({ to: '/onboarding/connect' })}
+            onClick={() => void navigate({ to: '/onboarding' })}
           >
             {COPY.onboarding.runAgain}
           </Button>

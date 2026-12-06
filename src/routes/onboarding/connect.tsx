@@ -6,12 +6,12 @@ import { open as openFilePicker } from '@tauri-apps/plugin-dialog';
 import { AnimatePresence, motion } from 'motion/react';
 import { FaCheck } from 'react-icons/fa';
 
+import { Segmented } from '@/components/global/segmented';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { commands, describeError } from '@/lib/ipc';
 import { instancesQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
-import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
@@ -72,7 +72,8 @@ function Checklist({ instanceId, host }: { instanceId: number; host: string }) {
   if (isPending) {
     return <p className='px-1 text-xs text-foreground-subtle'>{copy.checking}</p>;
   }
-  if (!report) return null;
+  // The browser mock answers with an empty report, so check the part this reads.
+  if (!report?.scopes) return null;
   const lines = [
     copy.reached(host, Math.round(report.reachableMs ?? 0)),
     copy.tls(report.tls),
@@ -143,24 +144,33 @@ function ConnectedCardBody({ name, line, detail }: { name: string; line: string;
   );
 }
 
+type Provider = 'gitlab' | 'github' | 'azure';
+const PROVIDERS = ['gitlab', 'github', 'azure'] as const;
+
 function ConnectStep() {
   const queryClient = useQueryClient();
   const { data: instances = [] } = useQuery(instancesQuery);
-  const gitlab = instances.find((instance) => instance.kind === 'gitlab');
+  const [provider, setProvider] = useState<Provider>('gitlab');
+  const [adding, setAdding] = useState(false);
   const [hosted, setHosted] = useState<'self' | 'com'>('self');
   const [url, setUrl] = useState('');
   const [token, setToken] = useState('');
   const [caPath, setCaPath] = useState('');
+  const [organisation, setOrganisation] = useState('');
 
   const connect = useMutation({
-    mutationFn: () =>
-      commands.addGitlabInstance(
+    mutationFn: () => {
+      if (provider === 'github') return commands.addGithubInstance(token);
+      if (provider === 'azure') return commands.addAzureInstance(organisation, token);
+      return commands.addGitlabInstance(
         hosted === 'com' ? 'https://gitlab.com' : url,
         token,
         hosted === 'com' ? null : caPath.trim() || null
-      ),
+      );
+    },
     onSuccess: async () => {
       setToken('');
+      setAdding(false);
       await queryClient.invalidateQueries({ queryKey: queryKeys.instances });
     }
   });
@@ -171,8 +181,19 @@ function ConnectStep() {
     connect.error && (connect.error as { code?: string }).code === 'unauthorized' ? error : null;
   const urlError = error && !tokenError ? error : null;
 
-  const filled = (hosted === 'com' || url.trim() !== '') && token.trim() !== '';
-  const done = Boolean(gitlab) || instances.length > 0;
+  const filled =
+    provider === 'gitlab'
+      ? (hosted === 'com' || url.trim() !== '') && token.trim() !== ''
+      : provider === 'github'
+        ? token.trim() !== ''
+        : organisation.trim() !== '' && token.trim() !== '';
+  const showForm = instances.length === 0 || adding;
+
+  const choose = (next: Provider) => {
+    connect.reset();
+    setToken('');
+    setProvider(next);
+  };
 
   const browse = async () => {
     const picked = await openFilePicker({
@@ -182,89 +203,129 @@ function ConnectStep() {
     if (typeof picked === 'string') setCaPath(picked);
   };
 
+  const tokenField = (placeholder: string, hint: string) => (
+    <Field label={copy.token} error={provider === 'gitlab' ? tokenError : error}>
+      <Input
+        type='password'
+        autoComplete='off'
+        value={token}
+        onChange={(event) => setToken(event.target.value)}
+        placeholder={placeholder}
+        className='h-10 font-mono'
+      />
+      <span className='text-xs leading-4 text-foreground-subtle'>{hint}</span>
+    </Field>
+  );
+
   return (
     <OnboardingStep
       title={copy.title}
       subtitle={copy.subtitle}
-      nextTo='/onboarding/github'
-      canContinue={done || filled || isDryRun()}
+      backTo='/onboarding'
+      nextTo='/onboarding/repos'
+      canContinue={filled || instances.length > 0 || isDryRun()}
       busy={connect.isPending}
-      continueLabel={filled && !gitlab ? copy.connect : undefined}
+      continueLabel={showForm && filled ? copy.connect : undefined}
       onContinue={async () => {
-        if (gitlab || !filled || isDryRun()) return;
+        if (!showForm || !filled || isDryRun()) return;
         try {
           await connect.mutateAsync();
         } catch {
-          return false;
+          // The error shows under its field.
         }
+        // Stay on the step, so the user sees what the checks found before moving on.
+        return false;
       }}
     >
-      {gitlab ? (
-        <ConnectedCard
-          name={copy.signedInAs(gitlab.name || gitlab.username)}
-          line={`@${gitlab.username} · ${gitlab.baseUrl.replace(/^https?:\/\//, '')}`}
-          detail={`GitLab ${gitlab.version}`}
-          instanceId={gitlab.id}
-          host={gitlab.baseUrl.replace(/^https?:\/\//, '')}
-        />
-      ) : (
+      {instances.map((instance) => {
+        const host = instance.baseUrl.replace(/^https?:\/\//, '');
+        return (
+          <ConnectedCard
+            key={instance.id}
+            name={copy.signedInAs(instance.name || instance.username)}
+            line={`@${instance.username} · ${host}`}
+            detail={`${copy.host(instance.kind)}${instance.version ? ` ${instance.version}` : ''}`}
+            instanceId={instance.id}
+            host={host}
+          />
+        );
+      })}
+      {!showForm && (
+        <Button variant='ghost' className='self-start' onClick={() => setAdding(true)}>
+          {copy.addAnother}
+        </Button>
+      )}
+      {showForm && (
         <>
-          <div className='inline-flex gap-0.5 self-start rounded-[10px] bg-well p-[3px] ring-1 ring-line'>
-            {(['self', 'com'] as const).map((value) => (
-              <button
-                key={value}
-                type='button'
-                onClick={() => setHosted(value)}
-                className={cn(
-                  'h-[28px] rounded-[7px] px-3.5 text-[13px] font-medium text-foreground-muted transition-colors hover:text-foreground',
-                  hosted === value && 'bg-secondary text-foreground ring-1 ring-line-subtle'
-                )}
-              >
-                {copy.hosted[value]}
-              </button>
-            ))}
-          </div>
-          {hosted === 'self' && (
-            <Field label={copy.url} error={urlError}>
-              <Input
-                autoFocus
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-                placeholder='https://gitlab.company.internal'
-                className='h-10 font-mono'
+          <Segmented
+            className='self-start'
+            value={provider}
+            onChange={choose}
+            options={PROVIDERS.map((value) => ({ value, label: copy.providers[value] }))}
+          />
+          {provider === 'gitlab' && (
+            <>
+              <Segmented
+                className='self-start'
+                value={hosted}
+                onChange={setHosted}
+                options={(['self', 'com'] as const).map((value) => ({
+                  value,
+                  label: copy.hosted[value]
+                }))}
               />
-            </Field>
+              {hosted === 'self' && (
+                <Field label={copy.url} error={urlError}>
+                  <Input
+                    autoFocus
+                    value={url}
+                    onChange={(event) => setUrl(event.target.value)}
+                    placeholder='https://gitlab.company.internal'
+                    className='h-10 font-mono'
+                  />
+                </Field>
+              )}
+              {tokenField('glpat-…', copy.tokenHint)}
+              {hosted === 'self' && (
+                <Field label={copy.ca}>
+                  <div className='flex gap-2'>
+                    <Input
+                      value={caPath}
+                      onChange={(event) => setCaPath(event.target.value)}
+                      placeholder={copy.caPlaceholder}
+                      className='h-10 flex-1 font-mono'
+                    />
+                    <Button
+                      type='button'
+                      variant='secondary'
+                      className='h-10'
+                      onClick={() => void browse()}
+                    >
+                      {copy.browse}
+                    </Button>
+                  </div>
+                </Field>
+              )}
+            </>
           )}
-          <Field label={copy.token} error={tokenError ?? (hosted === 'com' ? urlError : null)}>
-            <Input
-              type='password'
-              autoComplete='off'
-              value={token}
-              onChange={(event) => setToken(event.target.value)}
-              placeholder='glpat-…'
-              className='h-10 font-mono'
-            />
-            <span className='text-xs leading-4 text-foreground-subtle'>{copy.tokenHint}</span>
-          </Field>
-          {hosted === 'self' && (
-            <Field label={copy.ca}>
-              <div className='flex gap-2'>
+          {provider === 'github' && tokenField('github_pat_…', copy.githubHint)}
+          {provider === 'azure' && (
+            <>
+              <Field label={copy.organisation}>
                 <Input
-                  value={caPath}
-                  onChange={(event) => setCaPath(event.target.value)}
-                  placeholder={copy.caPlaceholder}
-                  className='h-10 flex-1 font-mono'
+                  autoFocus
+                  autoComplete='off'
+                  value={organisation}
+                  onChange={(event) => setOrganisation(event.target.value)}
+                  placeholder='contoso'
+                  className='h-10 font-mono'
                 />
-                <Button
-                  type='button'
-                  variant='secondary'
-                  className='h-10'
-                  onClick={() => void browse()}
-                >
-                  {copy.browse}
-                </Button>
-              </div>
-            </Field>
+                <span className='text-xs leading-4 text-foreground-subtle'>
+                  {copy.organisationHint}
+                </span>
+              </Field>
+              {tokenField('', copy.azureHint)}
+            </>
           )}
         </>
       )}

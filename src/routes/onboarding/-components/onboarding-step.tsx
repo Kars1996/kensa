@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 import { useNavigate } from '@tanstack/react-router';
 import { motion, useReducedMotion, type Variants } from 'motion/react';
@@ -134,6 +134,21 @@ function StepBody({
     const result = await onContinue();
     if (result !== false) leave(nextTo, 1);
   };
+  // Enter goes on from anywhere that is not a control with its own use for Enter.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('button, a, input, textarea, select, [role=radio], [role=combobox]')) {
+        return;
+      }
+      if (!canContinue || busy) return;
+      event.preventDefault();
+      void proceed();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   return (
     <>
       <Reveal>
