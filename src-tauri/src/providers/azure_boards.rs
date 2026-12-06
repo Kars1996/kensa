@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use crate::error::{AppError, AppResult};
 use crate::providers::azure::{self, API_VERSION, key};
 use crate::providers::azure_links;
+use crate::providers::azure_people;
 use crate::providers::azure_boards_model::{
     LIST_FIELDS, PullRequestLink, assignee_value, attachment_markdown, build_wiql, closed_names,
     comment_from, create_operations, deleted_from, delete_path, description_of, events_from,
@@ -755,45 +756,48 @@ fn names_of(answer: &Value, field: &str) -> Vec<String> {
         .collect()
 }
 
+/// Every team of the project. The list pages, and a project with many teams has more than one page.
 async fn project_teams(org: &Org, project: &str) -> Vec<(String, String)> {
-    let path = format!("_apis/projects/{}/teams?$top=50&api-version={API_VERSION}", encode(project));
-    let Ok(answer) = get(org, &path).await else {
-        return Vec::new();
-    };
-    answer["value"]
-        .as_array()
+    let path = format!("_apis/projects/{}/teams", encode(project));
+    azure_people::all_pages(org, &path, azure_people::TEAM_PAGE)
+        .await
         .into_iter()
-        .flatten()
         .filter_map(|team| Some((team["id"].as_str()?.to_owned(), team["name"].as_str()?.to_owned())))
         .collect()
 }
 
-/// People on the first few teams of the project, once each. A token that cannot read teams gives
-/// an empty list and the picker simply offers nobody.
+/// The most teams whose members are read, so a very large project still answers.
+const MAX_TEAMS: usize = 60;
+
+/// People on the teams of the project, once each, every page of every team. The roster is cached,
+/// and a token that cannot read teams gives an empty list that is not kept. People who are on no
+/// team are found by the organisation search in `azure_people` instead.
 async fn project_people(org: &Org, project: &str, teams: &[(String, String)]) -> Vec<IssuePerson> {
-    let answers = join_all(teams.iter().take(5).map(|(team_id, _)| {
-        let path = format!(
-            "_apis/projects/{}/teams/{team_id}/members?$top=200&api-version={API_VERSION}",
-            encode(project)
-        );
-        async move { get(org, &path).await }
-    }))
-    .await;
-    let mut seen = HashSet::new();
-    let mut people: Vec<IssuePerson> = answers
-        .into_iter()
-        .flatten()
-        .flat_map(|answer| answer["value"].as_array().cloned().unwrap_or_default())
-        .filter(|member| !member["identity"]["isContainer"].as_bool().unwrap_or(false))
-        .filter_map(|member| person_from(&member["identity"]))
-        .filter(|person| seen.insert(person.id.clone()))
-        .collect();
-    people.sort_by_key(|person| person.name.to_lowercase());
-    people
+    azure_people::roster_cached(org, project, async {
+        let lists = join_all(teams.iter().take(MAX_TEAMS).map(|(team_id, _)| {
+            let path = format!("_apis/projects/{}/teams/{team_id}/members", encode(project));
+            async move { azure_people::all_pages(org, &path, azure_people::MEMBER_PAGE).await }
+        }))
+        .await;
+        let mut seen = HashSet::new();
+        let mut people: Vec<IssuePerson> = lists
+            .into_iter()
+            .flatten()
+            .filter(|member| !member["identity"]["isContainer"].as_bool().unwrap_or(false))
+            .filter_map(|member| person_from(&member["identity"]))
+            .filter(|person| seen.insert(person.id.to_lowercase()))
+            .collect();
+        people.sort_by_key(|person| azure_people::fold(&person.name));
+        people
+    })
+    .await
 }
 
 /// The people of a project's teams, for a pull request reviewer picker.
 pub async fn project_members(org: &Org, project: &str) -> Vec<IssuePerson> {
+    if let Some(people) = azure_people::cached_roster(&org.url, project) {
+        return people;
+    }
     let teams = project_teams(org, project).await;
     project_people(org, project, &teams).await
 }

@@ -6,6 +6,7 @@ pub mod azure_boards_model;
 pub mod azure_links;
 pub mod azure_markup;
 pub mod azure_open;
+pub mod azure_people;
 pub mod github;
 pub mod github_pulls;
 pub mod gitlab;

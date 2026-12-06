@@ -14,7 +14,8 @@ use crate::git::exec::run as git;
 use crate::git::templates::{self, PrTemplate};
 use crate::git::unpushed::CommitInfo;
 use crate::git::branches;
-use crate::providers::azure_boards::{self, Org};
+use crate::providers::azure_boards::Org;
+use crate::providers::azure_people;
 use crate::providers::azure_pulls::{self, Target};
 use crate::providers::gitlab::{self, Api, LabelInfo, MergeRequestRow};
 use crate::providers::host::HostKind;
@@ -357,7 +358,7 @@ pub struct RequestPerson {
 }
 
 /// Find reviewers and assignees. GitLab searches the project's members, GitHub searches accounts,
-/// and Azure DevOps filters the people on the project's teams.
+/// and Azure DevOps combines the project's team members with the organisation's identity search.
 #[tauri::command]
 #[specta::specta]
 pub async fn search_request_people(
@@ -389,17 +390,11 @@ pub async fn search_request_people(
         }
         Host::Azure(target) => {
             let org = Org { instance_id: instance.id, url: target.org_url, token: target.token };
-            Ok(azure_boards::project_members(&org, &target.project)
+            Ok(azure_people::search(&org, &target.project, &query, 30)
                 .await
                 .into_iter()
                 // Azure takes an identity id. A person known only by an email cannot be a reviewer here.
                 .filter(|person| uuid_like(&person.id))
-                .filter(|person| {
-                    needle.is_empty()
-                        || person.name.to_lowercase().contains(&needle)
-                        || person.username.to_lowercase().contains(&needle)
-                })
-                .take(30)
                 .map(|person| RequestPerson { id: person.id, name: person.name, username: person.username })
                 .collect())
         }

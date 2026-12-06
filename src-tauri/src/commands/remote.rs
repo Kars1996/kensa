@@ -5,7 +5,8 @@ use tauri::State;
 use crate::error::{AppError, AppResult};
 use crate::git::repo;
 use crate::providers::remote::{self, RemoteRepo};
-use crate::providers::{azure, github, gitlab};
+use crate::providers::azure_boards::Org;
+use crate::providers::{azure, azure_people, github, gitlab};
 use crate::secrets;
 use crate::state::AppState;
 use crate::providers::host::HostKind;
@@ -195,6 +196,15 @@ pub async fn search_people(
         };
         // A host that is down or refuses the search only leaves its people out.
         if HostKind::of(&instance.kind) == HostKind::Azure {
+            let org = Org { instance_id: instance.id, url: instance.base_url.clone(), token };
+            let host = instance.base_url.trim_start_matches("https://").to_owned();
+            found.extend(azure_people::search_organisation(&org, &query).await.into_iter().map(|person| {
+                remote::PersonHit {
+                    name: person.name,
+                    email: if person.username.contains('@') { person.username } else { String::new() },
+                    host: host.clone(),
+                }
+            }));
             continue;
         }
         let hits = if instance.kind == "github" {
