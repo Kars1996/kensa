@@ -1,0 +1,442 @@
+//! Language servers for hover and go to definition in the diff of a request. The commands stay
+//! thin. The protocol work lives in `crate::lsp`.
+
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use specta::Type;
+use tauri::State;
+
+use super::ai::agent_path;
+use super::inbox::get_merge_request_file;
+use crate::error::AppError;
+use crate::lsp::manager::{Key, LspFailure, LspManager, Session};
+use crate::lsp::position::{line_of, path_to_uri};
+use crate::lsp::registry::{LspSettings, ServerDef, all_servers, find_on_path, pick_server};
+use crate::lsp::response::{LspHover, LspLocation, parse_hover, parse_locations};
+use crate::state::AppState;
+use crate::store::local_repos;
+
+type CommandResult<T> = Result<T, AppError>;
+
+/// How long a PATH read stays good. Reading it on Windows starts two programs.
+const PATH_TTL: Duration = Duration::from_secs(30);
+/// A file larger than this is not read for a preview.
+const PREVIEW_MAX_BYTES: u64 = 1024 * 1024;
+const MAX_LOCATIONS: usize = 30;
+
+static PATH_CACHE: Mutex<Option<(Instant, String)>> = Mutex::new(None);
+
+async fn search_path(fresh: bool) -> String {
+    if !fresh {
+        if let Ok(cache) = PATH_CACHE.lock() {
+            if let Some((at, path)) = cache.as_ref() {
+                if at.elapsed() < PATH_TTL {
+                    return path.clone();
+                }
+            }
+        }
+    }
+    let path = tokio::task::spawn_blocking(agent_path).await.unwrap_or_default();
+    if let Ok(mut cache) = PATH_CACHE.lock() {
+        *cache = Some((Instant::now(), path.clone()));
+    }
+    path
+}
+
+/// The file a question is about, and where to look for its server.
+#[derive(Debug, Clone, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LspTarget {
+    pub instance_id: i32,
+    pub project_id: i32,
+    /// The local clone of the request's project, when there is one.
+    pub repo_id: Option<i32>,
+    /// The commit the diff shows, usually the head of the request.
+    pub git_ref: String,
+    /// The path in the repository, with `/`.
+    pub path: String,
+    pub settings: LspSettings,
+}
+
+/// Whether language intelligence can answer for a file, and if not, why.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum LspState {
+    /// A server is installed and the clone is at the request's commit.
+    Ready,
+    /// A server is installed, but the clone is at another commit. Answers can be off.
+    Approximate,
+    /// Turned off in Settings.
+    Disabled,
+    /// No server handles this kind of file.
+    NoLanguage,
+    /// A server handles it, but it is not on the PATH.
+    NotInstalled,
+    /// The request's project has no clone on this computer.
+    NoClone,
+    /// The server stopped or would not start.
+    Failed,
+}
+
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LspStatus {
+    pub state: LspState,
+    /// The server's name, for example `Rust`.
+    pub server: Option<String>,
+    /// The program to install, for example `rust-analyzer`.
+    pub command: Option<String>,
+    /// For a failure: what the server or the system said.
+    pub detail: Option<String>,
+    /// The server process is running now.
+    pub running: bool,
+}
+
+impl LspStatus {
+    fn bare(state: LspState) -> Self {
+        Self { state, server: None, command: None, detail: None, running: false }
+    }
+}
+
+struct Ready {
+    root: PathBuf,
+    key: Key,
+    def: ServerDef,
+    program: PathBuf,
+    language_id: String,
+    path_var: String,
+    approximate: bool,
+    running: bool,
+}
+
+fn failure_error(failure: LspFailure) -> AppError {
+    AppError::InvalidInput(failure.to_string())
+}
+
+/// A path from the diff must stay inside the clone.
+fn safe_relative(path: &str) -> bool {
+    !path.is_empty() && !path.starts_with(['/', '\\']) && !path.split(['/', '\\']).any(|part| part == ".." || part.contains(':'))
+}
+
+/// Whether the clone has the request's commit checked out.
+async fn at_commit(root: &Path, git_ref: &str) -> bool {
+    match crate::git::exec::run(root, &["rev-parse", "HEAD"], &[]).await {
+        Ok(head) => {
+            let head = head.trim();
+            !git_ref.is_empty() && !head.is_empty() && (head.starts_with(git_ref) || git_ref.starts_with(head))
+        }
+        Err(_) => false,
+    }
+}
+
+/// Work out which server answers for a file, or why none can. Nothing is started here.
+async fn resolve(
+    state: &State<'_, AppState>,
+    manager: &LspManager,
+    target: &LspTarget,
+    fresh_path: bool,
+) -> Result<Ready, LspStatus> {
+    let settings = &target.settings;
+    if !settings.enabled || !safe_relative(&target.path) {
+        return Err(LspStatus::bare(if settings.enabled { LspState::NoLanguage } else { LspState::Disabled }));
+    }
+    let path_var = search_path(fresh_path).await;
+    let Some((def, program)) = pick_server(&target.path, settings, &path_var) else {
+        // Every server for this kind of file is switched off, or there is none.
+        let turned_off = all_servers(settings)
+            .iter()
+            .any(|server| settings.disabled.contains(&server.id) && server.language_for(&target.path).is_some());
+        return Err(LspStatus::bare(if turned_off { LspState::Disabled } else { LspState::NoLanguage }));
+    };
+    let named = |state: LspState| LspStatus {
+        state,
+        server: Some(def.name.clone()),
+        command: Some(def.command.clone()),
+        detail: None,
+        running: false,
+    };
+    let Some(program) = program else {
+        return Err(named(LspState::NotInstalled));
+    };
+    let root = match target.repo_id {
+        Some(id) => match state.db().await {
+            Ok(db) => local_repos::find(db, id).await.ok().flatten().map(|repo| PathBuf::from(repo.path)),
+            Err(_) => None,
+        },
+        None => None,
+    };
+    let Some(root) = root.filter(|root| root.is_dir()) else {
+        return Err(named(LspState::NoClone));
+    };
+    let key = Key { root: root.clone(), server_id: def.id.clone() };
+    if let Some(detail) = manager.recent_failure(&key) {
+        return Err(LspStatus { detail: Some(detail), ..named(LspState::Failed) });
+    }
+    let language_id = def.language_for(&target.path).unwrap_or_default().to_owned();
+    let approximate = !at_commit(&root, &target.git_ref).await;
+    let running = manager.is_running(&key).await;
+    Ok(Ready { root, key, def, program, language_id, path_var, approximate, running })
+}
+
+/// Whether hover and go to definition can work for a file, before the user tries.
+#[tauri::command]
+#[specta::specta]
+pub async fn lsp_status(
+    state: State<'_, AppState>,
+    manager: State<'_, LspManager>,
+    target: LspTarget,
+) -> CommandResult<LspStatus> {
+    Ok(match resolve(&state, &manager, &target, false).await {
+        Ok(ready) => LspStatus {
+            state: if ready.approximate { LspState::Approximate } else { LspState::Ready },
+            server: Some(ready.def.name),
+            command: Some(ready.def.command),
+            detail: None,
+            running: ready.running,
+        },
+        Err(status) => status,
+    })
+}
+
+/// Ask the server one position question about the head version of a file.
+async fn ask(
+    state: &State<'_, AppState>,
+    manager: &LspManager,
+    target: &LspTarget,
+    method: &str,
+    line: u32,
+    character: u32,
+    extra: serde_json::Value,
+) -> CommandResult<Option<(serde_json::Value, Ready, String, std::sync::Arc<Session>)>> {
+    let Ok(ready) = resolve(state, manager, target, false).await else {
+        return Ok(None);
+    };
+    // The text at the request's commit. Commands that read it are cached by commit.
+    let Some(text) = get_merge_request_file(
+        state.clone(),
+        target.instance_id,
+        target.project_id,
+        target.git_ref.clone(),
+        target.path.clone(),
+    )
+    .await?
+    else {
+        return Ok(None);
+    };
+    let uri = path_to_uri(&ready.root.join(&target.path).to_string_lossy());
+    let (value, session) = manager
+        .ask(
+            &ready.key,
+            &ready.def,
+            &ready.program,
+            &ready.path_var,
+            (&uri, &ready.language_id, &text),
+            method,
+            |uri| {
+                let mut params = json!({
+                    "textDocument": { "uri": uri },
+                    "position": { "line": line, "character": character }
+                });
+                if let (Some(params), Some(extra)) = (params.as_object_mut(), extra.as_object()) {
+                    params.extend(extra.clone());
+                }
+                params
+            },
+        )
+        .await
+        .map_err(failure_error)?;
+    Ok(Some((value, ready, text, session)))
+}
+
+/// The text and type of the symbol at a position. `None` when the server knows nothing there.
+#[tauri::command]
+#[specta::specta]
+pub async fn lsp_hover(
+    state: State<'_, AppState>,
+    manager: State<'_, LspManager>,
+    target: LspTarget,
+    line: u32,
+    character: u32,
+) -> CommandResult<Option<LspHover>> {
+    let Some((value, _, text, _)) =
+        ask(&state, &manager, &target, "textDocument/hover", line, character, json!({})).await?
+    else {
+        return Ok(None);
+    };
+    Ok(parse_hover(&value, line, character, line_of(&text, line).unwrap_or("")))
+}
+
+/// The text of a file for a preview line: the version the server has, or else the file on disk.
+fn preview_source(session: &Session, path: &str) -> Option<String> {
+    if let Some(text) = session.document_text(&path_to_uri(path)) {
+        return Some(text);
+    }
+    let size = std::fs::metadata(path).ok()?.len();
+    if size > PREVIEW_MAX_BYTES {
+        return None;
+    }
+    std::fs::read_to_string(path).ok()
+}
+
+async fn locations(
+    state: State<'_, AppState>,
+    manager: State<'_, LspManager>,
+    target: LspTarget,
+    method: &str,
+    line: u32,
+    character: u32,
+    extra: serde_json::Value,
+) -> CommandResult<Vec<LspLocation>> {
+    let Some((value, ready, _, session)) = ask(&state, &manager, &target, method, line, character, extra).await?
+    else {
+        return Ok(vec![]);
+    };
+    let root = ready.root.to_string_lossy().into_owned();
+    let mut found = parse_locations(&value, &root, &mut |path| preview_source(&session, path));
+    found.truncate(MAX_LOCATIONS);
+    Ok(found)
+}
+
+/// Where the symbol at a position is defined. Several places can come back.
+#[tauri::command]
+#[specta::specta]
+pub async fn lsp_definition(
+    state: State<'_, AppState>,
+    manager: State<'_, LspManager>,
+    target: LspTarget,
+    line: u32,
+    character: u32,
+) -> CommandResult<Vec<LspLocation>> {
+    locations(state, manager, target, "textDocument/definition", line, character, json!({})).await
+}
+
+/// Where the symbol at a position is used, with its definition.
+#[tauri::command]
+#[specta::specta]
+pub async fn lsp_references(
+    state: State<'_, AppState>,
+    manager: State<'_, LspManager>,
+    target: LspTarget,
+    line: u32,
+    character: u32,
+) -> CommandResult<Vec<LspLocation>> {
+    locations(
+        state,
+        manager,
+        target,
+        "textDocument/references",
+        line,
+        character,
+        json!({ "context": { "includeDeclaration": true } }),
+    )
+    .await
+}
+
+/// One server in the Settings list.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LspServerInfo {
+    pub id: String,
+    pub name: String,
+    pub command: String,
+    pub args: Vec<String>,
+    pub extensions: Vec<String>,
+    pub builtin: bool,
+    pub enabled: bool,
+    /// Where the program is on the PATH, or `None` when it is not installed.
+    pub path: Option<String>,
+    pub running: bool,
+}
+
+/// Every known server and whether it is installed. `fresh` reads the PATH again from the system.
+#[tauri::command]
+#[specta::specta]
+pub async fn lsp_servers(
+    manager: State<'_, LspManager>,
+    settings: LspSettings,
+    fresh: bool,
+) -> CommandResult<Vec<LspServerInfo>> {
+    let path_var = search_path(fresh).await;
+    let mut out = Vec::new();
+    for server in all_servers(&settings) {
+        let found = find_on_path(&server.command, &path_var);
+        out.push(LspServerInfo {
+            enabled: !settings.disabled.contains(&server.id),
+            running: manager.is_server_running(&server.id).await,
+            path: found.map(|path| path.to_string_lossy().into_owned()),
+            extensions: server.languages.iter().map(|(extension, _)| extension.clone()).collect(),
+            id: server.id,
+            name: server.name,
+            command: server.command,
+            args: server.args,
+            builtin: server.builtin,
+        });
+    }
+    Ok(out)
+}
+
+/// The answer of the test button.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LspTestResult {
+    pub ok: bool,
+    /// The name and version the server gave, or what went wrong.
+    pub message: String,
+}
+
+/// Start a server in an empty folder, check that it answers the handshake, and stop it.
+#[tauri::command]
+#[specta::specta]
+pub async fn lsp_test(settings: LspSettings, server_id: String) -> CommandResult<LspTestResult> {
+    let Some(def) = all_servers(&settings).into_iter().find(|server| server.id == server_id) else {
+        return Err(AppError::NotFound(format!("language server {server_id}")));
+    };
+    let path_var = search_path(true).await;
+    let Some(program) = find_on_path(&def.command, &path_var) else {
+        return Ok(LspTestResult { ok: false, message: format!("{} is not on the PATH.", def.command) });
+    };
+    let folder = std::env::temp_dir().join(format!("kensa-lsp-test-{}", std::process::id()));
+    std::fs::create_dir_all(&folder)?;
+    let started = Session::start(&def, &program, &folder, &path_var).await;
+    let result = match started {
+        Ok(session) => {
+            let message = match &session.info {
+                Some((name, Some(version))) => format!("{name} {version} answered."),
+                Some((name, None)) => format!("{name} answered."),
+                None => format!("{} answered.", def.name),
+            };
+            session.shutdown().await;
+            LspTestResult { ok: true, message }
+        }
+        Err(message) => LspTestResult { ok: false, message },
+    };
+    let _ = std::fs::remove_dir_all(&folder);
+    Ok(result)
+}
+
+/// Stop every running server. They start again on the next question.
+#[tauri::command]
+#[specta::specta]
+pub async fn lsp_stop_all(manager: State<'_, LspManager>) -> CommandResult<()> {
+    manager.shutdown_all().await;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::safe_relative;
+
+    #[test]
+    fn paths_must_stay_inside_the_clone() {
+        assert!(safe_relative("src/app.ts"));
+        assert!(!safe_relative("../secrets.ts"));
+        assert!(!safe_relative("src/../../x.ts"));
+        assert!(!safe_relative("/etc/passwd"));
+        assert!(!safe_relative("C:/Windows/x.ts"));
+        assert!(!safe_relative(""));
+    }
+}

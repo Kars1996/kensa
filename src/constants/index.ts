@@ -2,6 +2,7 @@ export { AI_TOKENS } from './ai';
 export { COPY } from './copy';
 export { COMMAND_COPY } from './copy-command';
 export { CONFLICT_COPY } from './copy-conflicts';
+export { LSP_COPY } from './copy-lsp';
 export { PERSONAL_COPY } from './copy-personal';
 export { PR_COPY } from './copy-pr';
 export { S3_COPY } from './copy-s3';

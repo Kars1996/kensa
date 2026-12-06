@@ -64,5 +64,17 @@ export const queryKeys = {
   contributors: (repoId: number) => ['repo', repoId, 'contributors'] as const,
   commit: (repoId: number, sha: string) => ['repo', repoId, 'commit', sha] as const,
   changesPatch: (repoId: number, staged: boolean) =>
-    ['repo', repoId, 'changes-patch', staged ? 'staged' : 'unstaged'] as const
+    ['repo', repoId, 'changes-patch', staged ? 'staged' : 'unstaged'] as const,
+  lspStatus: (repoId: number | null, gitRef: string, path: string) =>
+    ['lsp', 'status', repoId, gitRef, path] as const,
+  lspHover: (repoId: number | null, gitRef: string, path: string, line: number, character: number) =>
+    ['lsp', 'hover', repoId, gitRef, path, line, character] as const,
+  lspReferences: (
+    repoId: number | null,
+    gitRef: string,
+    path: string,
+    line: number,
+    character: number
+  ) => ['lsp', 'references', repoId, gitRef, path, line, character] as const,
+  lspServers: ['lsp', 'servers'] as const
 };

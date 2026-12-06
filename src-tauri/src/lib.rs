@@ -4,6 +4,7 @@ mod dev_marker;
 mod devtools;
 mod error;
 mod git;
+mod lsp;
 mod providers;
 mod secrets;
 mod state;
@@ -229,6 +230,13 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::personal::personal_search,
         commands::personal::personal_export,
         commands::personal::personal_repo_origin,
+        commands::lsp::lsp_status,
+        commands::lsp::lsp_hover,
+        commands::lsp::lsp_definition,
+        commands::lsp::lsp_references,
+        commands::lsp::lsp_servers,
+        commands::lsp::lsp_test,
+        commands::lsp::lsp_stop_all,
     ])
 }
 
@@ -305,6 +313,7 @@ pub fn run() {
             app.manage(tray::CloseToTray::default());
             app.manage(tray::TrayClicks::default());
             app.manage(commands::attention::Attention::default());
+            app.manage(lsp::LspManager::default());
             // Debug builds say so in the window title, so a dev build is never taken for a release.
             #[cfg(debug_assertions)]
             if let Some(window) = app.get_webview_window("main") {
@@ -338,6 +347,13 @@ pub fn run() {
         });
 
     builder
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| {
+            // Stop the language servers, so no process stays behind.
+            if let tauri::RunEvent::Exit = event {
+                let manager = app.state::<lsp::LspManager>().inner().clone();
+                tauri::async_runtime::block_on(manager.shutdown_all());
+            }
+        });
 }
