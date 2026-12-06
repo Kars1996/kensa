@@ -1,6 +1,6 @@
 {
   "name": "kensa",
-  "version": "0.2.91",
+  "version": "0.2.89",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check .",
     "typecheck": "tsc --noEmit",
+    "test:graph": "node --test src/lib/graph-layout.test.ts",
     "design:extract": "node scripts/extract-design.mjs"
   },
   "dependencies": {

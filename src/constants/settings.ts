@@ -111,6 +111,8 @@ export const SETTING_DEFAULTS = {
   localReposOpen: true,
   repoListWidth: 320,
   diffStyle: 'unified' as 'unified' | 'split',
+  /** How tall the rows of the commit history are. */
+  historyDensity: 'compact' as 'compact' | 'comfortable',
   notifyReviewRequests: true,
   notifyReReviews: true,
   notifyReplies: true,

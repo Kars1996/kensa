@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { FaBars, FaGripLines } from 'react-icons/fa';
 
 import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
@@ -19,95 +20,56 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useRepoActions } from '@/hooks/use-repo-actions';
 import { useRepoWorkItems } from '@/hooks/use-repo-work-items';
+import { useSetting } from '@/hooks/use-setting';
 import type { Issue } from '@/lib/bindings.gen';
-import { formatWhen } from '@/lib/format';
-import type { GraphRow, RefLabel } from '@/lib/ipc';
+import { formatAge, formatWhen, initials } from '@/lib/format';
+import { emptyLayout, layoutPage, maxLanes, type LayoutRow } from '@/lib/graph-layout';
+import type { LogCommit, RefLabel } from '@/lib/ipc';
 import { mentionedWorkItems } from '@/lib/issues-model';
 import { useCommitLinks } from '@/lib/issues-queries';
-import { commitDetailQuery, graphQuery, unpushedQuery } from '@/lib/queries';
+import { commitDetailQuery, logQuery, unpushedQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { addWorkItemToMessage, fullMessage } from '@/lib/work-items';
 
 import { COPY } from '@/constants';
 
+import { GRAPH_METRICS, GraphCell, graphWidth, laneColor, type Density } from './graph-cell';
 import { LinkWorkItemDialog } from './link-work-item-dialog';
 
-const ROW_HEIGHT = 40;
-const LANE_WIDTH = 14;
-const GRAPH_PADDING = 8;
-// Lanes past this are drawn clipped. A repo with 30 live branches stays readable.
-const MAX_DRAWN_LANES = 10;
+const REF_ORDER: Record<RefLabel['kind'], number> = { head: 0, branch: 1, tag: 2, remote: 3 };
+// Chips shown before the subject. The rest are counted, and listed in the tooltip.
+const MAX_CHIPS = 1;
 
-// One colour per lane, from the Kōbō tokens.
-const LANE_COLORS = [
-  '#6EA8F7',
-  '#B16CEA',
-  '#5CC98A',
-  '#F2B46B',
-  '#FF5E69',
-  '#FF8156',
-  '#A79BF0',
-  '#9CC3FA'
-];
-const laneColor = (lane: number) => LANE_COLORS[lane % LANE_COLORS.length];
-const laneX = (lane: number) => GRAPH_PADDING + lane * LANE_WIDTH + LANE_WIDTH / 2;
+type Item = { commit: LogCommit; layout: LayoutRow | null };
 
-const REF_STYLE: Record<RefLabel['kind'], string> = {
-  head: 'bg-info/15 text-info',
-  branch: 'bg-secondary text-foreground',
-  remote: 'bg-surface-2 text-foreground-muted',
-  tag: 'bg-warning/15 text-warning'
-};
-
-/** The lines and the dot of one row. Each row draws its own slice, so rows can be virtualised. */
-function GraphCell({ row, width }: { row: GraphRow; width: number }) {
-  const mid = ROW_HEIGHT / 2;
+function RefChip({ label, color }: { label: RefLabel; color: string }) {
+  const tinted = label.kind === 'head' || label.kind === 'branch';
   return (
-    <svg width={width} height={ROW_HEIGHT} className='shrink-0' aria-hidden>
-      {row.edges.map((edge, index) => {
-        const from = laneX(edge.from);
-        const to = laneX(edge.to);
-        // A bottom edge takes the colour of the lane it enters. The others take their own lane.
-        const color = laneColor(edge.kind === 'bottom' ? edge.to : edge.from);
-        let path: string;
-        if (edge.kind === 'pass') path = `M${from} 0V${ROW_HEIGHT}`;
-        else if (edge.kind === 'top') path = `M${from} 0C${from} ${mid} ${to} 0 ${to} ${mid}`;
-        else path = `M${from} ${mid}C${from} ${ROW_HEIGHT} ${to} ${mid} ${to} ${ROW_HEIGHT}`;
-        return (
-          <path
-            key={`${edge.kind}-${edge.from}-${edge.to}-${index}`}
-            d={path}
-            fill='none'
-            stroke={color}
-            strokeWidth={1.5}
-            strokeLinecap='round'
-          />
-        );
-      })}
-      <circle
-        cx={laneX(row.lane)}
-        cy={mid}
-        r={4.5}
-        fill={laneColor(row.lane)}
-        stroke='#161615'
-        strokeWidth={2}
-      />
-      {row.parents.length > 1 && (
-        // A merge gets a hollow centre.
-        <circle cx={laneX(row.lane)} cy={mid} r={1.6} fill='#161615' />
+    <span
+      className={cn(
+        'max-w-[110px] shrink-0 truncate rounded px-1.5 text-[10.5px] leading-4',
+        label.kind === 'tag' && 'bg-warning/15 text-warning',
+        label.kind === 'remote' && 'bg-surface-2 text-foreground-muted',
+        label.kind === 'head' && 'font-medium'
       )}
-    </svg>
+      style={
+        tinted
+          ? { color, backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)` }
+          : undefined
+      }
+    >
+      {label.name}
+    </span>
   );
 }
 
 type RowProps = {
   repoId: number;
-  row: GraphRow;
+  item: Item;
+  density: Density;
   graphWidth: number;
   selected: boolean;
   unpushed: boolean;
-  /** A search result: no lines, since the commits are not in a row any more. */
-  flat: boolean;
   /** Whether the repo has work items, which turns on the chips and the link item of the menu. */
   workItems: boolean;
   onUndo: () => void;
@@ -117,30 +79,38 @@ type RowProps = {
 
 function Row({
   repoId,
-  row,
+  item,
+  density,
   graphWidth,
   selected,
   unpushed,
-  flat,
   workItems,
   onUndo,
   onEdit,
   onLink
 }: RowProps) {
-  const isHead = row.refs.some((ref) => ref.kind === 'head');
+  const { commit, layout } = item;
+  const isHead = commit.refs.some((ref) => ref.kind === 'head');
+  const merge = commit.parents.length > 1;
   // A pushed commit is linked on Azure. The last unpushed commit gets `#id` in its message.
   const canLink = workItems && (!unpushed || isHead);
-  const mentions = workItems ? mentionedWorkItems(row.summary) : [];
+  const mentions = workItems ? mentionedWorkItems(commit.summary) : [];
+  // Local names lead. A remote name shows only when the commit has nothing else.
+  const sorted = [...commit.refs].sort((a, b) => REF_ORDER[a.kind] - REF_ORDER[b.kind]);
+  const local = sorted.filter((ref) => ref.kind !== 'remote');
+  const refs = local.length > 0 ? local : sorted;
+  const color = layout ? laneColor(layout.color) : 'var(--color-foreground-muted)';
+  const comfortable = density === 'comfortable';
   return (
     <RowMenu
       items={() => [
         {
           label: COPY.localRepo.history.menu.copyHash,
-          onSelect: () => void navigator.clipboard.writeText(row.sha)
+          onSelect: () => void navigator.clipboard.writeText(commit.sha)
         },
         {
           label: COPY.localRepo.history.menu.copyMessage,
-          onSelect: () => void navigator.clipboard.writeText(row.summary)
+          onSelect: () => void navigator.clipboard.writeText(commit.summary)
         },
         'separator',
         {
@@ -164,45 +134,68 @@ function Row({
       <Link
         to='/local/$repo/history'
         params={{ repo: String(repoId) }}
-        search={{ sha: row.sha }}
-        data-tip={`${row.shortSha} · ${row.author} · ${formatWhen(row.committedAt)}\n${row.summary}`}
+        search={{ sha: commit.sha }}
+        data-tip={`${commit.shortSha} · ${commit.author} · ${formatWhen(commit.committedAt)}\n${commit.summary}`}
         className={cn(
-          'flex h-full items-center rounded-lg pr-3 transition-colors hover:bg-surface-1',
+          'flex h-full items-center gap-1.5 rounded-md pr-2 transition-colors hover:bg-surface-1',
           selected && 'bg-sidebar-active edge-t hover:bg-sidebar-active'
         )}
       >
-        {flat ? <span className='w-3 shrink-0' /> : <GraphCell row={row} width={graphWidth} />}
-        <span className='flex min-w-0 flex-1 flex-col justify-center gap-px'>
-          <span className='flex min-w-0 items-center gap-1.5'>
-            <span className='truncate text-[13px] font-medium'>
-              <Private kind='branch'>{row.summary}</Private>
-            </span>
-            {mentions.map((id) => (
-              <span
-                key={id}
-                className='shrink-0 rounded bg-surface-2 px-1.5 py-px font-mono text-[10.5px] leading-4 text-foreground-muted'
-              >
-                #{id}
-              </span>
-            ))}
-            {row.refs.map((ref) => (
-              <span
-                key={`${ref.kind}:${ref.name}`}
-                className={cn(
-                  'max-w-[120px] shrink-0 truncate rounded px-1.5 py-px text-[10.5px] leading-4',
-                  REF_STYLE[ref.kind]
-                )}
-              >
-                {ref.name}
-              </span>
-            ))}
+        {layout ? (
+          <GraphCell row={layout} width={graphWidth} density={density} isHead={isHead} />
+        ) : (
+          <span className='w-2 shrink-0' />
+        )}
+        {refs.slice(0, MAX_CHIPS).map((ref) => (
+          <RefChip key={`${ref.kind}:${ref.name}`} label={ref} color={color} />
+        ))}
+        {refs.length > MAX_CHIPS && (
+          <span
+            data-tip={refs
+              .slice(MAX_CHIPS)
+              .map((ref) => ref.name)
+              .join('\n')}
+            className='shrink-0 text-[10.5px] text-foreground-subtle'
+          >
+            {COPY.localRepo.history.moreRefs(refs.length - MAX_CHIPS)}
           </span>
-          <span className='flex items-center gap-2 text-xs text-foreground-subtle'>
-            <span className='font-mono'>{row.shortSha}</span>
-            <span className='min-w-0 flex-1 truncate'>{row.author}</span>
-            {unpushed && <span className='text-info'>{COPY.localRepo.history.unpushedTag}</span>}
-            <span className='tabular-nums'>{formatWhen(row.committedAt)}</span>
+        )}
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate text-[12.5px]',
+            // A merge says little beyond "these joined", so it steps back.
+            merge ? 'text-foreground-subtle' : 'text-foreground'
+          )}
+        >
+          <Private kind='branch'>{commit.summary}</Private>
+        </span>
+        {mentions.map((id) => (
+          <span
+            key={id}
+            className='shrink-0 rounded bg-surface-2 px-1.5 font-mono text-[10.5px] leading-4 text-foreground-muted'
+          >
+            #{id}
           </span>
+        ))}
+        {unpushed && (
+          <span
+            data-tip={COPY.localRepo.history.unpushedTag}
+            className='size-1.5 shrink-0 rounded-full bg-info'
+          />
+        )}
+        {comfortable && (
+          <span className='hidden max-w-[84px] shrink-0 truncate text-[11.5px] text-foreground-subtle @min-[360px]:inline'>
+            {commit.author}
+          </span>
+        )}
+        <span
+          data-tip={commit.author}
+          className='hidden size-4 shrink-0 place-items-center @min-[300px]:grid rounded-full bg-surface-3 text-[8.5px] font-medium text-foreground-muted'
+        >
+          {initials(commit.author)}
+        </span>
+        <span className='w-9 shrink-0 text-right text-[11px] text-foreground-subtle tabular-nums'>
+          {formatAge(commit.committedAt)}
         </span>
       </Link>
     </RowMenu>
@@ -215,61 +208,69 @@ type Props = { repoId: number; sha?: string };
 export function HistoryPanel({ repoId, sha }: Props) {
   const [limit, setLimit] = useState(400);
   const [search, setSearch] = useState('');
-  const { data: graph } = useQuery({
-    ...graphQuery(repoId, limit),
+  const [density, setDensity] = useSetting('historyDensity');
+  const { data: page } = useQuery({
+    ...logQuery(repoId, limit),
     placeholderData: keepPreviousData
   });
   const { fetch, undoCommit, amendMessage } = useRepoActions(repoId);
-  const [editing, setEditing] = useState<GraphRow | null>(null);
+  const [editing, setEditing] = useState<LogCommit | null>(null);
   const [message, setMessage] = useState('');
-  const [linking, setLinking] = useState<GraphRow | null>(null);
+  const [linking, setLinking] = useState<LogCommit | null>(null);
   const client = useQueryClient();
   const target = useRepoWorkItems(repoId);
   const commitLinks = useCommitLinks(target);
   const { data: unpushed } = useQuery(unpushedQuery(repoId));
   const scrollRef = useRef<HTMLDivElement>(null);
-  const all = useMemo(() => graph?.rows ?? [], [graph]);
   const needle = search.trim().toLowerCase();
-  const rows = useMemo(
+  const laid = useMemo(() => {
+    const commits = page?.commits ?? [];
+    return { commits, ...layoutPage(emptyLayout(), commits) };
+  }, [page]);
+  // A search hides commits, so the lines between them would lie. Results are a plain list.
+  const items = useMemo<Item[]>(
     () =>
       needle === ''
-        ? all
-        : all.filter((row) =>
-            `${row.summary} ${row.author} ${row.shortSha} ${row.refs.map((ref) => ref.name).join(' ')}`
-              .toLowerCase()
-              .includes(needle)
-          ),
-    [all, needle]
+        ? laid.commits.map((commit, index) => ({ commit, layout: laid.rows[index] }))
+        : laid.commits
+            .filter((commit) =>
+              `${commit.summary} ${commit.author} ${commit.shortSha} ${commit.refs.map((ref) => ref.name).join(' ')}`
+                .toLowerCase()
+                .includes(needle)
+            )
+            .map((commit) => ({ commit, layout: null })),
+    [laid, needle]
   );
   const unpushedShas = useMemo(
     () => new Set(unpushed?.commits.map((commit) => commit.sha)),
     [unpushed]
   );
   // The full message, since a row holds only its first line. It is read from the local repo.
-  const openEditor = async (row: GraphRow, change?: (message: string) => string) => {
+  const openEditor = async (row: LogCommit, change?: (message: string) => string) => {
     const { commit } = await client.fetchQuery(commitDetailQuery(repoId, row.sha));
     const full = fullMessage(commit);
     setMessage(change ? change(full) : full);
     setEditing(row);
   };
-  const linkTo = (row: GraphRow, issue: Issue) => {
+  const linkTo = (row: LogCommit, issue: Issue) => {
     if (unpushedShas.has(row.sha)) {
       void openEditor(row, (full) => addWorkItemToMessage(full, issue.id));
     } else {
       commitLinks.link.mutate({ sha: row.sha, issue });
     }
   };
-  const graphWidth =
-    GRAPH_PADDING * 2 + Math.min(graph?.maxLanes ?? 1, MAX_DRAWN_LANES) * LANE_WIDTH;
+  const width = graphWidth(maxLanes(laid.rows), density);
+  const rowHeight = GRAPH_METRICS[density].row;
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const virtualizer = useVirtualizer({
-    count: rows.length,
+    count: items.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    getItemKey: (index) => rows[index].sha,
-    overscan: 12
+    estimateSize: () => rowHeight,
+    getItemKey: (index) => items[index].commit.sha,
+    overscan: 16
   });
+  const compact = density === 'compact';
 
   return (
     <>
@@ -289,38 +290,57 @@ export function HistoryPanel({ repoId, sha }: Props) {
         >
           {fetch.isPending ? COPY.localRepo.history.fetching : COPY.localRepo.history.fetch}
         </button>
+        <button
+          type='button'
+          onClick={() => setDensity(compact ? 'comfortable' : 'compact')}
+          aria-label={
+            compact
+              ? COPY.localRepo.history.density.toComfortable
+              : COPY.localRepo.history.density.toCompact
+          }
+          data-tip={
+            compact
+              ? COPY.localRepo.history.density.toComfortable
+              : COPY.localRepo.history.density.toCompact
+          }
+          className='grid size-8 place-items-center rounded-lg text-foreground-muted transition-colors hover:bg-surface-2 hover:text-foreground'
+        >
+          {compact ? <FaGripLines className='size-3.5' /> : <FaBars className='size-3.5' />}
+        </button>
       </div>
-      <p className='px-4 pb-2 text-xs text-foreground-subtle'>
-        {COPY.localRepo.history.count(rows.length, all.length)}
-        {unpushed ? ` · ${COPY.localRepo.history.summary(unpushed.commits.length)}` : ''}
-      </p>
-      <div ref={scrollRef} className='min-h-0 flex-1 overflow-y-auto px-2 pb-3'>
+      <div
+        ref={scrollRef}
+        className='@container min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2'
+      >
         <div className='relative w-full' style={{ height: virtualizer.getTotalSize() }}>
-          {virtualizer.getVirtualItems().map((item) => {
-            const row = rows[item.index];
+          {virtualizer.getVirtualItems().map((virtualItem) => {
+            const item = items[virtualItem.index];
             return (
               <div
-                key={row.sha}
+                key={item.commit.sha}
                 className='absolute top-0 left-0 w-full'
-                style={{ height: item.size, transform: `translateY(${item.start}px)` }}
+                style={{
+                  height: virtualItem.size,
+                  transform: `translateY(${virtualItem.start}px)`
+                }}
               >
                 <Row
                   repoId={repoId}
-                  row={row}
-                  graphWidth={graphWidth}
-                  selected={sha === row.sha}
-                  unpushed={unpushedShas.has(row.sha)}
-                  flat={needle !== ''}
+                  item={item}
+                  density={density}
+                  graphWidth={width}
+                  selected={sha === item.commit.sha}
+                  unpushed={unpushedShas.has(item.commit.sha)}
                   workItems={target !== null}
                   onUndo={() => undoCommit.mutate()}
-                  onEdit={() => void openEditor(row)}
-                  onLink={() => setLinking(row)}
+                  onEdit={() => void openEditor(item.commit)}
+                  onLink={() => setLinking(item.commit)}
                 />
               </div>
             );
           })}
         </div>
-        {graph?.truncated && needle === '' && (
+        {page?.hasMore && needle === '' && (
           <button
             type='button'
             onClick={() => setLimit((value) => value + 400)}
@@ -329,12 +349,31 @@ export function HistoryPanel({ repoId, sha }: Props) {
             {COPY.localRepo.history.loadMore}
           </button>
         )}
-        {rows.length === 0 && needle !== '' && (
+        {items.length === 0 && needle !== '' && (
           <p className='px-3 py-4 text-center text-xs text-foreground-subtle'>
             {COPY.localRepo.history.noMatch}
           </p>
         )}
       </div>
+      <p className='flex shrink-0 gap-1.5 border-t border-line-subtle px-4 py-2 text-xs text-foreground-subtle'>
+        <span>{COPY.localRepo.history.footer.commits(page?.total ?? 0)}</span>
+        {unpushed && (
+          <>
+            <span aria-hidden>·</span>
+            <span>
+              {unpushed.commits.length === 0
+                ? COPY.localRepo.history.footer.allPushed
+                : COPY.localRepo.history.footer.notPushed(unpushed.commits.length)}
+            </span>
+          </>
+        )}
+        <span aria-hidden>·</span>
+        <span>
+          {COPY.localRepo.history.footer.fetched(
+            page?.fetchedAt == null ? null : formatAge(page.fetchedAt / 1000)
+          )}
+        </span>
+      </p>
       {target && (
         <LinkWorkItemDialog
           open={linking !== null}

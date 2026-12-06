@@ -8,7 +8,7 @@ use crate::error::AppError;
 use crate::git::branches::{self, Branch, Contributor};
 use crate::git::changes::{self, RepoStatus};
 use crate::git::diff;
-use crate::git::graph::{self, Graph};
+use crate::git::log::{self, LogPage};
 use crate::git::unpushed::{CommitInfo, Unpushed, commit_info};
 use crate::git::{repo, unpushed};
 use crate::state::AppState;
@@ -473,16 +473,17 @@ pub async fn get_repo_overview(
     })
 }
 
-/// The commit graph of every branch, with the lanes and lines to draw it.
+/// One page of the history of every branch. The UI lays out the lanes from the parents.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_graph(
+pub async fn get_log(
     state: State<'_, AppState>,
     repo_id: i32,
+    skip: u32,
     limit: Option<u32>,
-) -> CommandResult<Graph> {
-    let limit = limit.map_or(graph::PAGE_COMMITS, |value| value as usize);
-    graph::graph(&repo_path(&state, repo_id).await?, limit).await
+) -> CommandResult<LogPage> {
+    let limit = limit.map_or(log::PAGE_COMMITS, |value| value as usize);
+    log::log(&repo_path(&state, repo_id).await?, skip as usize, limit).await
 }
 
 /// Take back the last commit and keep its changes staged. Only a commit that is not pushed, so

@@ -39,6 +39,18 @@ export function formatCommentTime(unixSeconds: number | null, mode: 'relative' |
   return age === 'now' ? age : `${age} ago`;
 }
 
+/** Up to two capital letters for a name, for a small avatar. `Ada Lovelace` gives `AL`. */
+export function initials(name: string) {
+  const words = name
+    .trim()
+    .split(/[\s._-]+/)
+    .filter(Boolean);
+  if (words.length === 0) return '?';
+  const letters =
+    words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[words.length - 1][0];
+  return letters.toUpperCase();
+}
+
 export function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(0)} KB`;

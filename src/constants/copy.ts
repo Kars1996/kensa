@@ -1413,11 +1413,21 @@ export const COPY = {
       fetching: 'Fetching…',
       fetchHint: 'Download what others have pushed, so their commits show here.',
       loadMore: 'Load older commits',
-      count: (shown: number, total: number) =>
-        shown === total ? `${total} commits` : `${shown} of ${total} commits`,
       noMatch: 'No commits match.',
-      summary: (unpushed: number) =>
-        unpushed === 0 ? 'Every commit is pushed.' : `${unpushed} not pushed yet`,
+      footer: {
+        commits: (count: number) =>
+          count === 1 ? '1 commit' : `${count.toLocaleString()} commits`,
+        notPushed: (count: number) => `${count} not pushed`,
+        allPushed: 'All pushed',
+        fetched: (age: string | null) =>
+          age === null ? 'Never fetched' : age === 'now' ? 'Fetched just now' : `Fetched ${age} ago`
+      },
+      density: {
+        toCompact: 'Show compact rows',
+        toComfortable: 'Show comfortable rows'
+      },
+      moreRefs: (count: number) => `+${count} more`,
+      mergeTag: 'Merge commit',
       loading: 'Reading history…',
       unpushedTag: 'unpushed',
       truncated: (count: number) => `Showing the latest ${count} commits.`,
