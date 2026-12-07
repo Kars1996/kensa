@@ -302,6 +302,14 @@ export const SETTING_DEFAULTS = {
   workIssueStart: 'ask' as 'off' | 'ask' | 'auto',
   /** The sections of the instant handover note. A section is on unless it is set to `false`. */
   handoverSections: {} as Record<string, boolean>,
+  /** The first lines of the prompt that Copy as a prompt builds for a coding agent. */
+  agentPromptHeader:
+    'You are working in this project. Address the open review comments on the merge request below.',
+  /** The closing instructions of that prompt. */
+  agentPromptFooter:
+    'Make the changes the comments ask for.\nKeep them minimal and do not refactor code the comments do not mention.\nRun the project checks (format, lint, type check, tests) and fix what fails.\nDo not push, do not post comments and do not resolve threads.',
+  agentPromptResolved: false,
+  agentPromptDrafts: true,
   /** AI narratives of handover notes, by request and head commit. The newest few are kept. */
   handoverCache: {} as Record<string, string>,
   /** Verdicts of the comment judge, by thread and head commit. The newest few are kept. */

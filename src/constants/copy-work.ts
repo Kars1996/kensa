@@ -4,6 +4,49 @@ export const WORK_COPY = {
   workOnHint: 'Get to the right clone and branch in one step',
   handover: 'Handover',
   handoverHint: 'Write a note for whoever picks this up next',
+  agentPrompt: {
+    action: 'Copy comments as a prompt',
+    hint: 'Turn the open threads and your drafts into a prompt for a coding agent',
+    title: 'Prompt for a coding agent',
+    description: (mark: string) => `Open threads and drafts of ${mark}, ready to paste.`,
+    gathering: 'Gathering the threads…',
+    copy: 'Copy prompt',
+    copied: 'Copied',
+    close: 'Close',
+    counts: (threads: number, drafts: number) =>
+      `${threads} ${threads === 1 ? 'thread' : 'threads'}, ${drafts} ${drafts === 1 ? 'draft' : 'drafts'}`,
+    nothing:
+      'No open threads and no drafts. The prompt has only the request and your instructions.',
+    words: {
+      request: 'Merge request',
+      branches: (source: string, target: string) => `Branch: \`${source}\` into \`${target}\``,
+      link: 'Link',
+      threads: 'Review threads',
+      drafts: 'My draft comments',
+      draftTag: 'draft',
+      replyTag: 'reply',
+      resolvedTag: 'resolved',
+      general: 'General comment',
+      wholeFile: 'whole file',
+      oldSide: 'removed line',
+      lines: (start: number, end: number) => `lines ${start} to ${end}`,
+      line: (line: number) => `line ${line}`,
+      codeMissing: 'Code not available. Open the file at this place.',
+      none: 'None.'
+    },
+    settings: {
+      group: 'Comments as a prompt',
+      groupHint: 'What the copied prompt for a coding agent says.',
+      header: 'Prompt header',
+      headerHint: 'The first lines of the prompt.',
+      footer: 'Prompt footer',
+      footerHint: 'The closing instructions of the prompt.',
+      resolved: 'Include resolved threads',
+      resolvedHint: 'Resolved threads are marked as resolved in the prompt.',
+      drafts: 'Include my drafts',
+      draftsHint: 'Your pending comments, marked as drafts.'
+    }
+  },
   flow: {
     resolving: 'Looking for your clone…',
     titleRequest: (branch: string) => `Work on ${branch}`,
