@@ -158,9 +158,7 @@ function api(fixtures: boolean) {
     remove: (instanceId: number, project: string, id: number, destroy: boolean) =>
       commands.deleteIssue(instanceId, project, id, destroy),
     restore: commands.restoreIssue,
-    // Permanent delete of an item that is in the bin is the same call with `destroy` set.
-    destroy: (instanceId: number, project: string, id: number) =>
-      commands.deleteIssue(instanceId, project, id, true),
+    destroy: commands.destroyDeletedIssue,
     listDeleted: (instanceId: number) => commands.listDeletedIssues(instanceId, null),
     loadRequests: commands.loadIssueRequests,
     requestIssues: commands.listRequestIssues,
@@ -1032,25 +1030,53 @@ export function useAncestors(parent: Issue | null | undefined) {
 
 type ListSnapshot = Array<[readonly unknown[], IssuePage | undefined]>;
 
+const fewer = (count: number | null, by: number) =>
+  count === null ? null : Math.max(0, count - by);
+
 /** Take issues out of every cached list, and let their sub-issues lose the parent. */
 function dropRows(client: QueryClient, issues: Issue[]) {
   const gone = new Set(issues.map(issueKey));
   client.setQueriesData<IssuePage>({ queryKey: [...queryKeys.issues, 'list'] }, (old) => {
     if (!old) return old;
-    const kept = old.issues
-      .filter((row) => !gone.has(issueKey(row)))
-      .map((row) =>
-        row.parentId !== null &&
-        gone.has(issueKey({ instanceId: row.instanceId, id: row.parentId }))
-          ? { ...row, parentId: null }
-          : row
-      );
+    const kept = old.issues.filter((row) => !gone.has(issueKey(row))).map(withoutGoneLinks);
     return {
       ...old,
       issues: kept,
       total: Math.max(0, old.total - (old.issues.length - kept.length))
     };
   });
+  // A parent that is open in a page no longer lists the deleted sub-issue, and a sub-issue that is
+  // open loses its parent. Without this the page shows a row that is gone until the next read.
+  client.setQueriesData<IssueDetail>({ queryKey: [...queryKeys.issues, 'detail'] }, (old) => {
+    if (!old) return old;
+    const children = old.children.filter((row) => !gone.has(issueKey(row)));
+    const parentGone = old.parent !== null && gone.has(issueKey(old.parent));
+    if (children.length === old.children.length && !parentGone) return old;
+    return {
+      ...old,
+      children,
+      parent: parentGone ? null : old.parent,
+      issue: {
+        ...withoutGoneLinks(old.issue),
+        childCount: fewer(old.issue.childCount, old.children.length - children.length)
+      }
+    };
+  });
+
+  /** A row that lost its parent has none, and a parent that lost a sub-issue counts one less. */
+  function withoutGoneLinks(row: Issue): Issue {
+    const lost = issues.filter(
+      (item) => item.instanceId === row.instanceId && item.parentId === row.id
+    ).length;
+    const orphan =
+      row.parentId !== null && gone.has(issueKey({ instanceId: row.instanceId, id: row.parentId }));
+    if (!orphan && lost === 0) return row;
+    return {
+      ...row,
+      parentId: orphan ? null : row.parentId,
+      childCount: fewer(row.childCount, lost)
+    };
+  }
 }
 
 /**
@@ -1170,7 +1196,11 @@ export function useDeletedActions() {
   const destroy = useMutation({
     mutationFn: (item: DeletedIssue) =>
       api(fixtures).destroy(item.instanceId, item.project, item.id),
-    onSuccess: refresh,
+    onSuccess: (_done, item) => {
+      toast(COPY.issues.delete.destroyed(item.key));
+      client.removeQueries({ queryKey: queryKeys.issueDetail(fixtures, item.instanceId, item.id) });
+      refresh();
+    },
     onError: (error) => showError(COPY.issues.errors.delete, describeError(error))
   });
   return { restore, destroy };

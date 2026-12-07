@@ -15,7 +15,6 @@ const copy = COPY.settings.issues;
 
 function IssuesSettingsPage() {
   const [confirmDelete, setConfirmDelete] = useSetting('issuesConfirmDelete');
-  const [allowDestroy, setAllowDestroy] = useSetting('issuesAllowDestroy');
   const [openAs, setOpenAs] = useSetting('issuesOpenAs');
   const [openScope, setOpenScope] = useSetting('issuesOpenScope');
   const [openClosed, setOpenClosed] = useSetting('issuesOpenClosed');
@@ -80,13 +79,6 @@ function IssuesSettingsPage() {
           hint={copy.confirmDeleteHint}
         >
           <Toggle checked={confirmDelete} onChange={setConfirmDelete} label={copy.confirmDelete} />
-        </SettingsRow>
-        <SettingsRow
-          settingId='issues-allow-destroy'
-          title={copy.allowDestroy}
-          hint={copy.allowDestroyHint}
-        >
-          <Toggle checked={allowDestroy} onChange={setAllowDestroy} label={copy.allowDestroy} />
         </SettingsRow>
       </SettingsGroup>
     </SettingsPage>

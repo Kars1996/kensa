@@ -320,14 +320,20 @@ pub fn recycle_bin_details_path(project: &str, ids: &[i32], api_version: &str) -
 
 /// The body that takes a work item out of the recycle bin.
 pub fn restore_body() -> Value {
-    json!({ "isDeleted": false })
+    json!({ "IsDeleted": false })
 }
 
 /// Deleted work items from the recycle bin. The list answer may name only the ids. The answer of a
 /// read by ids has the title, the type and who deleted the item. An entry that cannot be read is
 /// left out.
 pub fn deleted_from(instance_id: i32, project: &str, answer: &Value) -> Vec<DeletedIssue> {
-    let entries = answer["value"].as_array().or_else(|| answer.as_array());
+    // The read of one item answers with the item itself, not with a list.
+    let single = std::slice::from_ref(answer);
+    let entries = answer["value"]
+        .as_array()
+        .or_else(|| answer.as_array())
+        .map(Vec::as_slice)
+        .or_else(|| (!answer["id"].is_null()).then_some(single));
     entries
         .into_iter()
         .flatten()
@@ -1737,7 +1743,7 @@ mod tests {
 
     #[test]
     fn restore_and_recycle_bin_requests_are_built() {
-        assert_eq!(restore_body(), json!({ "isDeleted": false }));
+        assert_eq!(restore_body(), json!({ "IsDeleted": false }));
         assert_eq!(
             recycle_bin_path("Shop", Some(7), "7.1"),
             "Shop/_apis/wit/recyclebin/7?api-version=7.1"
@@ -1772,6 +1778,44 @@ mod tests {
         assert_eq!(found[1].project, "Fallback");
         assert_eq!(found[1].deleted_by.as_deref(), Some("Alex Kim"));
         assert!(deleted_from(1, "Shop", &json!({ "count": 0, "value": [] })).is_empty());
+    }
+
+    #[test]
+    fn a_list_that_names_only_ids_reads_no_item_but_gives_the_ids() {
+        let answer = json!({ "count": 2, "value": [
+            { "id": 21, "url": "https://dev.azure.com/o/p/_apis/wit/recycleBin/21" },
+            { "id": 22, "url": "https://dev.azure.com/o/p/_apis/wit/recycleBin/22" }
+        ]});
+        assert!(deleted_from(1, "Shop", &answer).is_empty());
+        assert_eq!(pull_work_item_ids(&answer), [21, 22]);
+    }
+
+    #[test]
+    fn reads_one_deleted_item_with_its_resource() {
+        let answer = json!({
+            "id": 31, "code": 200, "name": "Fix the footer", "type": "Task", "project": "Shop",
+            "deletedBy": "Sam Rivera <sam@example.com>", "deletedDate": "2026-12-01T08:30:00Z",
+            "resource": { "id": 31, "fields": { "System.Title": "Fix the footer" } }
+        });
+        let found = deleted_from(4, "Fallback", &answer);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].instance_id, 4);
+        assert_eq!(found[0].id, 31);
+        assert_eq!(found[0].title, "Fix the footer");
+        assert_eq!(found[0].deleted_at, "2026-12-01T08:30:00Z");
+        // A read that failed names no title and no item.
+        assert!(deleted_from(4, "Shop", &json!({ "id": 32, "code": 404 })).is_empty());
+        assert!(deleted_from(4, "Shop", &json!(null)).is_empty());
+    }
+
+    #[test]
+    fn restore_and_destroy_share_the_item_path_of_the_bin() {
+        // Restore is a PATCH with the body, Delete permanently is a DELETE with none. Both name the
+        // same address, and the project is encoded.
+        let path = recycle_bin_path("Shop & Co", Some(8), "7.1");
+        assert_eq!(path, "Shop%20%26%20Co/_apis/wit/recyclebin/8?api-version=7.1");
+        assert_ne!(path, delete_path("Shop & Co", 8, true, "7.1"));
+        assert_eq!(restore_body().to_string(), r#"{"IsDeleted":false}"#);
     }
 
     fn pull_link(id: i32) -> Value {

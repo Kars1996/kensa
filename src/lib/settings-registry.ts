@@ -1458,13 +1458,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['delete', 'confirm', 'ask', 'recycle bin', 'work item', 'issue'],
     page: 'issues'
   }),
-  toggle('issuesAllowDestroy', {
-    id: 'issues-allow-destroy',
-    title: issuesCopy.allowDestroy,
-    hint: issuesCopy.allowDestroyHint,
-    keywords: ['permanent', 'destroy', 'delete for good', 'recycle bin', 'work item', 'issue'],
-    page: 'issues'
-  }),
   choice(
     'issuesOpenAs',
     (['last', 'list', 'board', 'tree'] as const).map((value) => ({

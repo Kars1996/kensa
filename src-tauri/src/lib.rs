@@ -121,6 +121,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::issues::list_issue_options,
         commands::issues::delete_issue,
         commands::issues::restore_issue,
+        commands::issues::destroy_deleted_issue,
         commands::issues::list_deleted_issues,
         commands::issues::load_issue_requests,
         commands::issue_links::list_request_issues,
