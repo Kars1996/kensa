@@ -374,6 +374,22 @@ export const commands = {
 	addWorktree: (repoId: number, folder: string, branch: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("add_worktree", { repoId, folder, branch }, options),
 	/**  Apply one commit to the branch that is checked out. */
 	cherryPickCommit: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cherry_pick_commit", { repoId, sha }, options),
+	/**  What a commit's menu needs: uncommitted work, merge, pushed and HEAD. */
+	getCommitState: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<CommitState>("get_commit_state", { repoId, sha }, options),
+	/**  Which files a revert touches and which would conflict, without changing anything. */
+	getRevertPreview: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<RevertPreview>("get_revert_preview", { repoId, sha }, options),
+	/**  Add a commit that undoes `sha`. A conflict is undone, so nothing changes. */
+	revertCommit: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("revert_commit", { repoId, sha }, options),
+	/**  Start a branch at a commit and switch to it. */
+	createBranchAt: (repoId: number, name: string, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("create_branch_at", { repoId, name, sha }, options),
+	/**  Look at a commit with HEAD detached. */
+	checkoutCommit: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("checkout_commit", { repoId, sha }, options),
+	/**  What a reset to a commit would drop, and whether any of it is pushed. */
+	getResetPreview: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<ResetPreview>("get_reset_preview", { repoId, sha }, options),
+	/**  Move the current branch to a commit. Pushed commits and uncommitted work need an explicit yes. */
+	resetToCommit: (repoId: number, sha: string, mode: ResetMode, allowPushed: boolean, discardChanges: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("reset_to_commit", { repoId, sha, mode, allowPushed, discardChanges }, options),
+	/**  What changes from a commit to the one you are on, as one patch. */
+	getComparePatch: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_compare_patch", { repoId, sha }, options),
 	/**  The web page of the repo's `origin` on its host, for opening in a browser. */
 	getRepoWebUrl: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_repo_web_url", { repoId }, options),
 	/**
@@ -676,6 +692,16 @@ export type CommitRequest = {
 	coAuthors: string[],
 	/**  Skip the `pre-commit` and `commit-msg` hooks. The UI asks the user first. */
 	noVerify: boolean,
+};
+
+/**  What a commit's menu needs to know before it offers an action. */
+export type CommitState = {
+	/**  Uncommitted changes exist, so an action that moves files would mix with them. */
+	dirty: boolean,
+	merge: boolean,
+	/**  Some remote branch holds this commit, so others may have it. */
+	pushed: boolean,
+	head: boolean,
 };
 
 export type ConflictFileContent = {
@@ -1792,6 +1818,36 @@ export type RequestPerson = {
  *  is found in the local copies or read for the issue.
  */
 export type RequestState = "none" | "unknown" | "open" | "merged" | "closed";
+
+/**  How `git reset` treats the index and the files. */
+export type ResetMode = 
+/**  Move the branch only. The changes of the dropped commits stay staged. */
+"soft" | 
+/**  Move the branch and unstage. The changes stay in the files. */
+"mixed" | 
+/**  Move the branch and make the files match. Uncommitted work is lost. */
+"hard";
+
+export type ResetPreview = {
+	/**  Commits the branch gives up. */
+	dropped: number,
+	/**  How many of those a remote branch holds. */
+	pushed: number,
+	dirty: boolean,
+	/**  The target is on the current branch. A reset to anything else is refused. */
+	onBranch: boolean,
+};
+
+export type RevertPreview = {
+	/**  The files the commit changed, which the revert changes back. */
+	files: string[],
+	/**  Files that would conflict on the current branch. Empty when git could not tell. */
+	conflicts: string[],
+	/**  `false` when git is too old to dry-run, so the conflicts are unknown. */
+	checked: boolean,
+	merge: boolean,
+	dirty: boolean,
+};
 
 /**  What the reviewer decides when sending a review. */
 export type ReviewDecision = "comment" | "approve" | "requestChanges" | 

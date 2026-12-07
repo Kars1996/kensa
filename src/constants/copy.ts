@@ -1406,7 +1406,16 @@ export const COPY = {
         copyMessage: 'Copy message',
         editMessage: 'Edit message…',
         linkWorkItem: 'Link to work item…',
-        undo: 'Undo this commit (keep the changes)'
+        undo: 'Undo this commit (keep the changes)',
+        compare: 'Compare with HEAD…',
+        branchHere: 'Create branch here…',
+        checkout: 'Check out this commit…',
+        cherryPick: 'Cherry-pick onto this branch…',
+        revert: 'Revert this commit…',
+        reset: 'Reset branch to here',
+        resetSoft: 'Soft: keep changes staged',
+        resetMixed: 'Mixed: keep changes unstaged',
+        resetHard: 'Hard: discard all changes…'
       },
       search: 'Search by message, author, hash or branch',
       fetch: 'Fetch',
@@ -1440,6 +1449,76 @@ export const COPY = {
         },
         remove: (label: string) => `Remove filter ${label}`,
         fileHistory: 'Show history of this file'
+      },
+      actions: {
+        cancel: 'Cancel',
+        dirty:
+          'You have uncommitted changes. Commit or stash them first, so nothing gets mixed up.',
+        checking: 'Checking…',
+        revert: {
+          title: (sha: string) => `Revert ${sha}?`,
+          body: 'Adds a new commit that undoes this one. History is not rewritten, so it is safe on a pushed commit.',
+          files: (count: number) =>
+            count === 1 ? 'Changes back 1 file' : `Changes back ${count} files`,
+          merge:
+            'This is a merge. The revert keeps the first parent, the branch it was merged into.',
+          conflicts: 'Later changes touch the same lines, so the revert would conflict in:',
+          unchecked:
+            'This version of git cannot check for conflicts first. A conflict is undone, so nothing is left half done.',
+          confirm: 'Revert'
+        },
+        cherryPick: {
+          title: (sha: string) => `Cherry-pick ${sha}?`,
+          body: (branch: string) =>
+            `Applies this commit's changes as a new commit on ${branch}. A conflict is undone, so nothing is left half done.`,
+          confirm: 'Cherry-pick'
+        },
+        branch: {
+          title: 'Create a branch here',
+          body: (sha: string) => `Starts a branch at ${sha} and switches to it.`,
+          name: 'Branch name',
+          placeholder: 'fix-login-redirect',
+          confirm: 'Create branch'
+        },
+        checkout: {
+          title: (sha: string) => `Check out ${sha}?`,
+          body: 'Looks at this commit with no branch, which git calls a detached HEAD. Commits made there belong to no branch until you start one.',
+          confirm: 'Check out'
+        },
+        reset: {
+          title: (sha: string) => `Reset to ${sha}`,
+          mode: 'How to reset',
+          soft: 'Soft',
+          mixed: 'Mixed',
+          hard: 'Hard',
+          softBody: 'The branch moves. Everything the dropped commits changed stays staged.',
+          mixedBody: 'The branch moves. The changes stay in your files, unstaged.',
+          hardBody:
+            'The branch moves and your files match it. The changes of the dropped commits are gone.',
+          dropped: (count: number) =>
+            count === 0
+              ? 'Nothing to drop. The branch is already here.'
+              : count === 1
+                ? 'Drops 1 commit from this branch.'
+                : `Drops ${count} commits from this branch.`,
+          lostChanges: 'You have uncommitted changes. A hard reset throws them away.',
+          understand: 'I understand this cannot be undone',
+          offBranch:
+            'This commit is not on the branch you are on, so the branch cannot move there.',
+          confirm: 'Reset',
+          confirmHard: 'Reset and discard',
+          pushedTitle: 'Some of these commits are pushed',
+          pushedBody: (count: number) =>
+            `${count === 1 ? '1 of the commits' : `${count} of the commits`} is on a remote branch. Others may have it. After this you would need a force push to publish the branch, and their copies would no longer match.`,
+          pushedConfirm: 'Reset anyway',
+          back: 'Back'
+        },
+        compare: {
+          title: (sha: string) => `${sha} compared with HEAD`,
+          body: 'What changes from that commit to the one you are on.',
+          empty: 'No differences. The two commits hold the same files.',
+          loading: 'Comparing…'
+        }
       },
       footer: {
         commits: (count: number) =>

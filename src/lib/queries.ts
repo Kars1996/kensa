@@ -69,6 +69,37 @@ export const commitDetailQuery = (repoId: number, sha: string) =>
     staleTime: Infinity
   });
 
+// The answers below describe the repo as it is now, so they are asked again every time.
+const FRESH = { staleTime: 0, gcTime: 0 } as const;
+
+export const commitStateQuery = (repoId: number, sha: string) =>
+  queryOptions({
+    queryKey: [...queryKeys.repo(repoId), 'commit-state', sha],
+    queryFn: () => commands.getCommitState(repoId, sha),
+    ...FRESH
+  });
+
+export const revertPreviewQuery = (repoId: number, sha: string) =>
+  queryOptions({
+    queryKey: [...queryKeys.repo(repoId), 'revert-preview', sha],
+    queryFn: () => commands.getRevertPreview(repoId, sha),
+    ...FRESH
+  });
+
+export const resetPreviewQuery = (repoId: number, sha: string) =>
+  queryOptions({
+    queryKey: [...queryKeys.repo(repoId), 'reset-preview', sha],
+    queryFn: () => commands.getResetPreview(repoId, sha),
+    ...FRESH
+  });
+
+export const comparePatchQuery = (repoId: number, sha: string) =>
+  queryOptions({
+    queryKey: [...queryKeys.repo(repoId), 'compare', sha],
+    queryFn: () => commands.getComparePatch(repoId, sha),
+    ...FRESH
+  });
+
 export const changesPatchQuery = (repoId: number, staged: boolean) =>
   queryOptions({
     queryKey: queryKeys.changesPatch(repoId, staged),

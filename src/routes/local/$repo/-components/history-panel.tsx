@@ -6,7 +6,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { FaBars, FaGripLines } from 'react-icons/fa';
 
 import { Private } from '@/components/global/private';
-import { RowMenu } from '@/components/global/row-menu';
+import { RowMenu, type MenuEntry } from '@/components/global/row-menu';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -33,6 +33,7 @@ import { addWorkItemToMessage, fullMessage } from '@/lib/work-items';
 
 import { COPY } from '@/constants';
 
+import { useCommitActions } from './commit-actions';
 import { GRAPH_METRICS, GraphCell, graphWidth, laneColor, type Density } from './graph-cell';
 import { HistoryFilters } from './history-filters';
 import { LinkWorkItemDialog } from './link-work-item-dialog';
@@ -76,6 +77,8 @@ type RowProps = {
   onUndo: () => void;
   onEdit: () => void;
   onLink: () => void;
+  /** More menu items for this commit, after the ones that belong to the row itself. */
+  moreItems: (commit: LogCommit, isHead: boolean) => MenuEntry[];
 };
 
 function Row({
@@ -88,7 +91,8 @@ function Row({
   workItems,
   onUndo,
   onEdit,
-  onLink
+  onLink,
+  moreItems
 }: RowProps) {
   const { commit, layout } = item;
   const isHead = commit.refs.some((ref) => ref.kind === 'head');
@@ -129,7 +133,8 @@ function Row({
           hidden: !(isHead && unpushed),
           destructive: true,
           onSelect: onUndo
-        }
+        },
+        ...moreItems(commit, isHead)
       ]}
     >
       <Link
@@ -221,6 +226,7 @@ export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Prop
     placeholderData: keepPreviousData
   });
   const { fetch, undoCommit, amendMessage } = useRepoActions(repoId);
+  const commitActions = useCommitActions(repoId);
   const [editing, setEditing] = useState<LogCommit | null>(null);
   const [message, setMessage] = useState('');
   const [linking, setLinking] = useState<LogCommit | null>(null);
@@ -326,6 +332,7 @@ export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Prop
                   onUndo={() => undoCommit.mutate()}
                   onEdit={() => void openEditor(item.commit)}
                   onLink={() => setLinking(item.commit)}
+                  moreItems={commitActions.menu}
                 />
               </div>
             );
@@ -365,6 +372,7 @@ export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Prop
           )}
         </span>
       </p>
+      {commitActions.dialogs}
       {target && (
         <LinkWorkItemDialog
           open={linking !== null}

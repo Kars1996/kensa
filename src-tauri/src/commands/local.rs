@@ -7,6 +7,7 @@ use tauri::State;
 use crate::error::AppError;
 use crate::git::branches::{self, Branch, Contributor};
 use crate::git::changes::{self, RepoStatus};
+use crate::git::commit_ops::{self, CommitState, ResetMode, ResetPreview, RevertPreview};
 use crate::git::diff;
 use crate::git::log::{self, LogFilter, LogPage};
 use crate::git::unpushed::{CommitInfo, Unpushed, commit_info};
@@ -374,9 +375,107 @@ pub async fn cherry_pick_commit(
     repo_id: i32,
     sha: String,
 ) -> CommandResult<()> {
-    branches::cherry_pick(&repo_path(&state, repo_id).await?, &sha).await
+    commit_ops::cherry_pick(&repo_path(&state, repo_id).await?, &sha).await
 }
 
+/// What a commit's menu needs: uncommitted work, merge, pushed and HEAD.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_commit_state(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    sha: String,
+) -> CommandResult<CommitState> {
+    commit_ops::state(&repo_path(&state, repo_id).await?, &sha).await
+}
+
+/// Which files a revert touches and which would conflict, without changing anything.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_revert_preview(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    sha: String,
+) -> CommandResult<RevertPreview> {
+    commit_ops::revert_preview(&repo_path(&state, repo_id).await?, &sha).await
+}
+
+/// Add a commit that undoes `sha`. A conflict is undone, so nothing changes.
+#[tauri::command]
+#[specta::specta]
+pub async fn revert_commit(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    sha: String,
+) -> CommandResult<()> {
+    commit_ops::revert(&repo_path(&state, repo_id).await?, &sha).await
+}
+
+/// Start a branch at a commit and switch to it.
+#[tauri::command]
+#[specta::specta]
+pub async fn create_branch_at(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    name: String,
+    sha: String,
+) -> CommandResult<()> {
+    commit_ops::branch_here(&repo_path(&state, repo_id).await?, &name, &sha).await
+}
+
+/// Look at a commit with HEAD detached.
+#[tauri::command]
+#[specta::specta]
+pub async fn checkout_commit(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    sha: String,
+) -> CommandResult<()> {
+    commit_ops::checkout(&repo_path(&state, repo_id).await?, &sha).await
+}
+
+/// What a reset to a commit would drop, and whether any of it is pushed.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_reset_preview(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    sha: String,
+) -> CommandResult<ResetPreview> {
+    commit_ops::reset_preview(&repo_path(&state, repo_id).await?, &sha).await
+}
+
+/// Move the current branch to a commit. Pushed commits and uncommitted work need an explicit yes.
+#[tauri::command]
+#[specta::specta]
+pub async fn reset_to_commit(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    sha: String,
+    mode: ResetMode,
+    allow_pushed: bool,
+    discard_changes: bool,
+) -> CommandResult<()> {
+    commit_ops::reset(
+        &repo_path(&state, repo_id).await?,
+        &sha,
+        mode,
+        allow_pushed,
+        discard_changes,
+    )
+    .await
+}
+
+/// What changes from a commit to the one you are on, as one patch.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_compare_patch(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    sha: String,
+) -> CommandResult<String> {
+    commit_ops::compare_with_head(&repo_path(&state, repo_id).await?, &sha).await
+}
 #[tauri::command]
 #[specta::specta]
 pub async fn create_branch(
