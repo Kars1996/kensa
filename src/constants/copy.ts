@@ -1584,6 +1584,12 @@ export const COPY = {
       startPage: 'Start page',
       startPageHint: 'The screen Kensa opens on.',
       startPages: { inbox: 'Review requests', issues: 'Issues', last: 'Where I left off' },
+      commandLearning: 'Learn from what I pick in the command menu',
+      commandLearningHint:
+        'Kensa remembers which commands you use, on this computer only, and lists them first. Turn it off to stop remembering and to ignore what it knows.',
+      commandReset: 'Reset learned ranking',
+      commandResetHint: 'Forget what the command menu learned.',
+      commandResetButton: 'Reset',
       tabs: 'Tabs',
       tabsHint:
         'Keep open requests, issues and local repositories in a tab strip. The search bar becomes a search icon.',
@@ -2099,6 +2105,30 @@ export const COPY = {
   },
   commandMenu: {
     placeholder: 'Search or jump to…',
+    palette: {
+      recents: 'Recents',
+      people: 'People',
+      help: 'Prefixes',
+      requestsOf: (name: string) => `Requests by ${name}`,
+      requestCount: (count: number) => `${count} ${count === 1 ? 'request' : 'requests'}`,
+      noResults: (query: string) => `Nothing found for “${query}”`,
+      noResultsTip: 'Try > for actions, # for numbers, @ for people or / for settings.',
+      noPeople: 'No people yet. People come from the requests in your lists.',
+      loading: 'Loading requests…',
+      groups: 'Groups',
+      reset: 'Reset learned ranking',
+      resetDone: 'Learned ranking cleared',
+      prefixes: [
+        { key: '>', label: 'Run an action' },
+        { key: '#', label: 'Find a request or issue by number' },
+        { key: '!', label: 'Find a merge request by number' },
+        { key: '@', label: 'Find a person' },
+        { key: '/', label: 'Search settings' },
+        { key: '?', label: 'Show this help' }
+      ],
+      previewRequest: (path: string, author: string, from: string, to: string) =>
+        `${path} · ${author} · ${from} → ${to}`
+    },
     settings: {
       group: 'Settings',
       pagesGroup: 'Settings pages',

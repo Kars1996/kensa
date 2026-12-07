@@ -8,6 +8,8 @@
 export const NOT_EXPORTED = new Set([
   'unread',
   'openTabs',
+  'commandLearned',
+  'commandRecents',
   'aiCache',
   'guideReviewed',
   'viewedFiles',
