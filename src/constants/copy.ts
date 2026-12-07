@@ -719,6 +719,7 @@ export const COPY = {
     bulletList: 'Bulleted list',
     numberedList: 'Numbered list',
     quote: 'Quote',
+    table: 'Insert a table',
     attach: 'Attach a file',
     mention: 'Mention someone',
     uploading: 'Uploading…',

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
+import { TableKit } from '@tiptap/extension-table';
 import { Markdown as MarkdownExtension } from '@tiptap/markdown';
 import {
   EditorContent,
@@ -20,7 +21,8 @@ import {
   FaListOl,
   FaListUl,
   FaPaperclip,
-  FaQuoteRight
+  FaQuoteRight,
+  FaTable
 } from 'react-icons/fa';
 
 import { UploadNotice } from '@/components/global/upload-notice';
@@ -149,6 +151,15 @@ function Toolbar({ editor, onAttach, attachTip, attachOff, attachBlocked }: Tool
       >
         <FaQuoteRight size={11} />
       </ToolbarButton>
+      <ToolbarButton
+        label={copy.table}
+        active={editor.isActive('table')}
+        onClick={() =>
+          editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+        }
+      >
+        <FaTable size={11} />
+      </ToolbarButton>
       <span className='flex-1' />
       <ToolbarButton
         label={attachTip}
@@ -269,6 +280,8 @@ export function MarkdownEditor({
     extensions: [
       StarterKit,
       MarkdownExtension,
+      // Cells hold inline text only, so a table round-trips as GFM. Tab and Shift+Tab move between cells.
+      TableKit.configure({ table: { resizable: false } }),
       Placeholder.configure({ placeholder: placeholder ?? COPY.editor.placeholder }),
       AssetImage.configure({ instanceId, projectId, projectPath } as never)
     ],
@@ -293,6 +306,7 @@ export function MarkdownEditor({
         if (
           inside?.isActive('bulletList') ||
           inside?.isActive('orderedList') ||
+          inside?.isActive('table') ||
           inside?.isActive('codeBlock')
         ) {
           return false;
