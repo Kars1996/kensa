@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
+import { FaHistory } from 'react-icons/fa';
 
 import { PatchView } from '@/components/diff/lazy-patch-view';
 import {
@@ -12,6 +14,7 @@ import {
 } from '@/components/diff/patch-stats';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { Private } from '@/components/global/private';
+import { RowMenu } from '@/components/global/row-menu';
 import { useSetting } from '@/hooks/use-setting';
 import { fileLoader, mediaSource } from '@/lib/file-loader';
 import { formatWhen } from '@/lib/format';
@@ -27,6 +30,14 @@ type Props = { repoId: number; sha?: string };
 /** One commit: its message, a list of its files, and the diff of every file in one scrolling list. */
 export function CommitPane({ repoId, sha }: Props) {
   const [diffStyle] = useSetting('diffStyle');
+  const navigate = useNavigate();
+  // Show only the commits that touched the file, followed across renames.
+  const showFileHistory = (path: string) =>
+    void navigate({
+      to: '/local/$repo/history',
+      params: { repo: String(repoId) },
+      search: (previous) => ({ ...previous, path, sha: undefined })
+    });
   const { data } = useQuery({
     ...commitDetailQuery(repoId, sha ?? ''),
     enabled: Boolean(sha)
@@ -90,22 +101,44 @@ export function CommitPane({ repoId, sha }: Props) {
               const stats = fileStats(file);
               const { dir, name } = splitPath(file.name);
               return (
-                <li key={`${file.prevName ?? ''}>${file.name}`}>
+                <li key={`${file.prevName ?? ''}>${file.name}`} className='group/file relative'>
+                  <RowMenu
+                    items={() => [
+                      {
+                        label: COPY.localRepo.history.filters.fileHistory,
+                        onSelect: () => showFileHistory(file.name)
+                      },
+                      {
+                        label: COPY.localRepo.contextMenu.copyPath,
+                        onSelect: () => void navigator.clipboard.writeText(file.name)
+                      }
+                    ]}
+                  >
+                    <button
+                      type='button'
+                      onClick={() => scrollToFile(fileAnchor(commit.sha, file.name))}
+                      className='flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-surface-1'
+                    >
+                      <span className='min-w-0 flex-1 truncate'>
+                        <span className='font-medium'>{name}</span>
+                        <span className='ml-1.5 text-xs text-foreground-subtle'>{dir}</span>
+                      </span>
+                      {stats.added > 0 && (
+                        <span className='font-mono text-xs text-positive'>+{stats.added}</span>
+                      )}
+                      {stats.removed > 0 && (
+                        <span className='font-mono text-xs text-negative'>−{stats.removed}</span>
+                      )}
+                    </button>
+                  </RowMenu>
                   <button
                     type='button'
-                    onClick={() => scrollToFile(fileAnchor(commit.sha, file.name))}
-                    className='flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] transition-colors hover:bg-surface-1'
+                    aria-label={COPY.localRepo.history.filters.fileHistory}
+                    data-tip={COPY.localRepo.history.filters.fileHistory}
+                    onClick={() => showFileHistory(file.name)}
+                    className='absolute top-1 right-1 hidden size-5 place-items-center rounded bg-well text-foreground-subtle ring-1 ring-line transition-colors group-hover/file:grid hover:text-foreground'
                   >
-                    <span className='min-w-0 flex-1 truncate'>
-                      <span className='font-medium'>{name}</span>
-                      <span className='ml-1.5 text-xs text-foreground-subtle'>{dir}</span>
-                    </span>
-                    {stats.added > 0 && (
-                      <span className='font-mono text-xs text-positive'>+{stats.added}</span>
-                    )}
-                    {stats.removed > 0 && (
-                      <span className='font-mono text-xs text-negative'>−{stats.removed}</span>
-                    )}
+                    <FaHistory size={10} />
                   </button>
                 </li>
               );

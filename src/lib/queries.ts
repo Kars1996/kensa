@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 
+import type { LogFilter } from './bindings.gen';
 import { commands } from './ipc';
 import { queryKeys } from './query-keys';
 
@@ -45,10 +46,10 @@ export const unpushedQuery = (repoId: number) =>
 export const branchesQuery = (repoId: number) =>
   queryOptions({ ...overviewQuery(repoId), select: (overview) => overview.branches });
 
-export const logQuery = (repoId: number, limit = 200) =>
+export const logQuery = (repoId: number, limit = 200, filter: LogFilter | null = null) =>
   queryOptions({
-    queryKey: queryKeys.graph(repoId, limit),
-    queryFn: () => commands.getLog(repoId, 0, limit),
+    queryKey: queryKeys.graph(repoId, limit, filter),
+    queryFn: () => commands.getLog(repoId, 0, limit, filter),
     staleTime: VOLATILE_MS,
     refetchOnWindowFocus: true
   });

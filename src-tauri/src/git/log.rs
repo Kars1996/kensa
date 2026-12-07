@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::error::AppResult;
@@ -125,17 +125,91 @@ async fn fetched_at(repo: &Path) -> Option<f64> {
     Some(modified.duration_since(UNIX_EPOCH).ok()?.as_millis() as f64)
 }
 
-/// One page of the history of every branch, newest first, parents after children.
-pub async fn log(repo: &Path, skip: usize, limit: usize) -> AppResult<LogPage> {
+/// Which commits the log walks from.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, Type, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum LogScope {
+    /// Every branch, tag and remote branch.
+    #[default]
+    All,
+    /// Only what the checked-out branch can reach.
+    Current,
+}
+
+/// What the history search narrows to. Git does the matching, so a long history stays fast.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LogFilter {
+    #[serde(default)]
+    pub scope: LogScope,
+    /// Text in the commit message.
+    pub query: Option<String>,
+    pub author: Option<String>,
+    /// A file whose history to follow across renames.
+    pub path: Option<String>,
+    /// First day to include, as `YYYY-MM-DD`.
+    pub since: Option<String>,
+    /// Last day to include, as `YYYY-MM-DD`.
+    pub until: Option<String>,
+}
+
+fn clean(value: &Option<String>) -> Option<&str> {
+    value.as_deref().map(str::trim).filter(|text| !text.is_empty())
+}
+
+/// The arguments that select commits. Each value sits in its own `--name=value` argument, so a
+/// value that starts with a dash is never read as an option.
+fn filter_args(filter: &LogFilter) -> Vec<String> {
+    let mut args = vec![if filter.scope == LogScope::All { "--all" } else { "HEAD" }.to_owned()];
+    if let Some(query) = clean(&filter.query) {
+        args.push("--regexp-ignore-case".to_owned());
+        args.push("--fixed-strings".to_owned());
+        args.push(format!("--grep={query}"));
+    }
+    if let Some(author) = clean(&filter.author) {
+        args.push("--regexp-ignore-case".to_owned());
+        args.push("--fixed-strings".to_owned());
+        args.push(format!("--author={author}"));
+    }
+    if let Some(since) = clean(&filter.since) {
+        args.push(format!("--since={since} 00:00:00"));
+    }
+    if let Some(until) = clean(&filter.until) {
+        args.push(format!("--until={until} 23:59:59"));
+    }
+    args
+}
+
+/// One page of the history, newest first, parents after children.
+pub async fn log(repo: &Path, skip: usize, limit: usize, filter: &LogFilter) -> AppResult<LogPage> {
     let limit = limit.clamp(1, MAX_SPAN);
-    let skip_arg = format!("--skip={skip}");
+    let selection = filter_args(filter);
+    let path = clean(&filter.path).map(str::to_owned);
+
+    let mut log_args: Vec<String> = vec!["log".to_owned(), "--topo-order".to_owned()];
+    log_args.push(format!("--skip={skip}"));
     // One more than asked, to learn whether a next page exists.
-    let count_arg = format!("--max-count={}", limit + 1);
-    let log_args = ["log", "--all", "--topo-order", skip_arg.as_str(), count_arg.as_str(), FORMAT];
+    log_args.push(format!("--max-count={}", limit + 1));
+    log_args.push(FORMAT.to_owned());
+    log_args.extend(selection.iter().cloned());
+    if let Some(path) = &path {
+        // `--follow` keeps the history of a file across a rename.
+        log_args.push("--follow".to_owned());
+        log_args.push("--".to_owned());
+        log_args.push(path.clone());
+    }
+
+    let mut count_args: Vec<String> = vec!["rev-list".to_owned(), "--count".to_owned()];
+    count_args.extend(selection);
+    if let Some(path) = &path {
+        count_args.push("--".to_owned());
+        count_args.push(path.clone());
+    }
+
     let (log, remote_text, total, fetched) = tokio::join!(
         git(repo, &log_args, &[]),
         git(repo, &["remote"], &[]),
-        git(repo, &["rev-list", "--all", "--count"], &[]),
+        git(repo, &count_args, &[]),
         fetched_at(repo)
     );
     let remotes: Vec<String> = remote_text.unwrap_or_default().lines().map(str::to_owned).collect();
@@ -143,9 +217,12 @@ pub async fn log(repo: &Path, skip: usize, limit: usize) -> AppResult<LogPage> {
     let mut commits = parse_log(&log.unwrap_or_default(), &remotes);
     let has_more = commits.len() > limit;
     commits.truncate(limit);
+    let counted = total.ok().and_then(|text| text.trim().parse().ok()).unwrap_or(0);
+    // A followed file can have more commits than a plain path count, because of renames.
+    let total = if path.is_some() { counted.max((skip + commits.len()) as u32) } else { counted };
     Ok(LogPage {
         commits,
-        total: total.ok().and_then(|text| text.trim().parse().ok()).unwrap_or(0),
+        total,
         has_more,
         fetched_at: fetched,
     })
@@ -223,12 +300,12 @@ mod tests {
         run(&["switch", "-q", "main"]);
         run(&["commit", "-q", "--allow-empty", "-m", "two"]);
         run(&["merge", "-q", "--no-ff", "feat", "-m", "merge feat"]);
-        let first = log(&dir, 0, 2).await.unwrap();
+        let first = log(&dir, 0, 2, &LogFilter::default()).await.unwrap();
         assert_eq!(first.total, 4);
         assert!(first.has_more);
         assert_eq!(first.commits[0].summary, "merge feat");
         assert_eq!(first.commits[0].parents.len(), 2);
-        let second = log(&dir, 2, 2).await.unwrap();
+        let second = log(&dir, 2, 2, &LogFilter::default()).await.unwrap();
         assert!(!second.has_more);
         assert_eq!(second.commits.len(), 2);
         // A parent comes after its child, which the lane layout relies on.
@@ -239,6 +316,71 @@ mod tests {
                 assert!(at > index);
             }
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn git_in(dir: &std::path::Path, args: &[&str]) {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(["-c", "user.name=Ada", "-c", "user.email=ada@t", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    }
+
+    #[test]
+    fn a_value_with_a_dash_is_not_an_option() {
+        let filter = LogFilter { query: Some("--output=x".to_owned()), ..LogFilter::default() };
+        let args = filter_args(&filter);
+        assert!(args.contains(&"--grep=--output=x".to_owned()));
+        assert!(!args.contains(&"--output=x".to_owned()));
+    }
+
+    /// Message, author, date, branch scope and a followed file, all through real `git log`.
+    #[tokio::test]
+    async fn filters_a_real_repo() {
+        let dir = std::env::temp_dir().join(format!("kensa-filter-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        git_in(&dir, &["init", "-q", "-b", "main"]);
+        std::fs::write(dir.join("old.txt"), "one\ntwo\nthree\nfour\nfive\n").unwrap();
+        git_in(&dir, &["add", "."]);
+        git_in(&dir, &["commit", "-q", "-m", "Add the old file"]);
+        git_in(&dir, &["mv", "old.txt", "new.txt"]);
+        git_in(&dir, &["commit", "-q", "-m", "Rename the file"]);
+        std::fs::write(dir.join("other.txt"), "x").unwrap();
+        git_in(&dir, &["add", "."]);
+        git_in(&dir, &["commit", "-q", "--author=Bob <bob@t>", "-m", "Add other"]);
+        git_in(&dir, &["switch", "-q", "-c", "side"]);
+        git_in(&dir, &["commit", "-q", "--allow-empty", "-m", "Only on side"]);
+        git_in(&dir, &["switch", "-q", "main"]);
+
+        let summaries = |page: &LogPage| -> Vec<String> {
+            page.commits.iter().map(|commit| commit.summary.clone()).collect()
+        };
+        let all = log(&dir, 0, 50, &LogFilter::default()).await.unwrap();
+        assert_eq!(all.total, 4);
+
+        let current = LogFilter { scope: LogScope::Current, ..LogFilter::default() };
+        assert_eq!(log(&dir, 0, 50, &current).await.unwrap().total, 3);
+
+        let query = LogFilter { query: Some("RENAME".to_owned()), ..LogFilter::default() };
+        assert_eq!(summaries(&log(&dir, 0, 50, &query).await.unwrap()), vec!["Rename the file"]);
+
+        let author = LogFilter { author: Some("bob".to_owned()), ..LogFilter::default() };
+        assert_eq!(summaries(&log(&dir, 0, 50, &author).await.unwrap()), vec!["Add other"]);
+
+        let before = LogFilter { until: Some("2000-01-01".to_owned()), ..LogFilter::default() };
+        assert!(log(&dir, 0, 50, &before).await.unwrap().commits.is_empty());
+        let after = LogFilter { since: Some("2000-01-01".to_owned()), ..LogFilter::default() };
+        assert_eq!(log(&dir, 0, 50, &after).await.unwrap().commits.len(), 4);
+
+        // The file was renamed, so following it reaches the commit that added it as old.txt.
+        let file = LogFilter { path: Some("new.txt".to_owned()), ..LogFilter::default() };
+        let followed = log(&dir, 0, 50, &file).await.unwrap();
+        assert_eq!(summaries(&followed), vec!["Rename the file", "Add the old file"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
