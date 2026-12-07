@@ -105,7 +105,6 @@ export const SETTING_DEFAULTS = {
   /** The master switch for the questions that come before a discard or a delete. */
   confirmDestructive: true,
   alwaysOnTop: false,
-  showDevBadge: true,
   /** The ids of the settings changed last, newest first. The command menu lists them. */
   settingsRecent: [] as string[],
   localReposOpen: true,

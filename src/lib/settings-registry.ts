@@ -541,17 +541,6 @@ const shellEntries: SettingEntry[] = [
     keywords: ['pin', 'float', 'topmost', 'window', 'above'],
     page: 'general'
   }),
-  ...(import.meta.env.DEV
-    ? [
-        toggle('showDevBadge', {
-          id: 'dev-badge',
-          title: shell.devBadge,
-          hint: shell.devBadgeHint,
-          keywords: ['debug', 'developer', 'dev toolbar', 'badge'],
-          page: 'general'
-        })
-      ]
-    : []),
   toggle('confirmDestructive', {
     id: 'confirm-destructive',
     title: shell.confirmDestructive,

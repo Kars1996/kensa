@@ -56,7 +56,6 @@ function GeneralPage() {
   const [commandLearning, setCommandLearning] = useSetting('commandLearning');
   const [tabs, setTabs] = useSetting('tabs');
   const [alwaysOnTop, setAlwaysOnTop] = useSetting('alwaysOnTop');
-  const [showDevBadge, setShowDevBadge] = useSetting('showDevBadge');
   const [confirmDestructive, setConfirmDestructive] = useSetting('confirmDestructive');
   const shell = COPY.settings.shell;
   return (
@@ -165,11 +164,6 @@ function GeneralPage() {
         >
           <Toggle checked={alwaysOnTop} onChange={setAlwaysOnTop} label={shell.alwaysOnTop} />
         </SettingsRow>
-        {import.meta.env.DEV && (
-          <SettingsRow settingId='dev-badge' title={shell.devBadge} hint={shell.devBadgeHint}>
-            <Toggle checked={showDevBadge} onChange={setShowDevBadge} label={shell.devBadge} />
-          </SettingsRow>
-        )}
       </SettingsGroup>
       <SettingsGroup title={shell.safetyGroup}>
         <SettingsRow
