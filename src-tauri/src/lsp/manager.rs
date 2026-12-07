@@ -401,6 +401,70 @@ mod tests {
         assert_eq!(manager.recent_failure(&rust), None);
     }
 
+    /// Runs a real process: a small server written in Node. The test skips when Node is missing.
+    #[tokio::test]
+    async fn talks_to_a_real_server_process_end_to_end() {
+        let path_var = std::env::var("PATH").unwrap_or_default();
+        let Some(node) = crate::lsp::registry::find_on_path("node", &path_var) else {
+            eprintln!("node not found, skipping");
+            return;
+        };
+        // `KENSA_LSP_FIXTURE` lets a test harness outside the crate point at the file.
+        let fixture = std::env::var_os("KENSA_LSP_FIXTURE").map(PathBuf::from).unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lsp/fixtures/fake-server.js")
+        });
+        let def = ServerDef {
+            id: "fake".into(),
+            name: "Fake".into(),
+            command: "node".into(),
+            args: vec![fixture.to_string_lossy().into_owned()],
+            languages: vec![("ts".into(), "typescript".into())],
+            builtin: false,
+        };
+        let root = std::env::temp_dir();
+        let manager = LspManager::default();
+        let fake = Key { root: root.clone(), server_id: "fake".into() };
+        let uri = path_to_uri(&root.join("a.ts").to_string_lossy());
+        let text = "function render() {}\nrender();\n";
+        let ask = |text: &str, method: &str, line: u32, character: u32| {
+            let manager = manager.clone();
+            let (fake, def, node, path_var, uri) =
+                (fake.clone(), def.clone(), node.clone(), path_var.clone(), uri.clone());
+            let text = text.to_owned();
+            let method = method.to_owned();
+            async move {
+                manager
+                    .ask(&fake, &def, &node, &path_var, (&uri, "typescript", &text), &method, |uri| {
+                        json!({ "textDocument": { "uri": uri }, "position": { "line": line, "character": character } })
+                    })
+                    .await
+            }
+        };
+
+        let (hover, session) = ask(text, "textDocument/hover", 1, 3).await.unwrap();
+        assert_eq!(session.info, Some(("fake-ls".to_owned(), Some("9.9".to_owned()))));
+        assert!(hover["contents"]["value"].as_str().unwrap().contains("function render"));
+        assert_eq!(hover["range"]["start"]["character"], 0);
+
+        let (definition, _) = ask(text, "textDocument/definition", 1, 3).await.unwrap();
+        assert_eq!(definition[0]["range"]["start"]["line"], 0);
+
+        // The same file with other text is sent as a change, so the answer follows the new text.
+        let changed = "// moved\nfunction render() {}\nrender();\n";
+        let (definition, _) = ask(changed, "textDocument/definition", 2, 3).await.unwrap();
+        assert_eq!(definition[0]["range"]["start"]["line"], 1);
+        assert_eq!(session.document_text(&uri).as_deref(), Some(changed));
+        assert!(manager.is_running(&fake).await);
+
+        // A request the server does not know comes back as a failure with its message.
+        let unknown = ask(changed, "textDocument/unknown", 0, 0).await;
+        assert!(matches!(unknown, Err(LspFailure::Failed(message)) if message.contains("not found")));
+
+        manager.shutdown_all().await;
+        assert!(!manager.is_running(&fake).await);
+        assert!(!session.is_alive() || session.idle_for() < Duration::from_secs(5));
+    }
+
     #[tokio::test]
     async fn a_program_that_does_not_exist_is_a_failure_not_a_panic() {
         let manager = LspManager::default();

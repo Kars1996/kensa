@@ -37,6 +37,8 @@ export const LSP_COPY = {
   },
   settings: {
     nav: 'Language servers',
+    summaryOn: 'Hover and definitions on',
+    summaryOff: 'Hover and definitions off',
     title: 'Language servers',
     description:
       'Hover a name in a diff to see its type, and click it with Ctrl or Cmd to go to its definition. Kensa uses language servers already installed on this computer, and works in your local clone.',

@@ -5,6 +5,7 @@ import type { FileDiffMetadata, FileDiffContentsLoader } from '@pierre/diffs';
 import { FileDiff } from '@pierre/diffs/react';
 import { FaChevronRight } from 'react-icons/fa';
 
+import type { LspBinding } from '@/hooks/use-lsp';
 import { useSetting } from '@/hooks/use-setting';
 import { useResolvedTheme } from '@/hooks/use-theme';
 import { logDiffProblem } from '@/lib/diff-report';
@@ -22,6 +23,7 @@ import { hydrationFits } from './patch-repair';
 import { fileAnchor, fileStats, patchOfFile, splitPath, usePatchFiles } from './patch-stats';
 import { FindProvider, useDiffFind } from './use-diff-find';
 import { useFindPaint } from './use-find-paint';
+import { useSymbolInteraction } from './symbol-popover';
 import { VideoDiff } from './video-diff';
 
 // Match the Kōbō tokens. The renderer sets these variables itself, so !important wins.
@@ -110,6 +112,10 @@ type SectionProps = {
   bare?: boolean;
   /** Loads, plays and saves the pictures, videos and files of the diff. */
   media?: MediaSource;
+  /** Language server answers for hover cards and go to definition. */
+  lsp?: LspBinding;
+  /** The commit whose files the diff shows. */
+  lspRef?: string;
 };
 
 // The same rules for the light theme: each dark colour swapped for its light counterpart.
@@ -203,7 +209,9 @@ const FileSection = memo(function FileSection({
   notesFor,
   onLineComment,
   bare,
-  media
+  media,
+  lsp,
+  lspRef
 }: SectionProps) {
   const [open, setOpen] = useState(() => !collapsedFor?.(file));
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -291,6 +299,7 @@ const FileSection = memo(function FileSection({
   const chosen = light ? lightTheme : darkTheme;
   const notes = useMemo(() => notesFor?.(file) ?? [], [notesFor, file]);
   const markedCss = useMemo(() => markedLinesCss(notes), [notes]);
+  const symbols = useSymbolInteraction(lsp, file.name, lspRef ?? '');
   const options = useMemo(
     () => ({
       theme: chosen,
@@ -305,6 +314,13 @@ const FileSection = memo(function FileSection({
       // and prints its text and stack inside the diff, where nothing else can react to it.
       disableErrorHandling: true,
       preferredHighlighter: 'highlights',
+      ...(symbols.active
+        ? {
+            onTokenEnter: symbols.onTokenEnter,
+            onTokenLeave: symbols.onTokenLeave,
+            onTokenClick: symbols.onTokenClick
+          }
+        : {}),
       enableGutterUtility: Boolean(onLineComment),
       onGutterUtilityClick: (range: { start: number; side?: 'additions' | 'deletions' }) =>
         onLineComment?.(file, range.side ?? 'additions', range.start),
@@ -333,7 +349,11 @@ const FileSection = memo(function FileSection({
       highlight,
       fontSize,
       tabSize,
-      markedCss
+      markedCss,
+      symbols.active,
+      symbols.onTokenEnter,
+      symbols.onTokenLeave,
+      symbols.onTokenClick
     ]
   ) as React.ComponentProps<typeof FileDiff>['options'];
 
@@ -434,6 +454,7 @@ const FileSection = memo(function FileSection({
           )}
         </div>
       )}
+      {symbols.card}
     </section>
   );
 });
@@ -457,6 +478,8 @@ type Props = {
   onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
   bare?: boolean;
   media?: MediaSource;
+  lsp?: LspBinding;
+  lspRef?: string;
 };
 
 /** Render every file of a git patch with @pierre/diffs, each under a slim header. */
@@ -473,7 +496,9 @@ export default function PatchView({
   notesFor,
   onLineComment,
   bare,
-  media
+  media,
+  lsp,
+  lspRef
 }: Props) {
   const files = usePatchFiles(patch);
   const names = useMemo(() => files.map((file) => file.name), [files]);
@@ -512,6 +537,8 @@ export default function PatchView({
               onLineComment={onLineComment}
               bare={bare}
               media={media}
+              lsp={lsp}
+              lspRef={lspRef}
             />
           ))}
         </div>

@@ -198,7 +198,9 @@ function scrollToLine(sectionId: string, line: number) {
           .filter((root): root is ShadowRoot => root !== null)
       : [];
     for (const root of roots) {
-      const row = root.querySelector(`[data-line="${line}"]:not([data-line-type="change-deletion"])`);
+      const row = root.querySelector(
+        `[data-line="${line}"]:not([data-line-type="change-deletion"])`
+      );
       if (row) {
         row.scrollIntoView({ block: 'center' });
         return;

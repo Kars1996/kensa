@@ -244,7 +244,16 @@ export const SETTINGS_PAGES: SettingsPageInfo[] = [
     description: LSP_COPY.settings.description,
     group: nav.review,
     icon: FaCode,
-    keywords: ['lsp', 'hover', 'definition', 'references', 'typescript', 'rust', 'rust-analyzer', 'gopls']
+    keywords: [
+      'lsp',
+      'hover',
+      'definition',
+      'references',
+      'typescript',
+      'rust',
+      'rust-analyzer',
+      'gopls'
+    ]
   }
 ];
 
@@ -1825,7 +1834,15 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     id: 'language-servers-enabled',
     title: LSP_COPY.settings.enabled,
     hint: LSP_COPY.settings.enabledHint,
-    keywords: ['lsp', 'language server', 'hover', 'definition', 'references', 'intellisense', 'type'],
+    keywords: [
+      'lsp',
+      'language server',
+      'hover',
+      'definition',
+      'references',
+      'intellisense',
+      'type'
+    ],
     page: 'languageServers'
   })
 ];

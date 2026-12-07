@@ -129,7 +129,7 @@ pub fn all_servers(settings: &LspSettings) -> Vec<ServerDef> {
         .filter(|custom| !custom.id.is_empty() && !custom.command.trim().is_empty())
         .map(|custom| ServerDef {
             id: custom.id.clone(),
-            name: if custom.name.is_empty() { custom.command.clone() } else { custom.name.clone() },
+            name: if custom.name.is_empty() { custom.command.trim().to_owned() } else { custom.name.clone() },
             command: custom.command.trim().to_owned(),
             args: custom.args.clone(),
             languages: custom

@@ -12,7 +12,7 @@ pub fn utf16_len(text: &str) -> u32 {
 pub fn byte_to_utf16(line: &str, byte: usize) -> u32 {
     let mut units = 0;
     for (index, ch) in line.char_indices() {
-        if index >= byte {
+        if index + ch.len_utf8() > byte {
             break;
         }
         units += ch.len_utf16() as u32;
