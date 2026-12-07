@@ -8,6 +8,7 @@ import { describeError } from '@/lib/ipc';
 import { useShellActions } from '@/lib/shell-context';
 import {
   hasShell,
+  nameSource,
   pickFiles,
   sourceName,
   uploadAttachment,
@@ -48,6 +49,7 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
   const { showError } = useShellActions();
   const [repoOn, setRepoOn] = useSetting('uploadsGithubRepo');
   const [branch] = useSetting('uploadsGithubBranch');
+  const [naming] = useSetting('uploadNames');
   const [pending, setPending] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -63,12 +65,14 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
   const disabled = support === 'none';
 
   const upload = useCallback(
-    async (sources: UploadSource[]) => {
-      if (sources.length === 0) return;
+    async (chosen: UploadSource[]) => {
+      if (chosen.length === 0) return;
       if (blocked) {
         setAsking(true);
         return;
       }
+      // One place names every file, so comments, descriptions, file comments and issues agree.
+      const sources = chosen.map((source) => nameSource(source, naming));
       const names = sources.map(sourceName);
       setPending((list) => [...list, ...names]);
       // Send them all at once, then add them in the order they were chosen.
@@ -99,7 +103,7 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
       const done = results.flatMap((item) => (item ? [item.markdown] : []));
       if (done.length > 0) uploadedRef.current(done);
     },
-    [blocked, custom, host, instanceId, projectId, iid, showError]
+    [blocked, custom, host, instanceId, projectId, iid, naming, showError]
   );
 
   /** The clip button: the system dialog in the app, a file field in a plain browser. */

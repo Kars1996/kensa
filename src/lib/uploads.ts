@@ -3,6 +3,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import type { UploadedFile } from '@/lib/bindings.gen';
 import type { HostInfo } from '@/lib/hosts';
 import { commands } from '@/lib/ipc';
+import { uploadName, type UploadNaming } from '@/lib/upload-names';
 
 import { COPY } from '@/constants';
 
@@ -27,6 +28,18 @@ function toBase64(file: File) {
     reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
     reader.readAsDataURL(file);
   });
+}
+
+/**
+ * The source under its upload name. A `File` is copied with the new name, a path keeps its path and
+ * gets the name Rust uploads it under. Every editor calls this, so one setting covers them all.
+ */
+export function nameSource(source: UploadSource, mode: UploadNaming): UploadSource {
+  const name = uploadName(source.name || 'file', mode);
+  if (name === source.name) return source;
+  return source instanceof File
+    ? new File([source], name, { type: source.type, lastModified: source.lastModified })
+    : { path: source.path, name };
 }
 
 /** The name shown for a source. */
@@ -57,9 +70,11 @@ export async function uploadAttachment(
       ? commands.uploadFile(target.instanceId, target.projectId, target.iid, name, data)
       : commands.uploadIssueAttachment(target.instanceId, name, data, target.issueId);
   }
+  // Rust reads the name from the path. It only gets a name when the name changed.
+  const renamed = source.name !== fileNameOf(source.path) ? source.name : null;
   return target.kind === 'request'
-    ? commands.uploadFilePath(target.instanceId, target.projectId, target.iid, source.path)
-    : commands.uploadIssueFilePath(target.instanceId, source.path, target.issueId);
+    ? commands.uploadFilePath(target.instanceId, target.projectId, target.iid, source.path, renamed)
+    : commands.uploadIssueFilePath(target.instanceId, source.path, target.issueId, renamed);
 }
 
 /** The last part of a file path, for either kind of separator. */

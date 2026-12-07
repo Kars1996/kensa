@@ -229,6 +229,8 @@ export const SETTING_DEFAULTS = {
   uploadsGithubRepo: false,
   /** The branch that holds those files. Rust makes it from the default branch when it is missing. */
   uploadsGithubBranch: 'kensa-uploads',
+  /** Which pasted or dropped files get a random name: none, generic ones such as image.png, or all. */
+  uploadNames: 'generic' as 'off' | 'generic' | 'all',
   /** Pull requests: which branch the dialog aims at, and what it fills in. */
   prTargetStrategy: 'default' as 'default' | 'last',
   /** The target branch last used, by `instance:project`. */

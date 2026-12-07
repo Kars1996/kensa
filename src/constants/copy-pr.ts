@@ -119,6 +119,15 @@ export const PR_COPY = {
     deleteSourceHint: 'GitLab and Azure DevOps. GitHub asks when you merge.',
     squash: 'Squash commits when merged',
     squashHint: 'GitLab and Azure DevOps. GitHub asks when you merge.',
+    uploads: 'Uploads',
+    uploadNames: 'Name uploaded files',
+    uploadNamesHint:
+      'Pasted pictures arrive as image.png and screenshots as Screenshot 2026-… A random name, such as k3j9x2ab.png, keeps the extension and stops files from clashing.',
+    uploadNamesOptions: {
+      off: 'Keep the file name',
+      generic: 'Random for generic names',
+      all: 'Random for every file'
+    },
     mergeBody: 'Squash message body',
     mergeBodyHint:
       'What goes under the subject of a squash commit. You can still edit the message before you merge.',
