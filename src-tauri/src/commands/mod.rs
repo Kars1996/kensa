@@ -15,6 +15,7 @@ pub mod notes;
 pub mod personal;
 pub mod pull_requests;
 pub mod reviewers;
+pub mod s3;
 pub mod settings;
 pub mod watch;
 pub mod work_flow;

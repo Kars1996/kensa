@@ -1,6 +1,6 @@
 [package]
 name = "kensa"
-version = "0.2.98"
+version = "0.2.99"
 description = "Local-first code review for GitLab and GitHub"
 authors = ["Kars"]
 edition = "2024"
@@ -42,6 +42,8 @@ reqwest = { version = "0.13.5", default-features = false, features = ["rustls", 
 tauri-plugin-frame = "1.1.8"
 notify-debouncer-mini = "0.7.0"
 base64 = "0.23.1"
+hmac = "0.13"
+sha2 = "0.11"
 futures-util = "0.3.34"
 similar = "2"
 

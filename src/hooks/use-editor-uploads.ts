@@ -50,6 +50,7 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
   const [repoOn, setRepoOn] = useSetting('uploadsGithubRepo');
   const [branch] = useSetting('uploadsGithubBranch');
   const [naming] = useSetting('uploadNames');
+  const [ownBucket] = useSetting('uploadsS3');
   const [pending, setPending] = useState<string[]>([]);
   const [asking, setAsking] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -59,8 +60,9 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
     uploadedRef.current = onUploaded;
   });
 
-  // An editor with its own upload (issues) already knows where files go.
-  const support = custom ? 'native' : host.uploads;
+  // An editor with its own upload (issues) already knows where files go. So does a bucket of the
+  // user's own, which takes files for every host and has no host limit.
+  const support = custom || ownBucket ? 'native' : host.uploads;
   const blocked = support === 'repo' && !repoOn;
   const disabled = support === 'none';
 
@@ -83,8 +85,11 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
               if (!(source instanceof File)) throw new Error(COPY.uploads.shellOnly);
               return await custom(source.name || 'file', await toBase64(source));
             }
+            const uploadHost = ownBucket
+              ? { ...host, uploads: 'native' as const, uploadLimitMb: null }
+              : host;
             return await uploadAttachment(
-              { kind: 'request', host, instanceId, projectId, iid: iid ?? 0 },
+              { kind: 'request', host: uploadHost, instanceId, projectId, iid: iid ?? 0 },
               source
             );
           } catch (error) {
@@ -103,7 +108,7 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
       const done = results.flatMap((item) => (item ? [item.markdown] : []));
       if (done.length > 0) uploadedRef.current(done);
     },
-    [blocked, custom, host, instanceId, projectId, iid, naming, showError]
+    [blocked, custom, host, ownBucket, instanceId, projectId, iid, naming, showError]
   );
 
   /** The clip button: the system dialog in the app, a file field in a plain browser. */

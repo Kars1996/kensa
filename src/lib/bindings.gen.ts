@@ -203,6 +203,16 @@ export const commands = {
 	 *  `file_name` replaces the name of the file on disk when it is set.
 	 */
 	uploadFilePath: (instanceId: number, projectId: number, iid: number, path: string, fileName: string | null, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_file_path", { instanceId, projectId, iid, path, fileName }, options),
+	/**  Whether a secret access key is saved in the keychain. */
+	s3SecretSaved: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("s3_secret_saved", undefined, options),
+	/**  Save the secret access key in the OS keychain. It is never sent back to the page. */
+	s3SetSecret: (secret: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("s3_set_secret", { secret }, options),
+	s3ClearSecret: (options?: InvokeOptions) => __TAURI_INVOKE<null>("s3_clear_secret", undefined, options),
+	/**
+	 *  Upload a tiny object with the config on the page and give the address it can be read at. The
+	 *  error is the answer of the bucket, word for word.
+	 */
+	s3Test: (config: S3Config, options?: InvokeOptions) => __TAURI_INVOKE<string>("s3_test", { config }, options),
 	/**  Upload a file from disk for an issue's description or a comment. See `upload_issue_attachment`. */
 	uploadIssueFilePath: (instanceId: number, path: string, issueId: number | null, fileName: string | null, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_issue_file_path", { instanceId, path, issueId, fileName }, options),
 	/**  Change a merge request, then return its new state. */
@@ -1813,6 +1823,21 @@ export type ReviewerVote = {
 export type RunOutcome = "passed" | "failed" | "cancelled" | "timedOut";
 
 export type RunState = "running" | "passed" | "failed";
+
+/**  Where the files go. This is saved in settings. It holds no secret. */
+export type S3Config = {
+	/**  The service address, such as `https://<account>.r2.cloudflarestorage.com`. Empty means Amazon S3. */
+	endpoint?: string,
+	bucket?: string,
+	region?: string,
+	/**  A folder in the bucket, such as `kensa/`. */
+	prefix?: string,
+	/**  The address readers use, such as a CDN or a custom domain. Empty means the bucket address. */
+	publicUrl?: string,
+	/**  Put the bucket in the path (`host/bucket/key`) and not in the host name (`bucket.host/key`). */
+	pathStyle?: boolean,
+	accessKeyId?: string,
+};
 
 export type Segment = { type: "text"; lines: string[] } | { type: "conflict"; id: number; source: string[]; target: string[]; base: string[] | null; sourceLabel: string; targetLabel: string; startLine: number };
 

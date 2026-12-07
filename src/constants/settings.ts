@@ -244,6 +244,17 @@ export const SETTING_DEFAULTS = {
   uploadsGithubRepo: false,
   /** The branch that holds those files. Rust makes it from the default branch when it is missing. */
   uploadsGithubBranch: 'kensa-uploads',
+  /** Send every pasted or dropped file to the user's own S3-compatible bucket. The secret key is in the keychain. */
+  uploadsS3: false,
+  uploadsS3Config: {
+    endpoint: '',
+    bucket: '',
+    region: '',
+    prefix: '',
+    publicUrl: '',
+    pathStyle: false,
+    accessKeyId: ''
+  },
   /** Which pasted or dropped files get a random name: none, generic ones such as image.png, or all. */
   uploadNames: 'generic' as 'off' | 'generic' | 'all',
   /** Pull requests: which branch the dialog aims at, and what it fills in. */

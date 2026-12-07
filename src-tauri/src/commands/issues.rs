@@ -268,6 +268,9 @@ pub(crate) async fn upload_issue_payload(
     payload: Payload,
     issue_id: Option<i32>,
 ) -> CommandResult<UploadedFile> {
+    if let Some(target) = crate::commands::s3::enabled(state).await? {
+        return crate::commands::s3::upload(&target, file_name, payload).await;
+    }
     let org = azure_org(state, instance_id).await?;
     azure_boards::upload_attachment(&org, file_name, payload, issue_id).await
 }

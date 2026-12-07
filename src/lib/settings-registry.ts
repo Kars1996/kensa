@@ -3,6 +3,7 @@ import {
   FaBell,
   FaCode,
   FaCodeBranch,
+  FaCloudUploadAlt,
   FaCog,
   FaEyeSlash,
   FaFlag,
@@ -25,7 +26,7 @@ import {
   SOUND_VOICES
 } from '@/lib/sound';
 
-import { CONFLICT_COPY, COPY, PERSONAL_COPY, PR_COPY, WORK_COPY } from '@/constants';
+import { CONFLICT_COPY, COPY, PERSONAL_COPY, PR_COPY, S3_COPY, WORK_COPY } from '@/constants';
 import { DARK_DIFF_THEMES, LIGHT_DIFF_THEMES } from '@/constants/diff-themes';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
@@ -55,7 +56,8 @@ export type SettingsPageId =
   | 'general'
   | 'privacy'
   | 'appearance'
-  | 'notes';
+  | 'notes'
+  | 'uploads';
 
 export type SettingsPageInfo = {
   id: SettingsPageId;
@@ -215,6 +217,15 @@ export const SETTINGS_PAGES: SettingsPageInfo[] = [
     group: nav.desktop,
     icon: FaRegStickyNote,
     keywords: ['notes', 'todo', 'todos', 'checklist', 'reminder', 'personal', 'tasks']
+  },
+  {
+    id: 'uploads',
+    path: '/settings/uploads',
+    title: S3_COPY.settings.nav,
+    description: S3_COPY.settings.description,
+    group: nav.general,
+    icon: FaCloudUploadAlt,
+    keywords: [...S3_COPY.settings.keywords, 'upload', 'images', 'paste', 'attachments']
   }
 ];
 
@@ -580,6 +591,38 @@ const shellEntries: SettingEntry[] = [
     page: 'general'
   })
 ];
+/** The rows of the uploads page: a bucket of your own. */
+function uploadEntries(): SettingEntry[] {
+  const copy = S3_COPY.settings;
+  const page = 'uploads' as const;
+  const words = [...copy.keywords, 'upload', 'storage', 'paste', 'drop', 'image', 'file'];
+  const row = (id: string, title: string, hint: string, extra: string[]) =>
+    action({ id: `uploads-s3-${id}`, title, hint, keywords: [...words, ...extra], page });
+  return [
+    toggle('uploadsS3', {
+      id: 'uploads-s3',
+      title: copy.useAll,
+      hint: copy.useAllHint,
+      keywords: [...words, 'host', 'attachments', 'own bucket'],
+      page
+    }),
+    row('endpoint', copy.endpoint, copy.endpointHint, ['url', 'address', 'service']),
+    row('bucket', copy.bucket, copy.bucketHint, ['name']),
+    row('region', copy.region, copy.regionHint, ['us-east-1', 'auto']),
+    row('prefix', copy.prefix, copy.prefixHint, ['folder', 'path']),
+    row('public-url', copy.publicUrl, copy.publicUrlHint, ['cdn', 'domain', 'link']),
+    row('path-style', copy.pathStyle, copy.pathStyleHint, ['virtual hosted', 'addressing']),
+    row('access-key', copy.accessKeyId, copy.accessKeyIdHint, ['key id', 'credentials', 'akia']),
+    row('secret', copy.secret, copy.secretHintNone, [
+      'secret key',
+      'password',
+      'keychain',
+      'credentials'
+    ]),
+    row('test', copy.test, copy.testHint, ['check', 'verify', 'connection'])
+  ];
+}
+
 /** The rows of the notes and todos page. */
 function personalEntries(): SettingEntry[] {
   const copy = PERSONAL_COPY.settings;
@@ -1708,7 +1751,9 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     }
   ),
   // Notes and todos
-  ...personalEntries()
+  ...personalEntries(),
+  // Uploads to your own bucket
+  ...uploadEntries()
 ];
 
 export const SETTING_BY_ID = new Map(SETTING_ENTRIES.map((entry) => [entry.id, entry]));
