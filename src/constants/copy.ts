@@ -1755,6 +1755,9 @@ export const COPY = {
       sidebarCollapsed: 'Start with the sidebar hidden',
       sidebarCollapsedHint:
         'The sidebar is closed when Kensa opens. Press the sidebar key to show it.',
+      sidebarPeek: 'Peek at the sidebar on hover',
+      sidebarPeekHint:
+        'With the sidebar hidden, point at the left edge of the window to slide it over the page. It hides again when you move away.',
       windowGroup: 'Window',
       alwaysOnTop: 'Keep the window on top',
       alwaysOnTopHint: 'Kensa stays above other windows.',
