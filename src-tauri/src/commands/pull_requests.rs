@@ -367,7 +367,24 @@ pub async fn search_request_people(
     project: String,
     query: String,
 ) -> CommandResult<Vec<RequestPerson>> {
-    let (host, instance) = host_for(&state, instance_id, &project).await?;
+    // Azure DevOps people belong to the organisation. The project is the part before the repository,
+    // and an issue gives a bare project, so no repository or user lookup is needed.
+    let instance = instances::find(state.db().await?, instance_id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("instance {instance_id}")))?;
+    if HostKind::of(&instance.kind) == HostKind::Azure {
+        let token = secrets::read_token(instance_id)?;
+        let org = Org { instance_id, url: instance.base_url.clone(), token };
+        let name = project.split('/').next().unwrap_or_default();
+        return Ok(azure_people::search(&org, name, &query, 30)
+            .await?
+            .into_iter()
+            // Azure takes an identity id. A person known only by an email cannot be a reviewer here.
+            .filter(|person| uuid_like(&person.id))
+            .map(|person| RequestPerson { id: person.id, name: person.name, username: person.username })
+            .collect());
+    }
+    let (host, _) = host_for(&state, instance_id, &project).await?;
     let needle = query.trim().to_lowercase();
     match host {
         Host::Gitlab(api) => {
@@ -388,16 +405,7 @@ pub async fn search_request_people(
                 .map(|hit| RequestPerson { id: hit.name.clone(), name: hit.name.clone(), username: hit.name })
                 .collect())
         }
-        Host::Azure(target) => {
-            let org = Org { instance_id: instance.id, url: target.org_url, token: target.token };
-            Ok(azure_people::search(&org, &target.project, &query, 30)
-                .await
-                .into_iter()
-                // Azure takes an identity id. A person known only by an email cannot be a reviewer here.
-                .filter(|person| uuid_like(&person.id))
-                .map(|person| RequestPerson { id: person.id, name: person.name, username: person.username })
-                .collect())
-        }
+        Host::Azure(_) => Ok(Vec::new()),
     }
 }
 

@@ -19,7 +19,13 @@ import { useDebounced } from '@/hooks/use-debounced';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useReviewPeople, type Pickable } from '@/hooks/use-review-people';
 import type { HostInfo } from '@/lib/hosts';
-import type { MergeRequestDetail, Milestone, Person, VoteKind } from '@/lib/ipc';
+import {
+  describeError,
+  type MergeRequestDetail,
+  type Milestone,
+  type Person,
+  type VoteKind
+} from '@/lib/ipc';
 import { prLabelsQuery, prPeopleQuery } from '@/lib/pr-queries';
 import { milestonesQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -96,7 +102,11 @@ export function PersonSearch({
 }: SearchProps) {
   const [query, setQuery] = useState('');
   const search = useDebounced(query);
-  const { data: found = [], isFetching } = useQuery(prPeopleQuery(instanceId, projectPath, search));
+  const {
+    data: found = [],
+    isFetching,
+    error
+  } = useQuery(prPeopleQuery(instanceId, projectPath, search));
   const known = (username: string) =>
     current.find((item) => item.username.toLowerCase() === username.toLowerCase());
   const needsMore = host.kind === 'github' && query.trim().length < 2;
@@ -107,7 +117,13 @@ export function PersonSearch({
       <CommandInput value={query} onValueChange={setQuery} placeholder={copy.searchPeople} />
       <CommandList>
         <CommandEmpty>
-          {needsMore ? copy.searchMinimum : isFetching ? COPY.mr.loading : copy.noMatches}
+          {needsMore
+            ? copy.searchMinimum
+            : isFetching
+              ? COPY.mr.loading
+              : error
+                ? describeError(error)
+                : copy.noMatches}
         </CommandEmpty>
         <CommandGroup>
           {team && (

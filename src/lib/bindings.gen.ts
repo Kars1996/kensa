@@ -413,8 +413,8 @@ export const commands = {
 	searchRequestPeople: (instanceId: number, project: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RequestPerson[]>("search_request_people", { instanceId, project, query }, options),
 	/**
 	 *  People that can be mentioned on a host: the project's members on GitLab, accounts on GitHub, and
-	 *  the project's teams plus the organisation search on Azure DevOps. A host that cannot answer gives
-	 *  nobody, so the list simply stays short.
+	 *  the project's teams plus the organisation search on Azure DevOps. A GitLab or GitHub host that cannot
+	 *  answer gives nobody. Azure DevOps fails with the missing token scope when that is why nobody was found.
 	 */
 	searchMentionPeople: (instanceId: number, project: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RequestPerson[]>("search_mention_people", { instanceId, project, query }, options),
 	/**  The labels of a repository, for GitLab and GitHub. Azure DevOps has none that a request takes. */
