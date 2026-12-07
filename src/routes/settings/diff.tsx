@@ -46,9 +46,7 @@ function DiffSettingsPage() {
   return (
     <SettingsPage title={copy.title} description={copy.description}>
       <div className='overflow-hidden rounded-[14px] bg-inset ring-1 ring-line'>
-        <p className='px-4 pt-3 pb-2 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-          {copy.preview}
-        </p>
+        <p className='px-4 pt-3 pb-2 eyebrow'>{copy.preview}</p>
         <PatchView
           patch={PREVIEW_PATCH}
           group='settings-preview'

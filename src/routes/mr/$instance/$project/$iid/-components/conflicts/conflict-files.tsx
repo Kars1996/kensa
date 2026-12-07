@@ -39,9 +39,7 @@ export function ConflictFiles({ files, selected, busy, onSelect, onResolveAll }:
   return (
     <aside className='flex w-[280px] shrink-0 flex-col border-r border-line-subtle'>
       <div className='flex h-10 shrink-0 items-center justify-between px-3'>
-        <span className='text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-          {copy.title}
-        </span>
+        <span className='eyebrow'>{copy.title}</span>
         <span className='text-xs text-foreground-subtle tabular-nums'>{files.length}</span>
       </div>
       <nav aria-label={copy.title} className='min-h-0 flex-1 overflow-y-auto px-2 pb-2'>

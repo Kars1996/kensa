@@ -46,9 +46,7 @@ function Group({
 }) {
   return (
     <section>
-      <p className='mb-0.5 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-        {title}
-      </p>
+      <p className='mb-0.5 eyebrow'>{title}</p>
       {hint && <p className='mb-2 text-xs text-foreground-subtle'>{hint}</p>}
       <div className='flex flex-wrap gap-1.5'>{children}</div>
     </section>

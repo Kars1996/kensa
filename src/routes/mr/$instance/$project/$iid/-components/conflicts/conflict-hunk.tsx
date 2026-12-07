@@ -268,9 +268,7 @@ export function ConflictHunk({
       />
       {settled !== null && !editing && (
         <div className='flex flex-col gap-1'>
-          <span className='text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-            {copy.preview}
-          </span>
+          <span className='eyebrow'>{copy.preview}</span>
           <pre className='overflow-x-auto rounded-[8px] bg-positive/8 px-3 py-2 font-mono text-[12.5px] leading-5 ring-1 ring-positive/25'>
             {settled === '' ? copy.empty : settled.replace(/\r?\n$/, '')}
           </pre>

@@ -23,7 +23,7 @@ function SwitchRow({ setting, title, hint }: { setting: SwitchKey; title: string
     <div className='flex items-center gap-4 border-b border-line-subtle px-4 py-3 last:border-b-0'>
       <div className='min-w-0 flex-1'>
         <p className='text-[13.5px]'>{title}</p>
-        {hint && <p className='mt-0.5 text-xs leading-4 text-foreground-subtle'>{hint}</p>}
+        {hint && <p className='mt-0.5 field-hint'>{hint}</p>}
       </div>
       <Toggle checked={value} onChange={setValue} label={title} />
     </div>
@@ -53,7 +53,7 @@ function AlertsStep() {
       <div className='rounded-xl bg-card ring-1 ring-line'>
         <SwitchRow setting='aiEnabled' title={copy.aiTitle} hint={copy.aiHint} />
       </div>
-      <p className='px-1 text-xs leading-4 text-foreground-subtle'>{copy.aiNext}</p>
+      <p className='px-1 field-hint'>{copy.aiNext}</p>
     </OnboardingStep>
   );
 }

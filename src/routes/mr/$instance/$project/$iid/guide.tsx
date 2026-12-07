@@ -145,9 +145,7 @@ function GuidePage() {
   return (
     <div className='flex min-h-0 flex-1'>
       <aside className='flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto p-4 edge-r'>
-        <p className='text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-          {copy.allSteps}
-        </p>
+        <p className='eyebrow'>{copy.allSteps}</p>
         <ol className='flex flex-col gap-0.5'>
           {steps.map((item, position) => (
             <li key={item.id}>
@@ -198,9 +196,7 @@ function GuidePage() {
               </Button>
             </div>
           )}
-          {!ai.on('guide') && (
-            <p className='text-xs leading-4 text-foreground-subtle'>{copy.aiHint}</p>
-          )}
+          {!ai.on('guide') && <p className='field-hint'>{copy.aiHint}</p>}
           {error && <p className='text-xs leading-4 text-negative'>{error}</p>}
         </div>
       </aside>

@@ -101,9 +101,7 @@ export function ConflictRun({ runKey, onUpdate }: Props) {
             <FaCheck size={12} className='text-positive' />
           )}
         </span>
-        <span className='shrink-0 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-          {copy.ops[op]}
-        </span>
+        <span className='shrink-0 eyebrow'>{copy.ops[op]}</span>
         <span className='min-w-0 flex-1 truncate text-[13px] font-medium'>{title}</span>
         <span className='shrink-0 font-mono text-xs text-foreground-subtle tabular-nums'>
           {running ? copy.elapsed(formatElapsed(elapsed)) : copy.took(formatElapsed(elapsed))}

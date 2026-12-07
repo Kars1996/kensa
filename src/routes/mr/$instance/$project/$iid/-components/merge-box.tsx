@@ -187,9 +187,7 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
       </div>
       {row.hasConflicts && (
         <div className='flex flex-col gap-2'>
-          <p className='text-xs leading-4 text-foreground-subtle'>
-            {picksStrategy ? copy.openToResolve : copy.conflictHint}
-          </p>
+          <p className='field-hint'>{picksStrategy ? copy.openToResolve : copy.conflictHint}</p>
           <div className='flex flex-wrap gap-2'>
             <ResolveConflictsButton row={row} />
             {!picksStrategy && (

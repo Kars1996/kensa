@@ -150,9 +150,7 @@ function Breakdown({ summary, view, next, keys, alsoFilter, onAlsoFilter }: Brea
       />
       {biggest.length > 0 && (
         <div className='flex flex-col gap-1'>
-          <p className='text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-            {copy.biggest}
-          </p>
+          <p className='eyebrow'>{copy.biggest}</p>
           {biggest.map((item) => (
             <div key={item.path} className='flex items-baseline gap-3 font-mono text-[11.5px]'>
               <MiddleClip text={item.path} className='flex-1 text-foreground-muted' />

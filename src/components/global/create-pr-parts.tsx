@@ -501,7 +501,7 @@ export function ClosesPicker({
                 {copy.closesAdd}
               </Button>
             </div>
-            <p className='text-xs leading-4 text-foreground-subtle'>{copy.closesHint}</p>
+            <p className='field-hint'>{copy.closesHint}</p>
           </div>
         )}
       </PillPicker>

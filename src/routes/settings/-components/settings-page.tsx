@@ -74,7 +74,7 @@ export function SettingsRow({ title, hint, children, settingId }: RowProps) {
     <div data-setting-id={settingId} className='flex items-center gap-4 px-4 py-3'>
       <div className='min-w-0 flex-1'>
         <p className='text-[13px] font-medium'>{title}</p>
-        {hint && <p className='mt-0.5 text-xs leading-4 text-foreground-subtle'>{hint}</p>}
+        {hint && <p className='mt-0.5 field-hint'>{hint}</p>}
       </div>
       {children && (
         <div className='flex shrink-0 items-center justify-end gap-2 [&_[data-slot=select-trigger]]:min-w-44'>

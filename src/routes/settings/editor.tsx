@@ -82,7 +82,7 @@ function Row({
     <div data-setting-id={settingId} className='flex items-center gap-4 px-4 py-3'>
       <div className='min-w-0 flex-1'>
         <p className='text-[13.5px] font-medium'>{title}</p>
-        {hint && <p className='mt-0.5 text-xs leading-4 text-foreground-subtle'>{hint}</p>}
+        {hint && <p className='mt-0.5 field-hint'>{hint}</p>}
       </div>
       {children}
     </div>
@@ -410,7 +410,7 @@ function EditorPage() {
               placeholder={copy.cloneFolderPlaceholder}
             />
           </Row>
-          <div className='grid grid-cols-[44px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] gap-3 px-4 py-2 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
+          <div className='grid grid-cols-[44px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] gap-3 px-4 py-2 eyebrow'>
             <span />
             <span>{copy.columns.project}</span>
             <span>{copy.columns.path}</span>

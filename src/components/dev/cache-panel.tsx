@@ -18,7 +18,7 @@ const KINDS: Record<string, string> = {
   commit: copy.kinds.commit
 };
 
-const TITLE = 'mb-1.5 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase';
+const TITLE = 'mb-1.5 eyebrow';
 
 /** The in-memory query cache, grouped by the first part of each key, with a rough size. */
 function useMemoryGroups() {
