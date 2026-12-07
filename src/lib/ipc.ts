@@ -17,6 +17,8 @@ export type {
   MergeRequestUpdate,
   Milestone,
   Branch,
+  BranchStat,
+  BranchStats,
   ChangeEntry,
   ChangeStatus,
   CommitDetail,

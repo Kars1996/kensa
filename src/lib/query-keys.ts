@@ -56,6 +56,10 @@ export const queryKeys = {
     limit === undefined
       ? (['repo', repoId, 'graph'] as const)
       : (['repo', repoId, 'graph', limit, filter ?? null] as const),
+  branchStats: (repoId: number, limit: number, includeRemote: boolean) =>
+    ['repo', repoId, 'branch-stats', limit, includeRemote] as const,
+  branchDiff: (repoId: number, branch: string, base: string, tip: string) =>
+    ['repo', repoId, 'branch-diff', branch, base, tip] as const,
   overview: (repoId: number) => ['repo', repoId, 'overview'] as const,
   contributors: (repoId: number) => ['repo', repoId, 'contributors'] as const,
   commit: (repoId: number, sha: string) => ['repo', repoId, 'commit', sha] as const,

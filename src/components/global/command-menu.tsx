@@ -608,6 +608,14 @@ export function CommandMenu() {
         label('createPullRequest')
       );
     }
+    if (params.repo && !Number.isNaN(Number(params.repo))) {
+      act(
+        'repo-branches',
+        COPY.localRepo.branches.command,
+        <FaCodeBranch />,
+        () => void navigate({ to: '/local/$repo/branches', params: { repo: String(params.repo) } })
+      );
+    }
     if (instances.some((instance) => instance.kind === 'azure')) {
       act('open-pull', COPY.commandMenu.openPull.action, <FaCodeBranch />, () =>
         setOpenPullOpen(true)
