@@ -24,7 +24,7 @@
 
 !macro NSIS_HOOK_POSTINSTALL
   MessageBox MB_YESNO|MB_ICONQUESTION "Start Kensa when you sign in to Windows?$\r$\n$\r$\nIt then has your review requests ready before you open it. You can change this later in Settings." /SD IDNO IDNO kensa_skip_autostart
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" '"$INSTDIR\${MAINBINARYNAME}.exe"'
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" '"$INSTDIR\${MAINBINARYNAME}.exe" --autostart'
   kensa_skip_autostart:
 !macroend
 

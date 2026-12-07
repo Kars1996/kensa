@@ -198,7 +198,7 @@ export const SETTING_DEFAULTS = {
   diffThemeLight: 'pierre-light',
   diffThemeBackground: 'app' as 'app' | 'theme',
   closeToTray: false,
-  startMinimized: false,
+  startMinimized: true,
   pausedUntil: 0,
   hiddenFiles: {} as Record<string, string[]>,
   filesPanelWidth: 300,

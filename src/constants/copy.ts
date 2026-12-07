@@ -901,9 +901,9 @@ export const COPY = {
     closeTitle: 'Keep running in the tray when I close the window',
     closeHint:
       'Closing hides Kensa instead of quitting, so notifications keep coming. Quit from the tray icon.',
-    minimizedTitle: 'Start hidden in the tray',
+    minimizedTitle: 'Start hidden in the tray when the computer starts',
     minimizedHint:
-      'Kensa waits in the tray each time it starts, until you open it. The very first start after install always does.'
+      'When Kensa starts with Windows it waits in the tray until you open it. Opening Kensa yourself always shows the window.'
   },
   autostart: {
     title: 'Start when I sign in',

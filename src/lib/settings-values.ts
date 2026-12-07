@@ -12,7 +12,7 @@ import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 export type SettingsData = Record<string, string> | undefined;
 
 /** Settings that need more than a saved value, so the command menu sends the person to the page. */
-const PAGE_ONLY = new Set<SettingKey>(['startMinimized']);
+const PAGE_ONLY = new Set<SettingKey>();
 
 /** What else must happen when one of these settings changes. */
 const SIDE_EFFECTS: Partial<Record<SettingKey, (value: unknown) => void>> = {
