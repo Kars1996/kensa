@@ -8,6 +8,7 @@ export const SHORTCUTS = {
   checkOut: { keys: 'shift+c', mac: '⇧C', other: 'Shift C' },
   filesPanel: { keys: 'mod+b', mac: '⌘B', other: 'Ctrl B' },
   approve: { keys: 'shift+a', mac: '⇧A', other: 'Shift A' },
+  refreshRequest: { keys: 'r', mac: 'R', other: 'R' },
   requestReview: { keys: 'shift+r', mac: '⇧R', other: 'Shift R' },
   nextFile: { keys: ']', mac: ']', other: ']' },
   prevFile: { keys: '[', mac: '[', other: '[' },
