@@ -115,7 +115,13 @@ impl Session {
                 INITIALIZE_TIMEOUT,
             )
             .await
-            .map_err(|error| format!("{} did not start: {error}", def.command))?;
+            .map_err(|error| {
+                let mut message = format!("{} did not start: {error}", def.command);
+                if def.id == "typescript" {
+                    message.push_str(" The TypeScript server is built into TypeScript 7. Run npm install -g typescript to get it.");
+                }
+                message
+            })?;
         rpc.notify("initialized", json!({}));
         let info = result.get("serverInfo").and_then(|info| {
             Some((

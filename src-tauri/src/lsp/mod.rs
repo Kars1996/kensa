@@ -3,6 +3,7 @@
 //! works in the local clone. The files it is asked about are the versions at the request's head.
 
 pub mod frame;
+pub mod install;
 pub mod manager;
 pub mod position;
 pub mod registry;
