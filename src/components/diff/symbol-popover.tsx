@@ -52,7 +52,7 @@ function Markdown({ children }: { children: string }) {
         // Documentation links point at files or pages. They stay as text.
         a: ({ children: label }) => <span className='text-info'>{label}</span>,
         pre: ({ children: code }) => (
-          <pre className='my-1.5 overflow-x-auto rounded-lg bg-well px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap'>
+          <pre className='my-0 overflow-x-auto rounded-lg surface-well px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap'>
             {code}
           </pre>
         ),
@@ -61,7 +61,7 @@ function Markdown({ children }: { children: string }) {
             {code}
           </code>
         ),
-        p: ({ children: text }) => <p className='my-1.5 leading-5'>{text}</p>
+        p: ({ children: text }) => <p className='mt-2 leading-5 text-foreground-muted'>{text}</p>
       }}
     >
       {children}
@@ -109,49 +109,53 @@ function SymbolCard({ anchor, lsp, repoKey, onEnter, onLeave, onClose }: CardPro
   }, [empty, hover.isError, onClose]);
   if (empty || hover.isError) return null;
 
+  const link = 'rounded-md px-2 py-1 font-medium text-info transition-colors hover:bg-surface-3';
   return createPortal(
     <div
       role='tooltip'
       style={style}
       onPointerEnter={onEnter}
       onPointerLeave={onLeave}
-      className='surface-card fixed z-50 max-h-[340px] overflow-y-auto rounded-xl p-3 text-[13px] shadow-2xl ring-1 ring-line'
+      className='surface-popup fixed z-50 flex max-h-[340px] flex-col overflow-hidden rounded-xl text-[13px]'
     >
-      {hover.isPending ? (
-        <p className='text-foreground-subtle'>{LSP_COPY.card.loading}</p>
-      ) : (
-        hover.data && <Markdown>{hover.data.markdown}</Markdown>
-      )}
+      <div className='min-h-0 flex-1 overflow-y-auto p-3'>
+        {hover.isPending ? (
+          <p className='text-foreground-subtle'>{LSP_COPY.card.loading}</p>
+        ) : (
+          hover.data && <Markdown>{hover.data.markdown}</Markdown>
+        )}
+        {listing && (
+          <div className='mt-2 border-t border-line-subtle pt-2'>
+            {references.isPending && (
+              <p className='text-xs text-foreground-subtle'>{LSP_COPY.card.loading}</p>
+            )}
+            {references.data && <ReferenceList places={references.data} onOpen={lsp.open} />}
+          </div>
+        )}
+      </div>
       {hover.data && (
-        <div className='mt-2 flex flex-wrap items-center gap-3 border-t border-line-subtle pt-2 text-xs'>
+        <div className='flex shrink-0 items-center gap-1 border-t border-line-subtle bg-surface-2 px-1.5 py-1.5 text-xs'>
           <button
             type='button'
             onClick={() => void lsp.goToDefinition(path, line, character)}
-            className='text-info hover:underline'
+            className={link}
           >
             {LSP_COPY.card.definition}
           </button>
-          <button
-            type='button'
-            onClick={() => setListing(true)}
-            className='text-info hover:underline'
-          >
+          <button type='button' onClick={() => setListing(true)} className={link}>
             {LSP_COPY.card.references}
           </button>
-          <span className='text-foreground-subtle'>{LSP_COPY.card.hold}</span>
-          {lsp.approximate && (
-            <span data-tip={LSP_COPY.card.approximateHint} className='ml-auto text-warning'>
-              {LSP_COPY.card.approximate}
-            </span>
-          )}
-        </div>
-      )}
-      {listing && (
-        <div className='mt-2 border-t border-line-subtle pt-2'>
-          {references.isPending && (
-            <p className='text-xs text-foreground-subtle'>{LSP_COPY.card.loading}</p>
-          )}
-          {references.data && <ReferenceList places={references.data} onOpen={lsp.open} />}
+          <span className='ml-auto flex items-center gap-2 pr-1.5'>
+            {lsp.approximate && (
+              <span
+                data-tip={LSP_COPY.card.approximateHint}
+                className='rounded bg-warning/12 px-1.5 py-0.5 text-[11px] text-warning'
+              >
+                {LSP_COPY.card.approximate}
+              </span>
+            )}
+            <span className='kbd-chip py-0.5'>{LSP_COPY.card.hold}</span>
+          </span>
         </div>
       )}
     </div>,

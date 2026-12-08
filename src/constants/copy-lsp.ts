@@ -26,7 +26,7 @@ export const LSP_COPY = {
     references: 'Find references',
     referencesTitle: (count: number) => `${count} ${count === 1 ? 'place' : 'places'}`,
     noReferences: 'No other places found.',
-    hold: 'Ctrl or Cmd and click',
+    hold: 'Ctrl/⌘ + click',
     approximate: 'Approximate',
     approximateHint: 'Your clone is not at this commit, so this can be off.'
   },
