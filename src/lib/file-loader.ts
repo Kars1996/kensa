@@ -4,7 +4,18 @@ import type { MediaSource } from '@/components/diff/media';
 
 import { commands } from './ipc';
 
-type Source = { kind: 'staged' } | { kind: 'unstaged' } | { kind: 'commit'; sha: string };
+type Source =
+  | { kind: 'staged' }
+  | { kind: 'unstaged' }
+  | { kind: 'commit'; sha: string }
+  /** Everything between two commits, for example a branch and its merge base. */
+  | { kind: 'range'; base: string; head: string };
+
+function revisionsOf(source: Source) {
+  if (source.kind === 'commit') return { old: `${source.sha}^`, new: source.sha };
+  if (source.kind === 'range') return { old: source.base, new: source.head };
+  return REVISIONS[source.kind];
+}
 
 const REVISIONS = {
   staged: { old: 'HEAD', new: 'INDEX' },
@@ -13,8 +24,7 @@ const REVISIONS = {
 
 /** Build the source that gives a file's two versions as data URLs, and saves either one. */
 export function mediaSource(repoId: number, source: Source): MediaSource {
-  const revisions =
-    source.kind === 'commit' ? { old: `${source.sha}^`, new: source.sha } : REVISIONS[source.kind];
+  const revisions = revisionsOf(source);
   const pathOf = (file: { name: string; prevName?: string }, side: 'old' | 'new') =>
     side === 'old' ? (file.prevName ?? file.name) : file.name;
   return {
@@ -30,8 +40,7 @@ export function mediaSource(repoId: number, source: Source): MediaSource {
 
 /** Build the loader that gives the diff both file versions, so unchanged lines can expand. */
 export function fileLoader(repoId: number, source: Source): FileDiffContentsLoader {
-  const revisions =
-    source.kind === 'commit' ? { old: `${source.sha}^`, new: source.sha } : REVISIONS[source.kind];
+  const revisions = revisionsOf(source);
   return async (file) => {
     const oldPath = file.prevName ?? file.name;
     const [before, after] = await Promise.all([

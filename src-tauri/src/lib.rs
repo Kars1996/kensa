@@ -31,6 +31,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::local::remove_local_repo,
         commands::local::get_unpushed,
         commands::local::get_commit_detail,
+        commands::local::get_branch_stats,
+        commands::local::get_branch_diff,
         commands::local::get_status,
         commands::local::get_changes_patch,
         commands::local::read_file_version,

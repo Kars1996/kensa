@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 import type { LogFilter } from './bindings.gen';
 import { commands } from './ipc';
@@ -52,6 +52,22 @@ export const logQuery = (repoId: number, limit = 200, filter: LogFilter | null =
     queryFn: () => commands.getLog(repoId, 0, limit, filter),
     staleTime: VOLATILE_MS,
     refetchOnWindowFocus: true
+  });
+
+export const branchStatsQuery = (repoId: number, limit: number, includeRemote: boolean) =>
+  queryOptions({
+    queryKey: queryKeys.branchStats(repoId, limit, includeRemote),
+    queryFn: () => commands.getBranchStats(repoId, limit, includeRemote, false),
+    staleTime: VOLATILE_MS,
+    placeholderData: keepPreviousData
+  });
+
+// The key holds the tip, so a branch that moved is read again. Hashes in the answer never change.
+export const branchDiffQuery = (repoId: number, branch: string, base: string, tip: string) =>
+  queryOptions({
+    queryKey: queryKeys.branchDiff(repoId, branch, base, tip),
+    queryFn: () => commands.getBranchDiff(repoId, branch, base),
+    staleTime: Infinity
   });
 
 export const contributorsQuery = (repoId: number) =>

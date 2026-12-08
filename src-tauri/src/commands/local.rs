@@ -5,6 +5,7 @@ use specta::Type;
 use tauri::State;
 
 use crate::error::AppError;
+use crate::git::branch_stats::{self, BranchDiff, BranchStats};
 use crate::git::branches::{self, Branch, Contributor};
 use crate::git::changes::{self, RepoStatus};
 use crate::git::commit_ops::{self, CommitState, ResetMode, ResetPreview, RevertPreview};
@@ -681,4 +682,31 @@ pub async fn ignore_paths(
     untrack: Vec<String>,
 ) -> CommandResult<()> {
     changes::ignore(&repo_path(&state, repo_id).await?, &patterns, &untrack).await
+}
+
+/// How each branch stands against its base: ahead, behind, lines changed and merged state.
+/// `limit` caps the branches read, newest first. `fresh` skips the short cache.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_branch_stats(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    limit: u32,
+    include_remote: bool,
+    fresh: bool,
+) -> CommandResult<BranchStats> {
+    branch_stats::stats(&repo_path(&state, repo_id).await?, limit, include_remote, fresh).await
+}
+
+/// Everything a branch changes against its merge base with `base`, as one patch.
+/// The answer holds full hashes, so the diff viewer can read both file versions.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_branch_diff(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    branch: String,
+    base: String,
+) -> CommandResult<BranchDiff> {
+    branch_stats::diff(&repo_path(&state, repo_id).await?, &branch, &base).await
 }

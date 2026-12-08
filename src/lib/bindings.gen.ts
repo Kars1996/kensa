@@ -26,6 +26,16 @@ export const commands = {
 	getUnpushed: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<Unpushed>("get_unpushed", { repoId }, options),
 	/**  One commit with its patch. A commit never changes, so the answer is cached on disk. */
 	getCommitDetail: (repoId: number, sha: string, options?: InvokeOptions) => __TAURI_INVOKE<CommitDetail>("get_commit_detail", { repoId, sha }, options),
+	/**
+	 *  How each branch stands against its base: ahead, behind, lines changed and merged state.
+	 *  `limit` caps the branches read, newest first. `fresh` skips the short cache.
+	 */
+	getBranchStats: (repoId: number, limit: number, includeRemote: boolean, fresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<BranchStats>("get_branch_stats", { repoId, limit, includeRemote, fresh }, options),
+	/**
+	 *  Everything a branch changes against its merge base with `base`, as one patch.
+	 *  The answer holds full hashes, so the diff viewer can read both file versions.
+	 */
+	getBranchDiff: (repoId: number, branch: string, base: string, options?: InvokeOptions) => __TAURI_INVOKE<BranchDiff>("get_branch_diff", { repoId, branch, base }, options),
 	/**  Staged and unstaged files, plus the branch and its remote position. */
 	getStatus: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<RepoStatus>("get_status", { repoId }, options),
 	/**  Every staged change, or every unstaged and untracked change, as one patch. */
@@ -596,6 +606,14 @@ export type Branch = {
 };
 
 /**  The commits and changes a request from `head` into `base` would hold. */
+export type BranchDiff = {
+	/**  The commit where the branch left the base. The "before" side of the diff. */
+	mergeBase: string,
+	/**  The tip of the branch. The "after" side of the diff. */
+	tip: string,
+	patch: string,
+};
+
 export type BranchRange = {
 	/**  The ref the range was read against, for example `origin/main`. `None` when the base is not known. */
 	base: string | null,
@@ -603,6 +621,38 @@ export type BranchRange = {
 	files: RangeFile[],
 	patch: string,
 	truncated: boolean,
+};
+
+export type BranchStat = {
+	/**  The name as the user knows it, for example `feat/x` or `origin/feat/x`. */
+	name: string,
+	/**  The full ref, for example `refs/heads/feat/x`. */
+	fullRef: string,
+	tip: string,
+	current: boolean,
+	remote: boolean,
+	/**  The ref the branch is compared with. `None` when the repo has no base. */
+	base: string | null,
+	ahead: number,
+	behind: number,
+	files: number,
+	added: number,
+	removed: number,
+	/**  Seconds since the epoch. */
+	lastCommitAt: number | null,
+	lastAuthor: string,
+	/**  `true` when every commit of the branch is already in the base. */
+	merged: boolean,
+};
+
+export type BranchStats = {
+	branches: BranchStat[],
+	/**  All branches in the repo, so the page can offer "show more". */
+	total: number,
+	/**  The base used for branches without an upstream. */
+	defaultBase: string | null,
+	/**  `true` when HEAD points at a commit and not at a branch. */
+	detached: boolean,
 };
 
 export type CacheBreakdown = {
