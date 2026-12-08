@@ -19,6 +19,7 @@ pub struct CloseToTray(pub AtomicBool);
 pub struct TrayClicks {
     clicked: Mutex<Option<Instant>>,
     blurred: Mutex<Option<(Instant, String)>>,
+    shown: Mutex<Option<(Instant, String)>>,
 }
 
 impl TrayClicks {
@@ -36,6 +37,20 @@ impl TrayClicks {
             .is_some_and(|at| at.elapsed() < span)
     }
 
+    fn show(&self, label: &str) {
+        if let Ok(mut guard) = self.shown.lock() {
+            *guard = Some((Instant::now(), label.to_string()));
+        }
+    }
+
+    fn shown_within(&self, label: &str, span: Duration) -> bool {
+        self.shown
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone())
+            .is_some_and(|(at, name)| name == label && at.elapsed() < span)
+    }
+
     fn blur(&self, label: &str) {
         if let Ok(mut guard) = self.blurred.lock() {
             *guard = Some((Instant::now(), label.to_string()));
@@ -51,8 +66,10 @@ impl TrayClicks {
     }
 }
 
-/// A focus loss this soon after a click on the icon belongs to the click.
-const CLICK_GRACE: Duration = Duration::from_millis(200);
+/// A focus loss this soon after a click on the icon, or after the window opened, belongs to the
+/// click. On Windows the shell takes the focus back for a moment after a right click, which made
+/// the menu open and close at once.
+const CLICK_GRACE: Duration = Duration::from_millis(150);
 /// A click on the icon this soon after a focus-loss hide closes the window and does not reopen it.
 const REOPEN_GUARD: Duration = Duration::from_millis(300);
 
@@ -100,6 +117,11 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
             let app = tray.app_handle();
             // Both the press and the release count. The focus moves on the press.
             app.state::<TrayClicks>().click();
+            // A right click closes the popover at once, on the press, so only one window is up
+            // when the menu opens on the release.
+            if button == MouseButton::Right && button_state == MouseButtonState::Down {
+                hide_window(app, POPOVER);
+            }
             if button_state != MouseButtonState::Up {
                 return;
             }
@@ -171,8 +193,26 @@ fn toggle(app: &AppHandle, label: &str, icon: Rect) {
         return;
     };
     place(&window, icon, width, height);
+    app.state::<TrayClicks>().show(label);
     let _ = window.show();
     let _ = window.set_focus();
+    refocus(app, label);
+}
+
+/// The shell can take the focus right after the window opens. Ask for it again once the click is
+/// over, so the window is the one that has it and a later click elsewhere closes it.
+fn refocus(app: &AppHandle, label: &str) {
+    let app = app.clone();
+    let label = label.to_string();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(60)).await;
+        if let Some(window) = app.get_webview_window(&label)
+            && window.is_visible().unwrap_or(false)
+            && !window.is_focused().unwrap_or(true)
+        {
+            let _ = window.set_focus();
+        }
+    });
 }
 
 /// Put the window beside the icon, inside the screen the icon is on.
@@ -227,23 +267,14 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
         if let WindowEvent::Focused(false) = event {
             let app = window.app_handle();
             let clicks = app.state::<TrayClicks>();
-            if clicks.clicked_within(CLICK_GRACE) {
-                // The click on the icon moved the focus. Check again once the click is over.
-                let app = app.clone();
-                let label = window.label().to_string();
-                tauri::async_runtime::spawn(async move {
-                    tokio::time::sleep(CLICK_GRACE + Duration::from_millis(50)).await;
-                    if let Some(window) = app.get_webview_window(&label)
-                        && window.is_visible().unwrap_or(false)
-                        && !window.is_focused().unwrap_or(true)
-                    {
-                        app.state::<TrayClicks>().blur(&label);
-                        let _ = window.hide();
-                    }
-                });
+            let label = window.label();
+            // Ignore the loss that the click on the icon or the opening itself caused. Ask for the
+            // focus back. If the window never gets it, a click on the icon still closes it.
+            if clicks.clicked_within(CLICK_GRACE) || clicks.shown_within(label, CLICK_GRACE) {
+                refocus(app, label);
                 return;
             }
-            clicks.blur(window.label());
+            clicks.blur(label);
             let _ = window.hide();
         }
         return;
