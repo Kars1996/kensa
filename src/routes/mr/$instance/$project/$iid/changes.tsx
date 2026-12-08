@@ -453,16 +453,34 @@ function ChangesPage() {
     if (!detail || !whole) return [];
     const matches = (position: { newPath?: string; oldPath?: string }) =>
       (position.newPath || position.oldPath) === file.name;
-    const sideOf = (position: { newLine?: number | null; oldLine?: number | null }) =>
-      position.newLine != null
-        ? ({ side: 'additions', line: position.newLine } as const)
+    const sideOf = (position: {
+      newLine?: number | null;
+      oldLine?: number | null;
+      startLine?: number | null;
+    }) => {
+      const start = position.startLine ?? undefined;
+      return position.newLine != null
+        ? ({ side: 'additions', line: position.newLine, start } as const)
         : position.oldLine != null
-          ? ({ side: 'deletions', line: position.oldLine } as const)
+          ? ({ side: 'deletions', line: position.oldLine, start } as const)
           : null;
+    };
     const buckets = new Map<string, LineNote & { items: ReactNode[] }>();
-    const add = (side: 'additions' | 'deletions', line: number, item: ReactNode) => {
+    const add = (
+      side: 'additions' | 'deletions',
+      line: number,
+      item: ReactNode,
+      range?: { start?: number }
+    ) => {
       const key = `${side}:${line}`;
       const bucket = buckets.get(key) ?? { side, lineNumber: line, content: null, items: [] };
+      // Threads mark their lines. The comment box and pending comments do not.
+      if (range) {
+        bucket.markLines = true;
+        if (range.start !== undefined) {
+          bucket.rangeStart = Math.min(bucket.rangeStart ?? range.start, range.start);
+        }
+      }
       bucket.items.push(item);
       buckets.set(key, bucket);
     };
@@ -473,7 +491,8 @@ function ChangesPage() {
       add(
         place.side,
         place.line,
-        <Thread key={discussion.id} discussion={discussion} drafts={[]} context={context} />
+        <Thread key={discussion.id} discussion={discussion} drafts={[]} context={context} />,
+        { start: place.start }
       );
     }
     for (const draft of drafts) {

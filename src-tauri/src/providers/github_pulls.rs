@@ -685,6 +685,10 @@ struct GhComment {
     #[serde(default)]
     original_line: Option<i32>,
     #[serde(default)]
+    start_line: Option<i32>,
+    #[serde(default)]
+    original_start_line: Option<i32>,
+    #[serde(default)]
     side: Option<String>,
     #[serde(default)]
     author_association: Option<String>,
@@ -699,6 +703,11 @@ fn note_of(comment: GhComment) -> Note {
             new_path: path.clone(),
             old_line: if left { line } else { None },
             new_line: if left { None } else { line },
+            // GitHub gives the range as `start_line` up to `line`, and `line` is the last one.
+            start_line: comment
+                .start_line
+                .or(comment.original_start_line)
+                .filter(|start| line.is_some_and(|end| *start < end)),
         }
     });
     Note {
@@ -1135,6 +1144,33 @@ mod tests {
         assert_eq!(single["commit_title"], "Fix (#1)");
         assert_eq!(single["commit_message"], "");
         assert!(merge_payload(false, "abc", None).get("commit_title").is_none());
+    }
+
+    fn comment_of(json: &str) -> Note {
+        note_of(serde_json::from_str(json).unwrap())
+    }
+
+    #[test]
+    fn a_single_line_comment_has_no_range() {
+        let note = comment_of(r#"{ "id": 1, "path": "a.rs", "line": 12, "start_line": null, "side": "RIGHT" }"#);
+        let position = note.position.unwrap();
+        assert_eq!((position.new_line, position.old_line, position.start_line), (Some(12), None, None));
+    }
+
+    #[test]
+    fn a_multi_line_comment_ends_on_its_last_line() {
+        let note = comment_of(
+            r#"{ "id": 2, "path": "a.rs", "line": 14, "start_line": 11, "side": "RIGHT", "start_side": "RIGHT" }"#,
+        );
+        let position = note.position.unwrap();
+        assert_eq!((position.new_line, position.start_line), (Some(14), Some(11)));
+    }
+
+    #[test]
+    fn an_old_side_comment_keeps_its_side() {
+        let note = comment_of(r#"{ "id": 3, "path": "a.rs", "line": 5, "start_line": 3, "side": "LEFT" }"#);
+        let position = note.position.unwrap();
+        assert_eq!((position.old_line, position.new_line, position.start_line), (Some(5), None, Some(3)));
     }
 
     fn position(kind: PositionKind) -> CommentPosition {

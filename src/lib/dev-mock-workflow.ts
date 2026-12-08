@@ -56,7 +56,8 @@ const position = (line: number) => ({
   oldPath: 'src/limit.ts',
   newPath: 'src/limit.ts',
   oldLine: null,
-  newLine: line
+  newLine: line,
+  startLine: null
 });
 
 const thread = (id: string, line: number, body: string, replies: string[] = []): Discussion => ({

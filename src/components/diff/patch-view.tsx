@@ -74,7 +74,15 @@ const UNSAFE_CSS = `
 export type DiffStyle = 'unified' | 'split';
 
 /** Something to draw under a line of the diff, such as a thread or a comment box. */
-export type LineNote = { side: 'additions' | 'deletions'; lineNumber: number; content: ReactNode };
+export type LineNote = {
+  side: 'additions' | 'deletions';
+  lineNumber: number;
+  content: ReactNode;
+  /** The first line of a comment on several lines. The note sits under `lineNumber`, the last one. */
+  rangeStart?: number;
+  /** Tints the lines the note talks about: the one line, or the whole range. */
+  markLines?: boolean;
+};
 
 type LineMeta = { content: ReactNode };
 
@@ -135,6 +143,26 @@ const UNSAFE_CSS_THEMED = (
 const ROW_HEIGHT = 22;
 // How far past the visible area a diff starts to render.
 const RENDER_MARGIN = '1200px 0px';
+
+/** CSS that tints the lines a comment covers, on the side it was written on. */
+export function markedLinesCss(notes: LineNote[]): string {
+  const selectors: string[] = [];
+  for (const note of notes) {
+    if (!note.markLines) continue;
+    const first = Math.min(note.rangeStart ?? note.lineNumber, note.lineNumber);
+    for (let line = first; line <= note.lineNumber; line += 1) {
+      const at = `[data-line='${line}']`;
+      selectors.push(
+        note.side === 'additions'
+          ? `[data-line-type='change-addition']${at}, [data-additions] [data-line-type='context']${at}, [data-unified] [data-line-type='context']${at}`
+          : `[data-line-type='change-deletion']${at}, [data-deletions] [data-line-type='context']${at}`
+      );
+    }
+  }
+  if (selectors.length === 0) return '';
+  return `${selectors.join(', ')} { box-shadow: inset 2px 0 0 #6ea8f7; background-image: linear-gradient(rgba(110, 168, 247, 0.12), rgba(110, 168, 247, 0.12)); }
+`;
+}
 
 /** `true` once the element is near the scroll area. It then stays true. */
 function useNearViewport(ref: React.RefObject<HTMLElement | null>) {
@@ -248,6 +276,8 @@ const FileSection = memo(function FileSection({
   const [fontSize] = useSetting('diffFontSize');
   const [tabSize] = useSetting('diffTabSize');
   const chosen = light ? lightTheme : darkTheme;
+  const notes = useMemo(() => notesFor?.(file) ?? [], [notesFor, file]);
+  const markedCss = useMemo(() => markedLinesCss(notes), [notes]);
   const options = useMemo(
     () => ({
       theme: chosen,
@@ -272,6 +302,7 @@ const FileSection = memo(function FileSection({
             ? UNSAFE_CSS_LIGHT
             : UNSAFE_CSS
           : UNSAFE_CSS_THEMED) +
+        markedCss +
         `
 * { --diffs-font-size: ${fontSize}px !important; --diffs-line-height: ${Math.round(fontSize * 1.75)}px !important; --diffs-tab-size: ${tabSize} !important; }`
     }),
@@ -287,7 +318,8 @@ const FileSection = memo(function FileSection({
       indicators,
       highlight,
       fontSize,
-      tabSize
+      tabSize,
+      markedCss
     ]
   ) as React.ComponentProps<typeof FileDiff>['options'];
 
@@ -377,7 +409,7 @@ const FileSection = memo(function FileSection({
               <FileDiff<LineMeta>
                 fileDiff={hydrated ?? file}
                 options={options as never}
-                lineAnnotations={notesFor?.(file).map((note) => ({
+                lineAnnotations={notes.map((note) => ({
                   side: note.side,
                   lineNumber: note.lineNumber,
                   metadata: { content: note.content }

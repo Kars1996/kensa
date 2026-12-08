@@ -53,7 +53,8 @@ const FILE_THREAD: Discussion = {
       oldPath: 'docs/limits.md',
       newPath: 'docs/limits.md',
       oldLine: null,
-      newLine: null
+      newLine: null,
+      startLine: null
     })
   ]
 };
@@ -77,7 +78,8 @@ export function fileCommentFixtures(command: string, args: Record<string, unknow
           oldPath: position.oldPath,
           newPath: position.newPath,
           oldLine: position.kind === 'file' ? null : position.oldLine,
-          newLine: position.kind === 'file' ? null : position.newLine
+          newLine: position.kind === 'file' ? null : position.newLine,
+          startLine: null
         })
       ]
     });
