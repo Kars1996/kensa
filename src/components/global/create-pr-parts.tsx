@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDebounced } from '@/hooks/use-debounced';
 import type { BranchRange, Issue, RequestPerson } from '@/lib/bindings.gen';
+import { describeError } from '@/lib/ipc';
 import { initials } from '@/lib/people';
 import { prBranchesQuery, prLabelsQuery, prPeopleQuery } from '@/lib/pr-queries';
 import { cn } from '@/lib/utils';
@@ -254,7 +255,9 @@ export function PeoplePicker({
                 ? PR_COPY.dialog.reviewersHint
                 : found.isFetching || query.trim() !== text
                   ? '…'
-                  : copy.noPeople}
+                  : found.error
+                    ? describeError(found.error)
+                    : copy.noPeople}
             </CommandEmpty>
             {selected.length > 0 && text === '' && (
               <CommandGroup>

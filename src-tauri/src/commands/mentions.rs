@@ -14,8 +14,8 @@ use crate::state::AppState;
 use crate::store::instances;
 
 /// People that can be mentioned on a host: the project's members on GitLab, accounts on GitHub, and
-/// the project's teams plus the organisation search on Azure DevOps. A host that cannot answer gives
-/// nobody, so the list simply stays short.
+/// the project's teams plus the organisation search on Azure DevOps. A GitLab or GitHub host that cannot
+/// answer gives nobody. Azure DevOps fails with the missing token scope when that is why nobody was found.
 #[tauri::command]
 #[specta::specta]
 pub async fn search_mention_people(
@@ -35,7 +35,7 @@ pub async fn search_mention_people(
             let name = project.split('/').next().unwrap_or_default().to_owned();
             let org = Org { instance_id, url: instance.base_url.clone(), token };
             azure_people::search(&org, &name, &query, 12)
-                .await
+                .await?
                 .into_iter()
                 .map(|person| RequestPerson { id: person.id, name: person.name, username: person.username })
                 .collect()

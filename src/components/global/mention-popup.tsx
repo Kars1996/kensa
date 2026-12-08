@@ -8,7 +8,7 @@ import { Private } from '@/components/global/private';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent } from '@/components/ui/popover';
 import { useDebounced } from '@/hooks/use-debounced';
-import { commands } from '@/lib/ipc';
+import { commands, describeError } from '@/lib/ipc';
 import type { MentionHost, MentionPerson } from '@/lib/mention-model';
 import { knownPeople, rememberPeople } from '@/lib/mention-names';
 
@@ -32,7 +32,7 @@ type Props = {
 export function MentionPopup({ state, host, instanceId, projectPath, onPick, onKeys }: Props) {
   const query = state?.query ?? '';
   const search = useDebounced(query);
-  const { data: found = [] } = useQuery({
+  const { data: found = [], error } = useQuery({
     queryKey: ['mention-people', instanceId, projectPath, search],
     queryFn: async () => {
       const people = await commands.searchMentionPeople(instanceId, projectPath, search);
@@ -88,7 +88,7 @@ export function MentionPopup({ state, host, instanceId, projectPath, onPick, onK
 
   if (!state) return null;
   return (
-    <Popover open={people.length > 0} onOpenChange={() => {}}>
+    <Popover open={people.length > 0 || Boolean(error)} onOpenChange={() => {}}>
       <PopoverContent
         anchor={{ getBoundingClientRect: state.rect }}
         align='start'
@@ -99,6 +99,9 @@ export function MentionPopup({ state, host, instanceId, projectPath, onPick, onK
       >
         <Command shouldFilter={false} value={current?.id ?? ''} onValueChange={() => {}}>
           <CommandList>
+            {error && people.length === 0 && (
+              <p className='p-3 text-[13px] text-foreground-muted'>{describeError(error)}</p>
+            )}
             <CommandGroup heading={COPY.editor.mentionHeading}>
               {people.map((person, row) => (
                 <CommandItem

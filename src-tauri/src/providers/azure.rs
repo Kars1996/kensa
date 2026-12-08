@@ -131,6 +131,20 @@ pub(crate) async fn send_typed(
     accept: &str,
     content_type: &str,
 ) -> AppResult<Vec<u8>> {
+    send_full(method, org_url, token, path_and_query, body, accept, content_type).await.map(|(bytes, _)| bytes)
+}
+
+/// The same call, also giving the continuation token of a list that pages by token, such as the
+/// graph users.
+pub(crate) async fn send_full(
+    method: Method,
+    org_url: &str,
+    token: &str,
+    path_and_query: &str,
+    body: Option<&Value>,
+    accept: &str,
+    content_type: &str,
+) -> AppResult<(Vec<u8>, Option<String>)> {
     let url = format!("{org_url}/{path_and_query}");
     let started_at = devtools::now_ms();
     let timer = Instant::now();
@@ -170,6 +184,12 @@ pub(crate) async fn send_typed(
         .and_then(|value| value.to_str().ok())
         .unwrap_or("application/json")
         .to_owned();
+    let continuation = response
+        .headers()
+        .get("x-ms-continuationtoken")
+        .and_then(|value| value.to_str().ok())
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned);
     let bytes = response.bytes().await.map(|bytes| bytes.to_vec()).unwrap_or_default();
     // Azure answers an expired or wrong token with a sign-in page and a 200 or a 203.
     let signed_out = response_type.contains("text/html") || status.as_u16() == 203;
@@ -213,7 +233,7 @@ pub(crate) async fn send_typed(
             AppError::Network(message)
         });
     }
-    Ok(bytes)
+    Ok((bytes, continuation))
 }
 
 pub(crate) async fn get<T: serde::de::DeserializeOwned>(

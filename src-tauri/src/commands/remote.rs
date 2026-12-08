@@ -198,7 +198,7 @@ pub async fn search_people(
         if HostKind::of(&instance.kind) == HostKind::Azure {
             let org = Org { instance_id: instance.id, url: instance.base_url.clone(), token };
             let host = instance.base_url.trim_start_matches("https://").to_owned();
-            found.extend(azure_people::search_organisation(&org, &query).await.into_iter().map(|person| {
+            found.extend(azure_people::search_organisation(&org, &query, 20).await.unwrap_or_default().into_iter().map(|person| {
                 remote::PersonHit {
                     name: person.name,
                     email: if person.username.contains('@') { person.username } else { String::new() },
