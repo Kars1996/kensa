@@ -92,6 +92,8 @@ export const SETTING_DEFAULTS = {
   spellcheck: true,
   startPage: 'inbox' as 'inbox' | 'issues' | 'last',
   sidebarStartsCollapsed: false,
+  /** With the sidebar hidden, hovering the left edge slides it over the page. */
+  sidebarPeek: true,
   /** A strip of tabs for open requests, issues and local repositories. */
   tabs: false,
   /** The command menu learns from picks. It keeps them on this machine only. */

@@ -546,6 +546,13 @@ const shellEntries: SettingEntry[] = [
     keywords: ['sidebar', 'hide', 'collapse', 'startup', 'panel'],
     page: 'general'
   }),
+  toggle('sidebarPeek', {
+    id: 'sidebar-peek',
+    title: shell.sidebarPeek,
+    hint: shell.sidebarPeekHint,
+    keywords: ['sidebar', 'hover', 'peek', 'edge', 'overlay', 'hidden', 'slide', 'reveal'],
+    page: 'general'
+  }),
   toggle('alwaysOnTop', {
     id: 'always-on-top',
     title: shell.alwaysOnTop,

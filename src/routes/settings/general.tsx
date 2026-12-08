@@ -53,6 +53,7 @@ function GeneralPage() {
   });
   const [startPage, setStartPage] = useSetting('startPage');
   const [sidebarStartsCollapsed, setSidebarStartsCollapsed] = useSetting('sidebarStartsCollapsed');
+  const [sidebarPeek, setSidebarPeek] = useSetting('sidebarPeek');
   const [commandLearning, setCommandLearning] = useSetting('commandLearning');
   const [tabs, setTabs] = useSetting('tabs');
   const [alwaysOnTop, setAlwaysOnTop] = useSetting('alwaysOnTop');
@@ -82,6 +83,13 @@ function GeneralPage() {
             onChange={setSidebarStartsCollapsed}
             label={shell.sidebarCollapsed}
           />
+        </SettingsRow>
+        <SettingsRow
+          settingId='sidebar-peek'
+          title={shell.sidebarPeek}
+          hint={shell.sidebarPeekHint}
+        >
+          <Toggle checked={sidebarPeek} onChange={setSidebarPeek} label={shell.sidebarPeek} />
         </SettingsRow>
         <SettingsRow
           settingId='command-learning'
