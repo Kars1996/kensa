@@ -1,20 +1,16 @@
 import type { ReactNode } from 'react';
 
+import { FaArrowDown, FaArrowUp, FaThumbtack } from 'react-icons/fa';
+
 import { Highlighted } from '@/components/global/highlighted';
 import { CommandItem, CommandShortcut } from '@/components/ui/command';
+import type { ItemMark, RankedGroup } from '@/lib/command-priority';
 import { bestMatch } from '@/lib/command-rank';
 
-export type EntryGroup =
-  | 'this'
-  | 'goTo'
-  | 'requests'
-  | 'issues'
-  | 'repos'
-  | 'people'
-  | 'personRequests'
-  | 'focus'
-  | 'actions'
-  | 'help';
+import { COMMAND_COPY } from '@/constants';
+
+/** The groups a person can rank, and the ones that only show for a prefix. */
+export type EntryGroup = RankedGroup | 'people' | 'personRequests' | 'help';
 
 /** One thing the menu can show or run. The id is stable, so what was learned about it lasts. */
 export type Entry = {
@@ -53,10 +49,12 @@ type Props = {
   /** The value cmdk tracks. It differs from the id for an item shown twice. */
   value?: string;
   onPick: (entry: Entry) => void;
+  /** The mark the person put on this item, shown as a small icon. */
+  mark?: ItemMark;
 };
 
 /** A row of the menu: icon, title with the matched letters marked, and the hints at the right. */
-export function EntryRow({ entry, query, value, onPick }: Props) {
+export function EntryRow({ entry, query, value, onPick, mark }: Props) {
   const ranges = query.trim() === '' ? [] : (bestMatch(query, entry.title)?.ranges ?? []);
   return (
     <CommandItem
@@ -69,6 +67,15 @@ export function EntryRow({ entry, query, value, onPick }: Props) {
       <span className='min-w-0 flex-1 truncate'>
         <Highlighted text={entry.title} ranges={ranges} />
       </span>
+      {mark && mark !== 'hide' && (
+        <span
+          className='shrink-0 text-foreground-subtle'
+          title={COMMAND_COPY.marks[mark]}
+          aria-label={COMMAND_COPY.marks[mark]}
+        >
+          {mark === 'pin' ? <FaThumbtack /> : mark === 'boost' ? <FaArrowUp /> : <FaArrowDown />}
+        </span>
+      )}
       {entry.trail && (
         <span className='shrink-0 text-xs text-foreground-subtle'>{entry.trail}</span>
       )}

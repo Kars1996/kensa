@@ -26,7 +26,15 @@ import {
   SOUND_VOICES
 } from '@/lib/sound';
 
-import { CONFLICT_COPY, COPY, PERSONAL_COPY, PR_COPY, S3_COPY, WORK_COPY } from '@/constants';
+import {
+  COMMAND_COPY,
+  CONFLICT_COPY,
+  COPY,
+  PERSONAL_COPY,
+  PR_COPY,
+  S3_COPY,
+  WORK_COPY
+} from '@/constants';
 import { DARK_DIFF_THEMES, LIGHT_DIFF_THEMES } from '@/constants/diff-themes';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
@@ -296,6 +304,7 @@ const categories = COPY.settings.categories;
 const flags = COPY.settings.flags;
 const pr = PR_COPY.settings;
 const issuesCopy = COPY.settings.issues;
+const cmd = COMMAND_COPY.settings;
 
 const KINDS = ['review', 'rereview', 'mention', 'comments'] as const;
 const DESKTOP_KEY = {
@@ -532,6 +541,45 @@ const shellEntries: SettingEntry[] = [
     keywords: ['command menu', 'forget', 'clear', 'history', 'recents', 'ranking'],
     page: 'general'
   }),
+  action(
+    {
+      id: 'command-priority-groups',
+      title: cmd.groupsTitle,
+      hint: cmd.groupsHint,
+      keywords: [
+        'command menu',
+        'priority',
+        'order',
+        'groups',
+        'rank',
+        'go to',
+        'actions',
+        'highest'
+      ],
+      page: 'general'
+    },
+    'commandPriority'
+  ),
+  action(
+    {
+      id: 'command-priority-items',
+      title: cmd.itemsTitle,
+      hint: cmd.groupHint,
+      keywords: ['command menu', ...cmd.itemsKeywords],
+      page: 'general'
+    },
+    'commandPriority'
+  ),
+  action(
+    {
+      id: 'command-priority-reset',
+      title: cmd.resetTitle,
+      hint: cmd.resetHint,
+      keywords: ['command menu', 'priority', 'defaults', 'restore', 'order'],
+      page: 'general'
+    },
+    'commandPriority'
+  ),
   toggle('tabs', {
     id: 'tabs',
     title: shell.tabs,
