@@ -236,7 +236,8 @@ pub async fn delete_issue_comment(
     azure_boards::delete_comment(&org, id, &comment_id).await?;
     let _ = issue_cache::update_detail(state.db().await?, instance_id, id, move |detail| {
         detail.comments.retain(|item| item.id != comment_id);
-        detail.issue.comment_count = detail.issue.comment_count.saturating_sub(1);
+        // The count follows the comments left, so a comment that was gone already is no double step.
+        detail.issue.comment_count = u32::try_from(detail.comments.len()).unwrap_or(u32::MAX);
     })
     .await;
     Ok(())
@@ -322,11 +323,26 @@ pub async fn restore_issue(
     instance_id: i32,
     project: String,
     id: i32,
-) -> CommandResult<Issue> {
+) -> CommandResult<()> {
     let org = azure_org(&state, instance_id).await?;
-    let issue = azure_boards::restore_issue(&org, &project, id).await?;
+    azure_boards::restore_issue(&org, &project, id).await?;
     let _ = issue_cache::drop_lists(state.db().await?, instance_id).await;
-    Ok(issue)
+    Ok(())
+}
+
+/// Delete an issue of the recycle bin for good. It cannot be undone, and the host may refuse it.
+#[tauri::command]
+#[specta::specta]
+pub async fn destroy_deleted_issue(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project: String,
+    id: i32,
+) -> CommandResult<()> {
+    let org = azure_org(&state, instance_id).await?;
+    azure_boards::destroy_deleted(&org, &project, id).await?;
+    let _ = issue_cache::remove_issue(state.db().await?, instance_id, id).await;
+    Ok(())
 }
 
 /// The issues in the recycle bin of one project, or of the first projects of the host.

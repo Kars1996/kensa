@@ -263,7 +263,9 @@ export const commands = {
 	 */
 	deleteIssue: (instanceId: number, project: string, id: number, destroy: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_issue", { instanceId, project, id, destroy }, options),
 	/**  Bring an issue back from the recycle bin. Saved lists are read again, as it can belong in any. */
-	restoreIssue: (instanceId: number, project: string, id: number, options?: InvokeOptions) => __TAURI_INVOKE<Issue>("restore_issue", { instanceId, project, id }, options),
+	restoreIssue: (instanceId: number, project: string, id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("restore_issue", { instanceId, project, id }, options),
+	/**  Delete an issue of the recycle bin for good. It cannot be undone, and the host may refuse it. */
+	destroyDeletedIssue: (instanceId: number, project: string, id: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("destroy_deleted_issue", { instanceId, project, id }, options),
 	/**  The issues in the recycle bin of one project, or of the first projects of the host. */
 	listDeletedIssues: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<DeletedIssue[]>("list_deleted_issues", { instanceId, project }, options),
 	/**
@@ -539,20 +541,6 @@ export const commands = {
 	/**  All notes and todos as Markdown. */
 	personalExport: (options?: InvokeOptions) => __TAURI_INVOKE<string>("personal_export", undefined, options),
 	personalRepoOrigin: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<RepoOrigin | null>("personal_repo_origin", { repoId }, options),
-	/**  Whether hover and go to definition can work for a file, before the user tries. */
-	lspStatus: (target: LspTarget, options?: InvokeOptions) => __TAURI_INVOKE<LspStatus>("lsp_status", { target }, options),
-	/**  The text and type of the symbol at a position. `None` when the server knows nothing there. */
-	lspHover: (target: LspTarget, line: number, character: number, options?: InvokeOptions) => __TAURI_INVOKE<LspHover | null>("lsp_hover", { target, line, character }, options),
-	/**  Where the symbol at a position is defined. Several places can come back. */
-	lspDefinition: (target: LspTarget, line: number, character: number, options?: InvokeOptions) => __TAURI_INVOKE<LspLocation[]>("lsp_definition", { target, line, character }, options),
-	/**  Where the symbol at a position is used, with its definition. */
-	lspReferences: (target: LspTarget, line: number, character: number, options?: InvokeOptions) => __TAURI_INVOKE<LspLocation[]>("lsp_references", { target, line, character }, options),
-	/**  Every known server and whether it is installed. `fresh` reads the PATH again from the system. */
-	lspServers: (settings: LspSettings, fresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<LspServerInfo[]>("lsp_servers", { settings, fresh }, options),
-	/**  Start a server in an empty folder, check that it answers the handshake, and stop it. */
-	lspTest: (settings: LspSettings, serverId: string, options?: InvokeOptions) => __TAURI_INVOKE<LspTestResult>("lsp_test", { settings, serverId }, options),
-	/**  Stop every running server. They start again on the next question. */
-	lspStopAll: (options?: InvokeOptions) => __TAURI_INVOKE<null>("lsp_stop_all", undefined, options),
 };
 
 /* Types */
@@ -839,18 +827,6 @@ export type CreatedRequest = {
 	row: MergeRequestRow,
 	/**  Things the host refused after the request was made, such as a reviewer who cannot review. */
 	warnings: string[],
-};
-
-/**  A server the user added in Settings, Language servers. */
-export type CustomServer = {
-	id: string,
-	name: string,
-	command: string,
-	args?: string[],
-	/**  File extensions without the dot, for example `zig`. */
-	extensions?: string[],
-	/**  The `languageId` sent with each file, for example `zig`. */
-	languageId?: string,
 };
 
 /**  An issue that is in the recycle bin of its host. */
@@ -1323,101 +1299,6 @@ export type LogScope =
 "all" | 
 /**  Only what the checked-out branch can reach. */
 "current";
-
-/**  What the hover card shows. */
-export type LspHover = {
-	/**  Markdown. The type signature is in a fenced code block. */
-	markdown: string,
-	/**  The symbol the card is about, as UTF-16 columns on the asked line. */
-	start: number,
-	end: number,
-};
-
-/**  A place in a file on disk. */
-export type LspLocation = {
-	/**  The absolute path, with `/` between folders. */
-	path: string,
-	/**  The path inside the clone, or `None` when the place is outside it, for example a library. */
-	relative: string | null,
-	/**  Zero-based line and UTF-16 column of the start. */
-	line: number,
-	character: number,
-	endLine: number,
-	endCharacter: number,
-	/**  The text of the first line, trimmed, so a list of places reads at a glance. */
-	preview: string,
-};
-
-/**  One server in the Settings list. */
-export type LspServerInfo = {
-	id: string,
-	name: string,
-	command: string,
-	args: string[],
-	extensions: string[],
-	builtin: boolean,
-	enabled: boolean,
-	/**  Where the program is on the PATH, or `None` when it is not installed. */
-	path: string | null,
-	running: boolean,
-};
-
-/**  What the user chose in Settings: servers turned off, and servers added. */
-export type LspSettings = {
-	/**  Turns the whole feature off. */
-	enabled?: boolean,
-	disabled?: string[],
-	custom?: CustomServer[],
-};
-
-/**  Whether language intelligence can answer for a file, and if not, why. */
-export type LspState = 
-/**  A server is installed and the clone is at the request's commit. */
-"ready" | 
-/**  A server is installed, but the clone is at another commit. Answers can be off. */
-"approximate" | 
-/**  Turned off in Settings. */
-"disabled" | 
-/**  No server handles this kind of file. */
-"noLanguage" | 
-/**  A server handles it, but it is not on the PATH. */
-"notInstalled" | 
-/**  The request's project has no clone on this computer. */
-"noClone" | 
-/**  The server stopped or would not start. */
-"failed";
-
-export type LspStatus = {
-	state: LspState,
-	/**  The server's name, for example `Rust`. */
-	server: string | null,
-	/**  The program to install, for example `rust-analyzer`. */
-	command: string | null,
-	/**  For a failure: what the server or the system said. */
-	detail: string | null,
-	/**  The server process is running now. */
-	running: boolean,
-};
-
-/**  The file a question is about, and where to look for its server. */
-export type LspTarget = {
-	instanceId: number,
-	projectId: number,
-	/**  The local clone of the request's project, when there is one. */
-	repoId: number | null,
-	/**  The commit the diff shows, usually the head of the request. */
-	gitRef: string,
-	/**  The path in the repository, with `/`. */
-	path: string,
-	settings: LspSettings,
-};
-
-/**  The answer of the test button. */
-export type LspTestResult = {
-	ok: boolean,
-	/**  The name and version the server gave, or what went wrong. */
-	message: string,
-};
 
 export type MergeOptions = {
 	squash: boolean,

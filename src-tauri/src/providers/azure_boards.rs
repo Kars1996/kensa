@@ -480,11 +480,20 @@ pub async fn delete_issue(org: &Org, project: &str, id: i32, destroy: bool) -> A
     Ok(())
 }
 
-/// Take a work item out of the recycle bin, and read it as an issue row.
-pub async fn restore_issue(org: &Org, project: &str, id: i32) -> AppResult<Issue> {
+/// Take a work item out of the recycle bin. The restore is done once Azure answers, so a read of the
+/// item after it cannot turn a restore that worked into an error.
+pub async fn restore_issue(org: &Org, project: &str, id: i32) -> AppResult<()> {
     let path = recycle_bin_path(project, Some(id), API_VERSION);
     send(org, Method::PATCH, &path, &restore_body()).await?;
-    fetched_issue(org, id).await
+    Ok(())
+}
+
+/// Delete a work item of the recycle bin for good. This cannot be undone.
+pub async fn destroy_deleted(org: &Org, project: &str, id: i32) -> AppResult<()> {
+    let path = recycle_bin_path(project, Some(id), API_VERSION);
+    let answer: Value = azure::request(Method::DELETE, &org.url, &org.token, &path, None).await?;
+    drop(answer);
+    Ok(())
 }
 
 /// The most projects whose recycle bins are read when no project is named.

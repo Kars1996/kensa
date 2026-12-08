@@ -244,11 +244,18 @@ export function NoteView({ note, discussionId, context }: Props) {
         discussionId
       ),
     onError: (error) => showError(copy.deleteFailed, describeError(error)),
-    onSuccess: async () => {
+    // The dialog closes and the lists are read again whether the host agreed or not, as a comment
+    // that was gone already would otherwise stay on screen with a dialog that cannot finish.
+    onSettled: async () => {
       setConfirming(false);
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.discussions(context.instanceId, context.projectId, context.iid)
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.discussions(context.instanceId, context.projectId, context.iid)
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.mergeRequest(context.instanceId, context.projectId, context.iid)
+        })
+      ]);
     }
   });
 

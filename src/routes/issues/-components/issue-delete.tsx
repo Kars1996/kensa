@@ -97,13 +97,11 @@ export function useDeleteFlow(after?: () => void) {
 
 function DeletedRow({
   item,
-  allowDestroy,
   onRestore,
   onDestroy,
   busy
 }: {
   item: DeletedIssue;
-  allowDestroy: boolean;
   onRestore: () => void;
   onDestroy: () => void;
   busy: boolean;
@@ -127,22 +125,20 @@ function DeletedRow({
       <Button variant='secondary' size='sm' disabled={busy} onClick={onRestore}>
         {copy.restore}
       </Button>
-      {allowDestroy && (
-        <Button
-          variant='ghost'
-          size='sm'
-          disabled={busy}
-          onClick={onDestroy}
-          className='text-negative'
-        >
-          {copy.destroy}
-        </Button>
-      )}
+      <Button
+        variant='ghost'
+        size='sm'
+        disabled={busy}
+        onClick={onDestroy}
+        className='text-negative'
+      >
+        {copy.destroy}
+      </Button>
     </li>
   );
 }
 
-/** The recycle bin of the host: what was deleted lately, with Restore. Permanent delete is a setting. */
+/** The recycle bin of the host: what was deleted lately, with Restore and Delete permanently. */
 export function RecentlyDeleted({
   open,
   onOpenChange
@@ -151,7 +147,6 @@ export function RecentlyDeleted({
   onOpenChange: (open: boolean) => void;
 }) {
   const copy = COPY.issues.delete;
-  const [allowDestroy] = useSetting('issuesAllowDestroy');
   const { data, isPending, error, refetch } = useDeletedIssues(open);
   const { restore, destroy } = useDeletedActions();
   const [destroying, setDestroying] = useState<DeletedIssue | null>(null);
@@ -190,7 +185,6 @@ export function RecentlyDeleted({
                     key={`${item.instanceId}:${item.id}`}
                     item={item}
                     busy={busy}
-                    allowDestroy={allowDestroy}
                     onRestore={() => restore.mutate(item)}
                     onDestroy={() => setDestroying(item)}
                   />

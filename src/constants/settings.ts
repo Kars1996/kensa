@@ -226,8 +226,6 @@ export const SETTING_DEFAULTS = {
   issuesFixtures: false,
   /** Ask before an issue is deleted. It goes to the recycle bin, so the question can be turned off. */
   issuesConfirmDelete: true,
-  /** Offer Delete permanently in Recently deleted. It cannot be undone. */
-  issuesAllowDestroy: false,
   /** What the Issues page starts with when Kensa starts. `last` keeps the way it was left. */
   issuesOpenAs: 'last' as 'last' | 'list' | 'board' | 'tree',
   issuesOpenScope: 'last' as 'last' | 'assigned' | 'sprint' | 'recent' | 'created' | 'all',

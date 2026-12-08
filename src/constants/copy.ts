@@ -1669,9 +1669,6 @@ export const COPY = {
       noConfirmDelete: 'Deletes without asking',
       confirmDeleteHint:
         'Deleting moves an issue to the recycle bin, so you can turn the question off.',
-      allowDestroy: 'Allow permanent delete',
-      allowDestroyHint:
-        'Adds Delete permanently to Recently deleted. It cannot be undone, and the host may refuse it.',
       openAs: 'Open Issues as',
       openAsHint:
         'The layout the page uses when Kensa starts. Last used keeps the way you left it.',
@@ -2455,7 +2452,7 @@ export const COPY = {
       pullRequests: 'Pull requests',
       loadStatus: (count: number) => `Load pull request status (${count})`,
       loadingStatus: 'Loading pull request status…',
-      recentlyDeleted: 'Recently deleted…'
+      recentlyDeleted: 'Recycle bin…'
     },
     title: 'Issues',
     nav: 'Issues',
@@ -2850,8 +2847,8 @@ export const COPY = {
       title: (count: number) => (count === 1 ? 'Delete this issue?' : `Delete ${count} issues?`),
       body: (count: number, single: string) =>
         count === 1
-          ? `${single} moves to the recycle bin of the host. You can restore it from Recently deleted.`
-          : `${count} issues move to the recycle bin of the host. You can restore them from Recently deleted.`,
+          ? `${single} moves to the recycle bin of the host. You can restore it from the recycle bin.`
+          : `${count} issues move to the recycle bin of the host. You can restore them from the recycle bin.`,
       children: (count: number) =>
         count === 1
           ? 'This issue has 1 sub-issue. It stays and loses its parent.'
@@ -2859,20 +2856,22 @@ export const COPY = {
       childrenMany: (count: number) => `${count} sub-issues stay and lose their parent.`,
       confirm: 'Delete',
       cancel: 'Cancel',
-      done: (single: string) => `Deleted ${single}`,
-      doneMany: (count: number) => `Deleted ${count} issues`,
+      done: (single: string) => `Deleted ${single}. It is in the Azure recycle bin.`,
+      doneMany: (count: number) => `Deleted ${count} issues. They are in the Azure recycle bin.`,
+      destroyed: (single: string) => `Deleted ${single} permanently`,
       undo: 'Undo',
       restored: (single: string) => `Restored ${single}`,
       restoredMany: (count: number) => `Restored ${count} issues`,
       deleting: 'Deleting…',
-      recentTitle: 'Recently deleted',
-      recentBody: 'Issues in the recycle bin of the host. Restore one to bring it back.',
+      recentTitle: 'Recycle bin',
+      recentBody:
+        'Deleted issues that the host still keeps. Restore one to bring it back, or delete it permanently.',
       recentEmpty: 'Nothing was deleted lately',
       recentEmptyBody: 'Issues you delete go to the recycle bin and show up here.',
       restore: 'Restore',
       destroy: 'Delete permanently',
       destroyTitle: (key: string) => `Delete ${key} permanently?`,
-      destroyBody: 'It is removed from the host for good. Restore cannot bring it back.',
+      destroyBody: 'It is removed from the host for good. This cannot be undone.',
       deletedBy: (name: string, age: string) => `Deleted by ${name}, ${age} ago`,
       deletedAgo: (age: string) => `Deleted ${age} ago`,
       loadFailed: 'Could not read the recycle bin. Check your connection and try again.',
