@@ -8,6 +8,7 @@ import { FaCheck, FaChevronLeft, FaList, FaRegComment, FaSitemap } from 'react-i
 
 import { FileTreeView } from '@/components/diff/file-tree-view';
 import { PatchView } from '@/components/diff/lazy-patch-view';
+import { LspChip } from '@/components/diff/lsp-chip';
 import {
   fileAnchor,
   fileSignature,
@@ -25,6 +26,7 @@ import { FlagBadge } from '@/components/global/flag-badge';
 import { FlagBanner } from '@/components/global/flag-banner';
 import { RowMenu } from '@/components/global/row-menu';
 import { Segmented } from '@/components/global/segmented';
+import { useLsp } from '@/hooks/use-lsp';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
 import { useWideScreen } from '@/hooks/use-wide-screen';
@@ -401,6 +403,16 @@ function ChangesPage() {
     () => (loadHead ? mergeRequestMedia(instanceId, projectId, baseSha, loadHead) : undefined),
     [instanceId, projectId, baseSha, loadHead]
   );
+
+  const lsp = useLsp({
+    instanceId,
+    projectId,
+    projectPath: detail?.row.projectPath ?? '',
+    gitRef: loadHead,
+    group: GROUP,
+    paths: files.map((file) => file.name)
+  });
+  const lspUsable = lsp.status?.state === 'ready' || lsp.status?.state === 'approximate';
 
   // When the user last commented tells which pushes and commits are new to them.
   const me = instances.find((instance) => instance.id === instanceId)?.username;
@@ -796,6 +808,7 @@ function ChangesPage() {
             >
               {ignoreSpace ? COPY.mr.whitespaceHidden : COPY.mr.whitespace}
             </button>
+            <LspChip status={lsp.status} />
             <span className='h-5 w-px bg-white/8' />
             <SubmitReview instanceId={instanceId} projectId={projectId} iid={iid} />
           </div>
@@ -830,6 +843,8 @@ function ChangesPage() {
               diffStyle={diffStyle}
               loadFiles={loader}
               media={media}
+              lsp={lspUsable ? lsp : undefined}
+              lspRef={loadHead}
               notesFor={notesFor}
               renderActions={
                 whole

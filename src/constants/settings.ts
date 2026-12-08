@@ -1,5 +1,6 @@
 import { DEFAULT_PRIORITY, type PriorityConfig } from '@/lib/command-priority';
 import type { Learned } from '@/lib/command-rank';
+import type { CustomServer } from '@/lib/bindings.gen';
 import type { BadgeStyle, Visibility } from '@/lib/sidebar-items';
 import type { Tab } from '@/lib/tabs-model';
 
@@ -329,7 +330,13 @@ export const SETTING_DEFAULTS = {
   /** Verdicts of the comment judge, by thread and head commit. The newest few are kept. */
   judgeCache: {} as Record<string, string>,
   judgeAuto: false,
-  judgeMaxThreads: 12
+  judgeMaxThreads: 12,
+  /** Hover and go to definition in diffs, through language servers on this computer. */
+  lspEnabled: true,
+  /** Ids of servers the user turned off. */
+  lspDisabled: [] as string[],
+  /** Servers the user added. */
+  lspCustom: [] as CustomServer[]
 };
 
 export type SettingKey = keyof typeof SETTING_DEFAULTS;

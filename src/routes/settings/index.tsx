@@ -18,7 +18,7 @@ import {
 } from '@/lib/settings-registry';
 import { describeValue, readEntry } from '@/lib/settings-values';
 
-import { COPY, PERSONAL_COPY, PR_COPY, S3_COPY } from '@/constants';
+import { COPY, LSP_COPY, PERSONAL_COPY, PR_COPY, S3_COPY } from '@/constants';
 
 import { SettingsPage } from './-components/settings-page';
 
@@ -63,6 +63,7 @@ function useHighlights(): Record<SettingsPageId, string[]> {
   const [notesBranches] = useSetting('personalOnBranches');
   const notesOn = notesRequests || notesIssues || notesBranches;
   const [ownBucket] = useSetting('uploadsS3');
+  const [lspOn] = useSetting('lspEnabled');
 
   const accounts = copy.accounts(instances.length);
   const name = profileName || instances[0]?.name || instances[0]?.username || '';
@@ -117,7 +118,8 @@ function useHighlights(): Record<SettingsPageId, string[]> {
       settings.appearance.dateFormats[dateFormat]
     ],
     notes: [notesOn ? PERSONAL_COPY.settings.onShort : PERSONAL_COPY.settings.offShort],
-    uploads: [ownBucket ? S3_COPY.settings.onShort : S3_COPY.settings.offShort]
+    uploads: [ownBucket ? S3_COPY.settings.onShort : S3_COPY.settings.offShort],
+    languageServers: [lspOn ? LSP_COPY.settings.summaryOn : LSP_COPY.settings.summaryOff]
   };
 }
 

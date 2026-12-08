@@ -30,6 +30,7 @@ import {
   COMMAND_COPY,
   CONFLICT_COPY,
   COPY,
+  LSP_COPY,
   PERSONAL_COPY,
   PR_COPY,
   S3_COPY,
@@ -65,7 +66,8 @@ export type SettingsPageId =
   | 'privacy'
   | 'appearance'
   | 'notes'
-  | 'uploads';
+  | 'uploads'
+  | 'languageServers';
 
 export type SettingsPageInfo = {
   id: SettingsPageId;
@@ -234,6 +236,24 @@ export const SETTINGS_PAGES: SettingsPageInfo[] = [
     group: nav.general,
     icon: FaCloudUploadAlt,
     keywords: [...S3_COPY.settings.keywords, 'upload', 'images', 'paste', 'attachments']
+  },
+  {
+    id: 'languageServers',
+    path: '/settings/language-servers',
+    title: LSP_COPY.settings.nav,
+    description: LSP_COPY.settings.description,
+    group: nav.review,
+    icon: FaCode,
+    keywords: [
+      'lsp',
+      'hover',
+      'definition',
+      'references',
+      'typescript',
+      'rust',
+      'rust-analyzer',
+      'gopls'
+    ]
   }
 ];
 
@@ -1808,7 +1828,23 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   // Notes and todos
   ...personalEntries(),
   // Uploads to your own bucket
-  ...uploadEntries()
+  ...uploadEntries(),
+  // Language servers
+  toggle('lspEnabled', {
+    id: 'language-servers-enabled',
+    title: LSP_COPY.settings.enabled,
+    hint: LSP_COPY.settings.enabledHint,
+    keywords: [
+      'lsp',
+      'language server',
+      'hover',
+      'definition',
+      'references',
+      'intellisense',
+      'type'
+    ],
+    page: 'languageServers'
+  })
 ];
 
 export const SETTING_BY_ID = new Map(SETTING_ENTRIES.map((entry) => [entry.id, entry]));
