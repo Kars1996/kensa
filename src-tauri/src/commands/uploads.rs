@@ -37,6 +37,10 @@ async fn upload_for_request(
     name: &str,
     payload: Payload,
 ) -> CommandResult<UploadedFile> {
+    // A bucket of the user's own takes every upload, whatever the host.
+    if let Some(target) = crate::commands::s3::enabled(state).await? {
+        return crate::commands::s3::upload(&target, name, payload).await;
+    }
     let host = host_of(state, instance_id).await?;
     match host.uploads() {
         Uploads::None => Err(host.unsupported()),

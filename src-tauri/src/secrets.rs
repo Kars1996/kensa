@@ -33,3 +33,30 @@ pub fn delete_token(instance_id: i32) -> AppResult<()> {
         Err(error) => Err(AppError::Keychain(error.to_string())),
     }
 }
+
+const S3_ENTRY: &str = "s3-secret-key";
+
+fn s3_entry() -> AppResult<Entry> {
+    Entry::new(SERVICE, S3_ENTRY).map_err(|error| AppError::Keychain(error.to_string()))
+}
+
+/// Save the secret access key of the personal upload bucket. It never goes in SQLite or the webview.
+pub fn save_s3_secret(secret: &str) -> AppResult<()> {
+    s3_entry()?.set_password(secret).map_err(|error| AppError::Keychain(error.to_string()))
+}
+
+/// The secret access key, or `None` when none is saved.
+pub fn read_s3_secret() -> AppResult<Option<String>> {
+    match s3_entry()?.get_password() {
+        Ok(secret) => Ok(Some(secret)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(error) => Err(AppError::Keychain(error.to_string())),
+    }
+}
+
+pub fn delete_s3_secret() -> AppResult<()> {
+    match s3_entry()?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(error) => Err(AppError::Keychain(error.to_string())),
+    }
+}

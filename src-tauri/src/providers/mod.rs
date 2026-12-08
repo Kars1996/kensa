@@ -16,4 +16,5 @@ pub mod lenient;
 pub mod pr_create;
 pub mod remote;
 pub mod reviewers;
+pub mod s3;
 pub mod uploads;

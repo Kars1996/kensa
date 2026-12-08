@@ -3,6 +3,7 @@ export { COPY } from './copy';
 export { CONFLICT_COPY } from './copy-conflicts';
 export { PERSONAL_COPY } from './copy-personal';
 export { PR_COPY } from './copy-pr';
+export { S3_COPY } from './copy-s3';
 export { WORK_COPY } from './copy-work';
 export { SHORTCUT_PRESETS, SHORTCUTS } from './shortcuts';
 
