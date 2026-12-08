@@ -278,6 +278,7 @@ const keyboard = COPY.settings.keyboard;
 const diff = COPY.settings.diff;
 const ai = COPY.settings.ai;
 const work = WORK_COPY.settings;
+const agentPrompt = WORK_COPY.agentPrompt.settings;
 const editor = COPY.settings.editor;
 const connections = COPY.settings.connections;
 const categories = COPY.settings.categories;
@@ -1621,6 +1622,34 @@ export const SETTING_ENTRIES: SettingEntry[] = [
       page: 'editor'
     })
   ),
+  text('agentPromptHeader', {
+    id: 'agent-prompt-header',
+    title: agentPrompt.header,
+    hint: agentPrompt.headerHint,
+    keywords: ['prompt', 'agent', 'claude', 'codex', 'copy', 'comments', 'header', 'ai'],
+    page: 'editor'
+  }),
+  text('agentPromptFooter', {
+    id: 'agent-prompt-footer',
+    title: agentPrompt.footer,
+    hint: agentPrompt.footerHint,
+    keywords: ['prompt', 'agent', 'claude', 'codex', 'copy', 'comments', 'footer', 'instructions'],
+    page: 'editor'
+  }),
+  toggle('agentPromptResolved', {
+    id: 'agent-prompt-resolved',
+    title: agentPrompt.resolved,
+    hint: agentPrompt.resolvedHint,
+    keywords: ['prompt', 'agent', 'claude', 'codex', 'copy', 'comments', 'resolved', 'threads'],
+    page: 'editor'
+  }),
+  toggle('agentPromptDrafts', {
+    id: 'agent-prompt-drafts',
+    title: agentPrompt.drafts,
+    hint: agentPrompt.draftsHint,
+    keywords: ['prompt', 'agent', 'claude', 'codex', 'copy', 'comments', 'drafts', 'pending'],
+    page: 'editor'
+  }),
   choice(
     'gitPushSound',
     [

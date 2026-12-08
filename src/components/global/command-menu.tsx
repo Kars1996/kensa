@@ -49,6 +49,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { openAgentPrompt } from '@/hooks/use-agent-prompt';
 import { useCommandLearning } from '@/hooks/use-command-learning';
 import { openCreateIssue } from '@/hooks/use-create-issue';
 import { openCreatePr } from '@/hooks/use-create-pr';
@@ -502,6 +503,13 @@ export function CommandMenu() {
       here('handover', WORK_COPY.handover, <FaRegStickyNote />, () =>
         openHandover({
           kind: 'request',
+          instanceId: current.row.instanceId,
+          projectId: current.row.projectId,
+          iid: current.row.iid
+        })
+      );
+      here('agent-prompt', WORK_COPY.agentPrompt.action, <FaRegCopy />, () =>
+        openAgentPrompt({
           instanceId: current.row.instanceId,
           projectId: current.row.projectId,
           iid: current.row.iid

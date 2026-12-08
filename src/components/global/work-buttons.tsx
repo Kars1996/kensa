@@ -1,5 +1,6 @@
-import { FaLaptopCode, FaRegStickyNote } from 'react-icons/fa';
+import { FaLaptopCode, FaRegCopy, FaRegStickyNote } from 'react-icons/fa';
 
+import { openAgentPrompt } from '@/hooks/use-agent-prompt';
 import { openHandover } from '@/hooks/use-handover';
 import { openWorkFlow } from '@/hooks/use-work-flow';
 import type { HandoverSubject } from '@/lib/handover';
@@ -41,6 +42,23 @@ export function WorkButtons({
       >
         <FaRegStickyNote size={13} />
       </button>
+      {subject.kind === 'request' && (
+        <button
+          type='button'
+          onClick={() =>
+            openAgentPrompt({
+              instanceId: subject.instanceId,
+              projectId: subject.projectId,
+              iid: subject.iid
+            })
+          }
+          data-tip={WORK_COPY.agentPrompt.hint}
+          aria-label={WORK_COPY.agentPrompt.action}
+          className={BUTTON}
+        >
+          <FaRegCopy size={13} />
+        </button>
+      )}
     </span>
   );
 }

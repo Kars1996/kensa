@@ -5,6 +5,7 @@ import { createRootRouteWithContext, Outlet, redirect, useLocation } from '@tans
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 
 import { DevToolbar } from '@/components/dev/dev-toolbar';
+import { AgentPromptDialog } from '@/components/global/agent-prompt-dialog';
 import { CommandMenu } from '@/components/global/command-menu';
 import { CreateIssueDialog } from '@/components/global/create-issue-dialog';
 import { CreatePrDialog } from '@/components/global/create-pr-dialog';
@@ -174,6 +175,7 @@ function Shell() {
         <PersonalHost />
         <WorkFlowDialog />
         <HandoverDialog />
+        <AgentPromptDialog />
         <CreateIssueDialog />
         <CreatePrDialog />
         <ErrorDialog />
