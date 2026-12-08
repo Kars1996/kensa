@@ -1,6 +1,6 @@
+import type { CustomServer } from '@/lib/bindings.gen';
 import { DEFAULT_PRIORITY, type PriorityConfig } from '@/lib/command-priority';
 import type { Learned } from '@/lib/command-rank';
-import type { CustomServer } from '@/lib/bindings.gen';
 import type { BadgeStyle, Visibility } from '@/lib/sidebar-items';
 import type { Tab } from '@/lib/tabs-model';
 

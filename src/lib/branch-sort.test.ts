@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { BranchStat } from './bindings.gen.ts';
 import { arrangeBranches } from '../routes/local/$repo/-components/branch-sort.ts';
+import type { BranchStat } from './bindings.gen.ts';
 
 const make = (name: string, patch: Partial<BranchStat>): BranchStat => ({
   name,
