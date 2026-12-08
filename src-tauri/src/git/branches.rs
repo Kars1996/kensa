@@ -131,15 +131,6 @@ pub async fn add_worktree(repo: &Path, folder: &Path, branch: &str) -> AppResult
     Ok(dest_text)
 }
 
-/// Apply one commit on top of the current branch. A conflict is undone, so the repo is left clean.
-pub async fn cherry_pick(repo: &Path, sha: &str) -> AppResult<()> {
-    if let Err(error) = git(repo, &["cherry-pick", sha], &[]).await {
-        let _ = git(repo, &["cherry-pick", "--abort"], &[]).await;
-        return Err(error);
-    }
-    Ok(())
-}
-
 /// Set uncommitted work aside, including new files, so a switch cannot lose it.
 pub async fn stash(repo: &Path, message: &str) -> AppResult<()> {
     git(repo, &["stash", "push", "--include-untracked", "-m", message], &[]).await?;
