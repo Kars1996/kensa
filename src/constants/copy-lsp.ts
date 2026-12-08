@@ -41,11 +41,11 @@ export const LSP_COPY = {
     summaryOff: 'Hover and definitions off',
     title: 'Language servers',
     description:
-      'Hover a name in a diff to see its type, and click it with Ctrl or Cmd to go to its definition. Kensa uses language servers already installed on this computer, and works in your local clone.',
+      'Hover a name in a diff to see its type, and click it with Ctrl or Cmd to go to its definition. Kensa looks for language servers on your PATH, in the usual tool folders and in VS Code, and works in your local clone.',
     featureGroup: 'Code intelligence',
     enabled: 'Hover and go to definition',
     enabledHint:
-      'Needs a local clone of the project and a language server on your PATH. Kensa never installs one.',
+      'Needs a local clone of the project and a language server. Kensa finds the ones already on this computer, and can install the common ones for you.',
     serversGroup: 'Servers',
     serversDescription:
       'The first installed server for a kind of file answers. Servers you add come first.',
@@ -54,7 +54,13 @@ export const LSP_COPY = {
     stopAll: 'Stop running servers',
     stopped: 'Servers stopped.',
     installed: 'Installed',
-    missing: 'Not found on PATH',
+    missing: 'Not installed',
+    install: 'Install',
+    installing: 'Installing',
+    installed_ok: (name: string) => `${name} installed.`,
+    needsTool: (tool: string, hint: string) => `Needs ${tool}. ${hint}`,
+    installCommand: (command: string) => `Runs ${command}`,
+    byHand: 'Install it yourself, then press Detect again.',
     running: 'Running',
     files: (extensions: string[]) => extensions.map((extension) => `.${extension}`).join(' '),
     test: 'Test',

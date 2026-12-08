@@ -1,5 +1,6 @@
 //! Which language server serves which file. A short built-in list, plus servers the user adds in
-//! Settings. Kensa never installs a server. It only finds one on the PATH.
+//! Settings. Kensa finds a server on the PATH, in the usual tool folders and in VS Code's folders. The
+//! built-in ones can be installed from Settings (see `install`).
 
 use std::path::{Path, PathBuf};
 

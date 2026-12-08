@@ -572,6 +572,11 @@ export const commands = {
 	lspServers: (settings: LspSettings, fresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<LspServerInfo[]>("lsp_servers", { settings, fresh }, options),
 	/**  Start a server in an empty folder, check that it answers the handshake, and stop it. */
 	lspTest: (settings: LspSettings, serverId: string, options?: InvokeOptions) => __TAURI_INVOKE<LspTestResult>("lsp_test", { settings, serverId }, options),
+	/**
+	 *  Install a built-in server with the user's own tool. The command is fixed, so nothing the user
+	 *  or a file typed ever reaches a shell. Each line of output is emitted as `lsp:install`.
+	 */
+	lspInstall: (serverId: string, options?: InvokeOptions) => __TAURI_INVOKE<LspTestResult>("lsp_install", { serverId }, options),
 	/**  Stop every running server. They start again on the next question. */
 	lspStopAll: (options?: InvokeOptions) => __TAURI_INVOKE<null>("lsp_stop_all", undefined, options),
 };
@@ -1354,6 +1359,17 @@ export type LspHover = {
 	end: number,
 };
 
+/**  The one-click install of a server. */
+export type LspInstallInfo = {
+	/**  The command that will run, as the user would type it. */
+	command: string,
+	tool: string,
+	/**  Whether the tool that does the install is on this computer. */
+	toolFound: boolean,
+	/**  Where to get the tool when it is missing. */
+	toolHint: string,
+};
+
 /**  A place in a file on disk. */
 export type LspLocation = {
 	/**  The absolute path, with `/` between folders. */
@@ -1381,6 +1397,8 @@ export type LspServerInfo = {
 	/**  Where the program is on the PATH, or `None` when it is not installed. */
 	path: string | null,
 	running: boolean,
+	/**  How to install it from here, for a built-in server that has a plan. */
+	install: LspInstallInfo | null,
 };
 
 /**  What the user chose in Settings: servers turned off, and servers added. */

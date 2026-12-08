@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
+import { listen } from '@tauri-apps/api/event';
 
 import { toast } from '@/components/global/toaster';
 import { Toggle } from '@/components/global/toggle';
@@ -44,7 +45,29 @@ function ServerRow({
     onSuccess: (result) => toast(result.message, { tone: result.ok ? undefined : 'error' }),
     onError: (error) => toast(describeError(error), { tone: 'error' })
   });
+  const queryClient = useQueryClient();
+  const [line, setLine] = useState('');
+  const install = useMutation({
+    mutationFn: () => commands.lspInstall(server.id),
+    onSuccess: (result) => {
+      toast(result.ok ? copy.installed_ok(server.name) : result.message, {
+        tone: result.ok ? undefined : 'error'
+      });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.lspServers });
+      void queryClient.invalidateQueries({ queryKey: ['lsp', 'status'] });
+    },
+    onError: (error) => toast(describeError(error), { tone: 'error' }),
+    onSettled: () => setLine('')
+  });
+  useEffect(() => {
+    if (!install.isPending) return;
+    const stop = listen<{ serverId: string; line: string }>('lsp:install', (event) => {
+      if (event.payload.serverId === server.id) setLine(event.payload.line);
+    });
+    return () => void stop.then((off) => off());
+  }, [install.isPending, server.id]);
   const installed = server.path !== null;
+  const plan = server.install;
   return (
     <SettingsRow
       title={
@@ -66,9 +89,29 @@ function ServerRow({
           <span className='font-mono'>{[server.command, ...server.args].join(' ')}</span>
           {' · '}
           {copy.files(server.extensions)}
+          {!installed && server.builtin && (
+            <span className='mt-0.5 block'>
+              {install.isPending && line
+                ? line
+                : plan
+                  ? plan.toolFound
+                    ? copy.installCommand(plan.command)
+                    : copy.needsTool(plan.tool, plan.toolHint)
+                  : copy.byHand}
+            </span>
+          )}
         </>
       }
     >
+      {!installed && plan && (
+        <Button
+          size='sm'
+          disabled={!plan.toolFound || install.isPending}
+          onClick={() => install.mutate()}
+        >
+          {install.isPending ? copy.installing : copy.install}
+        </Button>
+      )}
       <Button
         variant='secondary'
         size='sm'

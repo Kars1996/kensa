@@ -8,11 +8,12 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use specta::Type;
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use super::ai::agent_path;
 use super::inbox::get_merge_request_file;
 use crate::error::AppError;
+use crate::lsp::install::{extra_dirs, plan_for, with_extra_dirs};
 use crate::lsp::manager::{Key, LspFailure, LspManager, Session};
 use crate::lsp::position::{line_of, path_to_uri};
 use crate::lsp::registry::{LspSettings, ServerDef, all_servers, find_on_path, pick_server};
@@ -40,7 +41,13 @@ async fn search_path(fresh: bool) -> String {
             }
         }
     }
-    let path = tokio::task::spawn_blocking(agent_path).await.unwrap_or_default();
+    let path = tokio::task::spawn_blocking(|| {
+        let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
+        let app_data = std::env::var("APPDATA").unwrap_or_default();
+        with_extra_dirs(&agent_path(), &extra_dirs(&home, &app_data))
+    })
+    .await
+    .unwrap_or_default();
     if let Ok(mut cache) = PATH_CACHE.lock() {
         *cache = Some((Instant::now(), path.clone()));
     }
@@ -350,6 +357,21 @@ pub struct LspServerInfo {
     /// Where the program is on the PATH, or `None` when it is not installed.
     pub path: Option<String>,
     pub running: bool,
+    /// How to install it from here, for a built-in server that has a plan.
+    pub install: Option<LspInstallInfo>,
+}
+
+/// The one-click install of a server.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LspInstallInfo {
+    /// The command that will run, as the user would type it.
+    pub command: String,
+    pub tool: String,
+    /// Whether the tool that does the install is on this computer.
+    pub tool_found: bool,
+    /// Where to get the tool when it is missing.
+    pub tool_hint: String,
 }
 
 /// Every known server and whether it is installed. `fresh` reads the PATH again from the system.
@@ -369,14 +391,112 @@ pub async fn lsp_servers(
             running: manager.is_server_running(&server.id).await,
             path: found.map(|path| path.to_string_lossy().into_owned()),
             extensions: server.languages.iter().map(|(extension, _)| extension.clone()).collect(),
-            id: server.id,
             name: server.name,
             command: server.command,
             args: server.args,
             builtin: server.builtin,
+            install: server.builtin.then(|| plan_for(&server.id)).flatten().map(|plan| LspInstallInfo {
+                command: plan.display(),
+                tool: plan.tool.to_owned(),
+                tool_found: find_on_path(plan.tool, &path_var).is_some(),
+                tool_hint: plan.tool_hint.to_owned(),
+            }),
+            id: server.id.clone(),
         });
     }
     Ok(out)
+}
+
+/// A line of an install, sent while it runs.
+#[derive(Debug, Clone, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LspInstallLine {
+    pub server_id: String,
+    pub line: String,
+}
+
+/// Install a built-in server with the user's own tool. The command is fixed, so nothing the user
+/// or a file typed ever reaches a shell. Each line of output is emitted as `lsp:install`.
+#[tauri::command]
+#[specta::specta]
+pub async fn lsp_install(app: AppHandle, server_id: String) -> CommandResult<LspTestResult> {
+    use std::process::Stdio;
+    use tokio::io::BufReader;
+
+    let Some(plan) = plan_for(&server_id) else {
+        return Err(AppError::NotFound(format!("an install for {server_id}")));
+    };
+    let path_var = search_path(true).await;
+    if find_on_path(plan.tool, &path_var).is_none() {
+        return Ok(LspTestResult { ok: false, message: format!("{} is not installed. {}", plan.tool, plan.tool_hint) });
+    }
+    #[cfg(windows)]
+    let mut command = {
+        // npm and pip are scripts on Windows, which only a shell can start.
+        let mut command = tokio::process::Command::new("cmd");
+        command.arg("/C").arg(plan.tool).args(plan.args);
+        command.creation_flags(0x0800_0000);
+        command
+    };
+    #[cfg(not(windows))]
+    let mut command = {
+        let mut command = tokio::process::Command::new(plan.tool);
+        command.args(plan.args);
+        command
+    };
+    command
+        .env("PATH", &path_var)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let mut child = command.spawn()?;
+    let mut tail: Vec<String> = Vec::new();
+    let mut readers = Vec::new();
+    if let Some(out) = child.stdout.take() {
+        readers.push(tokio::spawn(read_lines(BufReader::new(out), app.clone(), server_id.clone())));
+    }
+    if let Some(err) = child.stderr.take() {
+        readers.push(tokio::spawn(read_lines(BufReader::new(err), app.clone(), server_id.clone())));
+    }
+    let status = tokio::time::timeout(Duration::from_secs(600), child.wait()).await;
+    for reader in readers {
+        if let Ok(lines) = reader.await {
+            tail.extend(lines);
+        }
+    }
+    let result = match status {
+        Ok(Ok(status)) if status.success() => {
+            LspTestResult { ok: true, message: "Installed.".to_owned() }
+        }
+        Ok(Ok(_)) => LspTestResult {
+            ok: false,
+            message: tail.last().cloned().unwrap_or_else(|| "The install failed.".to_owned()),
+        },
+        Ok(Err(error)) => LspTestResult { ok: false, message: error.to_string() },
+        Err(_) => LspTestResult { ok: false, message: "The install took too long and was stopped.".to_owned() },
+    };
+    // Look again, so the row shows the server at once.
+    let _ = search_path(true).await;
+    Ok(result)
+}
+
+async fn read_lines<R: tokio::io::AsyncBufRead + Unpin>(reader: R, app: AppHandle, server_id: String) -> Vec<String> {
+    use tokio::io::AsyncBufReadExt;
+    let mut lines = reader.lines();
+    let mut kept = Vec::new();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let line = line.trim().to_owned();
+        if line.is_empty() {
+            continue;
+        }
+        let _ = app.emit("lsp:install", LspInstallLine { server_id: server_id.clone(), line: line.clone() });
+        kept.push(line);
+        if kept.len() > 20 {
+            kept.remove(0);
+        }
+    }
+    kept
 }
 
 /// The answer of the test button.

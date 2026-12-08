@@ -236,6 +236,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::lsp::lsp_references,
         commands::lsp::lsp_servers,
         commands::lsp::lsp_test,
+        commands::lsp::lsp_install,
         commands::lsp::lsp_stop_all,
     ])
 }
