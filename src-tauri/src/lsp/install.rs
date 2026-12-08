@@ -25,7 +25,8 @@ pub fn plan_for(server_id: &str) -> Option<InstallPlan> {
     Some(match server_id {
         "typescript" => InstallPlan {
             tool: "npm",
-            args: &["install", "-g", "typescript-language-server", "typescript"],
+            // TypeScript 7 is the native build and has no tsserver.js, which this server needs.
+            args: &["install", "-g", "typescript-language-server", "typescript@6"],
             tool_hint: "Install Node.js from nodejs.org.",
         },
         "pyright" => InstallPlan {
@@ -116,9 +117,10 @@ pub fn with_extra_dirs(path: &str, extra: &[PathBuf]) -> String {
 /// The `tsserver.js` that `typescript-language-server` should use. The server only looks inside
 /// the project, so a TypeScript installed globally next to it is not found. The project's own copy
 /// comes first, then the one installed beside the server.
-pub fn tsserver_path(root: &Path, program: &Path) -> Option<PathBuf> {
+pub fn tsserver_path(root: &Path, program: &Path, global_root: Option<&Path>) -> Option<PathBuf> {
     let tail = Path::new("node_modules").join("typescript").join("lib").join("tsserver.js");
     let folder = program.parent()?;
+    let from_global = global_root.map(|global| global.join("typescript").join("lib").join("tsserver.js"));
     let candidates = [
         root.join(&tail),
         folder.join(&tail),
@@ -128,7 +130,7 @@ pub fn tsserver_path(root: &Path, program: &Path) -> Option<PathBuf> {
             .join("typescript-language-server")
             .join(&tail),
     ];
-    candidates.into_iter().find(|candidate| candidate.is_file())
+    candidates.into_iter().chain(from_global).find(|candidate| candidate.is_file())
 }
 
 #[cfg(test)]
@@ -138,7 +140,7 @@ mod tests {
     #[test]
     fn built_in_servers_have_plans_that_name_their_tool() {
         let ts = plan_for("typescript").unwrap();
-        assert_eq!(ts.display(), "npm install -g typescript-language-server typescript");
+        assert_eq!(ts.display(), "npm install -g typescript-language-server typescript@6");
         assert_eq!(plan_for("rust").unwrap().tool, "rustup");
         assert!(plan_for("clangd").is_none());
         assert!(plan_for("my-own").is_none());
@@ -155,12 +157,19 @@ mod tests {
         let project = root.join("clone");
         std::fs::create_dir_all(&project).unwrap();
         let program = npm.join("typescript-language-server.cmd");
+        // A shim folder with nothing beside it: npm's own global folder is the last place to look.
+        let shim = root.join("shim").join("typescript-language-server.cmd");
+        assert_eq!(
+            tsserver_path(&project, &shim, Some(&npm.join("node_modules"))),
+            Some(global.join("tsserver.js"))
+        );
+        assert!(tsserver_path(&project, &shim, None).is_none());
 
-        assert_eq!(tsserver_path(&project, &program), Some(global.join("tsserver.js")));
+        assert_eq!(tsserver_path(&project, &program, None), Some(global.join("tsserver.js")));
         let local = project.join("node_modules").join("typescript").join("lib");
         std::fs::create_dir_all(&local).unwrap();
         std::fs::write(local.join("tsserver.js"), b"").unwrap();
-        assert_eq!(tsserver_path(&project, &program), Some(local.join("tsserver.js")));
+        assert_eq!(tsserver_path(&project, &program, None), Some(local.join("tsserver.js")));
 
         let _ = std::fs::remove_dir_all(&root);
     }

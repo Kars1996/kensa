@@ -68,6 +68,27 @@ pub struct Session {
     pub info: Option<(String, Option<String>)>,
 }
 
+/// Where `npm install -g` puts packages. A version manager such as nvm keeps programs on the PATH
+/// as shims, so the packages are not beside the program.
+async fn global_node_modules(path_var: &str) -> Option<PathBuf> {
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new("cmd");
+        command.args(["/C", "npm", "root", "-g"]);
+        command
+    } else {
+        let mut command = Command::new("npm");
+        command.args(["root", "-g"]);
+        command
+    };
+    command.env("PATH", path_var).stdin(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000);
+    let output = tokio::time::timeout(Duration::from_secs(10), command.output()).await.ok()?.ok()?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    let line = text.lines().next()?.trim();
+    (output.status.success() && !line.is_empty()).then(|| PathBuf::from(line))
+}
+
 impl Session {
     /// Start the server process and finish the `initialize` handshake.
     pub async fn start(def: &ServerDef, program: &Path, root: &Path, path_var: &str) -> Result<Self, String> {
@@ -94,10 +115,13 @@ impl Session {
         let root_uri = path_to_uri(&root.to_string_lossy());
         let folder_name = root.file_name().map_or_else(|| "root".to_owned(), |n| n.to_string_lossy().into_owned());
         // typescript-language-server cannot find a TypeScript that is installed globally.
-        let options = (def.id == "typescript")
-            .then(|| crate::lsp::install::tsserver_path(root, program))
-            .flatten()
-            .map_or(Value::Null, |path| json!({ "tsserver": { "path": path.to_string_lossy() } }));
+        let options = if def.id == "typescript" {
+            let global = global_node_modules(path_var).await;
+            crate::lsp::install::tsserver_path(root, program, global.as_deref())
+        } else {
+            None
+        }
+        .map_or(Value::Null, |path| json!({ "tsserver": { "path": path.to_string_lossy() } }));
         let result = rpc
             .request(
                 "initialize",
@@ -121,7 +145,13 @@ impl Session {
                 INITIALIZE_TIMEOUT,
             )
             .await
-            .map_err(|error| format!("{} did not start: {error}", def.command))?;
+            .map_err(|error| {
+                let mut message = format!("{} did not start: {error}", def.command);
+                if message.contains("valid TypeScript installation") {
+                    message.push_str(" Run npm install -g typescript@6 and test again. TypeScript 7 has no tsserver.js.");
+                }
+                message
+            })?;
         rpc.notify("initialized", json!({}));
         let info = result.get("serverInfo").and_then(|info| {
             Some((
