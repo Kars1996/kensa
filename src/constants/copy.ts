@@ -1414,6 +1414,33 @@ export const COPY = {
       fetchHint: 'Download what others have pushed, so their commits show here.',
       loadMore: 'Load older commits',
       noMatch: 'No commits match.',
+      filters: {
+        title: 'Filter the history',
+        button: 'Filters',
+        message: 'Message',
+        messagePlaceholder: 'Words in the message',
+        author: 'Author',
+        authorPlaceholder: 'Name or email',
+        path: 'File',
+        pathPlaceholder: 'src/app.ts',
+        pathHint: 'Follows the file across renames.',
+        since: 'From',
+        until: 'To',
+        scope: 'Branches',
+        scopeAll: 'All branches',
+        scopeCurrent: 'This branch',
+        clear: 'Clear filters',
+        chip: {
+          query: (value: string) => `Message: ${value}`,
+          author: (value: string) => `Author: ${value}`,
+          path: (value: string) => `File: ${value}`,
+          since: (value: string) => `From ${value}`,
+          until: (value: string) => `To ${value}`,
+          scope: 'This branch only'
+        },
+        remove: (label: string) => `Remove filter ${label}`,
+        fileHistory: 'Show history of this file'
+      },
       footer: {
         commits: (count: number) =>
           count === 1 ? '1 commit' : `${count.toLocaleString()} commits`,

@@ -8,7 +8,7 @@ use crate::error::AppError;
 use crate::git::branches::{self, Branch, Contributor};
 use crate::git::changes::{self, RepoStatus};
 use crate::git::diff;
-use crate::git::log::{self, LogPage};
+use crate::git::log::{self, LogFilter, LogPage};
 use crate::git::unpushed::{CommitInfo, Unpushed, commit_info};
 use crate::git::{repo, unpushed};
 use crate::state::AppState;
@@ -481,9 +481,11 @@ pub async fn get_log(
     repo_id: i32,
     skip: u32,
     limit: Option<u32>,
+    filter: Option<LogFilter>,
 ) -> CommandResult<LogPage> {
     let limit = limit.map_or(log::PAGE_COMMITS, |value| value as usize);
-    log::log(&repo_path(&state, repo_id).await?, skip as usize, limit).await
+    let filter = filter.unwrap_or_default();
+    log::log(&repo_path(&state, repo_id).await?, skip as usize, limit, &filter).await
 }
 
 /// Take back the last commit and keep its changes staged. Only a commit that is not pushed, so

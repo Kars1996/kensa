@@ -16,7 +16,6 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useRepoActions } from '@/hooks/use-repo-actions';
 import { useRepoWorkItems } from '@/hooks/use-repo-work-items';
@@ -24,6 +23,7 @@ import { useSetting } from '@/hooks/use-setting';
 import type { Issue } from '@/lib/bindings.gen';
 import { formatAge, formatWhen, initials } from '@/lib/format';
 import { emptyLayout, layoutPage, maxLanes, type LayoutRow } from '@/lib/graph-layout';
+import { hidesCommits, toFilter, type FilterSearch } from '@/lib/history-filter';
 import type { LogCommit, RefLabel } from '@/lib/ipc';
 import { mentionedWorkItems } from '@/lib/issues-model';
 import { useCommitLinks } from '@/lib/issues-queries';
@@ -34,6 +34,7 @@ import { addWorkItemToMessage, fullMessage } from '@/lib/work-items';
 import { COPY } from '@/constants';
 
 import { GRAPH_METRICS, GraphCell, graphWidth, laneColor, type Density } from './graph-cell';
+import { HistoryFilters } from './history-filters';
 import { LinkWorkItemDialog } from './link-work-item-dialog';
 
 const REF_ORDER: Record<RefLabel['kind'], number> = { head: 0, branch: 1, tag: 2, remote: 3 };
@@ -134,7 +135,7 @@ function Row({
       <Link
         to='/local/$repo/history'
         params={{ repo: String(repoId) }}
-        search={{ sha: commit.sha }}
+        search={(previous) => ({ ...previous, sha: commit.sha })}
         data-tip={`${commit.shortSha} · ${commit.author} · ${formatWhen(commit.committedAt)}\n${commit.summary}`}
         className={cn(
           'flex h-full items-center gap-1.5 rounded-md pr-2 transition-colors hover:bg-surface-1',
@@ -202,15 +203,21 @@ function Row({
   );
 }
 
-type Props = { repoId: number; sha?: string };
+type Props = {
+  repoId: number;
+  sha?: string;
+  filterSearch: FilterSearch;
+  onFilterChange: (next: FilterSearch) => void;
+};
 
 /** Every branch and merge as a graph. Hover a row for details. Click one to see its changes. */
-export function HistoryPanel({ repoId, sha }: Props) {
+export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Props) {
   const [limit, setLimit] = useState(400);
-  const [search, setSearch] = useState('');
   const [density, setDensity] = useSetting('historyDensity');
+  const filter = useMemo(() => toFilter(filterSearch), [filterSearch]);
+  const flat = hidesCommits(filter);
   const { data: page } = useQuery({
-    ...logQuery(repoId, limit),
+    ...logQuery(repoId, limit, filter),
     placeholderData: keepPreviousData
   });
   const { fetch, undoCommit, amendMessage } = useRepoActions(repoId);
@@ -222,24 +229,14 @@ export function HistoryPanel({ repoId, sha }: Props) {
   const commitLinks = useCommitLinks(target);
   const { data: unpushed } = useQuery(unpushedQuery(repoId));
   const scrollRef = useRef<HTMLDivElement>(null);
-  const needle = search.trim().toLowerCase();
   const laid = useMemo(() => {
     const commits = page?.commits ?? [];
     return { commits, ...layoutPage(emptyLayout(), commits) };
   }, [page]);
-  // A search hides commits, so the lines between them would lie. Results are a plain list.
+  // A filter hides commits, so the lines between them would lie. Results are a plain list.
   const items = useMemo<Item[]>(
-    () =>
-      needle === ''
-        ? laid.commits.map((commit, index) => ({ commit, layout: laid.rows[index] }))
-        : laid.commits
-            .filter((commit) =>
-              `${commit.summary} ${commit.author} ${commit.shortSha} ${commit.refs.map((ref) => ref.name).join(' ')}`
-                .toLowerCase()
-                .includes(needle)
-            )
-            .map((commit) => ({ commit, layout: null })),
-    [laid, needle]
+    () => laid.commits.map((commit, index) => ({ commit, layout: flat ? null : laid.rows[index] })),
+    [laid, flat]
   );
   const unpushedShas = useMemo(
     () => new Set(unpushed?.commits.map((commit) => commit.sha)),
@@ -274,13 +271,7 @@ export function HistoryPanel({ repoId, sha }: Props) {
 
   return (
     <>
-      <div className='flex items-center gap-2 px-3 pb-2'>
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={COPY.localRepo.history.search}
-          className='h-8 flex-1 text-[13px]'
-        />
+      <HistoryFilters search={filterSearch} onChange={onFilterChange}>
         <button
           type='button'
           disabled={fetch.isPending}
@@ -307,7 +298,7 @@ export function HistoryPanel({ repoId, sha }: Props) {
         >
           {compact ? <FaGripLines className='size-3.5' /> : <FaBars className='size-3.5' />}
         </button>
-      </div>
+      </HistoryFilters>
       <div
         ref={scrollRef}
         className='@container min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pb-2'
@@ -340,7 +331,7 @@ export function HistoryPanel({ repoId, sha }: Props) {
             );
           })}
         </div>
-        {page?.hasMore && needle === '' && (
+        {page?.hasMore && !flat && (
           <button
             type='button'
             onClick={() => setLimit((value) => value + 400)}
@@ -349,7 +340,7 @@ export function HistoryPanel({ repoId, sha }: Props) {
             {COPY.localRepo.history.loadMore}
           </button>
         )}
-        {items.length === 0 && needle !== '' && (
+        {items.length === 0 && flat && (
           <p className='px-3 py-4 text-center text-xs text-foreground-subtle'>
             {COPY.localRepo.history.noMatch}
           </p>

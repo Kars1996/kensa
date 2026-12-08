@@ -52,10 +52,10 @@ export const queryKeys = {
   // Every key below starts with the repo key, so one invalidation refreshes them all.
   repo: (repoId: number) => ['repo', repoId] as const,
   // Status, unpushed commits and branches come from one command, so they share one key.
-  graph: (repoId: number, limit?: number) =>
+  graph: (repoId: number, limit?: number, filter?: unknown) =>
     limit === undefined
       ? (['repo', repoId, 'graph'] as const)
-      : (['repo', repoId, 'graph', limit] as const),
+      : (['repo', repoId, 'graph', limit, filter ?? null] as const),
   overview: (repoId: number) => ['repo', repoId, 'overview'] as const,
   contributors: (repoId: number) => ['repo', repoId, 'contributors'] as const,
   commit: (repoId: number, sha: string) => ['repo', repoId, 'commit', sha] as const,

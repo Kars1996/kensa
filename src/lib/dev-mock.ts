@@ -3,6 +3,7 @@ import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 import type {
   CommitInfo,
   LogCommit,
+  LogFilter,
   LogPage,
   Instance,
   MergeRequestDetail,
@@ -153,12 +154,22 @@ const LOG_COMMITS: LogCommit[] = LOG_SPEC.map(([sha, parents, summary, author, r
   refs: refs ?? []
 }));
 
-const LOG_PAGE = (skip: number, limit: number): LogPage => ({
-  commits: LOG_COMMITS.slice(skip, skip + limit),
-  total: LOG_COMMITS.length,
-  hasMore: skip + limit < LOG_COMMITS.length,
-  fetchedAt: Date.now() - 12_000
-});
+/** Answers the message and author filters the way `git log` would. The rest are ignored. */
+const LOG_PAGE = (skip: number, limit: number, filter?: LogFilter | null): LogPage => {
+  const query = filter?.query?.toLowerCase();
+  const author = filter?.author?.toLowerCase();
+  const matching = LOG_COMMITS.filter(
+    (item) =>
+      (!query || item.summary.toLowerCase().includes(query)) &&
+      (!author || item.author.toLowerCase().includes(author))
+  );
+  return {
+    commits: matching.slice(skip, skip + limit),
+    total: matching.length,
+    hasMore: skip + limit < matching.length,
+    fetchedAt: Date.now() - 12_000
+  };
+};
 
 /** The first commit is not pushed, the others are. */
 const OVERVIEW: RepoOverview = {
@@ -226,6 +237,7 @@ export function installBrowserMock() {
         sha?: string;
         skip?: number;
         limit?: number;
+        filter?: LogFilter | null;
       };
       const review = reviewFixtures(command, (args ?? {}) as Record<string, unknown>);
       if (review !== NOT_HANDLED) return review;
@@ -260,7 +272,7 @@ export function installBrowserMock() {
       if (command === 'get_merge_request') return conflictRequest(REQUEST);
       if (command === 'list_local_repos') return [{ id: 1, path: 'C:/work/web', name: 'web' }];
       if (command === 'get_log')
-        return LOG_PAGE(Number(payload.skip ?? 0), Number(payload.limit ?? 200));
+        return LOG_PAGE(Number(payload.skip ?? 0), Number(payload.limit ?? 200), payload.filter);
       if (command === 'get_repo_overview') {
         return { ...OVERVIEW, status: { ...OVERVIEW.status, staged: FIXTURE_STAGED } };
       }

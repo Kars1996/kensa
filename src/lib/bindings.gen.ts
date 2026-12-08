@@ -52,8 +52,8 @@ export const commands = {
 	/**  Read new commits from the remote. This is a user action. */
 	fetchRemote: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("fetch_remote", { repoId }, options),
 	getRepoOverview: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<RepoOverview>("get_repo_overview", { repoId }, options),
-	/**  The commit graph of every branch, with the lanes and lines to draw it. */
-	getGraph: (repoId: number, limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<Graph>("get_graph", { repoId, limit }, options),
+	/**  One page of the history of every branch. The UI lays out the lanes from the parents. */
+	getLog: (repoId: number, skip: number, limit: number | null, filter: LogFilter | null, options?: InvokeOptions) => __TAURI_INVOKE<LogPage>("get_log", { repoId, skip, limit, filter }, options),
 	/**
 	 *  Open a repo, or a file in it, in the user's editor. `editor` is `code`, `cursor`, `zed` or
 	 *  `custom`. A custom command may hold `{path}` and `{line}`; without `{path}` the path is added.
@@ -392,9 +392,14 @@ export const commands = {
 	getBranchRange: (repoId: number, base: string, head: string, options?: InvokeOptions) => __TAURI_INVOKE<BranchRange>("get_branch_range", { repoId, base, head }, options),
 	/**
 	 *  Find reviewers and assignees. GitLab searches the project's members, GitHub searches accounts,
-	 *  and Azure DevOps filters the people on the project's teams.
+	 *  and Azure DevOps combines the project's team members with the organisation's identity search.
 	 */
 	searchRequestPeople: (instanceId: number, project: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RequestPerson[]>("search_request_people", { instanceId, project, query }, options),
+	/**
+	 *  People that can be mentioned on a host: the project's members on GitLab, accounts on GitHub, and
+	 *  the project's teams plus the organisation search on Azure DevOps. A host that cannot answer gives
+	 *  nobody, so the list simply stays short.
+	 */
 	searchMentionPeople: (instanceId: number, project: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<RequestPerson[]>("search_mention_people", { instanceId, project, query }, options),
 	/**  The labels of a repository, for GitLab and GitHub. Azure DevOps has none that a request takes. */
 	listRequestLabels: (instanceId: number, project: string, options?: InvokeOptions) => __TAURI_INVOKE<LabelInfo[]>("list_request_labels", { instanceId, project }, options),
@@ -508,6 +513,20 @@ export const commands = {
 	/**  All notes and todos as Markdown. */
 	personalExport: (options?: InvokeOptions) => __TAURI_INVOKE<string>("personal_export", undefined, options),
 	personalRepoOrigin: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<RepoOrigin | null>("personal_repo_origin", { repoId }, options),
+	/**  Whether hover and go to definition can work for a file, before the user tries. */
+	lspStatus: (target: LspTarget, options?: InvokeOptions) => __TAURI_INVOKE<LspStatus>("lsp_status", { target }, options),
+	/**  The text and type of the symbol at a position. `None` when the server knows nothing there. */
+	lspHover: (target: LspTarget, line: number, character: number, options?: InvokeOptions) => __TAURI_INVOKE<LspHover | null>("lsp_hover", { target, line, character }, options),
+	/**  Where the symbol at a position is defined. Several places can come back. */
+	lspDefinition: (target: LspTarget, line: number, character: number, options?: InvokeOptions) => __TAURI_INVOKE<LspLocation[]>("lsp_definition", { target, line, character }, options),
+	/**  Where the symbol at a position is used, with its definition. */
+	lspReferences: (target: LspTarget, line: number, character: number, options?: InvokeOptions) => __TAURI_INVOKE<LspLocation[]>("lsp_references", { target, line, character }, options),
+	/**  Every known server and whether it is installed. `fresh` reads the PATH again from the system. */
+	lspServers: (settings: LspSettings, fresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<LspServerInfo[]>("lsp_servers", { settings, fresh }, options),
+	/**  Start a server in an empty folder, check that it answers the handshake, and stop it. */
+	lspTest: (settings: LspSettings, serverId: string, options?: InvokeOptions) => __TAURI_INVOKE<LspTestResult>("lsp_test", { settings, serverId }, options),
+	/**  Stop every running server. They start again on the next question. */
+	lspStopAll: (options?: InvokeOptions) => __TAURI_INVOKE<null>("lsp_stop_all", undefined, options),
 };
 
 /* Types */
@@ -746,6 +765,18 @@ export type CreatedRequest = {
 	warnings: string[],
 };
 
+/**  A server the user added in Settings, Language servers. */
+export type CustomServer = {
+	id: string,
+	name: string,
+	command: string,
+	args?: string[],
+	/**  File extensions without the dot, for example `zig`. */
+	extensions?: string[],
+	/**  The `languageId` sent with each file, for example `zig`. */
+	languageId?: string,
+};
+
 /**  An issue that is in the recycle bin of its host. */
 export type DeletedIssue = {
 	instanceId: number,
@@ -773,14 +804,6 @@ export type DraftNote = {
 	/**  Set when the draft replies in an existing thread. */
 	replyTo: string | null,
 };
-
-export type EdgeKind = 
-/**  A line that runs past this row without touching its commit. */
-"pass" | 
-/**  A line from the top of the row into the commit. */
-"top" | 
-/**  A line from the commit to the bottom of the row. */
-"bottom";
 
 /**  An editor found on this computer, or not. */
 export type EditorInfo = {
@@ -862,36 +885,6 @@ export type GitRun = {
 	setUpstream: boolean,
 	/**  The page the host offered for opening a pull request, read from the push output. */
 	pullRequestUrl: string | null,
-};
-
-export type Graph = {
-	rows: GraphRow[],
-	/**  The widest row, in lanes. */
-	maxLanes: number,
-	truncated: boolean,
-};
-
-/**  One line segment in a row. `from` and `to` are lane numbers. */
-export type GraphEdge = {
-	kind: EdgeKind,
-	from: number,
-	to: number,
-};
-
-export type GraphRow = {
-	sha: string,
-	shortSha: string,
-	parents: string[],
-	author: string,
-	/**  Commit time in Unix seconds. */
-	committedAt: number | null,
-	summary: string,
-	refs: RefLabel[],
-	/**  The lane the commit sits in. */
-	lane: number,
-	/**  How many lanes this row draws. Rows differ, so the UI takes the largest. */
-	laneCount: number,
-	edges: GraphEdge[],
 };
 
 export type HookInfo = {
@@ -1201,6 +1194,18 @@ export type LocalRepo = {
 	name: string,
 };
 
+/**  One commit as the history list needs it. The UI lays out the lanes from `parents`. */
+export type LogCommit = {
+	sha: string,
+	shortSha: string,
+	parents: string[],
+	author: string,
+	/**  Commit time in Unix seconds. */
+	committedAt: number | null,
+	summary: string,
+	refs: RefLabel[],
+};
+
 export type LogEntry = {
 	id: number,
 	/**  Start time in Unix milliseconds. */
@@ -1211,6 +1216,131 @@ export type LogEntry = {
 	ok: boolean,
 	/**  Error text from a failed command. */
 	detail: string | null,
+};
+
+/**  What the history search narrows to. Git does the matching, so a long history stays fast. */
+export type LogFilter = {
+	scope?: LogScope,
+	/**  Text in the commit message. */
+	query: string | null,
+	author: string | null,
+	/**  A file whose history to follow across renames. */
+	path: string | null,
+	/**  First day to include, as `YYYY-MM-DD`. */
+	since: string | null,
+	/**  Last day to include, as `YYYY-MM-DD`. */
+	until: string | null,
+};
+
+export type LogPage = {
+	commits: LogCommit[],
+	/**  All commits the log can reach, so the list knows its length before it has them all. */
+	total: number,
+	hasMore: boolean,
+	/**  When the repo last fetched, in Unix milliseconds. `None` when it never did. */
+	fetchedAt: number | null,
+};
+
+/**  Which commits the log walks from. */
+export type LogScope = 
+/**  Every branch, tag and remote branch. */
+"all" | 
+/**  Only what the checked-out branch can reach. */
+"current";
+
+/**  What the hover card shows. */
+export type LspHover = {
+	/**  Markdown. The type signature is in a fenced code block. */
+	markdown: string,
+	/**  The symbol the card is about, as UTF-16 columns on the asked line. */
+	start: number,
+	end: number,
+};
+
+/**  A place in a file on disk. */
+export type LspLocation = {
+	/**  The absolute path, with `/` between folders. */
+	path: string,
+	/**  The path inside the clone, or `None` when the place is outside it, for example a library. */
+	relative: string | null,
+	/**  Zero-based line and UTF-16 column of the start. */
+	line: number,
+	character: number,
+	endLine: number,
+	endCharacter: number,
+	/**  The text of the first line, trimmed, so a list of places reads at a glance. */
+	preview: string,
+};
+
+/**  One server in the Settings list. */
+export type LspServerInfo = {
+	id: string,
+	name: string,
+	command: string,
+	args: string[],
+	extensions: string[],
+	builtin: boolean,
+	enabled: boolean,
+	/**  Where the program is on the PATH, or `None` when it is not installed. */
+	path: string | null,
+	running: boolean,
+};
+
+/**  What the user chose in Settings: servers turned off, and servers added. */
+export type LspSettings = {
+	/**  Turns the whole feature off. */
+	enabled?: boolean,
+	disabled?: string[],
+	custom?: CustomServer[],
+};
+
+/**  Whether language intelligence can answer for a file, and if not, why. */
+export type LspState = 
+/**  A server is installed and the clone is at the request's commit. */
+"ready" | 
+/**  A server is installed, but the clone is at another commit. Answers can be off. */
+"approximate" | 
+/**  Turned off in Settings. */
+"disabled" | 
+/**  No server handles this kind of file. */
+"noLanguage" | 
+/**  A server handles it, but it is not on the PATH. */
+"notInstalled" | 
+/**  The request's project has no clone on this computer. */
+"noClone" | 
+/**  The server stopped or would not start. */
+"failed";
+
+export type LspStatus = {
+	state: LspState,
+	/**  The server's name, for example `Rust`. */
+	server: string | null,
+	/**  The program to install, for example `rust-analyzer`. */
+	command: string | null,
+	/**  For a failure: what the server or the system said. */
+	detail: string | null,
+	/**  The server process is running now. */
+	running: boolean,
+};
+
+/**  The file a question is about, and where to look for its server. */
+export type LspTarget = {
+	instanceId: number,
+	projectId: number,
+	/**  The local clone of the request's project, when there is one. */
+	repoId: number | null,
+	/**  The commit the diff shows, usually the head of the request. */
+	gitRef: string,
+	/**  The path in the repository, with `/`. */
+	path: string,
+	settings: LspSettings,
+};
+
+/**  The answer of the test button. */
+export type LspTestResult = {
+	ok: boolean,
+	/**  The name and version the server gave, or what went wrong. */
+	message: string,
 };
 
 export type MergeOptions = {
