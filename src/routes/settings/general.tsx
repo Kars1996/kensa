@@ -19,6 +19,7 @@ import { checkForUpdates, useUpdateState } from '@/lib/updater';
 
 import { COPY } from '@/constants';
 
+import { CommandPrioritySettings } from './-components/command-priority-settings';
 import { SettingsDataGroup } from './-components/settings-data';
 import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings-page';
 
@@ -149,6 +150,7 @@ function GeneralPage() {
           />
         </SettingsRow>
       </SettingsGroup>
+      <CommandPrioritySettings />
       <CustomizeSidebarDialog open={customizing} onOpenChange={setCustomizing} />
       <SettingsGroup title={shell.windowGroup}>
         <SettingsRow

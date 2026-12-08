@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from '@tanstack/react-router';
@@ -57,9 +57,18 @@ import { openCreatePr } from '@/hooks/use-create-pr';
 import { useFocus, useInboxRows } from '@/hooks/use-focus';
 import { openHandover } from '@/hooks/use-handover';
 import { useRefMark } from '@/hooks/use-ref-mark';
+import { useSetting } from '@/hooks/use-setting';
 import { openWorkFlow } from '@/hooks/use-work-flow';
 import type { Issue, MergeRequestRow } from '@/lib/bindings.gen';
-import { boostOf, clock, parsePrefix, scoreItem } from '@/lib/command-rank';
+import {
+  RANKED_GROUPS,
+  isHidden,
+  orderGroups,
+  priorityScore,
+  toggleMark,
+  type ItemMark
+} from '@/lib/command-priority';
+import { clock, parsePrefix } from '@/lib/command-rank';
 import { hostTitle } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { asArray, issuesFrom } from '@/lib/issue-cache';
@@ -80,7 +89,14 @@ import { useShellActions } from '@/lib/shell-context';
 import { useShell } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
 
-import { CONFLICT_COPY, COPY, PR_COPY, WORK_COPY } from '@/constants';
+import { COMMAND_COPY, CONFLICT_COPY, COPY, PR_COPY, WORK_COPY } from '@/constants';
+
+const MARK_KEYS = [
+  ['pin', 'commandPin'],
+  ['boost', 'commandBoost'],
+  ['lower', 'commandLower'],
+  ['hide', 'commandHide']
+] as const;
 
 /** Every issue any list has loaded, once each, the newest change first. */
 function readCachedIssues(client: QueryClient): Issue[] {
@@ -270,6 +286,8 @@ export function CommandMenu() {
     commandMenuOpen && issueHosts.length > 0 ? readCachedIssues(queryClient) : [];
   const { focus, setFocus, instances: focusable } = useFocus();
   const learning = useCommandLearning();
+  // Read through `useSetting`, so a change in Settings reaches the open menu at once.
+  const [priority, setPriority] = useSetting('commandPriority');
   // On a merge request page the menu offers what can be done to that request.
   const params = useParams({ strict: false }) as {
     instance?: string;
@@ -681,17 +699,34 @@ export function CommandMenu() {
   }
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
 
-  /** The same entries with the most used first. Those with no use keep their order. */
+  /**
+   * The entries of a group, best first: pinned, then raised and most used. Hidden ones are left
+   * out unless the person typed their name or used a prefix.
+   */
   const ordered = (group: EntryGroup) =>
     entries
-      .filter((entry) => entry.group === group)
+      .filter((entry) => entry.group === group && !isHidden(entry, priority, rest, prefix ?? ''))
       .map((entry, index) => ({
         entry,
         index,
-        boost: boostOf(learning.learned, entry.id, prefix ?? '', now)
+        score: priorityScore('', entry, priority, learning.learned, prefix ?? '', now)
       }))
-      .sort((a, b) => b.boost - a.boost || a.index - b.index)
+      .sort((a, b) => b.score - a.score || a.index - b.index)
       .map((item) => item.entry);
+
+  // Pin, raise, lower or hide the selected item. The same key again clears the mark.
+  const markSelected = (mark: ItemMark) => {
+    const entry = byId.get(selected.replace(/^recent:/, ''));
+    if (!entry || scoped || choiceFor) return;
+    const next = toggleMark(priority, entry.id, entry.title, mark);
+    setPriority(next);
+    announce(COMMAND_COPY.marked(next.items[entry.id]?.mark ?? null, entry.title));
+  };
+  const markOptions = { preventDefault: true, enableOnFormTags: true, enabled: commandMenuOpen };
+  useHotkeys(keys('commandPin'), () => markSelected('pin'), markOptions);
+  useHotkeys(keys('commandBoost'), () => markSelected('boost'), markOptions);
+  useHotkeys(keys('commandLower'), () => markSelected('lower'), markOptions);
+  useHotkeys(keys('commandHide'), () => markSelected('hide'), markOptions);
 
   const pick = (entry: Entry) => {
     learning.record(entry.id, prefix ?? '');
@@ -706,26 +741,52 @@ export function CommandMenu() {
           .filter((entry): entry is Entry => entry !== undefined)
           .slice(0, 5)
       : [];
+  const headings: Record<(typeof RANKED_GROUPS)[number], string> = {
+    this:
+      onIssue && issueDetail
+        ? issueDetail.issue.key
+        : current
+          ? COPY.commandMenu.onThis(current.row.iid)
+          : '',
+    goTo: COPY.commandMenu.goTo,
+    requests: COPY.commandMenu.mergeRequests,
+    issues: COPY.issues.command.group,
+    repos: COPY.commandMenu.repositories,
+    focus: COPY.focus.all,
+    actions: COPY.commandMenu.actions
+  };
   const group = (id: EntryGroup, heading: string) => {
     const list = ordered(id);
     if (!shown.includes(id) || list.length === 0) return null;
     return (
       <CommandGroup key={id} heading={heading}>
         {list.map((entry) => (
-          <EntryRow key={entry.id} entry={entry} query={rest} onPick={pick} />
+          <EntryRow
+            key={entry.id}
+            entry={entry}
+            query={rest}
+            onPick={pick}
+            mark={priority.items[entry.id]?.mark}
+          />
         ))}
       </CommandGroup>
     );
   };
 
-  // The score cmdk sorts by: the search match plus what was learned. Zero hides the item.
+  // The score cmdk sorts by: match, learned use and the priorities. Zero hides the item.
   const filter = (value: string, search: string, words?: string[]) => {
     const parsed = scoped || choiceFor ? { prefix: null, rest: search } : parsePrefix(search);
     const id = value.replace(/^recent:/, '');
     if (byId.get(id)?.group === 'personRequests') return 1;
-    return scoreItem(
+    return priorityScore(
       parsed.rest,
-      { id, title: words?.[0] ?? value, words: words?.slice(1) },
+      {
+        id,
+        group: byId.get(id)?.group ?? 'actions',
+        title: words?.[0] ?? value,
+        words: words?.slice(1)
+      },
+      priority,
       learning.learned,
       parsed.prefix ?? '',
       now
@@ -840,34 +901,31 @@ export function CommandMenu() {
                       entry={entry}
                       query=''
                       onPick={pick}
+                      mark={priority.items[entry.id]?.mark}
                     />
                   ))}
                 </CommandGroup>
               )}
-              {group(
-                'this',
-                onIssue && issueDetail
-                  ? issueDetail.issue.key
-                  : current
-                    ? COPY.commandMenu.onThis(current.row.iid)
-                    : ''
-              )}
-              {group('goTo', COPY.commandMenu.goTo)}
-              {(mode === 'all' || mode === '>') && <PersonalCommands query={rest} run={run} />}
               {group('personRequests', copy.requestsOf(rest.split(' ')[0] ?? ''))}
               {group('people', copy.people)}
-              {shown.includes('requests') && inboxLoading && inbox.length === 0 && (
-                <CommandGroup heading={COPY.commandMenu.mergeRequests}>
-                  <div className='px-2 py-3 text-xs text-foreground-subtle' role='status'>
-                    {copy.loading}
-                  </div>
-                </CommandGroup>
-              )}
-              {group('requests', COPY.commandMenu.mergeRequests)}
-              {group('issues', COPY.issues.command.group)}
-              {group('repos', COPY.commandMenu.repositories)}
-              {group('focus', COPY.focus.all)}
-              {group('actions', COPY.commandMenu.actions)}
+              {orderGroups(RANKED_GROUPS, priority).map((id) => (
+                <Fragment key={id}>
+                  {id === 'requests' &&
+                    shown.includes('requests') &&
+                    inboxLoading &&
+                    inbox.length === 0 && (
+                      <CommandGroup heading={COPY.commandMenu.mergeRequests}>
+                        <div className='px-2 py-3 text-xs text-foreground-subtle' role='status'>
+                          {copy.loading}
+                        </div>
+                      </CommandGroup>
+                    )}
+                  {group(id, headings[id])}
+                  {id === 'goTo' && (mode === 'all' || mode === '>') && (
+                    <PersonalCommands query={rest} run={run} />
+                  )}
+                </Fragment>
+              ))}
               {group('help', copy.help)}
             </>
           )}
@@ -894,6 +952,16 @@ export function CommandMenu() {
               ? COPY.commandMenu.settings.stepBack
               : COPY.commandMenu.close}
           </span>
+          {!scoped && !choiceFor && (
+            <span className='hidden truncate lg:inline'>
+              {MARK_KEYS.map(([mark, id]) => (
+                <span key={mark} className='mr-2'>
+                  <Key>{label(id)}</Key>
+                  {COMMAND_COPY.keys[mark]}
+                </span>
+              ))}
+            </span>
+          )}
           <span className='ml-auto truncate' role='status' aria-live='polite'>
             {status ||
               (scoped

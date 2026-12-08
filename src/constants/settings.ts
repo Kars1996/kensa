@@ -1,3 +1,4 @@
+import { DEFAULT_PRIORITY, type PriorityConfig } from '@/lib/command-priority';
 import type { Learned } from '@/lib/command-rank';
 import type { BadgeStyle, Visibility } from '@/lib/sidebar-items';
 import type { Tab } from '@/lib/tabs-model';
@@ -100,6 +101,8 @@ export const SETTING_DEFAULTS = {
   commandLearning: true,
   /** Learned scores of the command menu, by item id. See `command-rank.ts`. */
   commandLearned: {} as Learned,
+  /** Priorities of the command menu: per group, the group order and marked items. */
+  commandPriority: DEFAULT_PRIORITY as PriorityConfig,
   /** The items picked last in the command menu, newest first. */
   commandRecents: [] as string[],
   /** The open tabs, kept so they come back after a restart. */
