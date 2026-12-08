@@ -1421,7 +1421,7 @@ export const COPY = {
       fetch: 'Fetch',
       fetching: 'Fetching…',
       fetchHint: 'Download what others have pushed, so their commits show here.',
-      loadMore: 'Load older commits',
+      jumpToHead: 'Jump to the commit you are on',
       noMatch: 'No commits match.',
       filters: {
         title: 'Filter the history',

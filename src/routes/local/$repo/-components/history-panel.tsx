@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { FaBars, FaGripLines } from 'react-icons/fa';
+import { FaBars, FaCrosshairs, FaGripLines } from 'react-icons/fa';
 
 import { Private } from '@/components/global/private';
 import { RowMenu, type MenuEntry } from '@/components/global/row-menu';
@@ -22,12 +22,12 @@ import { useRepoWorkItems } from '@/hooks/use-repo-work-items';
 import { useSetting } from '@/hooks/use-setting';
 import type { Issue } from '@/lib/bindings.gen';
 import { formatAge, formatWhen, initials } from '@/lib/format';
-import { emptyLayout, layoutPage, maxLanes, type LayoutRow } from '@/lib/graph-layout';
+import { maxLanes, type LayoutRow } from '@/lib/graph-layout';
 import { hidesCommits, toFilter, type FilterSearch } from '@/lib/history-filter';
 import type { LogCommit, RefLabel } from '@/lib/ipc';
 import { mentionedWorkItems } from '@/lib/issues-model';
 import { useCommitLinks } from '@/lib/issues-queries';
-import { commitDetailQuery, logQuery, unpushedQuery } from '@/lib/queries';
+import { commitDetailQuery, unpushedQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { addWorkItemToMessage, fullMessage } from '@/lib/work-items';
 
@@ -37,10 +37,15 @@ import { useCommitActions } from './commit-actions';
 import { GRAPH_METRICS, GraphCell, graphWidth, laneColor, type Density } from './graph-cell';
 import { HistoryFilters } from './history-filters';
 import { LinkWorkItemDialog } from './link-work-item-dialog';
+import { useHistoryPages } from './use-history-pages';
 
 const REF_ORDER: Record<RefLabel['kind'], number> = { head: 0, branch: 1, tag: 2, remote: 3 };
 // Chips shown before the subject. The rest are counted, and listed in the tooltip.
 const MAX_CHIPS = 1;
+// How many rows from an end of the loaded pages the next page starts to load.
+const PREFETCH_ROWS = 40;
+// How many pages a jump to HEAD may read before it gives up.
+const SEEK_PAGES = 10;
 
 type Item = { commit: LogCommit; layout: LayoutRow | null };
 
@@ -217,14 +222,10 @@ type Props = {
 
 /** Every branch and merge as a graph. Hover a row for details. Click one to see its changes. */
 export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Props) {
-  const [limit, setLimit] = useState(400);
   const [density, setDensity] = useSetting('historyDensity');
   const filter = useMemo(() => toFilter(filterSearch), [filterSearch]);
   const flat = hidesCommits(filter);
-  const { data: page } = useQuery({
-    ...logQuery(repoId, limit, filter),
-    placeholderData: keepPreviousData
-  });
+  const pages = useHistoryPages(repoId, filter, flat);
   const { fetch, undoCommit, amendMessage } = useRepoActions(repoId);
   const commitActions = useCommitActions(repoId);
   const [editing, setEditing] = useState<LogCommit | null>(null);
@@ -235,14 +236,10 @@ export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Prop
   const commitLinks = useCommitLinks(target);
   const { data: unpushed } = useQuery(unpushedQuery(repoId));
   const scrollRef = useRef<HTMLDivElement>(null);
-  const laid = useMemo(() => {
-    const commits = page?.commits ?? [];
-    return { commits, ...layoutPage(emptyLayout(), commits) };
-  }, [page]);
   // A filter hides commits, so the lines between them would lie. Results are a plain list.
   const items = useMemo<Item[]>(
-    () => laid.commits.map((commit, index) => ({ commit, layout: flat ? null : laid.rows[index] })),
-    [laid, flat]
+    () => pages.commits.map((commit, index) => ({ commit, layout: pages.rows[index] })),
+    [pages.commits, pages.rows]
   );
   const unpushedShas = useMemo(
     () => new Set(unpushed?.commits.map((commit) => commit.sha)),
@@ -262,7 +259,10 @@ export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Prop
       commitLinks.link.mutate({ sha: row.sha, issue });
     }
   };
-  const width = graphWidth(maxLanes(laid.rows), density);
+  const width = graphWidth(
+    maxLanes(pages.rows.filter((row): row is LayoutRow => row !== null)),
+    density
+  );
   const rowHeight = GRAPH_METRICS[density].row;
 
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -275,6 +275,67 @@ export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Prop
   });
   const compact = density === 'compact';
 
+  // Pages join and leave at the top as you scroll, and rows have one height, so the scroll
+  // position moves by exactly the rows that came or went. The list stays where the eye is.
+  const previousSkip = useRef(pages.firstSkip);
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    if (scroller && previousSkip.current !== pages.firstSkip) {
+      scroller.scrollTop += (previousSkip.current - pages.firstSkip) * rowHeight;
+    }
+    previousSkip.current = pages.firstSkip;
+  }, [pages.firstSkip, rowHeight]);
+
+  // A new search starts at the top.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [filter]);
+
+  // The next page loads before you reach it, in whichever direction you scroll.
+  const visible = virtualizer.getVirtualItems();
+  const firstRow = visible[0]?.index;
+  const lastRow = visible.at(-1)?.index;
+  const { hasNextPage, hasPreviousPage, busy, fetchNextPage, fetchPreviousPage } = pages;
+  useEffect(() => {
+    if (busy || firstRow === undefined || lastRow === undefined) return;
+    if (hasNextPage && lastRow >= items.length - PREFETCH_ROWS) void fetchNextPage();
+    else if (hasPreviousPage && firstRow <= PREFETCH_ROWS) void fetchPreviousPage();
+  }, [
+    busy,
+    firstRow,
+    lastRow,
+    items.length,
+    hasNextPage,
+    hasPreviousPage,
+    fetchNextPage,
+    fetchPreviousPage
+  ]);
+
+  // Jump to the commit you are on. When it is not loaded, start again from the top and read pages
+  // until it shows up.
+  const seeking = useRef(0);
+  const headIndex = items.findIndex((item) => item.commit.refs.some((ref) => ref.kind === 'head'));
+  useEffect(() => {
+    if (seeking.current === 0) return;
+    if (headIndex >= 0) {
+      seeking.current = 0;
+      virtualizer.scrollToIndex(headIndex, { align: 'center' });
+    } else if (pages.firstSkip === 0 && hasNextPage && !busy) {
+      seeking.current -= 1;
+      void fetchNextPage();
+    } else if (!hasNextPage) {
+      seeking.current = 0;
+    }
+  }, [headIndex, pages.firstSkip, hasNextPage, busy, fetchNextPage, virtualizer]);
+  const jumpToHead = async () => {
+    if (headIndex >= 0) {
+      virtualizer.scrollToIndex(headIndex, { align: 'center' });
+      return;
+    }
+    seeking.current = SEEK_PAGES;
+    scrollRef.current?.scrollTo({ top: 0 });
+    await pages.restart();
+  };
   return (
     <>
       <HistoryFilters search={filterSearch} onChange={onFilterChange}>
@@ -303,6 +364,15 @@ export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Prop
           className='grid size-8 place-items-center rounded-lg text-foreground-muted transition-colors hover:bg-surface-2 hover:text-foreground'
         >
           {compact ? <FaGripLines className='size-3.5' /> : <FaBars className='size-3.5' />}
+        </button>
+        <button
+          type='button'
+          onClick={() => void jumpToHead()}
+          aria-label={COPY.localRepo.history.jumpToHead}
+          data-tip={COPY.localRepo.history.jumpToHead}
+          className='grid size-8 place-items-center rounded-lg text-foreground-muted transition-colors hover:bg-surface-2 hover:text-foreground'
+        >
+          <FaCrosshairs className='size-3.5' />
         </button>
       </HistoryFilters>
       <div
@@ -338,15 +408,6 @@ export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Prop
             );
           })}
         </div>
-        {page?.hasMore && !flat && (
-          <button
-            type='button'
-            onClick={() => setLimit((value) => value + 400)}
-            className='mx-3 my-2 h-8 w-[calc(100%-1.5rem)] rounded-lg bg-secondary text-[12.5px] transition-colors hover:bg-secondary-hover'
-          >
-            {COPY.localRepo.history.loadMore}
-          </button>
-        )}
         {items.length === 0 && flat && (
           <p className='px-3 py-4 text-center text-xs text-foreground-subtle'>
             {COPY.localRepo.history.noMatch}
@@ -354,7 +415,7 @@ export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Prop
         )}
       </div>
       <p className='flex shrink-0 gap-1.5 border-t border-line-subtle px-4 py-2 text-xs text-foreground-subtle'>
-        <span>{COPY.localRepo.history.footer.commits(page?.total ?? 0)}</span>
+        <span>{COPY.localRepo.history.footer.commits(pages.total)}</span>
         {unpushed && (
           <>
             <span aria-hidden>·</span>
@@ -368,7 +429,7 @@ export function HistoryPanel({ repoId, sha, filterSearch, onFilterChange }: Prop
         <span aria-hidden>·</span>
         <span>
           {COPY.localRepo.history.footer.fetched(
-            page?.fetchedAt == null ? null : formatAge(page.fetchedAt / 1000)
+            pages.fetchedAt == null ? null : formatAge(pages.fetchedAt / 1000)
           )}
         </span>
       </p>

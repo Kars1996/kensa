@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 
 import type { LogFilter } from './bindings.gen';
 import { commands } from './ipc';
@@ -59,6 +59,26 @@ export const contributorsQuery = (repoId: number) =>
     queryKey: queryKeys.contributors(repoId),
     queryFn: () => commands.listContributors(repoId),
     staleTime: 5 * 60_000
+  });
+
+/** The history, a page at a time, so a huge repo never loads whole. `pageParam` is the skip. */
+export const logPagesQuery = (
+  repoId: number,
+  filter: LogFilter | null,
+  pageSize: number,
+  maxPages: number
+) =>
+  infiniteQueryOptions({
+    // Starts with the graph key, so a commit or a fetch refreshes the pages too.
+    queryKey: [...queryKeys.graph(repoId), 'pages', filter] as const,
+    queryFn: ({ pageParam }) => commands.getLog(repoId, pageParam, pageSize, filter),
+    initialPageParam: 0,
+    getNextPageParam: (last, _all, param) => (last.hasMore ? param + pageSize : undefined),
+    getPreviousPageParam: (_first, _all, param) => (param > 0 ? param - pageSize : undefined),
+    // Older pages leave memory as you scroll on, and are read again when you scroll back.
+    maxPages,
+    staleTime: VOLATILE_MS,
+    refetchOnWindowFocus: true
   });
 
 // A commit never changes, so its diff stays fresh for good.
