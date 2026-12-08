@@ -72,6 +72,15 @@ export const commands = {
 	/**
 	 *  Show or clear the sign that something waits for the user: an overlay dot on the taskbar icon
 	 *  on Windows, a badge count elsewhere.
+	 * 
+	 *  A debug build also carries a DEV marker on its icon. The two share the icon like this:
+	 *  - Taskbar overlay (Windows): one slot. The red dot takes it while something needs attention.
+	 *    The DEV marker is in the slot at all other times, so it returns when attention clears.
+	 *  - Dock (macOS): the badge count shows while something needs attention. The label "DEV" shows
+	 *    at all other times.
+	 *  - Tray icon: always has the marker, and also the red dot while something needs attention.
+	 * 
+	 *  A release build has no marker and works as before.
 	 */
 	setAttention: (on: boolean, count: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_attention", { on, count }, options),
 	/**  Whether Kensa starts when the user signs in to Windows. */
@@ -603,7 +612,6 @@ export type Branch = {
 	remoteOnly: boolean,
 };
 
-/**  The commits and changes a request from `head` into `base` would hold. */
 export type BranchDiff = {
 	/**  The commit where the branch left the base. The "before" side of the diff. */
 	mergeBase: string,
@@ -612,6 +620,7 @@ export type BranchDiff = {
 	patch: string,
 };
 
+/**  The commits and changes a request from `head` into `base` would hold. */
 export type BranchRange = {
 	/**  The ref the range was read against, for example `origin/main`. `None` when the base is not known. */
 	base: string | null,
