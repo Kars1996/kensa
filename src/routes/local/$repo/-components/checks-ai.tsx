@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
+import { MarkdownTable, MarkdownTd, MarkdownTh } from '@/components/global/markdown-table';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useAi } from '@/lib/ai';
@@ -46,6 +47,9 @@ export function AiAnswer({ source }: { source: string }) {
         remarkPlugins={[remarkGfm]}
         components={{
           pre: ({ children }) => <>{children}</>,
+          table: MarkdownTable,
+          th: MarkdownTh,
+          td: MarkdownTd,
           code: ({ className, children }) => {
             const text = String(children);
             const block = (className ?? '').startsWith('language-') || text.includes('\n');

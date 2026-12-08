@@ -562,3 +562,36 @@ html[data-density='compact'] {
 html[data-ui-font='system'] {
   --ui-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
+
+/* Tables in the editor. Borders use the line tokens, so both themes follow. */
+.kensa-editor .ProseMirror table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  overflow: hidden;
+  font-size: 13px;
+}
+.kensa-editor .ProseMirror th,
+.kensa-editor .ProseMirror td {
+  position: relative;
+  min-width: 4rem;
+  border: 1px solid var(--line-strong);
+  padding: 0.25rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+.kensa-editor .ProseMirror th {
+  background: var(--secondary);
+  font-weight: 500;
+}
+.kensa-editor .ProseMirror td > p,
+.kensa-editor .ProseMirror th > p {
+  margin: 0;
+}
+.kensa-editor .ProseMirror .selectedCell {
+  background: color-mix(in srgb, var(--info) 18%, transparent);
+}
+.kensa-editor .ProseMirror .tableWrapper {
+  max-width: 100%;
+  overflow-x: auto;
+}

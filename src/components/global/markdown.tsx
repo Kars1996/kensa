@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 
 import { IssueMention } from '@/components/global/issue-mention';
 import { useLightbox, type LightboxImage } from '@/components/global/lightbox';
+import { MarkdownTable, MarkdownTd, MarkdownTh } from '@/components/global/markdown-table';
 import { hiddenText, usePrivate } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { VideoPlayer } from '@/components/global/video-player';
@@ -223,13 +224,9 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
     pre: ({ children }) => (
       <pre className='my-2 overflow-x-auto rounded-lg bg-well p-3 ring-1 ring-line'>{children}</pre>
     ),
-    table: ({ children }) => (
-      <table className='my-2 w-full border-collapse text-[13px]'>{children}</table>
-    ),
-    th: ({ children }) => (
-      <th className='border-b border-line-strong px-2 py-1 text-left font-medium'>{children}</th>
-    ),
-    td: ({ children }) => <td className='border-b border-line-subtle px-2 py-1'>{children}</td>,
+    table: MarkdownTable,
+    th: MarkdownTh,
+    td: MarkdownTd,
     hr: () => <hr className='my-4 border-line-strong' />
   };
   if (privacy === 'hide') {
