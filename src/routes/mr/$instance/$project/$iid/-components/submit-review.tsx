@@ -201,9 +201,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
           {drafts.length > 0 && (
             <div className='flex flex-col'>
               <div className='flex h-7 items-center'>
-                <span className='flex-1 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-                  {copy.pendingTitle(drafts.length)}
-                </span>
+                <span className='flex-1 eyebrow'>{copy.pendingTitle(drafts.length)}</span>
                 <button
                   type='button'
                   disabled={removeDraft.isPending}

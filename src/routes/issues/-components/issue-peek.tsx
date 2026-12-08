@@ -4,8 +4,8 @@ import { motion, useReducedMotion } from 'motion/react';
 import { FaExternalLinkAlt, FaRegTrashAlt, FaTimes } from 'react-icons/fa';
 
 import { Markdown } from '@/components/global/markdown';
-import { IssuePeekTodos } from '@/components/personal/place-cards';
 import { WorkButtons } from '@/components/global/work-buttons';
+import { IssuePeekTodos } from '@/components/personal/place-cards';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Issue } from '@/lib/bindings.gen';

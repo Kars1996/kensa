@@ -225,9 +225,7 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
     >
       <div className='flex h-10 shrink-0 items-center gap-2.5 px-3'>
         <span className='grid size-5 shrink-0 place-items-center'>{toneIcon}</span>
-        <span className='shrink-0 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-          {copy.ops[op]}
-        </span>
+        <span className='shrink-0 eyebrow'>{copy.ops[op]}</span>
         <span className='min-w-0 flex-1 truncate text-[13px] font-medium'>{title}</span>
         <span className='shrink-0 font-mono text-xs text-foreground-subtle tabular-nums'>
           {running ? copy.elapsed(formatElapsed(elapsed)) : copy.took(formatElapsed(elapsed))}
@@ -390,9 +388,7 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
 
           {result?.postOutput && (
             <div className='flex flex-col gap-1'>
-              <span className='text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-                {copy.after.title}
-              </span>
+              <span className='eyebrow'>{copy.after.title}</span>
               <p className='text-xs text-foreground-subtle'>{copy.after.hint}</p>
               <pre className='overflow-x-auto rounded-[10px] bg-surface-1 px-3 py-2 font-mono text-[12px] ring-1 ring-line'>
                 {result.postOutput}

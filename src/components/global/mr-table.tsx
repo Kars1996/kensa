@@ -397,12 +397,7 @@ export function TableGroup({
 export function TableHeader() {
   const columns = COPY.inbox.columns;
   return (
-    <div
-      className={cn(
-        TABLE_COLUMNS,
-        'px-[34px] pt-3.5 pb-1.5 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'
-      )}
-    >
+    <div className={cn(TABLE_COLUMNS, 'px-[34px] pt-3.5 pb-1.5 eyebrow')}>
       <span />
       <span>{columns.repository}</span>
       <span>{columns.title}</span>

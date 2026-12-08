@@ -17,7 +17,8 @@ const copy = COPY.onboarding.preferences;
 
 // A card is a small picture of the choice with its name under it. The chosen one is ringed in
 // violet, the others have a hairline.
-const RING_ON = '0 0 0 1.5px #D6A6F5, 0 0 0 5px rgba(177,108,234,.16)';
+const RING_ON =
+  '0 0 0 1.5px var(--foreground), 0 0 0 5px color-mix(in srgb, var(--foreground) 14%, transparent)';
 const RING_OFF = '0 0 0 1px color-mix(in srgb, var(--color-white) 10%, transparent)';
 
 function Card({

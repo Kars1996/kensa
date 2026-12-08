@@ -213,7 +213,7 @@ function ConnectStep() {
         placeholder={placeholder}
         className='h-10 font-mono'
       />
-      <span className='text-xs leading-4 text-foreground-subtle'>{hint}</span>
+      <span className='field-hint'>{hint}</span>
     </Field>
   );
 
@@ -320,9 +320,7 @@ function ConnectStep() {
                   placeholder='contoso'
                   className='h-10 font-mono'
                 />
-                <span className='text-xs leading-4 text-foreground-subtle'>
-                  {copy.organisationHint}
-                </span>
+                <span className='field-hint'>{copy.organisationHint}</span>
               </Field>
               {tokenField('', copy.azureHint)}
             </>

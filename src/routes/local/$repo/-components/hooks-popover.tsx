@@ -81,9 +81,7 @@ export function HooksPopover({ repoId }: { repoId: number }) {
               if (rows.length === 0) return null;
               return (
                 <div key={group.title} className='pt-2'>
-                  <p className='px-3 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-                    {group.title}
-                  </p>
+                  <p className='px-3 eyebrow'>{group.title}</p>
                   {rows.map((hook) => (
                     <HookRow key={hook.name} hook={hook} />
                   ))}
@@ -92,9 +90,7 @@ export function HooksPopover({ repoId }: { repoId: number }) {
             })}
             {others.length > 0 && (
               <div className='pt-2'>
-                <p className='px-3 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-                  {copy.other}
-                </p>
+                <p className='px-3 eyebrow'>{copy.other}</p>
                 {others.map((hook) => (
                   <HookRow key={hook.name} hook={hook} />
                 ))}
@@ -124,7 +120,7 @@ export function HooksPopover({ repoId }: { repoId: number }) {
             <div className='flex items-start justify-between gap-3'>
               <div className='min-w-0'>
                 <p className='text-[13px]'>{copy.skipDefault}</p>
-                <p className='text-xs leading-4 text-foreground-subtle'>{copy.skipDefaultHint}</p>
+                <p className='field-hint'>{copy.skipDefaultHint}</p>
               </div>
               <Toggle
                 checked={skipping}

@@ -76,8 +76,7 @@ function curlFor(entry: HttpEntry) {
   return `curl -X ${entry.method} -H "PRIVATE-TOKEN: $GITLAB_TOKEN" '${entry.url}'`;
 }
 
-const SECTION_TITLE =
-  'mb-1 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase';
+const SECTION_TITLE = 'mb-1 eyebrow';
 
 /** A list of headers: the name, then the value. */
 function Section({ title, headers }: { title: string; headers: Array<[string, string]> }) {
@@ -158,9 +157,7 @@ function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
       <Section title={copy.responseHeaders} headers={entry.headers} />
       <Body title={copy.responseBody} text={entry.responseBody} />
       <div>
-        <p className='mb-1 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-          {copy.timing}
-        </p>
+        <p className='mb-1 eyebrow'>{copy.timing}</p>
         <div className='h-2 overflow-hidden rounded bg-secondary'>
           <div
             className={cn(
@@ -304,12 +301,7 @@ function NetworkTable() {
             </>
           )}
         </div>
-        <div
-          className={cn(
-            NETWORK_GRID,
-            'h-6.5 shrink-0 items-center px-3 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase edge-b'
-          )}
-        >
+        <div className={cn(NETWORK_GRID, 'h-6.5 shrink-0 items-center px-3 eyebrow edge-b')}>
           <span>{columns.time}</span>
           <span>{columns.method}</span>
           <span>{columns.endpoint}</span>

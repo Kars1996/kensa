@@ -151,6 +151,14 @@
   @apply bg-popover text-popover-foreground ring-1 ring-line-strong;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
+/* A small caps label above a group of rows or fields. */
+@utility eyebrow {
+  @apply text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase;
+}
+/* The grey line of help under a field or a row title. */
+@utility field-hint {
+  @apply text-xs leading-4 text-foreground-subtle;
+}
 @utility kbd-chip {
   @apply rounded bg-surface-3 px-1.5 text-[11px] text-foreground-muted;
 }

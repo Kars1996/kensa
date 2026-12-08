@@ -10,7 +10,7 @@ import { COPY } from '@/constants';
 
 const copy = COPY.devToolbar.performance;
 
-const TITLE = 'mb-1.5 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase';
+const TITLE = 'mb-1.5 eyebrow';
 
 type Frames = { fps: number[]; worst: number };
 

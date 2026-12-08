@@ -13,8 +13,8 @@ import {
   FaSyncAlt
 } from 'react-icons/fa';
 
-import { IssueNotes } from '@/components/personal/place-cards';
 import { WorkButtons } from '@/components/global/work-buttons';
+import { IssueNotes } from '@/components/personal/place-cards';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

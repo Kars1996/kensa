@@ -226,9 +226,7 @@ function FlagRulesPage() {
         data-setting-id='flag-rules'
         className='overflow-hidden rounded-[14px] bg-surface-1 ring-1 ring-line'
       >
-        <div
-          className={`${columns} h-[38px] px-4 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase edge-b`}
-        >
+        <div className={`${columns} h-[38px] px-4 eyebrow edge-b`}>
           <span />
           <span>{copy.columns.rule}</span>
           <span>{copy.columns.severity}</span>

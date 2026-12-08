@@ -35,7 +35,13 @@ test('one state stands for many requests', () => {
 
 test('known requests refine the state of a row', () => {
   const rows = [issue(1, [5], 'unknown'), issue(2, [], 'none'), issue(3, [6, 7], 'unknown')];
-  const out = withKnownRequests(rows, known([[5, 'merged'], [6, 'closed']]));
+  const out = withKnownRequests(
+    rows,
+    known([
+      [5, 'merged'],
+      [6, 'closed']
+    ])
+  );
   assert.equal(out[0].requestState, 'merged');
   assert.equal(out[1], rows[1]);
   // One request of two is not known, so the row stays unknown.
@@ -57,7 +63,11 @@ test('the filter values match', () => {
 
 test('counts the sub-issues a delete leaves without a parent', () => {
   const parent = issue(1, [], 'none');
-  const loaded = [parent, issue(2, [], 'none', { parentId: 1 }), issue(3, [], 'none', { parentId: 1 })];
+  const loaded = [
+    parent,
+    issue(2, [], 'none', { parentId: 1 }),
+    issue(3, [], 'none', { parentId: 1 })
+  ];
   assert.equal(childrenOfIssue(parent, loaded), 2);
   assert.equal(childrenOfIssue({ ...parent, childCount: 5 }, loaded), 5);
 });

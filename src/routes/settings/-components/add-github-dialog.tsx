@@ -68,7 +68,7 @@ export function AddGithubDialog({ open, onOpenChange }: Props) {
               placeholder='github_pat_…'
               className='font-mono'
             />
-            <span className='text-xs leading-4 text-foreground-subtle'>{copy.tokenHint}</span>
+            <span className='field-hint'>{copy.tokenHint}</span>
           </label>
           {connect.error && (
             <p className='rounded-lg bg-negative/10 px-3 py-2 text-[13px] leading-5 text-negative'>

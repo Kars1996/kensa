@@ -202,7 +202,16 @@ function AiPage() {
       </SettingsGroup>
       <SettingsGroup>
         {(
-          ['guide', 'summary', 'jobs', 'review', 'checks', 'prDescription', 'conflicts', 'judge'] as const
+          [
+            'guide',
+            'summary',
+            'jobs',
+            'review',
+            'checks',
+            'prDescription',
+            'conflicts',
+            'judge'
+          ] as const
         ).map((feature) => (
           <SettingsRow
             key={feature}

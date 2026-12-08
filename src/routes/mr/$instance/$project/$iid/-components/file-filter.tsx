@@ -110,9 +110,7 @@ export function FileFilterMenu({ query, onQuery, filter, onFilter, counts, patte
           initialFocus={false}
           className='w-[340px] gap-0 rounded-xl p-0'
         >
-          <p className='px-4 pt-3 pb-1.5 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-            {copy.quick}
-          </p>
+          <p className='px-4 pt-3 pb-1.5 eyebrow'>{copy.quick}</p>
           <ul className='px-2 pb-2'>
             {QUICK.map(({ id, icon }) => (
               <li key={id}>
@@ -134,9 +132,7 @@ export function FileFilterMenu({ query, onQuery, filter, onFilter, counts, patte
             ))}
           </ul>
           <div className='h-px bg-surface-2' />
-          <p className='px-4 pt-3 pb-1.5 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-            {copy.categories}
-          </p>
+          <p className='px-4 pt-3 pb-1.5 eyebrow'>{copy.categories}</p>
           <ul className='px-2 pb-2'>
             {CATEGORIES.map(({ id, icon }) => (
               <li key={id}>

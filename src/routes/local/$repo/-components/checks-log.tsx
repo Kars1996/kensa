@@ -99,9 +99,7 @@ export function StepList({ steps }: { steps: CheckStep[] }) {
   if (steps.length === 0) return null;
   return (
     <div className='flex flex-col gap-1'>
-      <span className='text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-        {COPY.gitChecks.steps}
-      </span>
+      <span className='eyebrow'>{COPY.gitChecks.steps}</span>
       <div className='flex flex-wrap gap-1.5'>
         {steps.slice(0, 40).map((step, index) => (
           <span

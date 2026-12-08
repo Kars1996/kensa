@@ -156,7 +156,7 @@ function NotificationsPage() {
   return (
     <SettingsPage title={copy.title} description={copy.description}>
       <SettingsGroup title={COPY.settings.groups.alerts}>
-        <div className='grid grid-cols-[minmax(0,1fr)_72px_72px_72px] gap-2 px-4 py-2 text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
+        <div className='grid grid-cols-[minmax(0,1fr)_72px_72px_72px] gap-2 px-4 py-2 eyebrow'>
           <span />
           <span className='text-center'>{copy.channels.desktop}</span>
           <span className='text-center'>{copy.channels.dot}</span>

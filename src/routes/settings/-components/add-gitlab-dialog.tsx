@@ -33,7 +33,7 @@ function Field({
     <label className='flex flex-col gap-1.5'>
       <span className='text-[13px] font-medium'>{label}</span>
       {children}
-      {hint && <span className='text-xs leading-4 text-foreground-subtle'>{hint}</span>}
+      {hint && <span className='field-hint'>{hint}</span>}
     </label>
   );
 }

@@ -46,7 +46,7 @@ export function AccountSwitcher() {
         <FaChevronDown size={9} className='text-foreground-subtle' />
       </PopoverTrigger>
       <PopoverContent align='start' sideOffset={6} className='w-[260px] gap-0 rounded-xl p-1.5'>
-        <p className='px-2.5 pt-1.5 pb-2 text-xs leading-4 text-foreground-subtle'>{copy.hint}</p>
+        <p className='px-2.5 pt-1.5 pb-2 field-hint'>{copy.hint}</p>
         <button
           type='button'
           onClick={() => choose(0)}
