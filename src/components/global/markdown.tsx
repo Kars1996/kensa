@@ -13,6 +13,8 @@ import { useAsset } from '@/hooks/use-asset';
 import { isVideo, useMediaSrc } from '@/hooks/use-media';
 import { hostOf } from '@/lib/hosts';
 import { ISSUE_LINK_SCHEME, linkIssueMentions } from '@/lib/issues-model';
+import { MENTION_LINK_SCHEME, linkMentions } from '@/lib/mention-model';
+import { nameOfMention } from '@/lib/mention-names';
 import { instancesQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
@@ -138,7 +140,12 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
   const baseUrl = instance?.baseUrl ?? '';
   // Only hosts whose `#12` cannot be a request get it turned into a link to the issue.
   const stripped = stripImageAttributes(source);
-  const text = hostOf(instance).issueMark ? linkIssueMentions(stripped) : stripped;
+  const withIssues = hostOf(instance).issueMark ? linkIssueMentions(stripped) : stripped;
+  // People become chips. A personal note has no host, so its `@` stays plain text.
+  const hostKind = instance ? hostOf(instance).kind : null;
+  const text = hostKind
+    ? linkMentions(withIssues, hostKind, (key) => nameOfMention(hostKind, key))
+    : withIssues;
   const gallery = [...text.matchAll(/!\[([^\]]*)\]\(([^)\s]+)/g)].map((match) => ({
     resolved: resolveGitlabPath(match[2], projectPath),
     alt: match[1]
@@ -155,7 +162,9 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
       />
     ),
     a: ({ href, children }) =>
-      href?.startsWith(ISSUE_LINK_SCHEME) ? (
+      href?.startsWith(MENTION_LINK_SCHEME) ? (
+        <span className='rounded bg-info/15 px-1 text-info'>{children}</span>
+      ) : href?.startsWith(ISSUE_LINK_SCHEME) ? (
         <IssueMention instanceId={instanceId} id={Number(href.slice(ISSUE_LINK_SCHEME.length))}>
           {children}
         </IssueMention>
@@ -249,7 +258,11 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={components}
-        urlTransform={(url) => (url.startsWith(ISSUE_LINK_SCHEME) ? url : defaultUrlTransform(url))}
+        urlTransform={(url) =>
+          url.startsWith(ISSUE_LINK_SCHEME) || url.startsWith(MENTION_LINK_SCHEME)
+            ? url
+            : defaultUrlTransform(url)
+        }
       >
         {text}
       </ReactMarkdown>
