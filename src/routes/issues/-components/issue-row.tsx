@@ -154,6 +154,8 @@ export function IssueRow({
       role='option'
       aria-selected={selected}
       data-focused={focused || undefined}
+      data-tab-path={`/issues/${issue.instanceId}/${issue.id}`}
+      data-tab-title={issue.title}
       onClick={click}
       onMouseMove={onFocus}
       className={cn(

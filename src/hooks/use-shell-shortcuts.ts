@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useHotkeys } from 'react-hotkeys-hook';
 
 import { useSetting } from '@/hooks/use-setting';
+import { useTabs } from '@/hooks/use-tabs';
 import { stepScale } from '@/lib/display';
 import { useHistoryNav } from '@/lib/history-nav';
 import { useShell } from '@/lib/shell-context';
@@ -13,6 +14,7 @@ export function useShellShortcuts() {
   const { toggleSidebar, toggleDevToolbar, setCommandMenuOpen, openSettingsSearch } = useShell();
   const { keys } = useShortcuts();
   const [scale, setScale] = useSetting('uiScale');
+  const tabs = useTabs();
   useHotkeys(keys('toggleSidebar'), toggleSidebar, { preventDefault: true });
   useHotkeys(keys('back'), () => canBack && router.history.back(), {
     preventDefault: true
@@ -43,4 +45,22 @@ export function useShellShortcuts() {
     preventDefault: true,
     enabled: import.meta.env.DEV
   });
+  // Tab keys work only while the strip is on, and from a text field too, like a browser.
+  const tabOptions = { preventDefault: true, enableOnFormTags: true, enabled: tabs.enabled };
+  useHotkeys(keys('tabNext'), () => tabs.step(1), tabOptions);
+  useHotkeys(keys('tabPrev'), () => tabs.step(-1), tabOptions);
+  useHotkeys(keys('tabClose'), () => tabs.activeKey && tabs.close(tabs.activeKey), {
+    ...tabOptions,
+    enabled: tabs.enabled && tabs.activeKey !== null
+  });
+  // Number keys use the modifier of the chosen tab-go key, with 1 to 9 in place of its last key.
+  const goPrefix = keys('tabGo').split('+').slice(0, -1).join('+');
+  useHotkeys(
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].map((number) => `${goPrefix}+${number}`),
+    (event) => {
+      const number = Number(event.key);
+      if (number >= 1 && number <= 9) tabs.goTo(number);
+    },
+    tabOptions
+  );
 }

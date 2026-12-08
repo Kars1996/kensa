@@ -46,7 +46,11 @@ export const SHORTCUTS = {
   zoomOut: { keys: 'mod+minus', mac: '⌘-', other: 'Ctrl -' },
   zoomReset: { keys: 'mod+0', mac: '⌘0', other: 'Ctrl 0' },
   personalAddTodo: { keys: 't', mac: 'T', other: 'T' },
-  personalOpenTodos: { keys: 'shift+t', mac: '⇧T', other: 'Shift T' }
+  personalOpenTodos: { keys: 'shift+t', mac: '⇧T', other: 'Shift T' },
+  tabNext: { keys: 'ctrl+tab', mac: '⌃Tab', other: 'Ctrl Tab' },
+  tabPrev: { keys: 'ctrl+shift+tab', mac: '⌃⇧Tab', other: 'Ctrl Shift Tab' },
+  tabClose: { keys: 'mod+w', mac: '⌘W', other: 'Ctrl W' },
+  tabGo: { keys: 'mod+1', mac: '⌘1-9', other: 'Ctrl 1-9' }
 } as const;
 
 /** Sets of keys that replace the defaults. A user's own choices go on top of the chosen set. */

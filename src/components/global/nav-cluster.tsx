@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router';
 import { FaChevronLeft, FaChevronRight, FaRegWindowMaximize, FaSearch } from 'react-icons/fa';
 
+import { useSetting } from '@/hooks/use-setting';
 import { useHistoryNav } from '@/lib/history-nav';
 import { useShell } from '@/lib/shell-context';
 
@@ -14,13 +15,16 @@ export function NavCluster({ showSearch = false }: Props) {
   const router = useRouter();
   const { canBack, canForward } = useHistoryNav();
   const { sidebarCollapsed, toggleSidebar, setCommandMenuOpen } = useShell();
+  // With tabs, the search bar is only an icon, and it sits next to back and forward.
+  const [tabs] = useSetting('tabs');
+  const search = (
+    <IconButton label={COPY.titleBar.search} onClick={() => setCommandMenuOpen(true)}>
+      <FaSearch size={12} />
+    </IconButton>
+  );
   return (
     <>
-      {showSearch && ( // will be disabled on mac
-        <IconButton label={COPY.titleBar.search} onClick={() => setCommandMenuOpen(true)}>
-          <FaSearch size={12} />
-        </IconButton>
-      )}
+      {showSearch && !tabs && search}
       <IconButton
         label={sidebarCollapsed ? COPY.sidebar.show : COPY.sidebar.hide}
         active={sidebarCollapsed}
@@ -42,6 +46,7 @@ export function NavCluster({ showSearch = false }: Props) {
       >
         <FaChevronRight size={11} />
       </IconButton>
+      {tabs && search}
     </>
   );
 }
