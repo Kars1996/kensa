@@ -401,6 +401,14 @@ export const COPY = {
     approvedBadge: 'Approved',
     editTitle: 'Edit title',
     editTitleHint: 'Double-click to edit the title',
+    refresh: {
+      action: 'Refresh',
+      refreshing: 'Refreshing…',
+      updated: (age: string) => `Updated ${age}`,
+      failed: 'Could not refresh',
+      failedTip: 'Could not refresh. Showing what was loaded before.',
+      toastNewCommits: 'New commits were pushed to this request'
+    },
     rerequest: 'Ask to review again',
     people: {
       details: 'People and labels',
@@ -2371,6 +2379,7 @@ export const COPY = {
       openWeb: 'Open this merge request on the web',
       checkOut: 'Check out this merge request',
       approve: 'Approve this merge request',
+      refreshRequest: 'Refresh this merge request',
       requestReview: 'Request a review from someone',
       nextFile: 'Next file in the review',
       prevFile: 'Previous file in the review',

@@ -12,6 +12,7 @@ import {
   FaInbox,
   FaPlay,
   FaSearch,
+  FaSyncAlt,
   FaRegCircle,
   FaPlus,
   FaCodeBranch,
@@ -72,6 +73,7 @@ import {
   mergeRequestQuery
 } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
+import { requestRefresh } from '@/lib/refresh-request';
 import { openRequestReview } from '@/lib/request-review';
 import type { SettingEntry } from '@/lib/settings-registry';
 import { useShellActions } from '@/lib/shell-context';
@@ -539,6 +541,13 @@ export function CommandMenu() {
           () => void cherryPick()
         );
       }
+      here(
+        'refresh',
+        COPY.mr.refresh.action,
+        <FaSyncAlt />,
+        requestRefresh,
+        label('refreshRequest')
+      );
       if (current.state === 'opened') {
         here(
           'review',

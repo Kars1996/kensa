@@ -78,6 +78,7 @@ const REVIEW_SHORTCUTS: ShortcutId[] = [
   'checkOut',
   'filesPanel',
   'approve',
+  'refreshRequest',
   'nextFile',
   'prevFile',
   'toggleViewed',

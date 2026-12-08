@@ -34,6 +34,7 @@ import { CONFLICT_COPY, COPY } from '@/constants';
 
 import { LoadError } from './-components/load-error';
 import { PatchTotals } from './-components/patch-totals';
+import { RefreshButton } from './-components/refresh-button';
 import { RequestReviewButton } from './-components/request-review';
 import { SubmitReview } from './-components/submit-review';
 
@@ -216,6 +217,7 @@ function MergeRequestLayout() {
               }}
               subject={{ kind: 'request', instanceId, projectId, iid }}
             />
+            <RefreshButton instanceId={instanceId} projectId={projectId} iid={iid} />
             <button
               type='button'
               onClick={copyLink}
