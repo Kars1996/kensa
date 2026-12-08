@@ -44,7 +44,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         commands::local::delete_branch,
         commands::local::fetch_remote,
         commands::local::get_repo_overview,
-        commands::local::get_graph,
+        commands::local::get_log,
         commands::local::open_in_editor,
         commands::attention::set_attention,
         commands::autostart::get_autostart,

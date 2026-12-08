@@ -5,7 +5,7 @@ pub mod conflict_markers;
 pub mod conflicts;
 pub mod diff;
 pub mod exec;
-pub mod graph;
+pub mod log;
 pub mod hooks;
 pub mod repo;
 pub mod scan;

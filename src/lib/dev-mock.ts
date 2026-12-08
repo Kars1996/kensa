@@ -2,8 +2,8 @@ import { mockIPC, mockWindows } from '@tauri-apps/api/mocks';
 
 import type {
   CommitInfo,
-  Graph,
-  GraphRow,
+  LogCommit,
+  LogPage,
   Instance,
   MergeRequestDetail,
   RepoOverview
@@ -94,24 +94,71 @@ const COMMITS: CommitInfo[] = [
   commit('a1b2c3d4e5f6', 'Tidy the settings page')
 ];
 
-const row = (item: CommitInfo, lane: number, head = false): GraphRow => ({
-  sha: item.sha,
-  shortSha: item.shortSha,
-  parents: [],
-  author: item.author,
-  committedAt: item.committedAt,
-  summary: item.summary,
-  refs: head ? [{ name: 'feat/1242-rate-limit', kind: 'head' }] : [],
-  lane,
-  laneCount: 1,
-  edges: [{ kind: 'pass', from: lane, to: lane }]
-});
+/** `[sha, parents, summary, author, refs]`, newest first, with branches, merges and an octopus. */
+const LOG_SPEC: Array<[string, string[], string, string, LogCommit['refs']?]> = [
+  [
+    'c3d4e5f6a1b2',
+    ['b2c3d4e5f6a1'],
+    'Rate limit the public API per token',
+    'Sam Rivera',
+    [
+      { name: 'feat/1242-rate-limit', kind: 'head' },
+      { name: 'origin/feat/1242-rate-limit', kind: 'remote' }
+    ]
+  ],
+  ['b2c3d4e5f6a1', ['a1b2c3d4e5f6'], 'Add the token bucket (#1403)', 'Sam Rivera'],
+  ['a1b2c3d4e5f6', ['m9'], 'Tidy the settings page', 'Sam Rivera'],
+  [
+    'x4',
+    ['x3'],
+    'Show the release notes in the updater',
+    'Noor Haddad',
+    [{ name: 'origin/feat/updater', kind: 'remote' }]
+  ],
+  [
+    'm9',
+    ['m8', 'x3'],
+    'Merge branch feat/updater into main',
+    'Alex Kim',
+    [
+      { name: 'main', kind: 'branch' },
+      { name: 'origin/main', kind: 'remote' }
+    ]
+  ],
+  ['x3', ['x2'], 'Verify the update signature', 'Noor Haddad'],
+  ['m8', ['m7'], 'Fix the inbox badge count', 'Alex Kim'],
+  ['x2', ['x1'], 'Download updates in the background', 'Noor Haddad'],
+  ['m7', ['m6', 'y2', 'z2'], 'Merge feat/theme and feat/shortcuts', 'Alex Kim'],
+  ['y2', ['y1'], 'Light theme tokens for the diff', 'Priya Nair'],
+  ['z2', ['z1'], 'Keyboard shortcut for next file', 'Jo Marsh'],
+  ['m6', ['m5'], 'Bump dependencies', 'Alex Kim', [{ name: 'v0.4.0', kind: 'tag' }]],
+  ['y1', ['m4'], 'Add the light theme palette', 'Priya Nair'],
+  ['x1', ['m4'], 'Add the update check', 'Noor Haddad'],
+  ['z1', ['m4'], 'List shortcuts in settings', 'Jo Marsh'],
+  ['m5', ['m4'], 'Speed up the diff worker', 'Alex Kim'],
+  ['m4', ['m3', 'w1'], 'Merge feat/notes', 'Alex Kim'],
+  ['w1', ['m2'], 'Private notes on diff lines', 'Priya Nair'],
+  ['m3', ['m2'], 'Cache avatars on disk', 'Alex Kim'],
+  ['m2', ['m1'], 'Add the command menu', 'Alex Kim'],
+  ['m1', [], 'Initial commit', 'Alex Kim', [{ name: 'v0.1.0', kind: 'tag' }]]
+];
 
-const GRAPH: Graph = {
-  rows: COMMITS.map((item, index) => row(item, 0, index === 0)),
-  maxLanes: 1,
-  truncated: false
-};
+const LOG_COMMITS: LogCommit[] = LOG_SPEC.map(([sha, parents, summary, author, refs], index) => ({
+  sha,
+  shortSha: sha.slice(0, 6),
+  parents,
+  author,
+  committedAt: 1_790_000_000 - index * 36_000,
+  summary,
+  refs: refs ?? []
+}));
+
+const LOG_PAGE = (skip: number, limit: number): LogPage => ({
+  commits: LOG_COMMITS.slice(skip, skip + limit),
+  total: LOG_COMMITS.length,
+  hasMore: skip + limit < LOG_COMMITS.length,
+  fetchedAt: Date.now() - 12_000
+});
 
 /** The first commit is not pushed, the others are. */
 const OVERVIEW: RepoOverview = {
@@ -173,7 +220,13 @@ export function installBrowserMock() {
   mockWindows('main');
   mockIPC(
     (command, args) => {
-      const payload = (args ?? {}) as { key?: string; value?: string; sha?: string };
+      const payload = (args ?? {}) as {
+        key?: string;
+        value?: string;
+        sha?: string;
+        skip?: number;
+        limit?: number;
+      };
       const review = reviewFixtures(command, (args ?? {}) as Record<string, unknown>);
       if (review !== NOT_HANDLED) return review;
       const conflicts = conflictFixtures(command, (args ?? {}) as Record<string, unknown>);
@@ -206,7 +259,8 @@ export function installBrowserMock() {
       if (command === 'refresh_inbox') return { rows: INBOX_ROWS, errors: [] };
       if (command === 'get_merge_request') return conflictRequest(REQUEST);
       if (command === 'list_local_repos') return [{ id: 1, path: 'C:/work/web', name: 'web' }];
-      if (command === 'get_graph') return GRAPH;
+      if (command === 'get_log')
+        return LOG_PAGE(Number(payload.skip ?? 0), Number(payload.limit ?? 200));
       if (command === 'get_repo_overview') {
         return { ...OVERVIEW, status: { ...OVERVIEW.status, staged: FIXTURE_STAGED } };
       }

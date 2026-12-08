@@ -45,10 +45,10 @@ export const unpushedQuery = (repoId: number) =>
 export const branchesQuery = (repoId: number) =>
   queryOptions({ ...overviewQuery(repoId), select: (overview) => overview.branches });
 
-export const graphQuery = (repoId: number, limit = 400) =>
+export const logQuery = (repoId: number, limit = 200) =>
   queryOptions({
     queryKey: queryKeys.graph(repoId, limit),
-    queryFn: () => commands.getGraph(repoId, limit),
+    queryFn: () => commands.getLog(repoId, 0, limit),
     staleTime: VOLATILE_MS,
     refetchOnWindowFocus: true
   });

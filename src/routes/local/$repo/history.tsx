@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 
-import { graphQuery } from '@/lib/queries';
+import { logQuery } from '@/lib/queries';
 
 import { CommitPane } from './-components/commit-pane';
 import { HistoryPanel } from './-components/history-panel';
@@ -19,10 +19,10 @@ export const Route = createFileRoute('/local/$repo/history')({
 function HistoryPage() {
   const repoId = Number(Route.useParams().repo);
   const { sha } = Route.useSearch();
-  const { data: graph } = useQuery(graphQuery(repoId));
+  const { data: page } = useQuery(logQuery(repoId));
   // With nothing picked, show the commit you are on, so the pane is never empty.
-  const head = graph?.rows.find((row) => row.refs.some((ref) => ref.kind === 'head'));
-  const shown = sha ?? head?.sha ?? graph?.rows[0]?.sha;
+  const head = page?.commits.find((row) => row.refs.some((ref) => ref.kind === 'head'));
+  const shown = sha ?? head?.sha ?? page?.commits[0]?.sha;
   return (
     <RepoSplit repoId={repoId} list={<HistoryPanel repoId={repoId} sha={shown} />}>
       <CommitPane repoId={repoId} sha={shown} />
