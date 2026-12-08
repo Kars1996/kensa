@@ -113,6 +113,24 @@ pub fn with_extra_dirs(path: &str, extra: &[PathBuf]) -> String {
     parts.join(&separator.to_string())
 }
 
+/// The `tsserver.js` that `typescript-language-server` should use. The server only looks inside
+/// the project, so a TypeScript installed globally next to it is not found. The project's own copy
+/// comes first, then the one installed beside the server.
+pub fn tsserver_path(root: &Path, program: &Path) -> Option<PathBuf> {
+    let tail = Path::new("node_modules").join("typescript").join("lib").join("tsserver.js");
+    let folder = program.parent()?;
+    let candidates = [
+        root.join(&tail),
+        folder.join(&tail),
+        folder.join("..").join("lib").join(&tail),
+        folder
+            .join("node_modules")
+            .join("typescript-language-server")
+            .join(&tail),
+    ];
+    candidates.into_iter().find(|candidate| candidate.is_file())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -124,6 +142,27 @@ mod tests {
         assert_eq!(plan_for("rust").unwrap().tool, "rustup");
         assert!(plan_for("clangd").is_none());
         assert!(plan_for("my-own").is_none());
+    }
+
+    #[test]
+    fn finds_a_typescript_beside_the_server_and_prefers_the_project_one() {
+        let root = std::env::temp_dir().join(format!("kensa-lsp-ts-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let npm = root.join("npm");
+        let global = npm.join("node_modules").join("typescript").join("lib");
+        std::fs::create_dir_all(&global).unwrap();
+        std::fs::write(global.join("tsserver.js"), b"").unwrap();
+        let project = root.join("clone");
+        std::fs::create_dir_all(&project).unwrap();
+        let program = npm.join("typescript-language-server.cmd");
+
+        assert_eq!(tsserver_path(&project, &program), Some(global.join("tsserver.js")));
+        let local = project.join("node_modules").join("typescript").join("lib");
+        std::fs::create_dir_all(&local).unwrap();
+        std::fs::write(local.join("tsserver.js"), b"").unwrap();
+        assert_eq!(tsserver_path(&project, &program), Some(local.join("tsserver.js")));
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -93,12 +93,18 @@ impl Session {
         let rpc = Rpc::start(stdout, stdin);
         let root_uri = path_to_uri(&root.to_string_lossy());
         let folder_name = root.file_name().map_or_else(|| "root".to_owned(), |n| n.to_string_lossy().into_owned());
+        // typescript-language-server cannot find a TypeScript that is installed globally.
+        let options = (def.id == "typescript")
+            .then(|| crate::lsp::install::tsserver_path(root, program))
+            .flatten()
+            .map_or(Value::Null, |path| json!({ "tsserver": { "path": path.to_string_lossy() } }));
         let result = rpc
             .request(
                 "initialize",
                 json!({
                     "processId": std::process::id(),
                     "clientInfo": { "name": "Kensa" },
+                    "initializationOptions": options,
                     "rootUri": root_uri,
                     "workspaceFolders": [{ "uri": root_uri, "name": folder_name }],
                     "capabilities": {
