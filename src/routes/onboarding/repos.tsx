@@ -62,7 +62,7 @@ function ReposStep() {
     <OnboardingStep
       title={copy.title}
       subtitle={copy.subtitle}
-      backTo='/onboarding/github'
+      backTo='/onboarding/connect'
       nextTo='/onboarding/preferences'
       skipLabel={copy.skip}
       canContinue

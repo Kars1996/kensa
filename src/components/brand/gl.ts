@@ -159,9 +159,9 @@ export function getContext(canvas: HTMLCanvasElement) {
   });
 }
 
-/** Resize the canvas to its box at the device's pixel ratio, capped at 2. */
-export function fitCanvas(canvas: HTMLCanvasElement) {
-  const ratio = Math.min(window.devicePixelRatio || 1, 2);
+/** Resize the canvas to its box at the device's pixel ratio, capped at `cap`. */
+export function fitCanvas(canvas: HTMLCanvasElement, cap = 2) {
+  const ratio = Math.min(window.devicePixelRatio || 1, cap);
   const width = Math.max(1, Math.round(canvas.clientWidth * ratio));
   const height = Math.max(1, Math.round(canvas.clientHeight * ratio));
   if (canvas.width !== width || canvas.height !== height) {

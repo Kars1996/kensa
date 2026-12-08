@@ -4,7 +4,6 @@ import { Toggle } from '@/components/global/toggle';
 import { useSetting } from '@/hooks/use-setting';
 
 import { COPY } from '@/constants';
-import type { SettingKey } from '@/constants/settings';
 
 import { isDryRun, useOnboardingSetting } from './-components/dry-run';
 import { OnboardingStep } from './-components/onboarding-step';
@@ -13,28 +12,15 @@ export const Route = createFileRoute('/onboarding/flags')({ component: FlagsStep
 
 const copy = COPY.onboarding.flags;
 
-type NotifyKey = Extract<SettingKey, 'notifyReviewRequests' | 'notifyReReviews' | 'notifyReplies'>;
-
-function NotifyRow({ setting, title }: { setting: NotifyKey; title: string }) {
-  const [value, setValue] = useOnboardingSetting(setting);
-  return (
-    <div className='flex items-center gap-4 border-b border-line-subtle px-4 py-3 last:border-b-0'>
-      <p className='flex-1 text-[13.5px]'>{title}</p>
-      <Toggle checked={value} onChange={setValue} label={title} />
-    </div>
-  );
-}
-
 /** The starter flag rules and what to be told about. Both are the same settings as in Settings. */
 function FlagsStep() {
   const [rules, setRules] = useOnboardingSetting('flagRules');
   const [, setDone] = useSetting('onboardingCompletedAt');
-  const notifications = COPY.settings.notifications;
   return (
     <OnboardingStep
       title={copy.title}
       subtitle={copy.subtitle}
-      backTo='/onboarding/preferences'
+      backTo='/onboarding/alerts'
       nextTo='/onboarding/ready'
       continueLabel={copy.finish}
       canContinue
@@ -65,14 +51,6 @@ function FlagsStep() {
             />
           </div>
         ))}
-      </div>
-      <div>
-        <p className='mb-2 text-[13px] font-medium'>{copy.notify}</p>
-        <div className='rounded-xl bg-card ring-1 ring-line'>
-          <NotifyRow setting='notifyReviewRequests' title={notifications.reviewRequests} />
-          <NotifyRow setting='notifyReReviews' title={notifications.reReviews} />
-          <NotifyRow setting='notifyReplies' title={notifications.replies} />
-        </div>
       </div>
     </OnboardingStep>
   );

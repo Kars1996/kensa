@@ -1,23 +1,26 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { createFileRoute, Outlet, useLocation } from '@tanstack/react-router';
 import { motion } from 'motion/react';
 
-import { AsciiField } from '@/components/brand/ascii-field';
+import { AsciiField, type AsciiControl } from '@/components/brand/ascii-field';
+import { usePrefersReducedMotion } from '@/components/brand/gl';
+import { canPlayIntro, OnboardingIntro } from '@/components/brand/onboarding-intro';
 
 import { COPY } from '@/constants';
 
 import { isDryRun, setDryRun } from './-components/dry-run';
+import { hasPlayedIntro, IntroContext, setIntroPlayed } from './-components/intro-state';
 
 export const Route = createFileRoute('/onboarding')({ component: OnboardingLayout });
 
-const STEPS = ['connect', 'github', 'repos', 'preferences', 'flags'] as const;
+const STEPS = ['connect', 'repos', 'preferences', 'alerts', 'flags'] as const;
 
 const LABELS = [
   COPY.onboarding.connect.eyebrow,
-  COPY.onboarding.github.eyebrow,
   COPY.onboarding.repos.eyebrow,
   COPY.onboarding.preferences.eyebrow,
+  COPY.onboarding.alerts.eyebrow,
   COPY.onboarding.flags.eyebrow
 ];
 
@@ -53,16 +56,49 @@ function Progress({ current }: { current: number }) {
   );
 }
 
+/** The centre fade and the top and bottom fade of the welcome screen. */
+function WelcomeVeil() {
+  return (
+    <>
+      <div
+        className='absolute inset-0'
+        style={{
+          background:
+            'radial-gradient(ellipse 44% 48% at 50% 50%, var(--background) 50%, transparent 100%)'
+        }}
+      />
+      <div className='absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-background to-transparent' />
+      <div className='absolute inset-x-0 bottom-0 h-[120px] bg-gradient-to-t from-background to-transparent' />
+    </>
+  );
+}
+
 /** The window of first run: a wave field behind, a progress bar on top, one screen at a time. */
 function OnboardingLayout() {
   const { pathname } = useLocation();
   const step = STEPS.findIndex((name) => pathname === `/onboarding/${name}`);
   const welcome = pathname === '/onboarding' || pathname === '/onboarding/';
   const dry = isDryRun();
-  // A dry run ends when onboarding is left.
-  useEffect(() => () => setDryRun(false), []);
+  // A dry run ends when onboarding is left, and the next visit plays the intro again.
+  useEffect(
+    () => () => {
+      setDryRun(false);
+      setIntroPlayed(false);
+    },
+    []
+  );
+  const reduced = usePrefersReducedMotion();
+  const [playing, setPlaying] = useState(
+    () => welcome && !hasPlayedIntro() && !reduced && canPlayIntro()
+  );
+  const control = useRef<AsciiControl | null>(null);
+  const veilRef = useRef<HTMLDivElement>(null);
+  const handleDone = useCallback(() => {
+    setIntroPlayed(true);
+    setPlaying(false);
+  }, []);
   return (
-    <div className='relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background'>
+    <div className='relative isolate flex min-h-0 flex-1 flex-col overflow-hidden bg-background'>
       {/* One field for every screen, so the motion never restarts. Only its strength changes. */}
       <motion.div
         className='absolute inset-0'
@@ -70,18 +106,23 @@ function OnboardingLayout() {
         animate={{ opacity: welcome ? 1 : 0.55 }}
         transition={{ duration: 0.9, ease: 'easeOut' }}
       >
-        <AsciiField />
+        <AsciiField control={control} />
       </motion.div>
-      <motion.div
-        aria-hidden
-        className='pointer-events-none absolute inset-0'
-        style={{
-          background:
-            'radial-gradient(ellipse 44% 48% at 50% 50%, var(--background) 50%, transparent 100%)'
-        }}
-        animate={{ opacity: welcome ? 1 : 0 }}
-        transition={{ duration: 0.9, ease: 'easeOut' }}
-      />
+      {playing ? (
+        <div ref={veilRef} aria-hidden className='pointer-events-none absolute inset-0 opacity-0'>
+          <WelcomeVeil />
+        </div>
+      ) : (
+        <motion.div
+          aria-hidden
+          className='pointer-events-none absolute inset-0'
+          initial={false}
+          animate={{ opacity: welcome ? 1 : 0 }}
+          transition={{ duration: 0.9, ease: 'easeOut' }}
+        >
+          <WelcomeVeil />
+        </motion.div>
+      )}
       <motion.div
         aria-hidden
         className='pointer-events-none absolute inset-0'
@@ -92,15 +133,7 @@ function OnboardingLayout() {
         animate={{ opacity: welcome ? 0 : 1 }}
         transition={{ duration: 0.9, ease: 'easeOut' }}
       />
-      <motion.div
-        aria-hidden
-        className='pointer-events-none absolute inset-0'
-        animate={{ opacity: welcome ? 1 : 0 }}
-        transition={{ duration: 0.9, ease: 'easeOut' }}
-      >
-        <div className='absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-background to-transparent' />
-        <div className='absolute inset-x-0 bottom-0 h-[120px] bg-gradient-to-t from-background to-transparent' />
-      </motion.div>
+      {playing && <OnboardingIntro control={control} veilRef={veilRef} onDone={handleDone} />}
       {step >= 0 && <Progress current={step} />}
       {dry && (
         <span className='absolute top-3 left-12 z-30 rounded-md bg-warning/15 px-2 py-0.5 text-[11px] text-warning'>
@@ -108,7 +141,9 @@ function OnboardingLayout() {
         </span>
       )}
       <div className='no-scrollbar relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-none'>
-        <Outlet />
+        <IntroContext.Provider value={playing}>
+          <Outlet />
+        </IntroContext.Provider>
       </div>
     </div>
   );
