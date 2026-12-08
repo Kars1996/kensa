@@ -224,25 +224,14 @@ fn specta_builder() -> Builder<tauri::Wry> {
     ])
 }
 
-/// True once, on the first start after install. A marker file in the data folder records it.
-fn first_launch(data_dir: &std::path::Path) -> bool {
-    let marker = data_dir.join("first-run");
-    if marker.exists() {
-        return false;
-    }
-    let _ = std::fs::create_dir_all(data_dir);
-    // If the marker cannot be written, show the window rather than hide it on every start.
-    std::fs::write(&marker, b"").is_ok()
-}
-
-/// The "Start hidden in the tray" setting. Read from the database, so it holds on every start.
+/// The "Start hidden in the tray when the computer starts" setting. On unless the user turned it off.
 fn start_in_tray(state: &AppState) -> bool {
     tauri::async_runtime::block_on(async {
         let saved = match state.db().await {
             Ok(db) => store::settings::all(db).await.unwrap_or_default(),
-            Err(_) => return false,
+            Err(_) => return true,
         };
-        saved.get("startMinimized").is_some_and(|value| value.trim() == "true")
+        saved.get("startMinimized").is_none_or(|value| value.trim() != "false")
     })
 }
 
@@ -263,7 +252,7 @@ pub fn run() {
         // Must come first. A second start does not open a second app. It shows the running window.
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             // A second start by the sign-in entry stays quiet. Any other start brings the window forward.
-            if args.iter().any(|arg| arg == "--minimized") {
+            if commands::autostart::is_autostart_launch(&args) {
                 return;
             }
             tray::hide_popovers(app);
@@ -314,18 +303,18 @@ pub fn run() {
             }
             tray::build(app.handle())?;
             // The window starts hidden (see tauri.conf.json), so it opens in its saved place with
-            // no flash. Stay in the tray on the very first start, when the sign-in entry asked for
-            // it, or when the user chose that. Every other start shows the window.
+            // no flash. Only a start at sign-in can stay in the tray, and only when the setting is
+            // on. A manual start always shows the window.
             if let Some(window) = app.get_webview_window("main") {
-                let data_dir = app.state::<AppState>().data_dir().to_path_buf();
-                let hidden = std::env::args().any(|arg| arg == "--minimized")
-                    || first_launch(&data_dir)
-                    || start_in_tray(&app.state::<AppState>());
+                let args: Vec<String> = std::env::args().collect();
+                let hidden = commands::autostart::start_hidden(&args, start_in_tray(&app.state::<AppState>()));
                 if !hidden {
                     let _ = window.show();
                     let _ = window.set_focus();
                 }
             }
+            // An entry written by an older version gets the sign-in argument.
+            std::thread::spawn(commands::autostart::refresh_entry);
             devtools::set_handle(app.handle().clone());
             // Open the database while the window loads, so the first command does not wait for it.
             let handle = app.handle().clone();

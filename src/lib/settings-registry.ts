@@ -757,7 +757,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     id: 'start-minimized',
     title: COPY.tray.minimizedTitle,
     hint: COPY.tray.minimizedHint,
-    keywords: ['tray', 'startup', 'hidden', 'minimised'],
+    keywords: ['tray', 'startup', 'boot', 'login', 'hidden', 'minimised', 'autostart'],
     page: 'general'
   }),
   toggle('autoUpdate', {

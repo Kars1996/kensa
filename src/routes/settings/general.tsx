@@ -37,7 +37,7 @@ function GeneralPage() {
   });
   const changeAutostart = (enabled: boolean) =>
     void commands
-      .setAutostart(enabled, startMinimized)
+      .setAutostart(enabled)
       .then(() => queryClient.invalidateQueries({ queryKey: ['autostart'] }))
       .catch(() => queryClient.invalidateQueries({ queryKey: ['autostart'] }));
   const [autoUpdate, setAutoUpdate] = useSetting('autoUpdate');
@@ -137,10 +137,7 @@ function GeneralPage() {
         >
           <Toggle
             checked={startMinimized}
-            onChange={(value) => {
-              setStartMinimized(value);
-              if (startAtLogin) void commands.setAutostart(true, value);
-            }}
+            onChange={setStartMinimized}
             label={COPY.tray.minimizedTitle}
           />
         </SettingsRow>
