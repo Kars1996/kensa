@@ -333,6 +333,11 @@ export const commands = {
 	hideTray: (options?: InvokeOptions) => __TAURI_INVOKE<void>("hide_tray", undefined, options),
 	/**  Quit Kensa. The tray menu calls this. */
 	quitApp: (options?: InvokeOptions) => __TAURI_INVOKE<void>("quit_app", undefined, options),
+	/**
+	 *  Fit the popover to its content. The page measures itself and calls this, so the window has no
+	 *  empty space under the list. The edge next to the icon stays where it is.
+	 */
+	fitTray: (height: number | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("fit_tray", { height }, options),
 	/**  Whether a key is saved in the keychain. */
 	aiKeySaved: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("ai_key_saved", undefined, options),
 	/**  Save the key in the OS keychain. It never goes in the database, the logs or the webview again. */

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentType } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useSearch } from '@tanstack/react-router';
 import { emit } from '@tauri-apps/api/event';
+import { ArrowUpRight, BellOff, Clock, Power } from 'lucide-react';
 
 import markUrl from '@/assets/brand/mark-still.png';
 import { Avatar } from '@/components/global/avatar';
@@ -28,6 +29,29 @@ function reasonOf(row: MergeRequestRow) {
   return { text: COPY.inbox.reasons.assigned, tone: 'text-info' };
 }
 
+/** One row of the footer and of the menu: an icon, the label, and a hover state. */
+function TrayAction({
+  icon: Icon,
+  label,
+  onClick
+}: {
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type='button'
+      role='menuitem'
+      onClick={onClick}
+      className='group flex h-9 w-full items-center gap-2.5 rounded-lg px-3 text-left text-[13.5px] transition-colors outline-none hover:bg-surface-2 focus-visible:bg-surface-2'
+    >
+      <Icon className='size-4 shrink-0 text-foreground-muted transition-colors group-hover:text-foreground' />
+      <span className='min-w-0 flex-1 truncate'>{label}</span>
+    </button>
+  );
+}
+
 /** The one route of both tray windows. `?menu` is the small menu a right click opens. */
 function TrayWindow() {
   const search = useSearch({ strict: false }) as Record<string, unknown>;
@@ -41,36 +65,20 @@ function TrayMenu() {
     await emit(event);
     await commands.hideTray();
   };
-  const items = [
-    { label: copy.open, run: () => void commands.showMainWindow() },
-    { label: copy.snooze, run: () => void act('tray-snooze-all') },
-    { label: copy.pause, run: () => void act('tray-pause') }
-  ];
   return (
     <main
       role='menu'
       className='flex h-screen flex-col overflow-hidden bg-card p-1.5 text-foreground ring-1 ring-line-strong'
     >
-      {items.map((item) => (
-        <button
-          key={item.label}
-          type='button'
-          role='menuitem'
-          onClick={item.run}
-          className='flex h-9 w-full items-center rounded-lg px-3 text-left text-[13.5px] transition-colors hover:bg-surface-2'
-        >
-          {item.label}
-        </button>
-      ))}
+      <TrayAction
+        icon={ArrowUpRight}
+        label={copy.open}
+        onClick={() => void commands.showMainWindow()}
+      />
+      <TrayAction icon={Clock} label={copy.snooze} onClick={() => void act('tray-snooze-all')} />
+      <TrayAction icon={BellOff} label={copy.pause} onClick={() => void act('tray-pause')} />
       <span className='mx-2 my-1 h-px shrink-0 bg-surface-3' />
-      <button
-        type='button'
-        role='menuitem'
-        onClick={() => void commands.quitApp()}
-        className='flex h-9 w-full items-center rounded-lg px-3 text-left text-[13.5px] transition-colors hover:bg-surface-2'
-      >
-        {copy.quit}
-      </button>
+      <TrayAction icon={Power} label={copy.quit} onClick={() => void commands.quitApp()} />
     </main>
   );
 }
@@ -108,6 +116,21 @@ function TrayPopover() {
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, [queryClient]);
+  // Fit the window to the content, so no empty band sits between the list and the footer.
+  const content = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = content.current;
+    if (!node) return;
+    const fit = () =>
+      void commands.fitTray(Math.ceil(node.getBoundingClientRect().height)).catch(() => {});
+    const observer = new ResizeObserver(fit);
+    observer.observe(node);
+    window.addEventListener('focus', fit);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('focus', fit);
+    };
+  }, []);
   const open = async (row?: MergeRequestRow) => {
     await commands.showMainWindow();
     if (row) {
@@ -123,72 +146,80 @@ function TrayPopover() {
     await commands.hideTray();
   };
   return (
-    <main className='flex h-screen flex-col overflow-hidden bg-card text-foreground ring-1 ring-line-strong'>
-      <header className='flex h-14 shrink-0 items-center gap-3 px-4'>
-        <img src={markUrl} alt='' className='size-7 rounded-lg' draggable={false} />
-        <h1 className='text-[15px] font-semibold'>{copy.title}</h1>
-        <span className='text-sm text-foreground-subtle tabular-nums'>{waiting.length}</span>
-        <span className='flex-1' />
-        <span className='text-xs text-foreground-subtle'>{hosts}</span>
-      </header>
-      <ul className='no-scrollbar flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2'>
-        {waiting.length === 0 && (
-          <li className='px-3 py-10 text-center text-[13px] text-foreground-muted'>{copy.empty}</li>
-        )}
-        {waiting.slice(0, 6).map((row) => {
-          const reason = reasonOf(row);
-          return (
-            <li key={`${row.instanceId}:${row.projectId}:${row.iid}`}>
-              <button
-                type='button'
-                onClick={() => void open(row)}
-                className='flex w-full gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface-2'
-              >
-                <Avatar
-                  name={row.author.name}
-                  instanceId={row.instanceId}
-                  src={row.author.avatarUrl}
-                  size={32}
-                  className='mt-0.5'
-                />
-                <span className='min-w-0 flex-1'>
-                  <span className='flex items-center gap-2'>
-                    <span className='min-w-0 flex-1 truncate font-mono text-xs text-foreground-muted'>
-                      <Private kind='path'>{row.projectPath.split('/').pop()}</Private>{' '}
-                      {refMark(row.instanceId, row.iid)}
-                    </span>
-                    <span className='text-xs text-foreground-subtle tabular-nums'>
-                      {formatWhen(toUnixSeconds(row.updatedAt))}
-                    </span>
-                  </span>
-                  <span className='mt-0.5 block truncate text-[14px] font-semibold'>
-                    <Private kind='title'>{row.title}</Private>
-                  </span>
-                  <span className={`mt-0.5 block truncate text-[13px] ${reason.tone}`}>
-                    {reason.text}
-                  </span>
-                </span>
-              </button>
+    <main className='h-screen overflow-hidden bg-card text-foreground ring-1 ring-line-strong'>
+      <div ref={content} className='flex flex-col'>
+        <header className='flex shrink-0 items-center gap-3 px-4 pt-3.5 pb-2.5'>
+          <img src={markUrl} alt='' className='size-8 shrink-0 rounded-lg' draggable={false} />
+          <div className='min-w-0 flex-1'>
+            <div className='flex items-center gap-2'>
+              <h1 className='truncate text-[15px] leading-5 font-semibold whitespace-nowrap'>
+                {copy.title}
+              </h1>
+              <span className='inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-surface-3 px-1.5 text-xs font-medium text-foreground-muted tabular-nums'>
+                {waiting.length}
+              </span>
+            </div>
+            {hosts && (
+              <p className='truncate text-xs leading-4 text-foreground-subtle' title={hosts}>
+                {hosts}
+              </p>
+            )}
+          </div>
+        </header>
+        <ul className='no-scrollbar flex max-h-[300px] min-h-0 flex-col gap-0.5 overflow-y-auto px-2 pb-2'>
+          {waiting.length === 0 && (
+            <li className='px-3 py-8 text-center text-[13px] text-foreground-muted'>
+              {copy.empty}
             </li>
-          );
-        })}
-      </ul>
-      <nav className='shrink-0 border-t border-line p-2'>
-        {[
-          { label: copy.open, run: () => void open() },
-          { label: copy.snooze, run: () => void act('tray-snooze-all') },
-          { label: copy.pause, run: () => void act('tray-pause') }
-        ].map((item) => (
-          <button
-            key={item.label}
-            type='button'
-            onClick={item.run}
-            className='flex h-10 w-full items-center rounded-lg px-3 text-left text-[14px] transition-colors hover:bg-surface-2'
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+          )}
+          {waiting.slice(0, 6).map((row) => {
+            const reason = reasonOf(row);
+            return (
+              <li key={`${row.instanceId}:${row.projectId}:${row.iid}`}>
+                <button
+                  type='button'
+                  onClick={() => void open(row)}
+                  className='flex w-full gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-surface-2'
+                >
+                  <Avatar
+                    name={row.author.name}
+                    instanceId={row.instanceId}
+                    src={row.author.avatarUrl}
+                    size={32}
+                    className='mt-0.5'
+                  />
+                  <span className='min-w-0 flex-1'>
+                    <span className='flex items-center gap-2'>
+                      <span className='min-w-0 flex-1 truncate font-mono text-xs text-foreground-muted'>
+                        <Private kind='path'>{row.projectPath.split('/').pop()}</Private>{' '}
+                        {refMark(row.instanceId, row.iid)}
+                      </span>
+                      <span className='text-xs text-foreground-subtle tabular-nums'>
+                        {formatWhen(toUnixSeconds(row.updatedAt))}
+                      </span>
+                    </span>
+                    <span className='mt-0.5 block truncate text-[14px] font-semibold'>
+                      <Private kind='title'>{row.title}</Private>
+                    </span>
+                    <span className={`mt-0.5 block truncate text-[13px] ${reason.tone}`}>
+                      {reason.text}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <nav role='menu' className='shrink-0 border-t border-line p-1.5'>
+          <TrayAction icon={ArrowUpRight} label={copy.open} onClick={() => void open()} />
+          <TrayAction
+            icon={Clock}
+            label={copy.snooze}
+            onClick={() => void act('tray-snooze-all')}
+          />
+          <TrayAction icon={BellOff} label={copy.pause} onClick={() => void act('tray-pause')} />
+        </nav>
+      </div>
     </main>
   );
 }

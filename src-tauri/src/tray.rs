@@ -1,10 +1,10 @@
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, Rect, WebviewUrl, WebviewWindow,
+    AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Rect, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
 };
 
@@ -20,6 +20,10 @@ pub struct TrayClicks {
     clicked: Mutex<Option<Instant>>,
     blurred: Mutex<Option<(Instant, String)>>,
     shown: Mutex<Option<(Instant, String)>>,
+    /// The popover height the page last asked for, in logical pixels. The next opening starts there.
+    popover_height: AtomicU32,
+    /// Whether the popover opened above the icon, so it grows and shrinks from its bottom edge.
+    opens_up: AtomicBool,
 }
 
 impl TrayClicks {
@@ -145,7 +149,11 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
 }
 
 const POPOVER_WIDTH: f64 = 380.0;
-const POPOVER_HEIGHT: f64 = 470.0;
+/// The popover fits its content between these heights. It scrolls past the largest.
+const POPOVER_MIN_HEIGHT: f64 = 200.0;
+const POPOVER_MAX_HEIGHT: f64 = 560.0;
+/// The height of the first opening, before the page has measured itself.
+const POPOVER_START_HEIGHT: f64 = 320.0;
 const MENU_WIDTH: f64 = 264.0;
 const MENU_HEIGHT: f64 = 172.0;
 
@@ -173,7 +181,9 @@ fn toggle(app: &AppHandle, label: &str, icon: Rect) {
     let (url, width, height) = if label == MENU {
         ("tray?menu", MENU_WIDTH, MENU_HEIGHT)
     } else {
-        ("tray", POPOVER_WIDTH, POPOVER_HEIGHT)
+        let saved = app.state::<TrayClicks>().popover_height.load(Ordering::Relaxed);
+        let height = if saved == 0 { POPOVER_START_HEIGHT } else { f64::from(saved) };
+        ("tray", POPOVER_WIDTH, height)
     };
     let window = app.get_webview_window(label).or_else(|| {
         WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
@@ -192,7 +202,9 @@ fn toggle(app: &AppHandle, label: &str, icon: Rect) {
         show_main(app);
         return;
     };
-    place(&window, icon, width, height);
+    let _ = window.set_size(LogicalSize::new(width, height));
+    let opens_up = place(&window, icon, width, height);
+    app.state::<TrayClicks>().opens_up.store(opens_up, Ordering::Relaxed);
     app.state::<TrayClicks>().show(label);
     let _ = window.show();
     let _ = window.set_focus();
@@ -216,7 +228,8 @@ fn refocus(app: &AppHandle, label: &str) {
 }
 
 /// Put the window beside the icon, inside the screen the icon is on.
-fn place(window: &WebviewWindow, icon: Rect, width: f64, height: f64) {
+/// Returns true when the window sits above the icon.
+fn place(window: &WebviewWindow, icon: Rect, width: f64, height: f64) -> bool {
     let scale = window.scale_factor().unwrap_or(1.0);
     let at: PhysicalPosition<f64> = icon.position.to_physical(scale);
     let size: PhysicalSize<f64> = icon.size.to_physical(scale);
@@ -226,7 +239,8 @@ fn place(window: &WebviewWindow, icon: Rect, width: f64, height: f64) {
     let mut x = at.x + size.width / 2.0 - width / 2.0;
     // A tray at the bottom of the screen opens upward. One at the top (the macOS menu bar) opens down.
     let mut y = at.y - height - gap;
-    if y < 0.0 {
+    let opens_up = y >= 0.0;
+    if !opens_up {
         y = at.y + size.height + gap;
     }
     if let Ok(Some(monitor)) = window.current_monitor() {
@@ -236,6 +250,33 @@ fn place(window: &WebviewWindow, icon: Rect, width: f64, height: f64) {
         x = x.min(right - width - gap).max(f64::from(origin.x) + gap);
     }
     let _ = window.set_position(PhysicalPosition::new(x, y));
+    opens_up
+}
+
+/// Fit the popover to its content. The page measures itself and calls this, so the window has no
+/// empty space under the list. The edge next to the icon stays where it is.
+#[tauri::command]
+#[specta::specta]
+pub fn fit_tray(app: AppHandle, height: f64) {
+    let Some(window) = app.get_webview_window(POPOVER) else {
+        return;
+    };
+    let height = height.clamp(POPOVER_MIN_HEIGHT, POPOVER_MAX_HEIGHT).round();
+    let clicks = app.state::<TrayClicks>();
+    clicks.popover_height.store(height as u32, Ordering::Relaxed);
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let (Ok(at), Ok(size)) = (window.outer_position(), window.outer_size()) else {
+        return;
+    };
+    let target = (height * scale).round() as i32;
+    if target == size.height as i32 {
+        return;
+    }
+    let _ = window.set_size(LogicalSize::new(POPOVER_WIDTH, height));
+    if clicks.opens_up.load(Ordering::Relaxed) {
+        let bottom = at.y + size.height as i32;
+        let _ = window.set_position(PhysicalPosition::new(at.x, bottom - target));
+    }
 }
 
 /// Close the popover and the menu without bringing the main window forward.
