@@ -43,5 +43,10 @@
     "stylesheet": "./src/app/globals.css",
     "functions": ["cn", "cva", "clsx"]
   },
-  "ignorePatterns": [".next/**", "node_modules/**", "src/components/ui/**", "src/lib/bindings.gen.ts"]
+  "ignorePatterns": [
+    ".next/**",
+    "node_modules/**",
+    "src/components/ui/**",
+    "src/lib/bindings.gen.ts"
+  ]
 }

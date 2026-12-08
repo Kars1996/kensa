@@ -21,9 +21,9 @@ import { ImageDiff } from './image-diff';
 import { isDownloadable, isImagePath, isVideoPath, type MediaSource } from './media';
 import { hydrationFits } from './patch-repair';
 import { fileAnchor, fileStats, patchOfFile, splitPath, usePatchFiles } from './patch-stats';
+import { useSymbolInteraction } from './symbol-popover';
 import { FindProvider, useDiffFind } from './use-diff-find';
 import { useFindPaint } from './use-find-paint';
-import { useSymbolInteraction } from './symbol-popover';
 import { VideoDiff } from './video-diff';
 
 // Match the Kōbō tokens. The renderer sets these variables itself, so !important wins.
