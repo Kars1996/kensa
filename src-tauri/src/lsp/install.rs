@@ -25,7 +25,7 @@ pub fn plan_for(server_id: &str) -> Option<InstallPlan> {
     Some(match server_id {
         "typescript" => InstallPlan {
             tool: "npm",
-            args: &["install", "-g", "typescript-language-server", "typescript"],
+            args: &["install", "-g", "typescript"],
             tool_hint: "Install Node.js from nodejs.org.",
         },
         "pyright" => InstallPlan {
@@ -120,7 +120,7 @@ mod tests {
     #[test]
     fn built_in_servers_have_plans_that_name_their_tool() {
         let ts = plan_for("typescript").unwrap();
-        assert_eq!(ts.display(), "npm install -g typescript-language-server typescript");
+        assert_eq!(ts.display(), "npm install -g typescript");
         assert_eq!(plan_for("rust").unwrap().tool, "rustup");
         assert!(plan_for("clangd").is_none());
         assert!(plan_for("my-own").is_none());

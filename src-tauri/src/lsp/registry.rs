@@ -87,8 +87,9 @@ pub fn builtin_servers() -> Vec<ServerDef> {
         builtin(
             "typescript",
             "TypeScript and JavaScript",
-            "typescript-language-server",
-            &["--stdio"],
+            // TypeScript 7 has its own language server built in.
+            "tsc",
+            &["--lsp", "--stdio"],
             &[
                 ("ts", "typescript"),
                 ("mts", "typescript"),
@@ -151,7 +152,7 @@ pub fn all_servers(settings: &LspSettings) -> Vec<ServerDef> {
 }
 
 /// Where a program is on a PATH string, or `None`. On Windows the usual script and program
-/// endings are tried, because `typescript-language-server` is a `.cmd` file there.
+/// endings are tried, because `tsc` is a `.cmd` file there.
 pub fn find_on_path(program: &str, path_var: &str) -> Option<PathBuf> {
     let direct = Path::new(program);
     if direct.is_absolute() || program.contains(['/', '\\']) {
