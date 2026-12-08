@@ -76,7 +76,19 @@ pub async fn upload_file(
     upload_for_request(&state, instance_id, project_id, iid, &file_name, Payload::Bytes(bytes)).await
 }
 
+/// The name to upload under. The page may send a new name for a file on disk, as its own name
+/// can be generic. Only the last part counts, so the name never holds a path.
+fn upload_name(found: String, file_name: Option<String>) -> String {
+    file_name
+        .as_deref()
+        .and_then(|name| name.rsplit(['/', '\\']).next())
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map_or(found, str::to_owned)
+}
+
 /// Upload a file from disk. Rust reads it in chunks, so a big file never passes through the page.
+/// `file_name` replaces the name of the file on disk when it is set.
 #[tauri::command]
 #[specta::specta]
 pub async fn upload_file_path(
@@ -85,8 +97,10 @@ pub async fn upload_file_path(
     project_id: i32,
     iid: i32,
     path: String,
+    file_name: Option<String>,
 ) -> CommandResult<UploadedFile> {
     let (name, payload) = Payload::from_path(&path).await?;
+    let name = upload_name(name, file_name);
     upload_for_request(&state, instance_id, project_id, iid, &name, payload).await
 }
 
@@ -98,7 +112,22 @@ pub async fn upload_issue_file_path(
     instance_id: i32,
     path: String,
     issue_id: Option<i32>,
+    file_name: Option<String>,
 ) -> CommandResult<UploadedFile> {
     let (name, payload) = Payload::from_path(&path).await?;
+    let name = upload_name(name, file_name);
     crate::commands::issues::upload_issue_payload(&state, instance_id, &name, payload, issue_id).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_name_replaces_the_name_on_disk() {
+        assert_eq!(upload_name("image.png".into(), Some("k3j9x2ab.png".into())), "k3j9x2ab.png");
+        assert_eq!(upload_name("image.png".into(), None), "image.png");
+        assert_eq!(upload_name("image.png".into(), Some("  ".into())), "image.png");
+        assert_eq!(upload_name("image.png".into(), Some("..\\..\\evil/a.png".into())), "a.png");
+    }
 }

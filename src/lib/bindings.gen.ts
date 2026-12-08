@@ -188,10 +188,13 @@ export const commands = {
 	 *  which suits a pasted picture. A file on disk goes through `upload_file_path`.
 	 */
 	uploadFile: (instanceId: number, projectId: number, iid: number, fileName: string, dataBase64: string, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_file", { instanceId, projectId, iid, fileName, dataBase64 }, options),
-	/**  Upload a file from disk. Rust reads it in chunks, so a big file never passes through the page. */
-	uploadFilePath: (instanceId: number, projectId: number, iid: number, path: string, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_file_path", { instanceId, projectId, iid, path }, options),
+	/**
+	 *  Upload a file from disk. Rust reads it in chunks, so a big file never passes through the page.
+	 *  `file_name` replaces the name of the file on disk when it is set.
+	 */
+	uploadFilePath: (instanceId: number, projectId: number, iid: number, path: string, fileName: string | null, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_file_path", { instanceId, projectId, iid, path, fileName }, options),
 	/**  Upload a file from disk for an issue's description or a comment. See `upload_issue_attachment`. */
-	uploadIssueFilePath: (instanceId: number, path: string, issueId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_issue_file_path", { instanceId, path, issueId }, options),
+	uploadIssueFilePath: (instanceId: number, path: string, issueId: number | null, fileName: string | null, options?: InvokeOptions) => __TAURI_INVOKE<UploadedFile>("upload_issue_file_path", { instanceId, path, issueId, fileName }, options),
 	/**  Change a merge request, then return its new state. */
 	updateMergeRequest: (instanceId: number, projectId: number, iid: number, update: MergeRequestUpdate, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("update_merge_request", { instanceId, projectId, iid, update }, options),
 	approveMergeRequest: (instanceId: number, projectId: number, iid: number, approve: boolean, options?: InvokeOptions) => __TAURI_INVOKE<MergeRequestDetail>("approve_merge_request", { instanceId, projectId, iid, approve }, options),

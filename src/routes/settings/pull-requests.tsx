@@ -24,6 +24,7 @@ function PullRequestsPage() {
   const [draft, setDraft] = useSetting('prDraftDefault');
   const [deleteSource, setDeleteSource] = useSetting('prDeleteSource');
   const [squash, setSquash] = useSetting('prSquash');
+  const [uploadNames, setUploadNames] = useSetting('uploadNames');
   const [mergeBody, setMergeBody] = useSetting('mergeMessageBody');
   const [reviewers, setReviewers] = useSetting('prDefaultReviewers');
   const [autoAssign, setAutoAssign] = useSetting('prAutoAssign');
@@ -133,6 +134,20 @@ function PullRequestsPage() {
             options={(['kensa', 'browser'] as const).map((value) => ({
               value,
               label: copy.openOptions[value]
+            }))}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+
+      <SettingsGroup title={copy.uploads}>
+        <SettingsRow settingId='upload-names' title={copy.uploadNames} hint={copy.uploadNamesHint}>
+          <SelectField
+            aria-label={copy.uploadNames}
+            value={uploadNames}
+            onValueChange={setUploadNames}
+            options={(['off', 'generic', 'all'] as const).map((value) => ({
+              value,
+              label: copy.uploadNamesOptions[value]
             }))}
           />
         </SettingsRow>

@@ -1251,6 +1251,20 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     page: 'pullRequests'
   }),
   choice(
+    'uploadNames',
+    (['off', 'generic', 'all'] as const).map((value) => ({
+      value,
+      label: pr.uploadNamesOptions[value]
+    })),
+    {
+      id: 'upload-names',
+      title: pr.uploadNames,
+      hint: pr.uploadNamesHint,
+      keywords: ['upload', 'image.png', 'screenshot', 'paste', 'file name', 'random', 'rename'],
+      page: 'pullRequests'
+    }
+  ),
+  choice(
     'mergeMessageBody',
     (['description', 'commits', 'none'] as const).map((value) => ({
       value,

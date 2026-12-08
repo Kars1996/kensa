@@ -1,6 +1,6 @@
 {
   "name": "kensa",
-  "version": "0.2.89",
+  "version": "0.2.90",
   "private": true,
   "type": "module",
   "scripts": {
@@ -33,6 +33,7 @@
     "@tauri-apps/plugin-updater": "^2.14.1",
     "@tiptap/extension-image": "^3.34.0",
     "@tiptap/extension-placeholder": "^3.34.0",
+    "@tiptap/extension-table": "^3.34.0",
     "@tiptap/markdown": "^3.34.0",
     "@tiptap/pm": "^3.34.0",
     "@tiptap/react": "^3.34.0",
