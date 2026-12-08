@@ -1,3 +1,4 @@
+import type { Learned } from '@/lib/command-rank';
 import type { BadgeStyle, Visibility } from '@/lib/sidebar-items';
 import type { Tab } from '@/lib/tabs-model';
 
@@ -93,6 +94,12 @@ export const SETTING_DEFAULTS = {
   sidebarStartsCollapsed: false,
   /** A strip of tabs for open requests, issues and local repositories. */
   tabs: false,
+  /** The command menu learns from picks. It keeps them on this machine only. */
+  commandLearning: true,
+  /** Learned scores of the command menu, by item id. See `command-rank.ts`. */
+  commandLearned: {} as Learned,
+  /** The items picked last in the command menu, newest first. */
+  commandRecents: [] as string[],
   /** The open tabs, kept so they come back after a restart. */
   openTabs: [] as Tab[],
   /** The master switch for the questions that come before a discard or a delete. */

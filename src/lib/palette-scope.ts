@@ -1,12 +1,12 @@
 /**
  * Scopes of the command menu. This file has no imports, so a plain Node script can load it.
- * A menu opened with the settings key, or a search that starts with "," "s " or "settings ", looks
+ * A menu opened with the settings key, or a search that starts with "," "/" "s " or "settings ", looks
  * at settings only.
  */
 
 export type PaletteScope = 'all' | 'settings';
 
-const PREFIX = /^(?:,\s*|s\s+|settings\s+)/i;
+const PREFIX = /^(?:[,/]\s*|s\s+|settings\s+)/i;
 
 /** Split what was typed into a scope and the search words. A scope prefix is cut off. */
 export function parseScope(raw: string): { scoped: boolean; rest: string } {

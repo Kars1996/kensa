@@ -4,9 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { CustomizeSidebarDialog } from '@/components/global/customize-sidebar';
+import { toast } from '@/components/global/toaster';
 import { Toggle } from '@/components/global/toggle';
 import { Button } from '@/components/ui/button';
 import { SelectField } from '@/components/ui/select';
+import { resetCommandLearning } from '@/hooks/use-command-learning';
 import { useSetting } from '@/hooks/use-setting';
 import { formatBytes } from '@/lib/format';
 import { commands } from '@/lib/ipc';
@@ -51,6 +53,7 @@ function GeneralPage() {
   });
   const [startPage, setStartPage] = useSetting('startPage');
   const [sidebarStartsCollapsed, setSidebarStartsCollapsed] = useSetting('sidebarStartsCollapsed');
+  const [commandLearning, setCommandLearning] = useSetting('commandLearning');
   const [tabs, setTabs] = useSetting('tabs');
   const [alwaysOnTop, setAlwaysOnTop] = useSetting('alwaysOnTop');
   const [showDevBadge, setShowDevBadge] = useSetting('showDevBadge');
@@ -80,6 +83,33 @@ function GeneralPage() {
             onChange={setSidebarStartsCollapsed}
             label={shell.sidebarCollapsed}
           />
+        </SettingsRow>
+        <SettingsRow
+          settingId='command-learning'
+          title={shell.commandLearning}
+          hint={shell.commandLearningHint}
+        >
+          <Toggle
+            checked={commandLearning}
+            onChange={setCommandLearning}
+            label={shell.commandLearning}
+          />
+        </SettingsRow>
+        <SettingsRow
+          settingId='command-reset'
+          title={shell.commandReset}
+          hint={shell.commandResetHint}
+        >
+          <Button
+            variant='secondary'
+            size='sm'
+            onClick={() => {
+              resetCommandLearning(queryClient);
+              toast(COPY.commandMenu.palette.resetDone);
+            }}
+          >
+            {shell.commandResetButton}
+          </Button>
         </SettingsRow>
         <SettingsRow settingId='tabs' title={shell.tabs} hint={shell.tabsHint}>
           <Toggle checked={tabs} onChange={setTabs} label={shell.tabs} />

@@ -19,10 +19,17 @@ import {
   FaRegCopy,
   FaRegStickyNote,
   FaTerminal,
+  FaUndo,
   FaUserPlus
 } from 'react-icons/fa';
 
 import { FIND_EVENT } from '@/components/diff/use-diff-find';
+import {
+  EntryRow,
+  SHOWN,
+  type Entry,
+  type EntryGroup
+} from '@/components/global/command-menu-rows';
 import { CommandSettings } from '@/components/global/command-menu-settings';
 import { toast } from '@/components/global/toaster';
 import { PersonalCommands } from '@/components/personal/command-items';
@@ -32,9 +39,7 @@ import {
   CommandEmpty,
   CommandGroup,
   CommandInput,
-  CommandItem,
-  CommandList,
-  CommandShortcut
+  CommandList
 } from '@/components/ui/command';
 import {
   Dialog,
@@ -44,6 +49,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useCommandLearning } from '@/hooks/use-command-learning';
 import { openCreateIssue } from '@/hooks/use-create-issue';
 import { openCreatePr } from '@/hooks/use-create-pr';
 import { useFocus, useInboxRows } from '@/hooks/use-focus';
@@ -51,6 +57,7 @@ import { openHandover } from '@/hooks/use-handover';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { openWorkFlow } from '@/hooks/use-work-flow';
 import type { Issue, MergeRequestRow } from '@/lib/bindings.gen';
+import { boostOf, clock, parsePrefix, scoreItem } from '@/lib/command-rank';
 import { hostTitle } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { asArray, issuesFrom } from '@/lib/issue-cache';
@@ -81,18 +88,6 @@ function readCachedIssues(client: QueryClient): Issue[] {
     for (const issue of issuesFrom(cached)) seen.set(`${issue.instanceId}:${issue.id}`, issue);
   }
   return [...seen.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-}
-
-type ActionProps = { icon: ReactNode; label: string; shortcut?: string; onSelect: () => void };
-
-function Action({ icon, label, shortcut, onSelect }: ActionProps) {
-  return (
-    <CommandItem value={label} onSelect={onSelect}>
-      {icon}
-      <span>{label}</span>
-      {shortcut && <CommandShortcut>{shortcut}</CommandShortcut>}
-    </CommandItem>
-  );
 }
 
 /** Every shortcut, opened with ?. */
@@ -202,7 +197,7 @@ function OpenPullDialog({
   );
 }
 
-/** The ⌘K menu: jump to a screen or a local repo, or run an action. */
+/** The ⌘K menu: jump to a screen, a request, an issue or a repo, find a person, or run an action. */
 export function CommandMenu() {
   const {
     commandMenuOpen,
@@ -219,6 +214,11 @@ export function CommandMenu() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [openPullOpen, setOpenPullOpen] = useState(false);
   const [query, setQuery] = useState('');
+  // The item the cursor is on. It is kept here so Tab can jump to the next group.
+  const [selected, setSelected] = useState('');
+  // The time that learned scores fade from. It stays fixed while the menu is open.
+  const [now, setNow] = useState(clock);
+  const listRef = useRef<HTMLDivElement>(null);
   // A choice setting, such as the theme, shows its options in place of the normal list.
   const [choiceFor, setChoiceFor] = useState<SettingEntry | null>(null);
   // The scope narrows the menu to settings. A key opens it there, or a typed prefix puts it there.
@@ -258,7 +258,7 @@ export function CommandMenu() {
   useHotkeys(keys('shortcutSheet'), () => setSheetOpen(true), { preventDefault: true });
   const { data: instances = [] } = useQuery(instancesQuery);
   const { data: repos = [] } = useQuery(localReposQuery);
-  const { data: inboxData } = useInboxRows();
+  const { data: inboxData, isLoading: inboxLoading } = useInboxRows();
   const inbox = asArray<MergeRequestRow>(inboxData);
   const refMark = useRefMark();
   const { instances: issueHosts } = useIssueInstances();
@@ -266,6 +266,7 @@ export function CommandMenu() {
   const cachedIssues =
     commandMenuOpen && issueHosts.length > 0 ? readCachedIssues(queryClient) : [];
   const { focus, setFocus, instances: focusable } = useFocus();
+  const learning = useCommandLearning();
   // On a merge request page the menu offers what can be done to that request.
   const params = useParams({ strict: false }) as {
     instance?: string;
@@ -335,8 +336,11 @@ export function CommandMenu() {
 
   // Close the menu and forget what was typed, so the next time it opens clean.
   const closeMenu = () => {
+    // The clock moves on each time the menu closes. A time that old changes no score visibly.
+    setNow(clock());
     setCommandMenuOpen(false);
     setQuery('');
+    setSelected('');
     setChoiceFor(null);
     setOverride(null);
   };
@@ -344,6 +348,378 @@ export function CommandMenu() {
   const run = (action: () => void) => () => {
     closeMenu();
     action();
+  };
+
+  const copy = COPY.commandMenu.palette;
+  const { prefix, rest } = scoped || choiceFor ? { prefix: null, rest: query } : parsePrefix(query);
+  const mode = prefix ?? 'all';
+  // Fixed for as long as the menu is open, so the order does not shift under the cursor.
+
+  /** Every item the menu can show, built only while it is open. */
+  const entries: Entry[] = [];
+  const peopleList: Array<{ name: string; count: number }> = [];
+  if (commandMenuOpen && !scoped && !choiceFor) {
+    const open = (path: string) => () => void navigate({ to: path });
+    const goTo = (id: string, title: string, icon: ReactNode, path: string, words?: string[]) =>
+      entries.push({ id: `go:${id}`, group: 'goTo', title, icon, words, onSelect: open(path) });
+    goTo('inbox', COPY.sidebar.reviewRequests, <FaInbox />, '/inbox');
+    goTo('reviewing', COPY.sidebar.reviewing, <FaInbox />, '/reviewing');
+    goTo('mine', COPY.sidebar.mine, <FaCodeBranch />, '/mine');
+    goTo('mentions', COPY.sidebar.mentions, <FaInbox />, '/mentions');
+    goTo('flagged', COPY.sidebar.flagged, <FaInbox />, '/flagged');
+    if (issueHosts.length > 0) {
+      goTo('issues', COPY.issues.command.goTo, <FaRegCircle />, '/issues');
+    }
+    goTo('settings', COPY.sidebar.settings, <FaCog />, '/settings');
+
+    const requestEntry = (row: MergeRequestRow, group: EntryGroup): Entry => ({
+      id: `request:${row.instanceId}:${row.projectId}:${row.iid}`,
+      group,
+      title: row.title,
+      icon: <FaCodeBranch />,
+      lead: refMark(row.instanceId, row.iid),
+      trail: row.projectPath.split('/').pop(),
+      words: [refMark(row.instanceId, row.iid), row.projectPath, row.author.name, row.sourceBranch],
+      preview: copy.previewRequest(
+        row.projectPath,
+        row.author.name,
+        row.sourceBranch,
+        row.targetBranch
+      ),
+      onSelect: () =>
+        void navigate({
+          to: '/mr/$instance/$project/$iid',
+          params: {
+            instance: String(row.instanceId),
+            project: String(row.projectId),
+            iid: String(row.iid)
+          }
+        })
+    });
+    const searching = rest.trim() !== '';
+    const people = new Map<string, number>();
+    for (const row of inbox) people.set(row.author.name, (people.get(row.author.name) ?? 0) + 1);
+    for (const [name, count] of people) peopleList.push({ name, count });
+    const person = peopleList.find((item) =>
+      rest.toLowerCase().startsWith(`${item.name.toLowerCase()} `)
+    );
+    for (const row of inbox.slice(0, searching ? 300 : 40))
+      entries.push(requestEntry(row, 'requests'));
+    for (const issue of cachedIssues.slice(0, searching ? 300 : 60)) {
+      entries.push({
+        id: `issue:${issue.instanceId}:${issue.id}`,
+        group: 'issues',
+        title: issue.title,
+        icon: <FaRegCircle />,
+        lead: issue.key,
+        trail: issue.state,
+        words: [issue.key, issue.project],
+        preview: `${issue.project} · ${issue.state}`,
+        onSelect: () =>
+          void navigate({
+            to: '/issues/$instance/$id',
+            params: { instance: String(issue.instanceId), id: String(issue.id) }
+          })
+      });
+    }
+    for (const repo of repos) {
+      entries.push({
+        id: `repo:${repo.id}`,
+        group: 'repos',
+        title: repo.name,
+        icon: <FaFolderOpen />,
+        preview: repo.path,
+        onSelect: () =>
+          void navigate({ to: '/local/$repo/changes', params: { repo: String(repo.id) } })
+      });
+    }
+    if (prefix === '@') {
+      if (person) {
+        for (const row of inbox.filter((item) => item.author.name === person.name)) {
+          entries.push(requestEntry(row, 'personRequests'));
+        }
+      } else {
+        for (const item of peopleList) {
+          entries.push({
+            id: `person:${item.name}`,
+            group: 'people',
+            title: item.name,
+            icon: <FaUserPlus />,
+            trail: copy.requestCount(item.count),
+            keepOpen: true,
+            onSelect: () => changeQuery(`@${item.name} `)
+          });
+        }
+      }
+    }
+    if (prefix === '?') {
+      for (const item of copy.prefixes) {
+        entries.push({
+          id: `help:${item.key}`,
+          group: 'help',
+          title: item.label,
+          icon: <Key>{item.key}</Key>,
+          keepOpen: true,
+          onSelect: () => changeQuery(item.key === '/' ? '/' : `${item.key} `)
+        });
+      }
+      entries.push({
+        id: 'help:shortcuts',
+        group: 'help',
+        title: COPY.commandMenu.shortcutSheet,
+        icon: <FaTerminal />,
+        shortcut: label('shortcutSheet'),
+        onSelect: () => setSheetOpen(true)
+      });
+    }
+    const act = (
+      id: string,
+      title: string,
+      icon: ReactNode,
+      onSelect: () => void,
+      shortcut?: string,
+      group: EntryGroup = 'actions'
+    ) => entries.push({ id: `action:${id}`, group, title, icon, shortcut, onSelect });
+    if (onMergeRequest && current) {
+      const here = (
+        id: string,
+        title: string,
+        icon: ReactNode,
+        onSelect: () => void,
+        key?: string
+      ) => act(`this:${id}`, title, icon, onSelect, key, 'this');
+      here(
+        'pipeline',
+        COPY.commandMenu.openPipeline,
+        <FaPlay />,
+        () =>
+          void navigate({
+            to: '/mr/$instance/$project/$iid/pipeline',
+            params: { instance: params.instance!, project: params.project!, iid: params.iid! }
+          })
+      );
+      here('work', WORK_COPY.workOn, <FaCodeBranch />, workOnRequest, label('checkOut'));
+      here('handover', WORK_COPY.handover, <FaRegStickyNote />, () =>
+        openHandover({
+          kind: 'request',
+          instanceId: current.row.instanceId,
+          projectId: current.row.projectId,
+          iid: current.row.iid
+        })
+      );
+      here('judge-all', WORK_COPY.judge.batch.all, <FaMagic />, () => requestJudgeAll());
+      here('judge-last', WORK_COPY.judge.command, <FaMagic />, () => {
+        if (!requestJudgeLast()) toast(WORK_COPY.judge.commandNone);
+      });
+      if (current.row.hasConflicts && current.state === 'opened') {
+        here(
+          'conflicts',
+          CONFLICT_COPY.menu,
+          <FaCodeBranch />,
+          () =>
+            void navigate({
+              to: '/mr/$instance/$project/$iid/conflicts',
+              params: { instance: params.instance!, project: params.project!, iid: params.iid! }
+            })
+        );
+      }
+      if (lastCommit) {
+        here(
+          'cherry',
+          COPY.commandMenu.cherryPick(lastCommit.shortSha),
+          <FaRegCopy />,
+          () => void cherryPick()
+        );
+      }
+      if (current.state === 'opened') {
+        here(
+          'review',
+          COPY.mr.people.requestReviewFrom,
+          <FaUserPlus />,
+          openRequestReview,
+          label('requestReview')
+        );
+      }
+      here(
+        'web',
+        COPY.commandMenu.openWeb(current.row.iid),
+        <FaExternalLinkAlt />,
+        () => void openUrl(current.row.webUrl),
+        label('openWeb')
+      );
+    }
+    if (onIssue && issueDetail) {
+      const issue = issueDetail.issue;
+      act(
+        'issue:work',
+        WORK_COPY.workOn,
+        <FaCodeBranch />,
+        () =>
+          openWorkFlow({
+            kind: 'issue',
+            instanceId: issue.instanceId,
+            id: issue.id,
+            key: issue.key,
+            title: issue.title,
+            issueKind: issue.kind,
+            project: issue.project
+          }),
+        undefined,
+        'this'
+      );
+      act(
+        'issue:handover',
+        WORK_COPY.handover,
+        <FaRegStickyNote />,
+        () => openHandover({ kind: 'issue', instanceId: issue.instanceId, id: issue.id }),
+        undefined,
+        'this'
+      );
+    }
+    if (focusable.length > 1) {
+      if (focus !== 0)
+        act('focus:all', COPY.focus.all, <FaPlay />, () => setFocus(0), undefined, 'focus');
+      for (const instance of focusable.filter((item) => item.id !== focus)) {
+        act(
+          `focus:${instance.id}`,
+          COPY.focus.focusOn(hostTitle(instance)),
+          <FaPlay />,
+          () => setFocus(instance.id),
+          undefined,
+          'focus'
+        );
+      }
+    }
+    if (issueHosts.length > 0) {
+      act(
+        'issue-create',
+        COPY.issues.command.create,
+        <FaPlus />,
+        () => openCreateIssue(),
+        label('issueCreate')
+      );
+    }
+    if (params.repo && !Number.isNaN(Number(params.repo))) {
+      act(
+        'create-pr',
+        PR_COPY.command,
+        <FaCodeBranch />,
+        () => openCreatePr({ repoId: Number(params.repo) }),
+        label('createPullRequest')
+      );
+    }
+    if (instances.some((instance) => instance.kind === 'azure')) {
+      act('open-pull', COPY.commandMenu.openPull.action, <FaCodeBranch />, () =>
+        setOpenPullOpen(true)
+      );
+    }
+    act('add-repo', COPY.localRepo.addEllipsis, <FaPlus />, addLocalRepo);
+    if (onMergeRequest || params.repo) {
+      act(
+        'find-in-diff',
+        COPY.diffFind.command,
+        <FaSearch />,
+        // Wait for the menu to close, so the bar can take the focus.
+        () => setTimeout(() => window.dispatchEvent(new Event(FIND_EVENT)), 50),
+        label('findInDiff')
+      );
+    }
+    act(
+      'sidebar',
+      COPY.commandMenu.toggleSidebar,
+      <FaColumns />,
+      toggleSidebar,
+      label('toggleSidebar')
+    );
+    act(
+      'settings-search',
+      COPY.commandMenu.shortcutNames.settingsSearch,
+      <FaCog />,
+      () => changeQuery('/'),
+      label('settingsSearch')
+    );
+    if (import.meta.env.DEV) {
+      act(
+        'dev-toolbar',
+        COPY.commandMenu.toggleDevToolbar,
+        <FaTerminal />,
+        toggleDevToolbar,
+        label('devToolbar')
+      );
+    }
+    if (learning.enabled && Object.keys(learning.learned).length > 0) {
+      act('reset-learning', copy.reset, <FaUndo />, () => {
+        learning.reset();
+        toast(copy.resetDone);
+      });
+    }
+  }
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+
+  /** The same entries with the most used first. Those with no use keep their order. */
+  const ordered = (group: EntryGroup) =>
+    entries
+      .filter((entry) => entry.group === group)
+      .map((entry, index) => ({
+        entry,
+        index,
+        boost: boostOf(learning.learned, entry.id, prefix ?? '', now)
+      }))
+      .sort((a, b) => b.boost - a.boost || a.index - b.index)
+      .map((item) => item.entry);
+
+  const pick = (entry: Entry) => {
+    learning.record(entry.id, prefix ?? '');
+    if (entry.keepOpen) entry.onSelect();
+    else run(entry.onSelect)();
+  };
+  const shown = SHOWN[mode];
+  const recentEntries =
+    mode === 'all' && !scoped && !choiceFor && query === ''
+      ? learning.recents
+          .map((id) => byId.get(id))
+          .filter((entry): entry is Entry => entry !== undefined)
+          .slice(0, 5)
+      : [];
+  const group = (id: EntryGroup, heading: string) => {
+    const list = ordered(id);
+    if (!shown.includes(id) || list.length === 0) return null;
+    return (
+      <CommandGroup key={id} heading={heading}>
+        {list.map((entry) => (
+          <EntryRow key={entry.id} entry={entry} query={rest} onPick={pick} />
+        ))}
+      </CommandGroup>
+    );
+  };
+
+  // The score cmdk sorts by: the search match plus what was learned. Zero hides the item.
+  const filter = (value: string, search: string, words?: string[]) => {
+    const parsed = scoped || choiceFor ? { prefix: null, rest: search } : parsePrefix(search);
+    const id = value.replace(/^recent:/, '');
+    if (byId.get(id)?.group === 'personRequests') return 1;
+    return scoreItem(
+      parsed.rest,
+      { id, title: words?.[0] ?? value, words: words?.slice(1) },
+      learning.learned,
+      parsed.prefix ?? '',
+      now
+    );
+  };
+  const preview = byId.get(selected.replace(/^recent:/, ''))?.preview;
+
+  // Tab moves to the first item of the next group, Shift Tab to the previous one.
+  const cycleGroup = (delta: 1 | -1) => {
+    const groups = [
+      ...(listRef.current?.querySelectorAll<HTMLElement>('[cmdk-group]') ?? [])
+    ].filter((element) => element.querySelector('[cmdk-item]'));
+    if (groups.length === 0) return;
+    const at = groups.findIndex((element) =>
+      element.querySelector('[cmdk-item][data-selected="true"]')
+    );
+    const next = groups[(at + delta + groups.length) % groups.length];
+    const value = next.querySelector('[cmdk-item]')?.getAttribute('data-value');
+    if (value) setSelected(value);
   };
 
   return (
@@ -361,6 +737,7 @@ export function CommandMenu() {
         }}
         title={COPY.titleBar.search}
         description={COPY.commandMenu.placeholder}
+        commandProps={{ filter, value: selected, onValueChange: setSelected }}
       >
         <CommandInput
           value={query}
@@ -373,6 +750,11 @@ export function CommandMenu() {
                 : COPY.commandMenu.placeholder
           }
           onKeyDown={(event) => {
+            if (event.key === 'Tab' && !choiceFor) {
+              event.preventDefault();
+              cycleGroup(event.shiftKey ? -1 : 1);
+              return;
+            }
             // Backspace on an empty box steps back out of a list of options, or out of the scope.
             if (event.key !== 'Backspace' || query !== '') return;
             if (choiceFor) setChoiceFor(null);
@@ -392,8 +774,25 @@ export function CommandMenu() {
             )}
           </div>
         )}
-        <CommandList>
-          {!scoped && <CommandEmpty>{COPY.commandMenu.empty}</CommandEmpty>}
+        {prefix && !scoped && (
+          <div className='flex items-center gap-2 border-b border-line-subtle px-4 py-1.5 text-xs text-foreground-subtle'>
+            <span className='rounded bg-surface-3 px-1.5 py-0.5 font-mono text-[11px] text-foreground-muted'>
+              {prefix}
+            </span>
+            <span>{copy.prefixes.find((item) => item.key === prefix)?.label}</span>
+          </div>
+        )}
+        <CommandList ref={listRef}>
+          {!scoped && (
+            <CommandEmpty>
+              <p className='text-foreground-muted'>
+                {prefix === '@' && peopleList.length === 0 && !inboxLoading
+                  ? copy.noPeople
+                  : copy.noResults(rest.trim() || query)}
+              </p>
+              <p className='mt-1 text-xs text-foreground-subtle'>{copy.noResultsTip}</p>
+            </CommandEmpty>
+          )}
           <CommandSettings
             query={query}
             scope={scope}
@@ -407,292 +806,52 @@ export function CommandMenu() {
           />
           {!choiceFor && !scoped && (
             <>
-              {onMergeRequest && current && (
-                <CommandGroup heading={COPY.commandMenu.onThis(current.row.iid)}>
-                  <Action
-                    icon={<FaPlay />}
-                    label={COPY.commandMenu.openPipeline}
-                    onSelect={run(
-                      () =>
-                        void navigate({
-                          to: '/mr/$instance/$project/$iid/pipeline',
-                          params: {
-                            instance: params.instance!,
-                            project: params.project!,
-                            iid: params.iid!
-                          }
-                        })
-                    )}
-                  />
-                  <Action
-                    icon={<FaCodeBranch />}
-                    label={WORK_COPY.workOn}
-                    shortcut={label('checkOut')}
-                    onSelect={run(workOnRequest)}
-                  />
-                  <Action
-                    icon={<FaRegStickyNote />}
-                    label={WORK_COPY.handover}
-                    onSelect={run(() =>
-                      openHandover({
-                        kind: 'request',
-                        instanceId: current.row.instanceId,
-                        projectId: current.row.projectId,
-                        iid: current.row.iid
-                      })
-                    )}
-                  />
-                  <Action
-                    icon={<FaMagic />}
-                    label={WORK_COPY.judge.batch.all}
-                    onSelect={run(() => requestJudgeAll())}
-                  />
-                  <Action
-                    icon={<FaMagic />}
-                    label={WORK_COPY.judge.command}
-                    onSelect={run(() => {
-                      if (!requestJudgeLast()) toast(WORK_COPY.judge.commandNone);
-                    })}
-                  />
-                  {current.row.hasConflicts && current.state === 'opened' && (
-                    <Action
-                      icon={<FaCodeBranch />}
-                      label={CONFLICT_COPY.menu}
-                      onSelect={run(
-                        () =>
-                          void navigate({
-                            to: '/mr/$instance/$project/$iid/conflicts',
-                            params: {
-                              instance: params.instance!,
-                              project: params.project!,
-                              iid: params.iid!
-                            }
-                          })
-                      )}
+              {recentEntries.length > 0 && (
+                <CommandGroup heading={copy.recents}>
+                  {recentEntries.map((entry) => (
+                    <EntryRow
+                      key={entry.id}
+                      value={`recent:${entry.id}`}
+                      entry={entry}
+                      query=''
+                      onPick={pick}
                     />
-                  )}
-                  {lastCommit && (
-                    <Action
-                      icon={<FaRegCopy />}
-                      label={COPY.commandMenu.cherryPick(lastCommit.shortSha)}
-                      onSelect={run(() => void cherryPick())}
-                    />
-                  )}
-                  {current.state === 'opened' && (
-                    <Action
-                      icon={<FaUserPlus />}
-                      label={COPY.mr.people.requestReviewFrom}
-                      shortcut={label('requestReview')}
-                      onSelect={run(openRequestReview)}
-                    />
-                  )}
-                  <Action
-                    icon={<FaExternalLinkAlt />}
-                    label={COPY.commandMenu.openWeb(current.row.iid)}
-                    shortcut={label('openWeb')}
-                    onSelect={run(() => void openUrl(current.row.webUrl))}
-                  />
+                  ))}
                 </CommandGroup>
               )}
-              {onIssue && issueDetail && (
-                <CommandGroup heading={issueDetail.issue.key}>
-                  <Action
-                    icon={<FaCodeBranch />}
-                    label={WORK_COPY.workOn}
-                    onSelect={run(() =>
-                      openWorkFlow({
-                        kind: 'issue',
-                        instanceId: issueDetail.issue.instanceId,
-                        id: issueDetail.issue.id,
-                        key: issueDetail.issue.key,
-                        title: issueDetail.issue.title,
-                        issueKind: issueDetail.issue.kind,
-                        project: issueDetail.issue.project
-                      })
-                    )}
-                  />
-                  <Action
-                    icon={<FaRegStickyNote />}
-                    label={WORK_COPY.handover}
-                    onSelect={run(() =>
-                      openHandover({
-                        kind: 'issue',
-                        instanceId: issueDetail.issue.instanceId,
-                        id: issueDetail.issue.id
-                      })
-                    )}
-                  />
-                </CommandGroup>
+              {group(
+                'this',
+                onIssue && issueDetail
+                  ? issueDetail.issue.key
+                  : current
+                    ? COPY.commandMenu.onThis(current.row.iid)
+                    : ''
               )}
-              <CommandGroup heading={COPY.commandMenu.goTo}>
-                <Action
-                  icon={<FaInbox />}
-                  label={COPY.sidebar.reviewRequests}
-                  onSelect={run(() => void navigate({ to: '/inbox' }))}
-                />
-                {issueHosts.length > 0 && (
-                  <Action
-                    icon={<FaRegCircle />}
-                    label={COPY.issues.command.goTo}
-                    onSelect={run(() => void navigate({ to: '/issues' }))}
-                  />
-                )}
-                <Action
-                  icon={<FaCog />}
-                  label={COPY.sidebar.settings}
-                  onSelect={run(() => void navigate({ to: '/settings' }))}
-                />
-              </CommandGroup>
-              <PersonalCommands query={query} run={run} />
-              {inbox.length > 0 && (
+              {group('goTo', COPY.commandMenu.goTo)}
+              {(mode === 'all' || mode === '>') && <PersonalCommands query={rest} run={run} />}
+              {group('personRequests', copy.requestsOf(rest.split(' ')[0] ?? ''))}
+              {group('people', copy.people)}
+              {shown.includes('requests') && inboxLoading && inbox.length === 0 && (
                 <CommandGroup heading={COPY.commandMenu.mergeRequests}>
-                  {inbox.slice(0, 40).map((row) => (
-                    <CommandItem
-                      key={`${row.instanceId}:${row.projectId}:${row.iid}`}
-                      value={`${refMark(row.instanceId, row.iid)} ${row.title} ${row.projectPath}`}
-                      onSelect={run(
-                        () =>
-                          void navigate({
-                            to: '/mr/$instance/$project/$iid',
-                            params: {
-                              instance: String(row.instanceId),
-                              project: String(row.projectId),
-                              iid: String(row.iid)
-                            }
-                          })
-                      )}
-                    >
-                      <FaCodeBranch />
-                      <span className='font-mono text-xs text-foreground-subtle'>
-                        {refMark(row.instanceId, row.iid)}
-                      </span>
-                      <span className='min-w-0 flex-1 truncate'>{row.title}</span>
-                      <span className='shrink-0 text-xs text-foreground-subtle'>
-                        {row.projectPath.split('/').pop()}
-                      </span>
-                    </CommandItem>
-                  ))}
+                  <div className='px-2 py-3 text-xs text-foreground-subtle' role='status'>
+                    {copy.loading}
+                  </div>
                 </CommandGroup>
               )}
-              {cachedIssues.length > 0 && (
-                <CommandGroup heading={COPY.issues.command.group}>
-                  {cachedIssues.slice(0, 60).map((issue) => (
-                    <CommandItem
-                      key={`${issue.instanceId}:${issue.id}`}
-                      value={`${issue.key} ${issue.title} ${issue.project}`}
-                      onSelect={run(
-                        () =>
-                          void navigate({
-                            to: '/issues/$instance/$id',
-                            params: { instance: String(issue.instanceId), id: String(issue.id) }
-                          })
-                      )}
-                    >
-                      <FaRegCircle />
-                      <span className='font-mono text-xs text-foreground-subtle'>{issue.key}</span>
-                      <span className='min-w-0 flex-1 truncate'>{issue.title}</span>
-                      <span className='shrink-0 text-xs text-foreground-subtle'>{issue.state}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-              {repos.length > 0 && (
-                <CommandGroup heading={COPY.commandMenu.repositories}>
-                  {repos.map((repo) => (
-                    <Action
-                      key={repo.id}
-                      icon={<FaFolderOpen />}
-                      label={repo.name}
-                      onSelect={run(
-                        () =>
-                          void navigate({
-                            to: '/local/$repo/changes',
-                            params: { repo: String(repo.id) }
-                          })
-                      )}
-                    />
-                  ))}
-                </CommandGroup>
-              )}
-              {focusable.length > 1 && (
-                <CommandGroup heading={COPY.focus.all}>
-                  {focus !== 0 && (
-                    <Action
-                      icon={<FaPlay />}
-                      label={COPY.focus.all}
-                      onSelect={run(() => setFocus(0))}
-                    />
-                  )}
-                  {focusable
-                    .filter((instance) => instance.id !== focus)
-                    .map((instance) => (
-                      <Action
-                        key={instance.id}
-                        icon={<FaPlay />}
-                        label={COPY.focus.focusOn(hostTitle(instance))}
-                        onSelect={run(() => setFocus(instance.id))}
-                      />
-                    ))}
-                </CommandGroup>
-              )}
-              <CommandGroup heading={COPY.commandMenu.actions}>
-                {issueHosts.length > 0 && (
-                  <Action
-                    icon={<FaPlus />}
-                    label={COPY.issues.command.create}
-                    shortcut={label('issueCreate')}
-                    onSelect={run(() => openCreateIssue())}
-                  />
-                )}
-                {(onMergeRequest || params.repo) && (
-                  <Action
-                    icon={<FaSearch />}
-                    label={COPY.diffFind.command}
-                    shortcut={label('findInDiff')}
-                    onSelect={run(() => {
-                      // Wait for the menu to close, so the bar can take the focus.
-                      setTimeout(() => window.dispatchEvent(new Event(FIND_EVENT)), 50);
-                    })}
-                  />
-                )}
-                {params.repo && !Number.isNaN(Number(params.repo)) && (
-                  <Action
-                    icon={<FaCodeBranch />}
-                    label={PR_COPY.command}
-                    shortcut={label('createPullRequest')}
-                    onSelect={run(() => openCreatePr({ repoId: Number(params.repo) }))}
-                  />
-                )}
-                {instances.some((instance) => instance.kind === 'azure') && (
-                  <Action
-                    icon={<FaCodeBranch />}
-                    label={COPY.commandMenu.openPull.action}
-                    onSelect={run(() => setOpenPullOpen(true))}
-                  />
-                )}
-                <Action
-                  icon={<FaPlus />}
-                  label={COPY.localRepo.addEllipsis}
-                  onSelect={run(addLocalRepo)}
-                />
-                <Action
-                  icon={<FaColumns />}
-                  label={COPY.commandMenu.toggleSidebar}
-                  shortcut={label('toggleSidebar')}
-                  onSelect={run(toggleSidebar)}
-                />
-                {import.meta.env.DEV && (
-                  <Action
-                    icon={<FaTerminal />}
-                    label={COPY.commandMenu.toggleDevToolbar}
-                    shortcut={label('devToolbar')}
-                    onSelect={run(toggleDevToolbar)}
-                  />
-                )}
-              </CommandGroup>
+              {group('requests', COPY.commandMenu.mergeRequests)}
+              {group('issues', COPY.issues.command.group)}
+              {group('repos', COPY.commandMenu.repositories)}
+              {group('focus', COPY.focus.all)}
+              {group('actions', COPY.commandMenu.actions)}
+              {group('help', copy.help)}
             </>
           )}
         </CommandList>
+        {preview && (
+          <div className='truncate border-t border-line-subtle px-4 py-1.5 text-xs text-foreground-muted'>
+            {preview}
+          </div>
+        )}
         <div className='flex items-center gap-4 border-t border-line px-4 py-2 text-xs text-foreground-subtle'>
           <span>
             <Key>↑</Key>
@@ -702,12 +861,15 @@ export function CommandMenu() {
             <Key>↵</Key> {COPY.commandMenu.run}
           </span>
           <span>
+            <Key>Tab</Key> {copy.groups}
+          </span>
+          <span>
             <Key>Esc</Key>{' '}
             {choiceFor || (scoped && scopeOrigin === 'typed')
               ? COPY.commandMenu.settings.stepBack
               : COPY.commandMenu.close}
           </span>
-          <span className='ml-auto' role='status' aria-live='polite'>
+          <span className='ml-auto truncate' role='status' aria-live='polite'>
             {status ||
               (scoped
                 ? COPY.commandMenu.settings.scopeFooter

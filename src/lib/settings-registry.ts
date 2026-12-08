@@ -461,6 +461,20 @@ const shellEntries: SettingEntry[] = [
       page: 'general'
     }
   ),
+  toggle('commandLearning', {
+    id: 'command-learning',
+    title: shell.commandLearning,
+    hint: shell.commandLearningHint,
+    keywords: ['command menu', 'recents', 'learn', 'ranking', 'privacy', 'history', 'frequent'],
+    page: 'general'
+  }),
+  action({
+    id: 'command-reset',
+    title: shell.commandReset,
+    hint: shell.commandResetHint,
+    keywords: ['command menu', 'forget', 'clear', 'history', 'recents', 'ranking'],
+    page: 'general'
+  }),
   toggle('tabs', {
     id: 'tabs',
     title: shell.tabs,
