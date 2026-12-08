@@ -951,13 +951,31 @@ pub async fn remove_reaction(
 }
 
 /// Merge a pull request. `sha` is the head the user looked at, so a push in between is refused.
-pub async fn merge(token: &str, full_name: &str, number: i32, squash: bool, sha: &str) -> AppResult<()> {
-    let payload = serde_json::json!({
+pub async fn merge(
+    token: &str,
+    full_name: &str,
+    number: i32,
+    squash: bool,
+    sha: &str,
+    message: Option<&str>,
+) -> AppResult<()> {
+    let payload = merge_payload(squash, sha, message);
+    let path = format!("{}/merge", pull_path(full_name, number));
+    send_json(reqwest::Method::PUT, token, &path, &payload).await.map(|_| ())
+}
+
+/// The merge body. GitHub takes the subject and the rest of the message as two fields.
+fn merge_payload(squash: bool, sha: &str, message: Option<&str>) -> serde_json::Value {
+    let mut payload = serde_json::json!({
         "merge_method": if squash { "squash" } else { "merge" },
         "sha": sha,
     });
-    let path = format!("{}/merge", pull_path(full_name, number));
-    send_json(reqwest::Method::PUT, token, &path, &payload).await.map(|_| ())
+    if let Some(message) = message {
+        let (title, body) = message.split_once('\n').unwrap_or((message, ""));
+        payload["commit_title"] = title.trim().into();
+        payload["commit_message"] = body.trim().into();
+    }
+    payload
 }
 
 /// Bring the branch up to date with its base, the nearest thing GitHub has to a rebase button.
@@ -1106,6 +1124,18 @@ pub async fn file_bytes(token: &str, full_name: &str, git_ref: &str, path: &str)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn splits_the_squash_message_for_github() {
+        let payload = merge_payload(true, "abc", Some("Fix (#1)\n\nWhy.\nMore."));
+        assert_eq!(payload["merge_method"], "squash");
+        assert_eq!(payload["commit_title"], "Fix (#1)");
+        assert_eq!(payload["commit_message"], "Why.\nMore.");
+        let single = merge_payload(true, "abc", Some("Fix (#1)"));
+        assert_eq!(single["commit_title"], "Fix (#1)");
+        assert_eq!(single["commit_message"], "");
+        assert!(merge_payload(false, "abc", None).get("commit_title").is_none());
+    }
 
     fn position(kind: PositionKind) -> CommentPosition {
         CommentPosition {

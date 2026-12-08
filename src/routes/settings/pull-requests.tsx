@@ -24,6 +24,7 @@ function PullRequestsPage() {
   const [draft, setDraft] = useSetting('prDraftDefault');
   const [deleteSource, setDeleteSource] = useSetting('prDeleteSource');
   const [squash, setSquash] = useSetting('prSquash');
+  const [mergeBody, setMergeBody] = useSetting('mergeMessageBody');
   const [reviewers, setReviewers] = useSetting('prDefaultReviewers');
   const [autoAssign, setAutoAssign] = useSetting('prAutoAssign');
   const [linkWork, setLinkWork] = useSetting('prLinkWorkItems');
@@ -98,6 +99,21 @@ function PullRequestsPage() {
         </SettingsRow>
         <SettingsRow settingId='pr-squash' title={copy.squash} hint={copy.squashHint}>
           <Toggle checked={squash} onChange={setSquash} label={copy.squash} />
+        </SettingsRow>
+        <SettingsRow
+          settingId='merge-message-body'
+          title={copy.mergeBody}
+          hint={copy.mergeBodyHint}
+        >
+          <SelectField
+            aria-label={copy.mergeBody}
+            value={mergeBody}
+            onValueChange={setMergeBody}
+            options={(['description', 'commits', 'none'] as const).map((value) => ({
+              value,
+              label: copy.mergeBodyOptions[value]
+            }))}
+          />
         </SettingsRow>
         <SettingsRow settingId='pr-auto-assign' title={copy.autoAssign} hint={copy.autoAssignHint}>
           <Toggle checked={autoAssign} onChange={setAutoAssign} label={copy.autoAssign} />

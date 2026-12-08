@@ -569,6 +569,9 @@ export const COPY = {
         rebase: 'Rebase and fast-forward',
         rebaseMerge: 'Rebase, then merge commit'
       },
+      messageSubject: 'Commit subject',
+      messageBody: 'Commit message',
+      messageReset: 'Reset the message',
       openWeb: 'Open on the web',
       openToResolve:
         'Open it on the web to resolve the conflicts. A rebase happens when you merge.',
@@ -1672,7 +1675,7 @@ export const COPY = {
         },
         conflicts: {
           title: 'Suggest a conflict resolution',
-          hint: 'Suggests how to merge one conflict. It sees only that conflict with a few lines around it, never a whole file. You read the suggestion and apply it with a click.',
+          hint: 'Suggests how to merge one conflict. It sees only that conflict with a few lines around it, never a whole file. You read the suggestion and apply it with a click.'
         },
         judge: {
           title: 'Judge review comments',

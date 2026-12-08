@@ -238,6 +238,8 @@ export const SETTING_DEFAULTS = {
   prUseTemplate: true,
   prDeleteSource: false,
   prSquash: false,
+  /** What the squash commit message holds under its subject when a request is merged. */
+  mergeMessageBody: 'description' as 'description' | 'commits' | 'none',
   /** Reviewers added to a new request, by `instance` for a host and `instance:project` for one project. */
   prDefaultReviewers: {} as Record<string, PrPerson[]>,
   prAutoAssign: false,

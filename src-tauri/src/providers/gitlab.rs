@@ -769,6 +769,18 @@ pub struct MergeOptions {
     pub sha: String,
     /// Join by rebasing the branch first. Only hosts that list a rebase strategy accept this.
     pub rebase: Option<RebaseMode>,
+    /// The full message of the squash commit: subject, blank line, body. Empty keeps the host's own.
+    pub commit_message: Option<String>,
+}
+
+impl MergeOptions {
+    /// The message to send. A message only means something for a squash, which makes one commit.
+    pub fn squash_message(&self) -> Option<&str> {
+        if !self.squash || self.rebase.is_some() {
+            return None;
+        }
+        self.commit_message.as_deref().map(str::trim).filter(|text| !text.is_empty())
+    }
 }
 
 /// How a rebase merge joins the target branch.
@@ -1316,16 +1328,24 @@ pub async fn approve(api: &Api, project_id: i32, iid: i32, approve: bool) -> App
     .await
 }
 
+fn merge_body(options: &MergeOptions) -> serde_json::Value {
+    let mut body = serde_json::json!({
+        "squash": options.squash,
+        "should_remove_source_branch": options.remove_source_branch,
+        "merge_when_pipeline_succeeds": options.when_pipeline_succeeds,
+        "sha": options.sha,
+    });
+    if let Some(message) = options.squash_message() {
+        body["squash_commit_message"] = message.into();
+    }
+    body
+}
+
 pub async fn merge(api: &Api, project_id: i32, iid: i32, options: &MergeOptions) -> AppResult<()> {
     api.send_empty(
         Method::PUT,
         &format!("projects/{project_id}/merge_requests/{iid}/merge"),
-        Some(serde_json::json!({
-            "squash": options.squash,
-            "should_remove_source_branch": options.remove_source_branch,
-            "merge_when_pipeline_succeeds": options.when_pipeline_succeeds,
-            "sha": options.sha,
-        })),
+        Some(merge_body(options)),
     )
     .await
 }
@@ -2351,6 +2371,26 @@ pub async fn repository_file_bytes(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn merge_options(squash: bool, message: Option<&str>) -> MergeOptions {
+        MergeOptions {
+            squash,
+            remove_source_branch: false,
+            when_pipeline_succeeds: false,
+            sha: "abc".to_owned(),
+            rebase: None,
+            commit_message: message.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn sends_the_squash_message_only_for_a_squash() {
+        let body = merge_body(&merge_options(true, Some("Fix (!1)\n\nWhy.\n")));
+        assert_eq!(body["squash_commit_message"], "Fix (!1)\n\nWhy.");
+        assert!(merge_body(&merge_options(false, Some("Fix"))).get("squash_commit_message").is_none());
+        assert!(merge_body(&merge_options(true, Some("  "))).get("squash_commit_message").is_none());
+        assert!(merge_body(&merge_options(true, None)).get("squash_commit_message").is_none());
+    }
 
     #[test]
     fn normalises_addresses() {

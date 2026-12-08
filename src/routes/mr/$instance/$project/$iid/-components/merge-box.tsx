@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
+import { useQuery } from '@tanstack/react-query';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { FaCheck, FaRegClock } from 'react-icons/fa';
 
@@ -13,8 +14,13 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { useSetting } from '@/hooks/use-setting';
 import { useHost, type MergeStrategy } from '@/lib/hosts';
 import type { MergeRequestDetail, RebaseMode } from '@/lib/ipc';
+import { mergeRequestCommitsQuery } from '@/lib/queries';
+import { buildSquashMessage, joinMessage, type SquashMessage } from '@/lib/squash-message';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -38,6 +44,7 @@ type Props = {
     rebase: RebaseMode | null;
     removeSourceBranch: boolean;
     whenPipelineSucceeds: boolean;
+    commitMessage: string | null;
   }) => void;
   onRebase: () => void;
 };
@@ -93,7 +100,27 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
   const picksStrategy = host.mergeStrategies.some((item) => item.startsWith('rebase'));
   const [removeBranch, setRemoveBranch] = useState(detail.removeSourceBranch);
   const [confirming, setConfirming] = useState(false);
+  const [bodyFrom] = useSetting('mergeMessageBody');
+  const [edited, setEdited] = useState<SquashMessage | null>(null);
   const { row } = detail;
+  const { data: commits } = useQuery(
+    mergeRequestCommitsQuery(row.instanceId, row.projectId, row.iid)
+  );
+  // The default follows the setting until the user types. Then the typed text stays.
+  const suggested = useMemo(
+    () =>
+      buildSquashMessage({
+        title: row.title,
+        iid: row.iid,
+        kind: host.kind,
+        description: detail.description,
+        commits: (commits ?? []).map((commit) => commit.title),
+        body: bodyFrom
+      }),
+    [row.title, row.iid, host.kind, detail.description, commits, bodyFrom]
+  );
+  const message = edited ?? suggested;
+  const squashing = picksStrategy ? strategy === 'squash' : squash;
   const open = detail.state === 'opened';
   const mergeable = detail.mergeStatus === 'mergeable';
   const pipelineRunning =
@@ -125,7 +152,12 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
 
   const start = () => {
     const how = picksStrategy ? strategyOptions(strategy) : { squash, rebase: null };
-    onMerge({ ...how, removeSourceBranch: removeBranch, whenPipelineSucceeds: canAuto });
+    onMerge({
+      ...how,
+      removeSourceBranch: removeBranch,
+      whenPipelineSucceeds: canAuto,
+      commitMessage: how.squash ? joinMessage(message) : null
+    });
     setConfirming(false);
   };
 
@@ -192,6 +224,32 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
         </label>
       ) : (
         <Option checked={squash} onChange={setSquash} label={copy.squash} />
+      )}
+      {squashing && (
+        <div className='flex flex-col gap-1.5'>
+          <Input
+            aria-label={copy.messageSubject}
+            value={message.subject}
+            onChange={(event) => setEdited({ ...message, subject: event.target.value })}
+            className='h-8 text-[13.5px]'
+          />
+          <Textarea
+            aria-label={copy.messageBody}
+            value={message.body}
+            rows={4}
+            onChange={(event) => setEdited({ ...message, body: event.target.value })}
+            className='max-h-60 min-h-20 text-[13px] leading-5'
+          />
+          {edited && (
+            <button
+              type='button'
+              onClick={() => setEdited(null)}
+              className='self-start text-xs text-foreground-subtle hover:text-foreground'
+            >
+              {copy.messageReset}
+            </button>
+          )}
+        </div>
       )}
       <Option checked={removeBranch} onChange={setRemoveBranch} label={copy.removeBranch} />
       <Button variant='secondary' disabled={!canMerge} onClick={() => setConfirming(true)}>

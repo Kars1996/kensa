@@ -1250,6 +1250,20 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     keywords: ['squash', 'merge', 'commits', 'one commit'],
     page: 'pullRequests'
   }),
+  choice(
+    'mergeMessageBody',
+    (['description', 'commits', 'none'] as const).map((value) => ({
+      value,
+      label: pr.mergeBodyOptions[value]
+    })),
+    {
+      id: 'merge-message-body',
+      title: pr.mergeBody,
+      hint: pr.mergeBodyHint,
+      keywords: ['squash', 'commit message', 'merge', 'description', 'commit list', 'body'],
+      page: 'pullRequests'
+    }
+  ),
   action(
     {
       id: 'pr-reviewers',

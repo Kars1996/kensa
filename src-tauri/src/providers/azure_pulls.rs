@@ -1441,8 +1441,13 @@ impl MergeStrategy {
     }
 }
 
-fn completion_options(strategy: MergeStrategy, delete_source: bool) -> Value {
-    json!({ "mergeStrategy": strategy.name(), "deleteSourceBranch": delete_source })
+fn completion_options(strategy: MergeStrategy, delete_source: bool, message: Option<&str>) -> Value {
+    let mut options =
+        json!({ "mergeStrategy": strategy.name(), "deleteSourceBranch": delete_source });
+    if let Some(message) = message {
+        options["mergeCommitMessage"] = message.into();
+    }
+    options
 }
 
 /// Complete a pull request. `sha` is the head the user looked at, so a push in between is
@@ -1454,10 +1459,11 @@ pub async fn complete(
     sha: &str,
     strategy: MergeStrategy,
     delete_source: bool,
+    message: Option<&str>,
 ) -> AppResult<()> {
     let mut payload = json!({
         "status": "completed",
-        "completionOptions": completion_options(strategy, delete_source),
+        "completionOptions": completion_options(strategy, delete_source, message),
     });
     if !sha.is_empty() {
         payload["lastMergeSourceCommit"] = json!({ "commitId": sha });
@@ -1472,11 +1478,12 @@ pub async fn set_auto_complete(
     on: bool,
     strategy: MergeStrategy,
     delete_source: bool,
+    message: Option<&str>,
 ) -> AppResult<()> {
     let who = if on { target.user_id.as_str() } else { EMPTY_GUID };
     let mut payload = json!({ "autoCompleteSetBy": { "id": who } });
     if on {
-        payload["completionOptions"] = completion_options(strategy, delete_source);
+        payload["completionOptions"] = completion_options(strategy, delete_source, message);
     }
     target.write(Method::PATCH, &target.pull_path(number), Some(&payload)).await.map(|_| ())
 }
@@ -2143,8 +2150,16 @@ mod tests {
         assert_eq!(MergeStrategy::Rebase.name(), "rebase");
         assert_eq!(MergeStrategy::RebaseMerge.name(), "rebaseMerge");
         assert_eq!(
-            completion_options(MergeStrategy::RebaseMerge, true),
+            completion_options(MergeStrategy::RebaseMerge, true, None),
             json!({ "mergeStrategy": "rebaseMerge", "deleteSourceBranch": true })
+        );
+        assert_eq!(
+            completion_options(MergeStrategy::Squash, false, Some("Fix (#1)\n\nWhy.")),
+            json!({
+                "mergeStrategy": "squash",
+                "deleteSourceBranch": false,
+                "mergeCommitMessage": "Fix (#1)\n\nWhy."
+            })
         );
     }
 
