@@ -83,6 +83,7 @@ const REVIEW_SHORTCUTS: ShortcutId[] = [
   'toggleViewed',
   'commentOnFile',
   'toggleWhitespace',
+  'findInDiff',
   'cycleLineCount'
 ];
 

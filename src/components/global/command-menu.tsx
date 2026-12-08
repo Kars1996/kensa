@@ -11,6 +11,7 @@ import {
   FaFolderOpen,
   FaInbox,
   FaPlay,
+  FaSearch,
   FaRegCircle,
   FaPlus,
   FaCodeBranch,
@@ -21,6 +22,7 @@ import {
   FaUserPlus
 } from 'react-icons/fa';
 
+import { FIND_EVENT } from '@/components/diff/use-diff-find';
 import { CommandSettings } from '@/components/global/command-menu-settings';
 import { toast } from '@/components/global/toaster';
 import { PersonalCommands } from '@/components/personal/command-items';
@@ -640,6 +642,17 @@ export function CommandMenu() {
                     label={COPY.issues.command.create}
                     shortcut={label('issueCreate')}
                     onSelect={run(() => openCreateIssue())}
+                  />
+                )}
+                {(onMergeRequest || params.repo) && (
+                  <Action
+                    icon={<FaSearch />}
+                    label={COPY.diffFind.command}
+                    shortcut={label('findInDiff')}
+                    onSelect={run(() => {
+                      // Wait for the menu to close, so the bar can take the focus.
+                      setTimeout(() => window.dispatchEvent(new Event(FIND_EVENT)), 50);
+                    })}
                   />
                 )}
                 {params.repo && !Number.isNaN(Number(params.repo)) && (
