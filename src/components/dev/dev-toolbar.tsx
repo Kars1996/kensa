@@ -23,7 +23,6 @@ import { commands, type HttpEntry, type LogEntry } from '@/lib/ipc';
 import { isMac } from '@/lib/platform';
 import { cacheSizeQuery, devLogsQuery, instancesQuery, networkLogQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
-import { useShell } from '@/lib/shell-context';
 import { cn } from '@/lib/utils';
 import { setDryRun } from '@/routes/onboarding/-components/dry-run';
 
@@ -619,36 +618,6 @@ function IssuesFixturesChip() {
     <Chip active={on} onClick={() => setOn(!on)}>
       {COPY.issues.fixtures.label}
     </Chip>
-  );
-}
-
-/**
- * A small pill in the bottom right corner of every debug build, so nobody mistakes it for a release.
- * It stays when the toolbar is hidden. A click shows or hides the toolbar. A red dot says a request failed.
- */
-export function DevBadge() {
-  const { devToolbarVisible, toggleDevToolbar } = useShell();
-  const { data: requests = [] } = useQuery(networkLogQuery);
-  const failed = requests.some((entry) => entry.status === 0 || entry.status >= 400);
-  return (
-    <button
-      type='button'
-      onClick={toggleDevToolbar}
-      aria-label={COPY.devToolbar.badgeTip(devToolbarVisible)}
-      data-tip={COPY.devToolbar.badgeTip(devToolbarVisible)}
-      // The toolbar publishes its own height. The pill sits above it while it is open.
-      style={{ bottom: 'calc(var(--shell-bottom, 0px) + 8px)' }}
-      className='fixed right-3 z-50 inline-flex h-5 items-center gap-1 rounded-full bg-warning px-2 font-mono text-[10.5px] font-bold text-background shadow-[0_1px_4px_rgba(0,0,0,.4)] transition-transform hover:scale-105 active:scale-95'
-    >
-      {COPY.devToolbar.badge}
-      {failed && (
-        <span
-          role='img'
-          aria-label={COPY.devToolbar.badgeFailed}
-          className='size-1.5 rounded-full bg-negative ring-1 ring-background/40'
-        />
-      )}
-    </button>
   );
 }
 

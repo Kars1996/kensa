@@ -1,5 +1,6 @@
 mod tray;
 mod commands;
+mod dev_marker;
 mod devtools;
 mod error;
 mod git;
@@ -296,12 +297,15 @@ pub fn run() {
             app.manage(AppState::new(data_dir));
             app.manage(tray::CloseToTray::default());
             app.manage(tray::TrayClicks::default());
+            app.manage(commands::attention::Attention::default());
             // Debug builds say so in the window title, so a dev build is never taken for a release.
             #[cfg(debug_assertions)]
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.set_title("Kensa (dev)");
             }
             tray::build(app.handle())?;
+            // Debug builds put the DEV marker on the icon and the tray from the start.
+            commands::attention::init(app.handle());
             // The window starts hidden (see tauri.conf.json), so it opens in its saved place with
             // no flash. Only a start at sign-in can stay in the tray, and only when the setting is
             // on. A manual start always shows the window.

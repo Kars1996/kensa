@@ -4,7 +4,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, Outlet, redirect, useLocation } from '@tanstack/react-router';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 
-import { DevBadge, DevToolbar } from '@/components/dev/dev-toolbar';
+import { DevToolbar } from '@/components/dev/dev-toolbar';
 import { CommandMenu } from '@/components/global/command-menu';
 import { CreateIssueDialog } from '@/components/global/create-issue-dialog';
 import { CreatePrDialog } from '@/components/global/create-pr-dialog';
@@ -96,7 +96,6 @@ function Shell() {
   useApplyDisplay();
   useRememberPage();
   const [motionMode] = useSetting('reduceMotion');
-  const [showDevBadge] = useSetting('showDevBadge');
   const [tabsOn] = useSetting('tabs');
   useTabSync();
   useTabClicks();
@@ -185,7 +184,6 @@ function Shell() {
         <AnimatePresence initial={false}>
           {import.meta.env.DEV && devToolbarVisible && <DevToolbar key='dev' />}
         </AnimatePresence>
-        {import.meta.env.DEV && showDevBadge && <DevBadge />}
       </div>
     </MotionConfig>
   );

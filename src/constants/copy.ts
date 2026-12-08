@@ -60,9 +60,6 @@ export const COPY = {
       onboarding: 'Preview onboarding'
     },
     badge: 'DEV',
-    badgeTip: (shown: boolean) =>
-      shown ? 'Dev build: hide the dev toolbar' : 'Dev build: show the dev toolbar',
-    badgeFailed: 'A request failed',
     hide: 'hide',
     detail: {
       close: 'Close details',
@@ -1725,8 +1722,6 @@ export const COPY = {
       windowGroup: 'Window',
       alwaysOnTop: 'Keep the window on top',
       alwaysOnTopHint: 'Kensa stays above other windows.',
-      devBadge: 'Show the DEV badge',
-      devBadgeHint: 'The small badge in debug builds that opens the dev toolbar.',
       safetyGroup: 'Safety',
       confirmDestructive: 'Ask before destructive actions',
       confirmDestructiveHint:
