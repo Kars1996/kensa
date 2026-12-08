@@ -1484,7 +1484,7 @@ export const COPY = {
       alertsOn: (count: number, total: number) => `Pop-ups on for ${count} of ${total} events`,
       quietOn: 'Quiet hours: on',
       quietOff: 'Quiet hours: off',
-      soundIs: (name: string) => `Sound: ${name}`,
+      soundIs: (volume: number) => (volume === 0 ? 'Sound off' : `Sound volume ${volume}%`),
       presetIs: (name: string) => `Shortcuts: ${name}`,
       customShortcuts: (count: number) =>
         count === 0
@@ -1829,10 +1829,51 @@ export const COPY = {
           hint: 'Someone comments on a request you wrote or are reviewing.'
         }
       },
-      soundName: 'Sound',
-      soundNameHint:
-        'Played with an event that has its Sound switch on. Quiet hours and pause mute it.',
-      sounds: { soft: 'Soft chime', bell: 'Bell', pop: 'Pop' },
+      sound: {
+        title: 'Sounds',
+        description: 'Pick a voice for each event. Quiet hours and pause mute them all.',
+        volume: 'Volume',
+        volumeHint: 'How loud every sound plays.',
+        muteFocused: 'Mute while Kensa is focused',
+        muteFocusedHint: 'Stay silent when the window is in front, since you can see the change.',
+        voiceFor: (event: string) => `Sound for ${event}`,
+        pushHint: 'Whether a push plays a sound is set under Editor, Git checks.',
+        events: {
+          review: 'Review requests',
+          rereview: 'Re-reviews',
+          mention: 'Mentions',
+          comments: 'New comments and replies',
+          approved: 'Approval received',
+          changes: 'Changes requested',
+          pipelinePassed: 'Pipeline passed',
+          pipelineFailed: 'Pipeline failed',
+          merged: 'Merged',
+          push: 'Push with checks',
+          snooze: 'Snooze'
+        },
+        eventHints: {
+          approved: 'Someone approves a request you wrote.',
+          changes: 'A reviewer asks for changes on a request you wrote.',
+          pipelinePassed: 'A pipeline you follow finishes green.',
+          pipelineFailed: 'A pipeline you follow fails.',
+          merged: 'A request you follow is merged.',
+          snooze: 'You snooze a request.'
+        } as Record<string, string>,
+        voices: {
+          soft: 'Soft chime',
+          bell: 'Bell',
+          pop: 'Pop',
+          ping: 'Ping',
+          double: 'Double tap',
+          call: 'Call',
+          rise: 'Rising notes',
+          knock: 'Low knock',
+          drop: 'Falling notes',
+          fanfare: 'Fanfare',
+          glide: 'Glide down',
+          tick: 'Tick'
+        }
+      },
       playSound: 'Play',
       snoozeHour: 'Snooze until',
       snoozeHourHint: 'A snoozed merge request comes back at this time, today or tomorrow.',

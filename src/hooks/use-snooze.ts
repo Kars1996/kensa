@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { useQueryClient } from '@tanstack/react-query';
+
 import { useSetting } from '@/hooks/use-setting';
+import { chime } from '@/lib/notify';
 import { nextMorning } from '@/lib/snooze';
 
 type Keyed = { instanceId: number; projectId: number; iid: number };
@@ -11,6 +14,7 @@ const TICK_MS = 60 * 1000;
 export function useSnooze() {
   const [snoozed, setSnoozed] = useSetting('snoozed');
   const [hour] = useSetting('snoozeHour');
+  const queryClient = useQueryClient();
   // The clock moves once a minute, so a snooze that ends wakes the row without a reload.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -22,12 +26,15 @@ export function useSnooze() {
     (row: Keyed) => {
       const next = { ...snoozed };
       if ((next[keyOf(row)] ?? 0) > Date.now()) delete next[keyOf(row)];
-      else next[keyOf(row)] = nextMorning(hour);
+      else {
+        next[keyOf(row)] = nextMorning(hour);
+        chime(queryClient, 'snooze');
+      }
       // Drop the ones that ended, so the setting does not grow for ever.
       for (const [key, until] of Object.entries(next)) if (until <= Date.now()) delete next[key];
       setSnoozed(next);
     },
-    [snoozed, setSnoozed, hour]
+    [snoozed, setSnoozed, hour, queryClient]
   );
   /** Snooze or wake many at once, in one write. */
   const setMany = useCallback(
@@ -40,8 +47,9 @@ export function useSnooze() {
       }
       for (const [key, ends] of Object.entries(next)) if (ends <= Date.now()) delete next[key];
       setSnoozed(next);
+      if (on && rows.length > 0) chime(queryClient, 'snooze');
     },
-    [snoozed, setSnoozed, hour]
+    [snoozed, setSnoozed, hour, queryClient]
   );
   const snoozedCount = Object.values(snoozed).filter((until) => until > now).length;
   return { isSnoozed, toggle, setMany, snoozedCount };

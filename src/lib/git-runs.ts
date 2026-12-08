@@ -150,7 +150,8 @@ function ranChecks(result: GitRun) {
 function chimeForPush(queryClient: QueryClient, op: GitOp, result: GitRun | null) {
   if (op !== 'push' || result?.outcome !== 'passed') return;
   const mode = read(queryClient, 'gitPushSound');
-  if (mode === 'always' || (mode === 'checks' && ranChecks(result))) chime(queryClient);
+  if (mode === 'always' || (mode === 'checks' && ranChecks(result)))
+    chime(queryClient, 'push', true);
 }
 
 /**

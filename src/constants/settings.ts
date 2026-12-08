@@ -116,7 +116,11 @@ export const SETTING_DEFAULTS = {
   notifyReplies: true,
   notifyDot: {} as Record<string, boolean>,
   notifySound: {} as Record<string, boolean>,
-  notifySoundName: 'soft' as 'soft' | 'bell' | 'pop',
+  /** The voice picked per event. An event with no entry uses its default voice. */
+  soundVoices: {} as Record<string, string>,
+  soundVolume: 70,
+  /** No sounds while the Kensa window has focus: you are looking at it already. */
+  soundMuteFocused: false,
   quietHours: false,
   quietFrom: '22:00',
   quietTo: '08:00',

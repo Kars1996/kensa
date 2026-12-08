@@ -29,6 +29,7 @@ import { useInboxSync } from '@/hooks/use-inbox-sync';
 import { useNativeMenuBlock } from '@/hooks/use-native-menu-block';
 import { useOnboardingWindow } from '@/hooks/use-onboarding-window';
 import { useRememberPage } from '@/hooks/use-remember-page';
+import { useRequestSounds } from '@/hooks/use-request-sounds';
 import { useSetting } from '@/hooks/use-setting';
 import { useShellShortcuts } from '@/hooks/use-shell-shortcuts';
 import { useTabClicks, useTabSync } from '@/hooks/use-tabs';
@@ -121,6 +122,7 @@ function Shell() {
     return () => window.clearTimeout(timer);
   }, [onboarding]);
   useInboxSync();
+  useRequestSounds();
   useWarmRepos();
   useAutoGuides();
   return (

@@ -5,7 +5,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SelectField } from '@/components/ui/select';
 import { useSetting } from '@/hooks/use-setting';
-import { playSound, SOUND_NAMES } from '@/lib/sound';
+import {
+  DEFAULT_VOICES,
+  MATRIX_EVENTS,
+  playSound,
+  SOUND_DEFAULT_ON,
+  SOUND_EVENTS,
+  SOUND_VOICES,
+  type SoundEvent,
+  type SoundVoice
+} from '@/lib/sound';
 
 import { COPY } from '@/constants';
 
@@ -62,13 +71,88 @@ function MatrixRow({ kind }: { kind: Kind }) {
   );
 }
 
+/** The volume, the focus rule, and one row per event: its switch, its voice and a preview. */
+function SoundsGroup() {
+  const copy = COPY.settings.notifications;
+  const sound = copy.sound;
+  const [volume, setVolume] = useSetting('soundVolume');
+  const [muteFocused, setMuteFocused] = useSetting('soundMuteFocused');
+  const [voices, setVoices] = useSetting('soundVoices');
+  const [switches, setSwitches] = useSetting('notifySound');
+  const voiceOf = (event: SoundEvent) => (voices[event] ?? DEFAULT_VOICES[event]) as SoundVoice;
+  return (
+    <SettingsGroup title={sound.title} description={sound.description}>
+      <SettingsRow settingId='sound-volume' title={sound.volume} hint={sound.volumeHint}>
+        <input
+          type='range'
+          min={0}
+          max={100}
+          step={5}
+          value={volume}
+          aria-label={sound.volume}
+          onChange={(event) => setVolume(Number(event.target.value))}
+          // A sound at the new level confirms the slider, once the user lets go.
+          onPointerUp={() => playSound(voiceOf('review'), volume)}
+          onKeyUp={() => playSound(voiceOf('review'), volume)}
+          className='w-40 accent-foreground'
+        />
+        <span className='w-10 text-right text-xs text-foreground-subtle tabular-nums'>
+          {volume}%
+        </span>
+      </SettingsRow>
+      <SettingsRow
+        settingId='sound-mute-focused'
+        title={sound.muteFocused}
+        hint={sound.muteFocusedHint}
+      >
+        <Toggle checked={muteFocused} onChange={setMuteFocused} label={sound.muteFocused} />
+      </SettingsRow>
+      {SOUND_EVENTS.map((event) => {
+        const inMatrix = (MATRIX_EVENTS as readonly string[]).includes(event);
+        const hasSwitch = !inMatrix && event !== 'push';
+        const hint =
+          event === 'push'
+            ? sound.pushHint
+            : (sound.eventHints as Record<string, string | undefined>)[event];
+        return (
+          <SettingsRow
+            key={event}
+            settingId={`sound-${event}`}
+            title={sound.events[event]}
+            hint={hint}
+          >
+            {hasSwitch && (
+              <Toggle
+                checked={switches[event] ?? SOUND_DEFAULT_ON[event]}
+                onChange={(value) => setSwitches({ ...switches, [event]: value })}
+                label={`${sound.events[event]}: ${copy.channels.sound}`}
+              />
+            )}
+            <SelectField
+              aria-label={sound.voiceFor(sound.events[event])}
+              value={voiceOf(event)}
+              onValueChange={(value) => {
+                setVoices({ ...voices, [event]: value });
+                playSound(value, volume);
+              }}
+              options={SOUND_VOICES.map((value) => ({ value, label: sound.voices[value] }))}
+            />
+            <Button variant='secondary' size='sm' onClick={() => playSound(voiceOf(event), volume)}>
+              {copy.playSound}
+            </Button>
+          </SettingsRow>
+        );
+      })}
+    </SettingsGroup>
+  );
+}
+
 function NotificationsPage() {
   const copy = COPY.settings.notifications;
   const [quiet, setQuiet] = useSetting('quietHours');
   const [hour, setHour] = useSetting('snoozeHour');
   const [from, setFrom] = useSetting('quietFrom');
   const [to, setTo] = useSetting('quietTo');
-  const [soundName, setSoundName] = useSetting('notifySoundName');
   return (
     <SettingsPage title={copy.title} description={copy.description}>
       <SettingsGroup title={COPY.settings.groups.alerts}>
@@ -82,21 +166,8 @@ function NotificationsPage() {
           <MatrixRow key={kind} kind={kind} />
         ))}
       </SettingsGroup>
+      <SoundsGroup />
       <SettingsGroup title={COPY.settings.groups.delivery}>
-        <SettingsRow settingId='sound-name' title={copy.soundName} hint={copy.soundNameHint}>
-          <SelectField
-            aria-label={copy.soundName}
-            value={soundName}
-            onValueChange={(value) => {
-              setSoundName(value);
-              playSound(value);
-            }}
-            options={SOUND_NAMES.map((name) => ({ value: name, label: copy.sounds[name] }))}
-          />
-          <Button variant='secondary' size='sm' onClick={() => playSound(soundName)}>
-            {copy.playSound}
-          </Button>
-        </SettingsRow>
         <SettingsRow settingId='snooze-hour' title={copy.snoozeHour} hint={copy.snoozeHourHint}>
           <SelectField
             aria-label={copy.snoozeHour}

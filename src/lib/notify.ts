@@ -8,7 +8,7 @@ import {
 import { commands } from '@/lib/ipc';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { settingsQuery } from '@/lib/queries';
-import { playSound } from '@/lib/sound';
+import { DEFAULT_VOICES, playSound, SOUND_DEFAULT_ON, type SoundEvent } from '@/lib/sound';
 
 import { COPY } from '@/constants';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
@@ -172,7 +172,8 @@ export async function announce(queryClient: QueryClient, rawEvents: Event[], for
   const sounds = read(queryClient, 'notifySound');
   const wantsDesktop = (event: Event) => force || read(queryClient, desktopKeys[event.kind]);
   const wantsDot = (event: Event) => force || (dots[event.kind] ?? true);
-  const wantsSound = (event: Event) => force || (sounds[event.kind] ?? false);
+  const wantsSound = (event: Event) =>
+    force || (sounds[event.kind] ?? SOUND_DEFAULT_ON[event.kind]);
   const relevant = events.filter(
     (event) => wantsDesktop(event) || wantsDot(event) || wantsSound(event)
   );
@@ -188,7 +189,8 @@ export async function announce(queryClient: QueryClient, rawEvents: Event[], for
 
   const quiet =
     !force && (read(queryClient, 'pausedUntil') > Date.now() || inQuietHours(queryClient));
-  if (!quiet && relevant.some(wantsSound)) playSound(read(queryClient, 'notifySoundName'));
+  const sounding = relevant.find(wantsSound);
+  if (!quiet && sounding) voiceFor(queryClient, sounding.kind, force);
   const wanted = relevant.filter(wantsDesktop);
   if (wanted.length === 0) return;
 
@@ -263,10 +265,22 @@ export async function sendTest(
 export const notificationsQuiet = (queryClient: QueryClient) =>
   read(queryClient, 'pausedUntil') > Date.now() || inQuietHours(queryClient);
 
-/** The notification sound, for work the user started and walked away from. It waits while paused or in quiet hours. */
-export function chime(queryClient: QueryClient) {
-  if (read(queryClient, 'pausedUntil') > Date.now() || inQuietHours(queryClient)) return;
-  playSound(read(queryClient, 'notifySoundName'));
+/** Play the voice chosen for an event at the saved volume. Muted while focused, unless `force`. */
+function voiceFor(queryClient: QueryClient, event: SoundEvent, force = false) {
+  if (!force && read(queryClient, 'soundMuteFocused') && document.hasFocus()) return;
+  const voice = read(queryClient, 'soundVoices')[event] ?? DEFAULT_VOICES[event];
+  playSound(voice as Parameters<typeof playSound>[0], read(queryClient, 'soundVolume'));
+}
+
+/**
+ * The sound of an event the user caused or waits for: a push, a snooze, a pipeline result. It
+ * waits while paused, in quiet hours, or when the event's own switch is off.
+ */
+export function chime(queryClient: QueryClient, event: SoundEvent, ignoreSwitch = false) {
+  if (notificationsQuiet(queryClient)) return;
+  const on = read(queryClient, 'notifySound')[event] ?? SOUND_DEFAULT_ON[event];
+  if (!ignoreSwitch && !on) return;
+  voiceFor(queryClient, event);
 }
 
 /** A plain desktop notification, for work the user started and walked away from. It waits while paused or in quiet hours. */
