@@ -40,7 +40,12 @@ export type Choice = {
   checked?: boolean;
   /** A key that picks this one while the search box is empty. */
   hint?: string;
+  /** More text the search box also matches, such as a sign-in name. */
+  search?: string;
 };
+
+/** The text a search matches, lower case and without accents, so "zoe" finds "Zoë". */
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** The list inside every picker: a search box and rows with an icon, a name and a tick. */
 export function ChoiceList({
@@ -56,6 +61,15 @@ export function ChoiceList({
 }) {
   return (
     <Command
+      // Every word typed has to be in the row, in any order.
+      filter={(value, search) =>
+        fold(search)
+          .split(/[\s,]+/)
+          .filter(Boolean)
+          .every((word) => value.includes(word))
+          ? 1
+          : 0
+      }
       // The number keys of the priority list pick a row while nothing is typed.
       onKeyDown={(event) => {
         const target = event.target as HTMLInputElement;
@@ -75,7 +89,7 @@ export function ChoiceList({
           {choices.map((choice) => (
             <CommandItem
               key={choice.value}
-              value={`${choice.label} ${choice.value}`}
+              value={fold(`${choice.label} ${choice.search ?? ''} ${choice.value}`)}
               onSelect={() => onSelect(choice.value)}
               data-checked={choice.checked ?? false}
               className='gap-2.5 py-1.5'
@@ -124,6 +138,7 @@ export const personChoices = (
   ...people.map((person) => ({
     value: person.id,
     label: person.name,
+    search: person.username,
     icon: <PersonAvatar person={person} instanceId={instanceId} />,
     checked: current === person.id
   }))
@@ -249,6 +264,7 @@ export function IssuePickerContent({
           ...[...people].map(([value, person]) => ({
             value,
             label: person.name,
+            search: person.username,
             icon: <PersonAvatar person={person} instanceId={first.instanceId} />,
             checked: current === value
           }))
