@@ -1285,7 +1285,32 @@ export const COPY = {
     more: 'Repository options',
     errorTitle: 'Could not add the repository',
     actionFailed: 'Git could not finish that',
-    tabs: { changes: 'Changes', history: 'History', branches: 'Branches' },
+    tabs: { changes: 'Changes', history: 'History', branches: 'Branches', preview: 'Preview' },
+    preview: {
+      noBranch: 'Check out a branch to preview what a push and a request would show.',
+      against: (base: string) => `Compared with ${base}`,
+      noBase: 'No base branch was found, so there is nothing to compare with.',
+      pushTitle: 'Push',
+      nothingToPush: 'Everything on this branch is on the host already.',
+      notPublished: (count: number) =>
+        `Not on the host yet. A push publishes the branch with ${count} ${count === 1 ? 'commit' : 'commits'}.`,
+      willPush: (count: number, upstream: string) =>
+        `${count} ${count === 1 ? 'commit goes' : 'commits go'} to ${upstream}.`,
+      uncommitted: (count: number) =>
+        `${count} uncommitted ${count === 1 ? 'change is' : 'changes are'} not part of a push.`,
+      requestTitle: 'Request',
+      summary: (commits: number, files: number) =>
+        `${commits} ${commits === 1 ? 'commit' : 'commits'} changing ${files} ${files === 1 ? 'file' : 'files'}.`,
+      behind: (count: number, base: string) =>
+        `${count} ${count === 1 ? 'commit' : 'commits'} on ${base} are not in this branch yet.`,
+      flagsTitle: 'Flags',
+      noFlags: 'No flag rule matches these changes.',
+      fileCount: (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`,
+      open: 'Open a request…',
+      reviewRun: 'Review changes with AI',
+      reviewIntro: (branch: string, base: string) =>
+        `Changes of the branch ${branch} compared with ${base}. They are not on the host yet.`
+    },
     resizeList: 'Resize the file list',
     toolbar: {
       currentBranch: 'Current branch',
