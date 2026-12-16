@@ -613,3 +613,13 @@ html[data-ui-font='system'] {
   max-width: 100%;
   overflow-x: auto;
 }
+
+/* Matches of the page find. The diff paints its own inside its shadow tree. */
+::highlight(kensa-page-find) {
+  background-color: rgba(242, 180, 107, 0.38);
+  color: inherit;
+}
+::highlight(kensa-page-find-current) {
+  background-color: #f2b46b;
+  color: #0c0c0b;
+}

@@ -28,7 +28,7 @@ export function CollapsedToolbarMac() {
         <>
           <span className='w-1' />
           <TabStrip />
-          <div data-tauri-drag-region className='h-full min-w-6 flex-1' />
+          <div data-tauri-drag-region className='h-full w-4 shrink-0' />
         </>
       )}
     </div>
@@ -40,7 +40,7 @@ export function TabRowMac() {
   return (
     <div data-tauri-drag-region className='flex h-[38px] shrink-0 items-center px-2 edge-b'>
       <TabStrip />
-      <div data-tauri-drag-region className='h-full min-w-6 flex-1' />
+      <div data-tauri-drag-region className='h-full w-4 shrink-0' />
     </div>
   );
 }

@@ -162,7 +162,7 @@ export const COPY = {
     unread: 'Has something new',
     scrollLeft: 'Scroll tabs left',
     scrollRight: 'Scroll tabs right',
-    kinds: { request: 'Request', issue: 'Issue', repo: 'Local repository' }
+    kinds: { request: 'Request', issue: 'Issue', repo: 'Local repository', page: 'Page' }
   },
   inbox: {
     title: 'Review requests',
@@ -745,7 +745,26 @@ export const COPY = {
     uploading: 'Uploading…',
     uploadFailed: 'Could not upload the file',
     imageUnavailable: 'Image unavailable',
-    editorGone: 'The editor closed before the upload finished'
+    editorGone: 'The editor closed before the upload finished',
+    tableTools: {
+      label: 'Table tools',
+      rowAbove: 'Add a row above',
+      rowAboveShort: 'Above',
+      rowBelow: 'Add a row below',
+      rowBelowShort: 'Below',
+      columnBefore: 'Add a column to the left',
+      columnBeforeShort: 'Left',
+      columnAfter: 'Add a column to the right',
+      columnAfterShort: 'Right',
+      deleteRow: 'Delete this row',
+      rowShort: 'Row',
+      deleteColumn: 'Delete this column',
+      headerRow: 'Turn the header row on or off',
+      headerShort: 'Header',
+      image: 'Put a picture in this cell',
+      imageShort: 'Picture',
+      deleteTable: 'Delete the table'
+    }
   },
   uploads: {
     unsupported: (host: string) => `${host} does not take files from Kensa yet.`,
@@ -2303,6 +2322,10 @@ export const COPY = {
     position: (at: number, total: number, capped: boolean) =>
       `${at} of ${total}${capped ? '+' : ''}`,
     command: 'Find in the diff'
+  },
+  pageFind: {
+    label: 'Find on the page',
+    placeholder: 'Find on the page'
   },
   commandMenu: {
     placeholder: 'Search or jump to…',

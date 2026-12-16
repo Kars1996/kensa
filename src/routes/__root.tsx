@@ -13,6 +13,7 @@ import { ErrorDialog } from '@/components/global/error-dialog';
 import { HandoverDialog } from '@/components/global/handover-dialog';
 import { LightboxProvider } from '@/components/global/lightbox';
 import { PrivacyIndicator, PrivacyProvider, usePrivacyShortcut } from '@/components/global/private';
+import { PageFind } from '@/components/global/page-find';
 import { Sidebar } from '@/components/global/sidebar';
 import { CollapsedToolbarMac, TabRowMac } from '@/components/global/title-bar-mac';
 import { OnboardingControls } from '@/components/global/title-bar-onboarding';
@@ -172,6 +173,7 @@ function Shell() {
           </SidebarProvider>
         )}
         <CommandMenu />
+        <PageFind />
         <PersonalHost />
         <WorkFlowDialog />
         <HandoverDialog />

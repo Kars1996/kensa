@@ -3,7 +3,18 @@
  * A tab is one open request, issue or local repository. Pinned tabs always sit first.
  */
 
-export type TabKind = 'request' | 'issue' | 'repo';
+export type TabKind = 'request' | 'issue' | 'repo' | 'page';
+
+/** The sidebar pages that can be a tab. The key of such a tab is `page:<id>`. */
+export const PAGE_TAB_IDS = [
+  'inbox',
+  'reviewing',
+  'mine',
+  'mentions',
+  'flagged',
+  'issues',
+  'todos'
+] as const;
 
 export type Tab = {
   /** What the tab shows, such as `request:1:7:42`. One tab per key. */
@@ -37,6 +48,9 @@ export function parseTabPath(pathname: string): TabTarget | null {
   }
   if (parts[0] === 'local' && parts.length >= 2) {
     return { key: `repo:${parts[1]}`, kind: 'repo', base: `/local/${parts[1]}` };
+  }
+  if ((PAGE_TAB_IDS as readonly string[]).includes(parts[0] ?? '')) {
+    return { key: `page:${parts[0]}`, kind: 'page', base: `/${parts[0]}` };
   }
   return null;
 }
@@ -147,7 +161,7 @@ export function nthTab(tabs: Tab[], number: number): Tab | null {
   return number >= 9 ? tabs[tabs.length - 1] : (tabs[number - 1] ?? null);
 }
 
-const KINDS: TabKind[] = ['request', 'issue', 'repo'];
+const KINDS: TabKind[] = ['request', 'issue', 'repo', 'page'];
 
 /** Read tabs from saved data. Anything that does not fit is dropped, and each key stays once. */
 export function normaliseTabs(raw: unknown): Tab[] {

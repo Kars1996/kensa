@@ -15,6 +15,7 @@ import {
   FaThumbtack,
   FaTimes
 } from 'react-icons/fa';
+import type { IconType } from 'react-icons';
 
 import { RowMenu } from '@/components/global/row-menu';
 import { useInboxRows } from '@/hooks/use-focus';
@@ -23,13 +24,24 @@ import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { useTabs } from '@/hooks/use-tabs';
 import { rowKey } from '@/lib/notify';
+import { SIDEBAR_PAGES } from '@/lib/sidebar-items';
 import { useShortcuts } from '@/lib/shortcuts';
 import type { Tab } from '@/lib/tabs-model';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
-const KIND_ICON = { request: FaCodeBranch, issue: FaRegCircle, repo: FaFolderOpen } as const;
+const KIND_ICON = {
+  request: FaCodeBranch,
+  issue: FaRegCircle,
+  repo: FaFolderOpen,
+  page: FaRegCircle
+} as const;
+
+/** A page tab uses the icon of its sidebar item. */
+const PAGE_ICON: Record<string, IconType> = Object.fromEntries(
+  SIDEBAR_PAGES.map((page) => [`page:${page.id}`, page.icon])
+);
 const DRAG_THRESHOLD = 5;
 
 type Drag = { key: string; dx: number; over: string | null };
@@ -58,7 +70,7 @@ function TabItem({
   onPointerDown
 }: ItemProps) {
   const { activate, close, closeOther, closeRight, pin, tabs } = actions;
-  const Icon = KIND_ICON[tab.kind];
+  const Icon = PAGE_ICON[tab.key] ?? KIND_ICON[tab.kind];
   const dragging = drag?.key === tab.key;
   const copy = COPY.tabs;
   const closeLabel = useShortcuts().label('tabClose');
@@ -72,8 +84,11 @@ function TabItem({
       : null;
   return (
     <RowMenu
-      // Tabs share the room down to a least width. After that the strip scrolls.
-      className={cn('flex', tab.pinned ? 'w-8 shrink-0' : 'min-w-[96px] flex-[0_1_168px]')}
+      // Tabs share the whole strip evenly, up to a most width. Below a least width the strip scrolls.
+      className={cn(
+        'flex',
+        tab.pinned ? 'w-8 shrink-0' : 'max-w-[260px] min-w-[120px] flex-[1_1_180px]'
+      )}
       items={() => [
         { label: tab.pinned ? copy.unpin : copy.pin, onSelect: () => pin(tab.key) },
         { label: copy.copyLink, onSelect: () => void navigator.clipboard.writeText(tab.path) },
@@ -121,7 +136,7 @@ function TabItem({
           active
             ? 'bg-card text-foreground ring-1 ring-line shadow-[inset_0_1px_0_color-mix(in_srgb,var(--color-white)_4%,transparent)]'
             : 'text-foreground-muted hover:bg-surface-2 hover:text-foreground',
-          dragging && 'z-10 opacity-90 shadow-lg'
+          dragging && 'z-10 opacity-90 shadow-md'
         )}
       >
         {dropSide && (
@@ -257,10 +272,15 @@ export function TabStrip({ className }: { className?: string }) {
   const startDrag = (event: ReactPointerEvent<HTMLElement>, key: string) => {
     if (event.button !== 0) return;
     const startX = event.clientX;
+    const box = elements.current.get(key)?.getBoundingClientRect();
+    const bounds = scroller.current?.getBoundingClientRect();
     let started = false;
     const onMove = (move: PointerEvent) => {
-      const dx = move.clientX - startX;
-      if (!started && Math.abs(dx) < DRAG_THRESHOLD) return;
+      const raw = move.clientX - startX;
+      // The tab stays inside the strip, so it never slides under the buttons or gets cut off.
+      const dx =
+        box && bounds ? Math.min(Math.max(raw, bounds.left - box.left), bounds.right - box.right) : raw;
+      if (!started && Math.abs(raw) < DRAG_THRESHOLD) return;
       started = true;
       setDrag({ key, dx, over: overOf(move.clientX, key) });
     };
@@ -293,7 +313,10 @@ export function TabStrip({ className }: { className?: string }) {
 
   if (tabs.length === 0) return null;
   return (
-    <div className={cn('flex min-w-0 items-center gap-0.5', className)}>
+    <div
+      data-tauri-drag-region
+      className={cn('flex min-w-0 flex-1 items-center gap-0.5', className)}
+    >
       {overflow.left && (
         <button
           type='button'
@@ -308,11 +331,18 @@ export function TabStrip({ className }: { className?: string }) {
         ref={scroller}
         role='tablist'
         aria-label={COPY.tabs.strip}
-        className='no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto overflow-y-hidden px-0.5 py-1'
+        data-tauri-drag-region
+        className='no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden px-0.5 py-1.5'
       >
         {tabs.map((tab) => {
           const known = info.get(tab.key);
-          const name = known?.title ?? (tab.title || COPY.tabs.kinds[tab.kind]);
+          const name =
+            known?.title ??
+            (tab.title ||
+              (tab.kind === 'page'
+                ? SIDEBAR_PAGES.find((page) => `page:${page.id}` === tab.key)?.label
+                : undefined) ||
+              COPY.tabs.kinds[tab.kind]);
           const parts = tab.key.split(':');
           const label =
             tab.kind === 'request' ? `${mark(Number(parts[1]), Number(parts[3]))} ${name}` : name;

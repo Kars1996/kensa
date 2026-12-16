@@ -26,6 +26,7 @@ import {
   FaTable
 } from 'react-icons/fa';
 
+import { MarkdownTableTools } from '@/components/global/markdown-table-tools';
 import {
   createMention,
   mentionNode,
@@ -285,6 +286,11 @@ export function MarkdownEditor({
     onUploaded: (markdown) => {
       const live = editorRef.current;
       if (!live) return;
+      // In a table cell the pictures go at the cursor, on one line, so the table stays a table.
+      if (live.isActive('table')) {
+        live.chain().focus().insertContent(markdown.join(' '), { contentType: 'markdown' }).run();
+        return;
+      }
       for (const item of markdown) {
         // Each goes after the last one. A picture that was just added is selected, and adding
         // over it would replace it, which is why only one of several used to stay.
@@ -306,7 +312,8 @@ export function MarkdownEditor({
       // Cells hold inline text only, so a table round-trips as GFM. Tab and Shift+Tab move between cells.
       TableKit.configure({ table: { resizable: false } }),
       Placeholder.configure({ placeholder: placeholder ?? COPY.editor.placeholder }),
-      AssetImage.configure({ instanceId, projectId, projectPath } as never),
+      // Inline, so a picture can sit inside a table cell.
+      AssetImage.configure({ instanceId, projectId, projectPath, inline: true } as never),
       createMention(mentionBridge)
     ],
     content: value,
@@ -442,6 +449,9 @@ export function MarkdownEditor({
     return (
       <div className={className}>
         <EditorContent editor={editor} className='kensa-editor kensa-editor-bare' />
+        {editor && (
+          <MarkdownTableTools editor={editor} onImage={onAttach} imageOff={files.disabled} />
+        )}
         {fileField}
         {popup}
       </div>
@@ -490,6 +500,9 @@ export function MarkdownEditor({
           />
         </div>
         {notice}
+        {editor && (
+          <MarkdownTableTools editor={editor} onImage={onAttach} imageOff={files.disabled} />
+        )}
         <div className='flex items-center gap-1 px-3 pt-2 pb-2.5'>
           {attach}
           <button
@@ -538,6 +551,9 @@ export function MarkdownEditor({
     >
       <EditorContent editor={editor} className='kensa-editor px-4 pt-3 pb-1' />
       {notice}
+      {editor && (
+        <MarkdownTableTools editor={editor} onImage={onAttach} imageOff={files.disabled} />
+      )}
       <div className='flex items-center gap-2 px-2 pt-1 pb-2'>
         {editor && (
           <Toolbar
