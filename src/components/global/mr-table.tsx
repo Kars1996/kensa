@@ -31,14 +31,6 @@ export type RowSelection = {
 
 export const rowKey = (row: MergeRequestRow) => `${row.instanceId}:${row.projectId}:${row.iid}`;
 
-export function mrParams(row: MergeRequestRow) {
-  return {
-    instance: String(row.instanceId),
-    project: String(row.projectId),
-    iid: String(row.iid)
-  };
-}
-
 const TABLE_COLUMNS =
   'grid grid-cols-[36px_170px_minmax(0,1fr)_84px_104px_36px_56px_56px_70px_24px] gap-3';
 

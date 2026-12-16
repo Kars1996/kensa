@@ -18,6 +18,7 @@ import { EditorIcon } from '@/components/global/editor-icon';
 import { Private } from '@/components/global/private';
 import { toast } from '@/components/global/toaster';
 import { BranchTodoBadge } from '@/components/personal/branch-todos';
+import { ConfirmDialog } from '@/components/global/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -28,14 +29,6 @@ import {
   CommandList,
   CommandSeparator
 } from '@/components/ui/command';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,47 +55,6 @@ import { COPY, PR_COPY, WORK_COPY } from '@/constants';
 import { DiffStyleToggle } from './diff-style-toggle';
 import { LinkedChips } from './linked-chips';
 import { NewBranchDialog } from './new-branch-dialog';
-
-type ConfirmProps = {
-  open: boolean;
-  title: string;
-  body: string;
-  confirm: string;
-  cancel: string;
-  destructive?: boolean;
-  onConfirm: () => void;
-  onClose: () => void;
-};
-
-function ConfirmDialog({
-  open,
-  title,
-  body,
-  confirm,
-  cancel,
-  destructive,
-  onConfirm,
-  onClose
-}: ConfirmProps) {
-  return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{body}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant='ghost' onClick={onClose}>
-            {cancel}
-          </Button>
-          <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm}>
-            {confirm}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 function BranchRow({
   branch,

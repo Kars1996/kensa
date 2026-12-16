@@ -35,7 +35,6 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 const NETWORK_GRID = 'grid grid-cols-[96px_48px_minmax(0,1fr)_44px_64px_60px_52px] gap-2.5';
 
 // Placeholder numbers until the Rust core reports real ones.
-const STATS = { flags: 0 };
 
 /** Frames per second over a short window, measured on the real UI thread. */
 function useFps() {
@@ -717,7 +716,7 @@ export function DevToolbar() {
         <Divider />
         <OnboardingChip />
         <IssuesFixturesChip />
-        <Chip onClick={() => toggle('flags')}>{STATS.flags} flags</Chip>
+        <Chip onClick={() => toggle('flags')}>Flags</Chip>
         <span className='flex-1' />
         <Chip>
           <kbd className='kbd-chip'>

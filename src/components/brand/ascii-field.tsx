@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { seeded } from '@/lib/seeded-random';
 import { cn } from '@/lib/utils';
 
 import { createPass, fitCanvas, getContext, useRenderLoop } from './gl';
@@ -77,18 +78,6 @@ void main() {
 
 const FONT = '11px "Geist Mono Variable", ui-monospace, monospace';
 const LINE = 14;
-
-/** A small seeded generator, so the layout is the same on every resize and every start. */
-function seeded(seed: number) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Rows of code-shaped runs: an indent, a length, a gap, over and over. 1 inside a run. */
 function buildMask(cols: number, rows: number) {

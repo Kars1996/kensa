@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { FaMinus, FaPlus, FaUndo } from 'react-icons/fa';
 
+import { splitPath } from '@/components/diff/patch-stats';
 import { SelectionAction, SelectionBar } from '@/components/global/selection-bar';
 import { BranchTodos } from '@/components/personal/branch-todos';
 import { Button } from '@/components/ui/button';
@@ -38,13 +39,6 @@ const BADGE: Record<ChangeStatus, { letter: string; className: string }> = {
   untracked: { letter: 'U', className: 'bg-positive/15 text-positive' },
   conflicted: { letter: '!', className: 'bg-negative/15 text-negative' }
 };
-
-function splitPath(path: string) {
-  const index = path.lastIndexOf('/');
-  return index === -1
-    ? { dir: '', name: path }
-    : { dir: path.slice(0, index + 1), name: path.slice(index + 1) };
-}
 
 const rowKey = (source: FileSource, path: string) => `${source}:${path}`;
 

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useSearch } from '@tanstack/react-router';
 import { emit } from '@tauri-apps/api/event';
-import { ArrowUpRight, BellOff, Clock, Power } from 'lucide-react';
+import { FaBellSlash, FaClock, FaExternalLinkAlt, FaPowerOff } from 'react-icons/fa';
 
 import markUrl from '@/assets/brand/mark-still.png';
 import { Avatar } from '@/components/global/avatar';
@@ -71,14 +71,14 @@ function TrayMenu() {
       className='flex h-screen flex-col overflow-hidden bg-card p-1.5 text-foreground ring-1 ring-line-strong'
     >
       <TrayAction
-        icon={ArrowUpRight}
+        icon={FaExternalLinkAlt}
         label={copy.open}
         onClick={() => void commands.showMainWindow()}
       />
-      <TrayAction icon={Clock} label={copy.snooze} onClick={() => void act('tray-snooze-all')} />
-      <TrayAction icon={BellOff} label={copy.pause} onClick={() => void act('tray-pause')} />
+      <TrayAction icon={FaClock} label={copy.snooze} onClick={() => void act('tray-snooze-all')} />
+      <TrayAction icon={FaBellSlash} label={copy.pause} onClick={() => void act('tray-pause')} />
       <span className='mx-2 my-1 h-px shrink-0 bg-surface-3' />
-      <TrayAction icon={Power} label={copy.quit} onClick={() => void commands.quitApp()} />
+      <TrayAction icon={FaPowerOff} label={copy.quit} onClick={() => void commands.quitApp()} />
     </main>
   );
 }
@@ -211,13 +211,13 @@ function TrayPopover() {
           })}
         </ul>
         <nav role='menu' className='shrink-0 border-t border-line p-1.5'>
-          <TrayAction icon={ArrowUpRight} label={copy.open} onClick={() => void open()} />
+          <TrayAction icon={FaExternalLinkAlt} label={copy.open} onClick={() => void open()} />
           <TrayAction
-            icon={Clock}
+            icon={FaClock}
             label={copy.snooze}
             onClick={() => void act('tray-snooze-all')}
           />
-          <TrayAction icon={BellOff} label={copy.pause} onClick={() => void act('tray-pause')} />
+          <TrayAction icon={FaBellSlash} label={copy.pause} onClick={() => void act('tray-pause')} />
         </nav>
       </div>
     </main>
