@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 export function MarkdownTable({ children }: ComponentProps<'table'>) {
   return (
     <div className='my-2 max-w-full overflow-x-auto rounded-[10px] ring-1 ring-line'>
-      <table className='w-max min-w-full border-collapse text-[13px] [&_tbody_tr:nth-child(even)]:bg-secondary/40 [&_tbody_tr:last-child_td]:border-b-0'>
+      <table className='w-max min-w-full border-collapse text-[13px] [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-surface-2 [&_tbody_tr:last-child_td]:border-b-0 [&_td_img]:my-0.5 [&_td_img]:max-h-48 [&_td_img]:rounded-md'>
         {children}
       </table>
     </div>
@@ -22,7 +22,7 @@ export function MarkdownTh({ children, style }: ComponentProps<'th'>) {
   return (
     <th
       style={style}
-      className='border-b border-line-strong bg-secondary px-3 py-1.5 text-left font-medium text-foreground'
+      className='border-b border-line-strong bg-secondary px-3 py-2 text-left text-xs font-medium tracking-wide text-foreground-muted uppercase'
     >
       {children}
     </th>

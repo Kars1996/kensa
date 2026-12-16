@@ -120,7 +120,11 @@ function SidebarItem({ to, icon: Icon, label, count, attention, pageId, onCustom
       ]}
     >
       <SidebarMenuItem>
-        <SidebarMenuButton isActive={active} render={<Link to={to} />} className={NAV_BUTTON_CLASS}>
+        <SidebarMenuButton
+          isActive={active}
+          render={<Link to={to} data-tab-path={to} data-tab-title={label} data-tab-link />}
+          className={NAV_BUTTON_CLASS}
+        >
           <Icon size={14} />
           <span className='flex-1 truncate'>{label}</span>
           {attention && (

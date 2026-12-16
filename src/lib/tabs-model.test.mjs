@@ -30,8 +30,11 @@ test('addresses map to one tab per entity, sub pages included', () => {
   assert.equal(parseTabPath('/mr/1/2/3').base, '/mr/1/2/3');
   assert.equal(parseTabPath('/issues/4/99').key, 'issue:4:99');
   assert.equal(parseTabPath('/local/7/history').key, 'repo:7');
-  assert.equal(parseTabPath('/inbox'), null);
-  assert.equal(parseTabPath('/issues'), null);
+  assert.equal(parseTabPath('/inbox').key, 'page:inbox');
+  assert.equal(parseTabPath('/inbox/1:2:3').base, '/inbox');
+  assert.equal(parseTabPath('/issues').key, 'page:issues');
+  assert.equal(parseTabPath('/todos').kind, 'page');
+  assert.equal(parseTabPath('/'), null);
   assert.equal(parseTabPath('/settings/general'), null);
 });
 

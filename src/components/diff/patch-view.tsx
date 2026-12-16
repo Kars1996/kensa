@@ -510,6 +510,7 @@ export default function PatchView({
       <FindProvider value={find.share}>
         <div
           ref={wrapper}
+          data-diff-find={bare ? undefined : ''}
           className='flex flex-col'
           onKeyDown={(event) => {
             if (event.key === 'Escape' && find.open) find.close();

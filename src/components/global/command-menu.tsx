@@ -935,34 +935,36 @@ export function CommandMenu() {
             {preview}
           </div>
         )}
-        <div className='flex items-center gap-4 border-t border-line px-4 py-2 text-xs text-foreground-subtle'>
-          <span>
-            <Key>↑</Key>
-            <Key>↓</Key> {COPY.commandMenu.move}
-          </span>
-          <span>
-            <Key>↵</Key> {COPY.commandMenu.run}
-          </span>
-          <span>
-            <Key>Tab</Key> {copy.groups}
-          </span>
-          <span>
-            <Key>Esc</Key>{' '}
-            {choiceFor || (scoped && scopeOrigin === 'typed')
-              ? COPY.commandMenu.settings.stepBack
-              : COPY.commandMenu.close}
-          </span>
-          {!scoped && !choiceFor && (
-            <span className='hidden truncate lg:inline'>
-              {MARK_KEYS.map(([mark, id]) => (
-                <span key={mark} className='mr-2'>
-                  <Key>{label(id)}</Key>
-                  {COMMAND_COPY.keys[mark]}
-                </span>
-              ))}
+        <div className='flex flex-col gap-1.5 border-t border-line px-4 py-2 text-xs text-foreground-subtle'>
+          <div className='flex flex-wrap items-center gap-x-4 gap-y-1'>
+            <span className='whitespace-nowrap'>
+              <Key>↑</Key>
+              <Key>↓</Key> {COPY.commandMenu.move}
             </span>
-          )}
-          <span className='ml-auto truncate' role='status' aria-live='polite'>
+            <span className='whitespace-nowrap'>
+              <Key>↵</Key> {COPY.commandMenu.run}
+            </span>
+            <span className='whitespace-nowrap'>
+              <Key>Tab</Key> {copy.groups}
+            </span>
+            <span className='whitespace-nowrap'>
+              <Key>Esc</Key>{' '}
+              {choiceFor || (scoped && scopeOrigin === 'typed')
+                ? COPY.commandMenu.settings.stepBack
+                : COPY.commandMenu.close}
+            </span>
+            {!scoped && !choiceFor && (
+              <span className='ml-auto flex flex-wrap items-center gap-x-3 gap-y-1'>
+                {MARK_KEYS.map(([mark, id]) => (
+                  <span key={mark} className='whitespace-nowrap'>
+                    <Key>{label(id)}</Key>
+                    {COMMAND_COPY.keys[mark]}
+                  </span>
+                ))}
+              </span>
+            )}
+          </div>
+          <span className='leading-snug' role='status' aria-live='polite'>
             {status ||
               (scoped
                 ? COPY.commandMenu.settings.scopeFooter

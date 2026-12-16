@@ -12,7 +12,7 @@ import { NavCluster } from './nav-cluster';
 import { WindowControlsWin } from './window-controls-win';
 
 export function TitleBarWin() {
-  const { setCommandMenuOpen } = useShell();
+  const { setCommandMenuOpen, sidebarCollapsed, sidebarWidth } = useShell();
   const [tabs] = useSetting('tabs');
   return (
     <header
@@ -20,14 +20,21 @@ export function TitleBarWin() {
       className='flex shrink-0 items-center gap-1.5 pl-3'
       style={{ height: WIN_TITLE_BAR_HEIGHT }}
     >
-      <img src={appIcon} alt='' draggable={false} className='size-[18px] rounded-[5px]' />
-      <span className='w-1.5' />
-      <NavCluster />
+      {/* With the sidebar open, this block is as wide as the sidebar, so the tabs start at its edge. */}
+      <div
+        data-tauri-drag-region
+        className='flex shrink-0 items-center gap-1.5'
+        style={tabs && !sidebarCollapsed ? { width: Math.max(sidebarWidth - 12, 0) } : undefined}
+      >
+        <img src={appIcon} alt='' draggable={false} className='size-[18px] rounded-[5px]' />
+        <span className='w-1.5' />
+        <NavCluster />
+        <div data-tauri-drag-region className='h-full flex-1' />
+      </div>
       {tabs ? (
         <>
-          <span className='w-1' />
           <TabStrip />
-          <div data-tauri-drag-region className='mx-1 h-full min-w-6 flex-1' />
+          <div data-tauri-drag-region className='mx-1 h-full w-4 shrink-0' />
         </>
       ) : (
         <>
