@@ -5,14 +5,15 @@ import { FaFilter, FaTimes } from 'react-icons/fa';
 import { Segmented } from '@/components/global/segmented';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+
+import { COPY } from '@/constants';
+
 import {
   activeFields,
   withoutField,
   type FilterField,
   type FilterSearch
-} from '@/lib/history-filter';
-
-import { COPY } from '@/constants';
+} from '../-lib/history-filter';
 
 const copy = COPY.localRepo.history.filters;
 const DEBOUNCE_MS = 250;

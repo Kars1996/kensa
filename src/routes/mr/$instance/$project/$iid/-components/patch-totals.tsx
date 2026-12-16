@@ -3,23 +3,23 @@ import { useHotkeys } from 'react-hotkeys-hook';
 import { Checkbox } from '@/components/global/checkbox';
 import { MiddleClip } from '@/components/global/middle-clip';
 import { RichTooltip, TipKeys } from '@/components/ui/tooltip';
-import { useCountTween } from '@/hooks/use-count-tween';
 import { useSetting } from '@/hooks/use-setting';
-import { mrKeyOf } from '@/lib/keys';
 import type { StatKind } from '@/lib/flags';
+import { mrKeyOf } from '@/lib/keys';
 import { useShortcuts } from '@/lib/shortcuts';
+import { cn } from '@/lib/utils';
+
+import { COPY } from '@/constants';
+
 import {
   isInStatView,
   nextStatView,
   setStatView,
   statViewOrder,
   useStatView
-} from '@/lib/stat-view';
-import type { StatView } from '@/lib/stat-view';
-import { cn } from '@/lib/utils';
-
-import { COPY } from '@/constants';
-
+} from '../-lib/stat-view';
+import type { StatView } from '../-lib/stat-view';
+import { useCountTween } from '../-lib/use-count-tween';
 import { usePatchSummary } from './overview-panels';
 
 type Ids = { instanceId: number; projectId: number; iid: number; headSha: string };

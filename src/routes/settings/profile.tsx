@@ -10,7 +10,6 @@ import { Private } from '@/components/global/private';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useProfile } from '@/hooks/use-profile';
-import { avatarFromFile } from '@/lib/avatar-file';
 import { commands } from '@/lib/ipc';
 import { isMac, isWindows } from '@/lib/platform';
 import { instancesQuery } from '@/lib/queries';
@@ -20,6 +19,7 @@ import { useShellActions } from '@/lib/shell-context';
 import { COPY } from '@/constants';
 
 import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings-page';
+import { avatarFromFile } from './-lib/avatar-file';
 
 export const Route = createFileRoute('/settings/profile')({ component: ProfilePage });
 

@@ -14,12 +14,13 @@ import {
   CommandList
 } from '@/components/ui/command';
 import { useDebounced } from '@/hooks/use-debounced';
-import { type Pickable } from '@/hooks/use-review-people';
 import type { HostInfo } from '@/lib/hosts';
 import { describeError, type VoteKind } from '@/lib/ipc';
 import { prPeopleQuery } from '@/lib/pr-queries';
 
 import { COPY } from '@/constants';
+
+import { type Pickable } from '../-lib/use-review-people';
 
 const copy = COPY.mr.people;
 

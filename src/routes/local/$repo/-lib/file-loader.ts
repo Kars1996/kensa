@@ -1,8 +1,7 @@
 import type { FileDiffContentsLoader } from '@pierre/diffs';
 
 import type { MediaSource } from '@/components/diff/media';
-
-import { commands } from './ipc';
+import { commands } from '@/lib/ipc';
 
 type Source =
   | { kind: 'staged' }

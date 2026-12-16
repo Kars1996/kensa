@@ -11,12 +11,12 @@ import { useSetting } from '@/hooks/use-setting';
 import { categoryOf, evaluateFlags, statKind, summarizePatch } from '@/lib/flags';
 import { mrKeyOf } from '@/lib/keys';
 import { useShortcuts } from '@/lib/shortcuts';
-import { isInStatView, useStatView } from '@/lib/stat-view';
 
 import { COPY } from '@/constants';
 import type { FlagSeverity } from '@/constants/flags';
 
 import { type FileFilter } from '../-components/file-filter';
+import { isInStatView, useStatView } from './stat-view';
 import type { ChangesPatchState } from './use-changes-patch';
 
 export function useChangesFiles({

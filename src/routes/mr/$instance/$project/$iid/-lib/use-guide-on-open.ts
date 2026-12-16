@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
-import { mrKeyOf } from '@/lib/keys';
 import { aiReady } from '@/lib/ai';
 import { loadGuide, makeGuide } from '@/lib/guide';
+import { mrKeyOf } from '@/lib/keys';
 import { read } from '@/lib/notify';
 
 // Each push is tried once per session, so reopening a request never pays for the same draft twice.

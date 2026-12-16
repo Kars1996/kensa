@@ -4,11 +4,11 @@ import { useHotkeys } from 'react-hotkeys-hook';
 
 import { useLsp } from '@/hooks/use-lsp';
 import { useSetting } from '@/hooks/use-setting';
-import { mergeRequestFileLoader, mergeRequestMedia } from '@/lib/mr-file-loader';
 
 import { COPY } from '@/constants';
 
 import { GROUP } from './group';
+import { mergeRequestFileLoader, mergeRequestMedia } from './mr-file-loader';
 import type { ChangesFilesState } from './use-changes-files';
 import type { ChangesPatchState } from './use-changes-patch';
 

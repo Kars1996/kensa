@@ -12,10 +12,11 @@ import { openDevTab } from '@/lib/dev-link';
 import { hostOf, hostTitle } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
 import { asArray } from '@/lib/issue-cache';
-import { classifyFailure, failureDetails } from '@/lib/load-error';
 import { instancesQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
+
+import { classifyFailure, failureDetails } from '../-lib/load-error';
 
 const copy = COPY.mr.loadError;
 

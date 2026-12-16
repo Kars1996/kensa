@@ -4,7 +4,6 @@ import { useNavigate } from '@tanstack/react-router';
 import { FaPlus, FaTimes } from 'react-icons/fa';
 
 import { IssueMention } from '@/components/global/issue-mention';
-import { useRepoWorkItems } from '@/hooks/use-repo-work-items';
 import type { Issue } from '@/lib/bindings.gen';
 import { mentionedWorkItems } from '@/lib/issues-model';
 import { useCommitIssues, useCommitLinks } from '@/lib/issues-queries/commits';
@@ -12,6 +11,7 @@ import { StatusIcon } from '@/routes/issues/-components/issue-icons';
 
 import { COPY } from '@/constants';
 
+import { useRepoWorkItems } from '../-lib/use-repo-work-items';
 import { LinkWorkItemDialog } from './link-work-item-dialog';
 
 const copy = COPY.localRepo.history.workItems;

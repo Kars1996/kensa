@@ -3,20 +3,19 @@ import { useEffect, useRef, useState } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
 import { Skeleton } from '@/components/ui/skeleton';
-import { issueKey } from '@/lib/keys';
 import type { Issue, IssuePerson } from '@/lib/bindings.gen';
-import { BOARD_ORDER, type BoardColumn } from '@/lib/issues-board';
 import { type SelectMode } from '@/lib/issues-model';
+import { issueKey } from '@/lib/keys';
 import { useShortcuts } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';
 
+import { BOARD_ORDER, type BoardColumn } from '../-lib/issues-board';
+import { Column } from './board-column';
+import { COLUMN_WIDTH } from './board-layout';
+import { HiddenColumns } from './hidden-columns';
 import type { PickerKind } from './issue-picker';
 import { useStatusDrag } from './status-drag';
-
-import { Column } from './board-column';
-import { HiddenColumns } from './hidden-columns';
-import { COLUMN_WIDTH } from './board-layout';
 
 type BoardProps = {
   /** The columns that are on the board. Hidden ones are in the panel. */

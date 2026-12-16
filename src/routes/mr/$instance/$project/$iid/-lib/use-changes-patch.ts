@@ -4,9 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { fileAnchor, usePatchFiles } from '@/components/diff/patch-stats';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
-import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
-import { useWideScreen } from '@/hooks/use-wide-screen';
 import { commands } from '@/lib/ipc';
 import {
   discussionsQuery,
@@ -21,6 +19,8 @@ import {
 
 import { type Scope } from '../-components/scope-bar';
 import { GROUP } from './group';
+import { useReviewActions } from './use-review-actions';
+import { useWideScreen } from './use-wide-screen';
 
 export function useChangesPatch({
   instanceId,

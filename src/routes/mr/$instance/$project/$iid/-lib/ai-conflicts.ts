@@ -1,11 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { fileNameOf } from '@/lib/paths';
 import { askAiJson } from '@/lib/ai';
 import { aiSkipReason, trimForAi } from '@/lib/ai-input';
 import { JsonAnswerError, type JsonSchema } from '@/lib/ai-json';
 import type { Segment } from '@/lib/bindings.gen';
 import { contextAround, plainLine, type ConflictSegment } from '@/lib/conflicts';
+import { fileNameOf } from '@/lib/paths';
 
 const CONFLICTS_SYSTEM = `You help a developer merge one conflict in a source file. You are given the conflict only: the common ancestor (when known), the version on the developer's branch ("source"), the version on the target branch ("target"), and a few lines of code before and after it.
 Give the text that replaces the whole conflict (no conflict markers), one short sentence on what you kept and why, and your confidence.

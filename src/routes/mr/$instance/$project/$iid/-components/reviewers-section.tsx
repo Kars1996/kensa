@@ -5,18 +5,17 @@ import { FaPlus, FaRedo, FaTimes } from 'react-icons/fa';
 import { Avatar } from '@/components/global/avatar';
 import { Private } from '@/components/global/private';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
-import { useReviewPeople } from '@/hooks/use-review-people';
 import type { HostInfo } from '@/lib/hosts';
 import { type MergeRequestDetail, type VoteKind } from '@/lib/ipc';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
-import { VoteGlyph } from './vote-glyph';
-
+import { useMergeRequestActions } from '../-lib/use-merge-request-actions';
+import { useReviewPeople } from '../-lib/use-review-people';
 import { PersonSearch } from './person-search';
 import { ADD_BUTTON, ICON_BUTTON, type PanelProps, Section, asPickable } from './picker-section';
+import { VoteGlyph } from './vote-glyph';
 
 const copy = COPY.mr.people;
 

@@ -5,17 +5,17 @@ import { FaMagic } from 'react-icons/fa';
 
 import { Button } from '@/components/ui/button';
 import { useSetting } from '@/hooks/use-setting';
-import { mrKeyOf } from '@/lib/keys';
 import { useAi } from '@/lib/ai';
 import { aiSkipReason } from '@/lib/ai-input';
 import type { Discussion } from '@/lib/ipc';
-import { judgeCacheKey, judgeComment, type Judgeable } from '@/lib/judge';
 import { onJudgeRequest } from '@/lib/judge-bus';
-import { runPool, summarize, type JudgeResult } from '@/lib/judge-model';
+import { mrKeyOf } from '@/lib/keys';
 import { mergeRequestQuery } from '@/lib/queries';
 
 import { WORK_COPY } from '@/constants';
 
+import { judgeCacheKey, judgeComment, type Judgeable } from '../-lib/judge';
+import { runPool, summarize, type JudgeResult } from '../-lib/judge-model';
 import type { Context } from './activity';
 import { useIsMine } from './judge-thread';
 

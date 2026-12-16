@@ -1,8 +1,7 @@
 import type { FileDiffContentsLoader } from '@pierre/diffs';
 
 import type { MediaSource } from '@/components/diff/media';
-
-import { commands } from './ipc';
+import { commands } from '@/lib/ipc';
 
 /** Give a merge request's pictures, videos and files to the viewer, to show and to save. */
 export function mergeRequestMedia(

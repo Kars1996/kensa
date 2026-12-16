@@ -1,19 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { mrKeyOf } from '@/lib/keys';
 import { askAi, extractJson } from '@/lib/ai';
 import { readCached, removeCached, writeCached } from '@/lib/ai-cache';
 import { aiSkipReason, trimForAi } from '@/lib/ai-input';
 import { codeAround, type CodeRow } from '@/lib/diff-context';
 import { commands, type Note, type NotePosition } from '@/lib/ipc';
-import {
-  JUDGE_SYSTEM,
-  judgeKey,
-  judgePrompt,
-  numberedWindow,
-  parseJudge,
-  type JudgeResult
-} from '@/lib/judge-model';
+import { mrKeyOf } from '@/lib/keys';
 import {
   mergeRequestPatchQuery,
   mergeRequestQuery,
@@ -22,6 +14,15 @@ import {
 } from '@/lib/queries';
 
 import { WORK_COPY } from '@/constants';
+
+import {
+  JUDGE_SYSTEM,
+  judgeKey,
+  judgePrompt,
+  numberedWindow,
+  parseJudge,
+  type JudgeResult
+} from './judge-model';
 
 const copy = WORK_COPY.judge;
 

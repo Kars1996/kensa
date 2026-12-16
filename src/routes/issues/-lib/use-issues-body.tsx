@@ -8,7 +8,6 @@ import { openWorkFlow } from '@/hooks/use-work-flow';
 import type { Issue } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
-import { pinColumn } from '@/lib/issues-board';
 import { isUnsupported } from '@/lib/issues-queries/core';
 import { issueKey } from '@/lib/keys';
 
@@ -21,6 +20,7 @@ import { type PickerKind } from '../-components/issue-picker';
 import { rowId } from '../-components/issue-row';
 import { EmptyState, ErrorState, NoHostState } from '../-components/issue-states';
 import { IssueTree } from '../-components/issue-tree';
+import { pinColumn } from './issues-board';
 import type { IssuesLayoutState } from './use-issues-layout';
 import type { IssuesSelectionState } from './use-issues-selection';
 import type { IssuesState } from './use-issues-state';

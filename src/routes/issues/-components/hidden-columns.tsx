@@ -1,15 +1,14 @@
 import { motion } from 'motion/react';
 import { FaChevronDown } from 'react-icons/fa';
 
-import { type BoardColumn } from '@/lib/issues-board';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { type BoardColumn } from '../-lib/issues-board';
+import { useZoneLook } from './board-column';
 import { StatusIcon } from './issue-icons';
 import { useStatusDrag } from './status-drag';
-
-import { useZoneLook } from './board-column';
 
 /** One row of the Hidden columns panel. It shows its column on click and takes a card dropped on it. */
 function HiddenRow({ column, onShow }: { column: BoardColumn; onShow: () => void }) {

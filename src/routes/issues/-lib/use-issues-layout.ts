@@ -1,7 +1,6 @@
 import { useCallback, useMemo } from 'react';
 
 import type { Issue, StatusCategory } from '@/lib/bindings.gen';
-import { boardColumns, isColumnHidden, sharedProject } from '@/lib/issues-board';
 import { childProgress, groupIssues } from '@/lib/issues-model';
 import { useIssueOptions, useIssueParents } from '@/lib/issues-queries/detail';
 import { buildTree, ancestorsOf } from '@/lib/issues-tree';
@@ -10,6 +9,7 @@ import { issueKey } from '@/lib/keys';
 import { COPY } from '@/constants';
 
 import { flatten } from '../-components/issue-list';
+import { boardColumns, isColumnHidden, sharedProject } from './issues-board';
 import type { IssuesState } from './use-issues-state';
 
 export function useIssuesLayout({

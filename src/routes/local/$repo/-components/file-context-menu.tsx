@@ -13,13 +13,13 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
-import { useRepoActions } from '@/hooks/use-repo-actions';
 import { useSetting } from '@/hooks/use-setting';
-import { ignoreOptions } from '@/lib/ignore-patterns';
 import type { ChangeEntry } from '@/lib/ipc';
 
 import { COPY } from '@/constants';
 
+import { ignoreOptions } from '../-lib/ignore-patterns';
+import { useRepoActions } from '../-lib/use-repo-actions';
 import type { FileSource } from './sources';
 
 export type MenuTarget = { entry: ChangeEntry; source: FileSource };

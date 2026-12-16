@@ -1,8 +1,9 @@
 import { type ReactNode } from 'react';
 
-import { type Pickable } from '@/hooks/use-review-people';
 import type { HostInfo } from '@/lib/hosts';
 import { type MergeRequestDetail, type Person } from '@/lib/ipc';
+
+import { type Pickable } from '../-lib/use-review-people';
 
 export const ICON_BUTTON =
   'hidden size-5 place-items-center rounded text-foreground-subtle hover:bg-surface-3 hover:text-foreground group-hover/person:grid focus-visible:grid';

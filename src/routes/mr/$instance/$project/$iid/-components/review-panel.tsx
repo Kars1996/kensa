@@ -6,21 +6,17 @@ import { FindingBody } from '@/components/global/ai-finding';
 import { Card } from '@/components/global/card';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
-import { useReviewActions } from '@/hooks/use-review-actions';
-import { mrKeyOf } from '@/lib/keys';
 import { useAi } from '@/lib/ai';
 import { prepareDiff } from '@/lib/ai-input';
-import {
-  loadReview,
-  reviewKey,
-  reviewMergeRequest,
-  type Finding
-} from '@/lib/ai-review';
+import { loadReview, reviewKey, reviewMergeRequest, type Finding } from '@/lib/ai-review';
 import { hostOf } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
+import { mrKeyOf } from '@/lib/keys';
 import { instancesQuery, mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
+
+import { useReviewActions } from '../-lib/use-review-actions';
 
 const copy = COPY.mr.review;
 

@@ -9,12 +9,10 @@ import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Toggle } from '@/components/global/toggle';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useRefMark } from '@/hooks/use-ref-mark';
-import { useReviewActions } from '@/hooks/use-review-actions';
-import { fileNameOf } from '@/lib/paths';
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError, type ReviewDecision } from '@/lib/ipc';
+import { fileNameOf } from '@/lib/paths';
 import { draftsQuery, instancesQuery, mergeRequestQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
@@ -22,6 +20,9 @@ import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
+
+import { useMergeRequestActions } from '../-lib/use-merge-request-actions';
+import { useReviewActions } from '../-lib/use-review-actions';
 
 type Props = { instanceId: number; projectId: number; iid: number };
 

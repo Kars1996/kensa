@@ -5,7 +5,6 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCreateIssueState } from '@/hooks/use-create-issue';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useSetting } from '@/hooks/use-setting';
-import { completeView } from '@/lib/issues-filter';
 import { CLOSED_CATEGORIES, matchesQuery, matchesView } from '@/lib/issues-model';
 import { useIssueFixtures } from '@/lib/issues-queries/core';
 import { useIssueList } from '@/lib/issues-queries/list';
@@ -19,6 +18,7 @@ import { useDeleteFlow } from '../-components/issue-delete';
 import { listMemory } from '../-components/issue-list';
 import { type PickerRequest } from '../-components/issue-picker';
 import { type UndoRequest } from '../-components/undo-bar';
+import { completeView } from './issues-filter';
 
 /** The "open as" settings apply once each time Kensa starts. After that the last choice stays. */
 export let startupApplied = false;

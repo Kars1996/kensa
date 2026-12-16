@@ -20,11 +20,11 @@ import { useSetting } from '@/hooks/use-setting';
 import { useHost, type MergeStrategy } from '@/lib/hosts';
 import type { MergeRequestDetail, RebaseMode } from '@/lib/ipc';
 import { mergeRequestCommitsQuery } from '@/lib/queries';
-import { buildSquashMessage, joinMessage, type SquashMessage } from '@/lib/squash-message';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { buildSquashMessage, joinMessage, type SquashMessage } from '../-lib/squash-message';
 import { ResolveConflictsButton } from './conflict-banner';
 
 const copy = COPY.mr.merge;

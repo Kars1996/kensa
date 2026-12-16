@@ -16,13 +16,13 @@ import {
 import { commands, describeError } from '@/lib/ipc';
 import { read, write } from '@/lib/notify';
 import { settingsQuery } from '@/lib/queries';
-import { buildExport, parseImport, resettableKeys } from '@/lib/settings-io';
 import { useShellActions } from '@/lib/shell-context';
 import { syncCloseToTray } from '@/lib/tray';
 
 import { COPY } from '@/constants';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
+import { buildExport, parseImport, resettableKeys } from '../-lib/settings-io';
 import { SettingsGroup, SettingsRow } from './settings-page';
 
 const FILTERS = [{ name: 'JSON', extensions: ['json'] }];

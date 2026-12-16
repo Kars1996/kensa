@@ -10,20 +10,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
-import { issueKey } from '@/lib/keys';
 import type { Issue, IssuePerson } from '@/lib/bindings.gen';
-import { type BoardColumn } from '@/lib/issues-board';
 import { isMe, type SelectMode } from '@/lib/issues-model';
+import { issueKey } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { type BoardColumn } from '../-lib/issues-board';
+import { BoardCard } from './board-card';
+import { CARD_ESTIMATE, CARD_GAP, COLUMN_WIDTH } from './board-layout';
 import { StatusIcon } from './issue-icons';
 import type { PickerKind } from './issue-picker';
 import { useStatusDrag, useStatusDrop } from './status-drag';
-
-import { CARD_ESTIMATE, CARD_GAP, COLUMN_WIDTH } from './board-layout';
-import { BoardCard } from './board-card';
 
 type ColumnProps = {
   column: BoardColumn;

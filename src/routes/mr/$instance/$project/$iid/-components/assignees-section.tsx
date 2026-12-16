@@ -5,12 +5,12 @@ import { FaPlus, FaTimes } from 'react-icons/fa';
 import { Avatar } from '@/components/global/avatar';
 import { Private } from '@/components/global/private';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useReviewPeople } from '@/hooks/use-review-people';
 
 import { COPY } from '@/constants';
 
-import { ADD_BUTTON, ICON_BUTTON, type PanelProps, Section, asPickable } from './picker-section';
+import { useReviewPeople } from '../-lib/use-review-people';
 import { PersonSearch } from './person-search';
+import { ADD_BUTTON, ICON_BUTTON, type PanelProps, Section, asPickable } from './picker-section';
 
 const copy = COPY.mr.people;
 

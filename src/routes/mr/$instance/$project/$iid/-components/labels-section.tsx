@@ -12,11 +12,11 @@ import {
   CommandList
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useReviewPeople } from '@/hooks/use-review-people';
 import { prLabelsQuery } from '@/lib/pr-queries';
 
 import { COPY } from '@/constants';
 
+import { useReviewPeople } from '../-lib/use-review-people';
 import { ADD_BUTTON, type PanelProps, Section } from './picker-section';
 
 const copy = COPY.mr.people;

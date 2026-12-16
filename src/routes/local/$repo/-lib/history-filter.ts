@@ -1,4 +1,4 @@
-import type { LogFilter } from './bindings.gen';
+import type { LogFilter } from '@/lib/bindings.gen';
 
 /** The filter part of the history page's search params. Empty fields are left out of the URL. */
 export type FilterSearch = {

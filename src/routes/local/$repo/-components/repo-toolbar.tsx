@@ -14,11 +14,11 @@ import {
   FaTrash
 } from 'react-icons/fa';
 
+import { ConfirmDialog } from '@/components/global/confirm-dialog';
 import { EditorIcon } from '@/components/global/editor-icon';
 import { Private } from '@/components/global/private';
 import { toast } from '@/components/global/toaster';
 import { BranchTodoBadge } from '@/components/personal/branch-todos';
-import { ConfirmDialog } from '@/components/global/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Command,
@@ -41,7 +41,6 @@ import { openCreatePr } from '@/hooks/use-create-pr';
 import { openHandover } from '@/hooks/use-handover';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useRemoteLink } from '@/hooks/use-remote-link';
-import { isDirtySwitchError, useRepoActions } from '@/hooks/use-repo-actions';
 import { useSetting } from '@/hooks/use-setting';
 import { isRunning, useGitRun } from '@/lib/git-runs';
 import { commands, describeError, type Branch } from '@/lib/ipc';
@@ -52,6 +51,7 @@ import { useShortcuts } from '@/lib/shortcuts';
 
 import { COPY, PR_COPY, WORK_COPY } from '@/constants';
 
+import { isDirtySwitchError, useRepoActions } from '../-lib/use-repo-actions';
 import { DiffStyleToggle } from './diff-style-toggle';
 import { LinkedChips } from './linked-chips';
 import { NewBranchDialog } from './new-branch-dialog';

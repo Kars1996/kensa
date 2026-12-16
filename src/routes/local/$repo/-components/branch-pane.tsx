@@ -19,13 +19,14 @@ import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { useSetting } from '@/hooks/use-setting';
-import { fileLoader, mediaSource } from '@/lib/file-loader';
 import { formatWhen } from '@/lib/format';
 import type { BranchStat } from '@/lib/ipc';
 import { branchDiffQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
+
+import { fileLoader, mediaSource } from '../-lib/file-loader';
 
 const COPY_BRANCHES = COPY.localRepo.branches;
 

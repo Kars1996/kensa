@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { useReviewActions } from '@/hooks/use-review-actions';
-import { fileDrafts, filePosition, fileThreads } from '@/lib/file-comments';
 import { discussionsQuery, draftsQuery, mergeRequestQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
 
+import { fileDrafts, filePosition, fileThreads } from '../-lib/file-comments';
+import { useReviewActions } from '../-lib/use-review-actions';
 import { type Context, DraftView, Thread } from './activity';
 import { CommentComposer } from './comment-composer';
 

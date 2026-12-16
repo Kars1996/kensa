@@ -5,14 +5,14 @@ import { FaPlus, FaTimes } from 'react-icons/fa';
 
 import { WorkItemPicker } from '@/components/global/work-item-picker';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useRepoWorkItems } from '@/hooks/use-repo-work-items';
-import { issueDetailQuery } from '@/lib/issues-queries/detail';
 import { useIssueFixtures } from '@/lib/issues-queries/core';
+import { issueDetailQuery } from '@/lib/issues-queries/detail';
 import { cn } from '@/lib/utils';
 import { branchWorkItemIds } from '@/lib/work-items';
 
 import { COPY } from '@/constants';
 
+import { useRepoWorkItems } from '../-lib/use-repo-work-items';
 import { StatusIcon } from '../../../issues/-components/issue-icons';
 
 const copy = COPY.localRepo.commit.workItems;
