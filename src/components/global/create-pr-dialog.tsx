@@ -7,7 +7,7 @@ import { ClosesPicker } from '@/components/global/create-pr/closes-picker';
 import { LabelsPicker } from '@/components/global/create-pr/labels-picker';
 import { PeoplePicker } from '@/components/global/create-pr/people-picker';
 import { PILL, PrPillPicker, TogglePill } from '@/components/global/create-pr/pill-picker';
-import { usePrForm, FormProps } from '@/components/global/create-pr/use-pr-form';
+import { usePrForm, type FormProps } from '@/components/global/create-pr/use-pr-form';
 import { WorkItemsPicker } from '@/components/global/create-pr/work-items-picker';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Private } from '@/components/global/private';
