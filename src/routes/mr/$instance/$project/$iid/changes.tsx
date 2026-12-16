@@ -19,7 +19,7 @@ import {
   filterPatch,
   ignoreWhitespaceChanges
 } from '@/components/diff/patch-stats';
-import type { LineNote } from '@/components/diff/patch-view';
+import type { LineNote } from '@/components/diff/file-section';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { Checkbox } from '@/components/global/checkbox';
 import { FlagBadge } from '@/components/global/flag-badge';
