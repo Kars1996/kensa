@@ -9,7 +9,7 @@ import { PeoplePicker } from '@/components/global/create-pr/people-picker';
 import { PILL, PrPillPicker, TogglePill } from '@/components/global/create-pr/pill-picker';
 import { usePrForm, type FormProps } from '@/components/global/create-pr/use-pr-form';
 import { WorkItemsPicker } from '@/components/global/create-pr/work-items-picker';
-import { MarkdownEditor } from '@/components/global/markdown-editor';
+import { MarkdownEditor } from './markdown-editor';
 import { Private } from '@/components/global/private';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';

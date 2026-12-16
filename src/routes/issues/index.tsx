@@ -45,7 +45,8 @@ import { COPY, WORK_COPY } from '@/constants';
 import { DEFAULT_ISSUES_VIEW, type IssuesView } from '@/constants/settings';
 
 import { FixturesButton } from './-components/fixtures-button';
-import { BoardMoveKeys, BoardOverlay, BoardSkeleton, IssueBoard } from './-components/issue-board';
+import { BoardMoveKeys, BoardSkeleton, IssueBoard } from './-components/issue-board';
+import { BoardOverlay } from './-components/board-card';
 import { RecentlyDeleted, useDeleteFlow } from './-components/issue-delete';
 import { FilterChips, FilterMenu } from './-components/issue-filter-menu';
 import {

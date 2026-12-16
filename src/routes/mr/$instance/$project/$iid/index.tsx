@@ -22,13 +22,11 @@ import {
   SummaryPanel,
   WhatChangedPanel
 } from './-components/overview-panels';
-import {
-  AssigneesSection,
-  DetailsCard,
-  LabelsSection,
-  MilestonePicker,
-  ReviewersSection
-} from './-components/pickers';
+import { AssigneesSection } from './-components/assignees-section';
+import { DetailsCard } from './-components/details-card';
+import { LabelsSection } from './-components/labels-section';
+import { MilestonePicker } from './-components/milestone-picker';
+import { ReviewersSection } from './-components/reviewers-section';
 import { ReviewPanel } from './-components/review-panel';
 import { useWorkItemsAvailable, WorkItemsPanel } from './-components/work-items-panel';
 

@@ -1,30 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
-import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
 import { TableKit } from '@tiptap/extension-table';
 import { Markdown as MarkdownExtension } from '@tiptap/markdown';
-import {
-  EditorContent,
-  NodeViewWrapper,
-  ReactNodeViewRenderer,
-  useEditor,
-  type Editor,
-  type NodeViewProps
-} from '@tiptap/react';
+import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import {
-  FaAt,
-  FaBold,
-  FaCode,
-  FaItalic,
-  FaListOl,
-  FaListUl,
-  FaPaperclip,
-  FaQuoteRight,
-  FaTable
-} from 'react-icons/fa';
+import { FaAt, FaCode, FaPaperclip } from 'react-icons/fa';
 
 import { MarkdownTableTools } from '@/components/global/markdown-table-tools';
 import {
@@ -41,147 +23,8 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
-import { MarkdownImage } from './markdown';
-
-type ImageOptions = { instanceId: number; projectId: number; projectPath: string };
-
-/** A picture node that shows files from GitLab. The saved markdown keeps the original address. */
-function ImageView({ node, extension }: NodeViewProps) {
-  const options = extension.options as ImageOptions;
-  return (
-    <NodeViewWrapper as='span' className='inline-block'>
-      <MarkdownImage
-        src={node.attrs.src as string}
-        alt={node.attrs.alt as string | undefined}
-        instanceId={options.instanceId}
-        projectId={options.projectId}
-        projectPath={options.projectPath}
-      />
-    </NodeViewWrapper>
-  );
-}
-
-const AssetImage = Image.extend<ImageOptions & { inline: boolean }>({
-  addOptions() {
-    return { ...this.parent?.(), instanceId: 0, projectId: 0, projectPath: '' } as never;
-  },
-  addNodeView() {
-    return ReactNodeViewRenderer(ImageView);
-  }
-});
-
-type ToolbarButtonProps = {
-  label: string;
-  active?: boolean;
-  disabled?: boolean;
-  className?: string;
-  onClick: () => void;
-  children: React.ReactNode;
-};
-
-function ToolbarButton({
-  label,
-  active,
-  disabled,
-  className,
-  onClick,
-  children
-}: ToolbarButtonProps) {
-  return (
-    <button
-      type='button'
-      aria-label={label}
-      data-tip={label}
-      disabled={disabled}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
-      className={cn(
-        'grid size-7 place-items-center rounded-md text-foreground-subtle transition-colors hover:bg-white/8 hover:text-foreground',
-        active && 'bg-white/10 text-foreground',
-        className
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-type ToolbarProps = {
-  editor: Editor;
-  onAttach: () => void;
-  attachTip: string;
-  attachOff: boolean;
-  attachBlocked: boolean;
-};
-
-function Toolbar({ editor, onAttach, attachTip, attachOff, attachBlocked }: ToolbarProps) {
-  const copy = COPY.editor;
-  return (
-    <div className='flex items-center gap-0.5'>
-      <ToolbarButton
-        label={copy.bold}
-        active={editor.isActive('bold')}
-        onClick={() => editor.chain().focus().toggleBold().run()}
-      >
-        <FaBold size={11} />
-      </ToolbarButton>
-      <ToolbarButton
-        label={copy.italic}
-        active={editor.isActive('italic')}
-        onClick={() => editor.chain().focus().toggleItalic().run()}
-      >
-        <FaItalic size={11} />
-      </ToolbarButton>
-      <ToolbarButton
-        label={copy.code}
-        active={editor.isActive('code')}
-        onClick={() => editor.chain().focus().toggleCode().run()}
-      >
-        <FaCode size={11} />
-      </ToolbarButton>
-      <span className='mx-1 h-4 w-px bg-white/10' />
-      <ToolbarButton
-        label={copy.bulletList}
-        active={editor.isActive('bulletList')}
-        onClick={() => editor.chain().focus().toggleBulletList().run()}
-      >
-        <FaListUl size={11} />
-      </ToolbarButton>
-      <ToolbarButton
-        label={copy.numberedList}
-        active={editor.isActive('orderedList')}
-        onClick={() => editor.chain().focus().toggleOrderedList().run()}
-      >
-        <FaListOl size={11} />
-      </ToolbarButton>
-      <ToolbarButton
-        label={copy.quote}
-        active={editor.isActive('blockquote')}
-        onClick={() => editor.chain().focus().toggleBlockquote().run()}
-      >
-        <FaQuoteRight size={11} />
-      </ToolbarButton>
-      <ToolbarButton
-        label={copy.table}
-        active={editor.isActive('table')}
-        onClick={() =>
-          editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
-        }
-      >
-        <FaTable size={11} />
-      </ToolbarButton>
-      <span className='flex-1' />
-      <ToolbarButton
-        label={attachTip}
-        disabled={attachOff}
-        className={attachBlocked ? 'opacity-50' : undefined}
-        onClick={onAttach}
-      >
-        <FaPaperclip size={11} />
-      </ToolbarButton>
-    </div>
-  );
-}
+import { AssetImage } from './markdown-asset-image';
+import { Toolbar } from './markdown-toolbar';
 
 type Props = {
   /** The starting markdown. The editor keeps its own copy after that. */
