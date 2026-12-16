@@ -31,15 +31,11 @@ import {
   viewIsFiltered,
   type SelectMode
 } from '@/lib/issues-model';
-import {
-  isUnsupported,
-  useIssueActions,
-  useIssueFixtures,
-  useIssueList,
-  useIssueOptions,
-  useIssueParents,
-  useIssueRequests
-} from '@/lib/issues-queries';
+import { isUnsupported, useIssueFixtures } from '@/lib/issues-queries/core';
+import { useIssueActions } from '@/lib/issues-queries/mutations';
+import { useIssueList } from '@/lib/issues-queries/list';
+import { useIssueOptions, useIssueParents } from '@/lib/issues-queries/detail';
+import { useIssueRequests } from '@/lib/issues-queries/requests';
 import { unresolvedCount } from '@/lib/issues-requests';
 import { branchKeys, buildTree, ancestorsOf, wouldLoop } from '@/lib/issues-tree';
 import { useShortcuts } from '@/lib/shortcuts';

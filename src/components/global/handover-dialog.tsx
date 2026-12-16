@@ -30,7 +30,7 @@ import {
   type HandoverSubject
 } from '@/lib/handover';
 import { commands, describeError } from '@/lib/ipc';
-import { useIssueFixtures } from '@/lib/issues-queries';
+import { useIssueFixtures } from '@/lib/issues-queries/core';
 
 import { WORK_COPY } from '@/constants';
 

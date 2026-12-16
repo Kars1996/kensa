@@ -17,7 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useDebounced } from '@/hooks/use-debounced';
 import type { Issue, IssuePatch } from '@/lib/bindings.gen';
 import type { RowChange } from '@/lib/issues-model';
-import { useIssueSearch } from '@/lib/issues-queries';
+import { useIssueSearch } from '@/lib/issues-queries/detail';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';

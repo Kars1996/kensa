@@ -9,7 +9,7 @@ import { IssuePeekTodos } from '@/components/personal/place-cards';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Issue } from '@/lib/bindings.gen';
-import { useIssueDetail } from '@/lib/issues-queries';
+import { useIssueDetail } from '@/lib/issues-queries/detail';
 import { keysLabel } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';

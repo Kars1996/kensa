@@ -11,7 +11,7 @@ import {
 import { useDebounced } from '@/hooks/use-debounced';
 import { issueKey } from '@/lib/keys';
 import type { Issue } from '@/lib/bindings.gen';
-import { useIssueSearch } from '@/lib/issues-queries';
+import { useIssueSearch } from '@/lib/issues-queries/detail';
 import { PersonAvatar } from '@/routes/issues/-components/issue-chips';
 import { PriorityIcon, StatusIcon } from '@/routes/issues/-components/issue-icons';
 

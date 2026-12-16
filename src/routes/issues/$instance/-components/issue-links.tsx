@@ -20,12 +20,8 @@ import { mrKeyOf } from '@/lib/keys';
 import type { Issue, LinkedCommit, LinkedRequest, MergeRequestRow } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
 import { pullRequestNumber } from '@/lib/issues-model';
-import {
-  useIssueFixtures,
-  useIssueInstances,
-  useRequestLinks,
-  useRequestSearch
-} from '@/lib/issues-queries';
+import { useIssueFixtures, useIssueInstances } from '@/lib/issues-queries/core';
+import { useRequestLinks, useRequestSearch } from '@/lib/issues-queries/requests';
 import { inboxQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';

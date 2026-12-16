@@ -26,7 +26,7 @@ import { maxLanes, type LayoutRow } from '@/lib/graph-layout';
 import { hidesCommits, toFilter, type FilterSearch } from '@/lib/history-filter';
 import type { LogCommit, RefLabel } from '@/lib/ipc';
 import { mentionedWorkItems } from '@/lib/issues-model';
-import { useCommitLinks } from '@/lib/issues-queries';
+import { useCommitLinks } from '@/lib/issues-queries/commits';
 import { commitDetailQuery, unpushedQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { addWorkItemToMessage, fullMessage } from '@/lib/work-items';

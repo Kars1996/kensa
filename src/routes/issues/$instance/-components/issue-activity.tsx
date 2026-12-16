@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useProfile } from '@/hooks/use-profile';
 import type { IssueComment, IssueDetail, IssueEvent } from '@/lib/bindings.gen';
 import { isMe } from '@/lib/issues-model';
-import { useIssueActions, useIssueUpload } from '@/lib/issues-queries';
+import { useIssueActions, useIssueUpload } from '@/lib/issues-queries/mutations';
 import { keysLabel } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';

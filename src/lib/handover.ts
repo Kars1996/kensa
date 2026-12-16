@@ -14,7 +14,7 @@ import {
   type HandoverWords
 } from '@/lib/handover-model';
 import { commands } from '@/lib/ipc';
-import { issueDetailQuery } from '@/lib/issues-queries';
+import { issueDetailQuery } from '@/lib/issues-queries/detail';
 import {
   discussionsQuery,
   mergeRequestCommitsQuery,

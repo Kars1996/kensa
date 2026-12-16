@@ -7,7 +7,7 @@ import { IssueMention } from '@/components/global/issue-mention';
 import { useRepoWorkItems } from '@/hooks/use-repo-work-items';
 import type { Issue } from '@/lib/bindings.gen';
 import { mentionedWorkItems } from '@/lib/issues-model';
-import { useCommitIssues, useCommitLinks } from '@/lib/issues-queries';
+import { useCommitIssues, useCommitLinks } from '@/lib/issues-queries/commits';
 import { StatusIcon } from '@/routes/issues/-components/issue-icons';
 
 import { COPY } from '@/constants';

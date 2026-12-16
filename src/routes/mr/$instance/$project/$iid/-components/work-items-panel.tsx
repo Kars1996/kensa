@@ -10,12 +10,12 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Issue } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
+import { useIssueFixtures } from '@/lib/issues-queries/core';
 import {
-  useIssueFixtures,
   useRequestIssues,
   useRequestLinks,
   useRequestSuggestions
-} from '@/lib/issues-queries';
+} from '@/lib/issues-queries/requests';
 import { instancesQuery } from '@/lib/queries';
 import { PersonAvatar } from '@/routes/issues/-components/issue-chips';
 import { PriorityIcon, StatusIcon } from '@/routes/issues/-components/issue-icons';

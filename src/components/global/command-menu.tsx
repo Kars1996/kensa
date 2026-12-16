@@ -74,7 +74,8 @@ import { clock, parsePrefix } from '@/lib/command-rank';
 import { hostTitle } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { asArray, issuesFrom } from '@/lib/issue-cache';
-import { issueDetailQuery, useIssueFixtures, useIssueInstances } from '@/lib/issues-queries';
+import { issueDetailQuery } from '@/lib/issues-queries/detail';
+import { useIssueFixtures, useIssueInstances } from '@/lib/issues-queries/core';
 import { requestJudgeAll, requestJudgeLast } from '@/lib/judge-bus';
 import { parseScope, stepBack, type PaletteScope } from '@/lib/palette-scope';
 import {

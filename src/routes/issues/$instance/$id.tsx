@@ -31,12 +31,9 @@ import { openCreateIssue } from '@/hooks/use-create-issue';
 import { hostOf } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
 import { savedAgeOf } from '@/lib/issues-model';
-import {
-  useAncestors,
-  useIssueActions,
-  useIssueDetail,
-  useIssueInstances
-} from '@/lib/issues-queries';
+import { useAncestors, useIssueDetail } from '@/lib/issues-queries/detail';
+import { useIssueActions } from '@/lib/issues-queries/mutations';
+import { useIssueInstances } from '@/lib/issues-queries/core';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 

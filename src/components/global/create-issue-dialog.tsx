@@ -37,12 +37,9 @@ import { canUpload, hostOf, hostTitle } from '@/lib/hosts';
 import { issuesFrom } from '@/lib/issue-cache';
 import { suggestKind } from '@/lib/issue-kind';
 import { firstStateOf, statesOfKind } from '@/lib/issues-model';
-import {
-  useIssueActions,
-  useIssueInstances,
-  useIssueOptions,
-  useIssueUpload
-} from '@/lib/issues-queries';
+import { useIssueActions, useIssueUpload } from '@/lib/issues-queries/mutations';
+import { useIssueInstances } from '@/lib/issues-queries/core';
+import { useIssueOptions } from '@/lib/issues-queries/detail';
 import { queryKeys } from '@/lib/query-keys';
 import { keysLabel } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';

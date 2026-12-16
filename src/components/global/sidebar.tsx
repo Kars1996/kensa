@@ -32,7 +32,7 @@ import { useSetting } from '@/hooks/use-setting';
 import { useSidebarPeek } from '@/hooks/use-sidebar-peek';
 import { formatAge } from '@/lib/format';
 import { commands } from '@/lib/ipc';
-import { useIssueInstances } from '@/lib/issues-queries';
+import { useIssueInstances } from '@/lib/issues-queries/core';
 import { useOpenTodoCount } from '@/lib/personal-queries';
 import { isMac } from '@/lib/platform';
 import { instancesQuery, localReposQuery } from '@/lib/queries';

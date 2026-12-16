@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { useNavigate } from '@tanstack/react-router';
 
-import { useIssueMention } from '@/lib/issues-queries';
+import { useIssueMention } from '@/lib/issues-queries/detail';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';

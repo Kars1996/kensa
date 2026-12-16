@@ -34,7 +34,7 @@ import type { Issue, PrContext, RequestPerson } from '@/lib/bindings.gen';
 import { HOSTS, type HostKind } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { hashText } from '@/lib/hash';
-import { useIssueSearch } from '@/lib/issues-queries';
+import { useIssueSearch } from '@/lib/issues-queries/detail';
 import {
   closingNumbers,
   defaultReviewers,
