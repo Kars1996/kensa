@@ -9,6 +9,7 @@ mod providers;
 mod secrets;
 mod state;
 mod store;
+mod util;
 
 use tauri::Manager;
 use tauri_specta::{Builder, collect_commands};

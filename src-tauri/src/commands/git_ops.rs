@@ -17,9 +17,8 @@ use crate::git::hooks;
 use crate::git::stream::{self, Ended};
 use crate::git::{changes, unpushed};
 use crate::state::AppState;
-use crate::store::{local_repos, settings};
-
-type CommandResult<T> = Result<T, AppError>;
+use crate::store::local_repos::repo_path;
+use crate::store::settings;
 
 #[derive(Debug, Clone, Copy, Serialize, Type, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -78,13 +77,6 @@ pub struct PushRequest {
     pub no_verify: bool,
     /// Publish the branch and track it, even when it already tracks something.
     pub set_upstream: bool,
-}
-
-async fn repo_path(state: &State<'_, AppState>, repo_id: i32) -> CommandResult<PathBuf> {
-    let repo = local_repos::find(state.db().await?, repo_id)
-        .await?
-        .ok_or_else(|| AppError::NotFound(format!("local repo {repo_id}")))?;
-    Ok(PathBuf::from(repo.path))
 }
 
 /// The silence limit the user chose in Settings.
@@ -153,7 +145,7 @@ pub(crate) async fn execute(
     op: &str,
     args: Vec<String>,
     limit: std::time::Duration,
-) -> CommandResult<GitRun> {
+) -> AppResult<GitRun> {
     let done = stream::run_streamed(Some(app), Some(op_id), repo, &args, limit)
         .await
         .map_err(AppError::Git)?;
@@ -185,7 +177,7 @@ pub async fn commit_changes(
     repo_id: i32,
     op_id: String,
     request: CommitRequest,
-) -> CommandResult<GitRun> {
+) -> AppResult<GitRun> {
     let path = repo_path(&state, repo_id).await?;
     let args = changes::commit_args(
         &request.summary,
@@ -259,7 +251,7 @@ pub async fn push_branch(
     repo_id: i32,
     op_id: String,
     request: PushRequest,
-) -> CommandResult<GitRun> {
+) -> AppResult<GitRun> {
     let path = repo_path(&state, repo_id).await?;
     let status = changes::status(&path).await?;
     let branch = status.branch.clone().ok_or_else(|| {
@@ -315,7 +307,7 @@ pub async fn pull_branch(
     repo_id: i32,
     op_id: String,
     rebase: bool,
-) -> CommandResult<GitRun> {
+) -> AppResult<GitRun> {
     let path = repo_path(&state, repo_id).await?;
     let args = vec![
         "pull".to_owned(),
@@ -344,7 +336,7 @@ pub fn cancel_git_op(op_id: String) {
 pub async fn get_repo_hooks(
     state: State<'_, AppState>,
     repo_id: i32,
-) -> CommandResult<hooks::RepoHooks> {
+) -> AppResult<hooks::RepoHooks> {
     hooks::detect(&repo_path(&state, repo_id).await?).await
 }
 
@@ -376,7 +368,7 @@ pub async fn read_context_lines(
     path: String,
     line: u32,
     radius: u32,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     let repo = repo_path(&state, repo_id).await?;
     tokio::task::spawn_blocking(move || {
         let candidate = PathBuf::from(&path);

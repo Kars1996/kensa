@@ -6,11 +6,9 @@ use specta::Type;
 use tauri::State;
 
 use crate::commands::pull_requests::{repo_root, resolve};
-use crate::error::AppError;
+use crate::error::AppResult;
 use crate::state::AppState;
 use crate::store::personal::{self, NewPersonalItem, PersonalItem, PersonalPatch, PersonalScope};
-
-type CommandResult<T> = Result<T, AppError>;
 
 /// The items of many places at once.
 #[tauri::command]
@@ -18,7 +16,7 @@ type CommandResult<T> = Result<T, AppError>;
 pub async fn personal_list(
     state: State<'_, AppState>,
     scopes: Vec<PersonalScope>,
-) -> CommandResult<Vec<PersonalItem>> {
+) -> AppResult<Vec<PersonalItem>> {
     personal::list(state.db().await?, &scopes).await
 }
 
@@ -28,14 +26,14 @@ pub async fn personal_list(
 pub async fn personal_list_todos(
     state: State<'_, AppState>,
     include_done: bool,
-) -> CommandResult<Vec<PersonalItem>> {
+) -> AppResult<Vec<PersonalItem>> {
     personal::todos(state.db().await?, include_done).await
 }
 
 /// The number of open todos, for the badge in the sidebar.
 #[tauri::command]
 #[specta::specta]
-pub async fn personal_open_count(state: State<'_, AppState>) -> CommandResult<i32> {
+pub async fn personal_open_count(state: State<'_, AppState>) -> AppResult<i32> {
     personal::open_count(state.db().await?).await
 }
 
@@ -44,7 +42,7 @@ pub async fn personal_open_count(state: State<'_, AppState>) -> CommandResult<i3
 pub async fn personal_create(
     state: State<'_, AppState>,
     item: NewPersonalItem,
-) -> CommandResult<PersonalItem> {
+) -> AppResult<PersonalItem> {
     personal::create(state.db().await?, &item).await
 }
 
@@ -54,20 +52,20 @@ pub async fn personal_update(
     state: State<'_, AppState>,
     id: i32,
     patch: PersonalPatch,
-) -> CommandResult<PersonalItem> {
+) -> AppResult<PersonalItem> {
     personal::update(state.db().await?, id, &patch).await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn personal_delete(state: State<'_, AppState>, id: i32) -> CommandResult<()> {
+pub async fn personal_delete(state: State<'_, AppState>, id: i32) -> AppResult<()> {
     personal::delete(state.db().await?, id).await
 }
 
 /// Put the items in this order.
 #[tauri::command]
 #[specta::specta]
-pub async fn personal_reorder(state: State<'_, AppState>, ids: Vec<i32>) -> CommandResult<()> {
+pub async fn personal_reorder(state: State<'_, AppState>, ids: Vec<i32>) -> AppResult<()> {
     personal::reorder(state.db().await?, &ids).await
 }
 
@@ -77,14 +75,14 @@ pub async fn personal_reorder(state: State<'_, AppState>, ids: Vec<i32>) -> Comm
 pub async fn personal_search(
     state: State<'_, AppState>,
     query: String,
-) -> CommandResult<Vec<PersonalItem>> {
+) -> AppResult<Vec<PersonalItem>> {
     personal::search(state.db().await?, &query, 20).await
 }
 
 /// All notes and todos as Markdown.
 #[tauri::command]
 #[specta::specta]
-pub async fn personal_export(state: State<'_, AppState>) -> CommandResult<String> {
+pub async fn personal_export(state: State<'_, AppState>) -> AppResult<String> {
     personal::export(state.db().await?).await
 }
 
@@ -102,7 +100,7 @@ pub struct RepoOrigin {
 pub async fn personal_repo_origin(
     state: State<'_, AppState>,
     repo_id: i32,
-) -> CommandResult<Option<RepoOrigin>> {
+) -> AppResult<Option<RepoOrigin>> {
     let root = repo_root(&state, repo_id).await?;
     Ok(resolve(&state, &root)
         .await

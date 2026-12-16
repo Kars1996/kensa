@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
 
-use crate::error::AppError;
+use crate::error::{AppError, AppResult};
 use crate::git::branch_stats::{self, BranchDiff, BranchStats};
 use crate::git::branches::{self, Branch, Contributor};
 use crate::git::changes::{self, RepoStatus};
@@ -15,16 +15,7 @@ use crate::git::unpushed::{CommitInfo, Unpushed, commit_info};
 use crate::git::{repo, unpushed};
 use crate::state::AppState;
 use crate::store::cache;
-use crate::store::local_repos::{self, LocalRepo};
-
-type CommandResult<T> = Result<T, AppError>;
-
-async fn repo_path(state: &State<'_, AppState>, repo_id: i32) -> CommandResult<PathBuf> {
-    let repo = local_repos::find(state.db().await?, repo_id)
-        .await?
-        .ok_or_else(|| AppError::NotFound(format!("local repo {repo_id}")))?;
-    Ok(PathBuf::from(repo.path))
-}
+use crate::store::local_repos::{self, LocalRepo, repo_path};
 
 fn join_error(error: tokio::task::JoinError) -> AppError {
     AppError::Git(error.to_string())
@@ -32,14 +23,14 @@ fn join_error(error: tokio::task::JoinError) -> AppError {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn list_local_repos(state: State<'_, AppState>) -> CommandResult<Vec<LocalRepo>> {
+pub async fn list_local_repos(state: State<'_, AppState>) -> AppResult<Vec<LocalRepo>> {
     local_repos::list(state.db().await?).await
 }
 
 /// Add the repo that contains `path`. A known repo is returned as it is.
 #[tauri::command]
 #[specta::specta]
-pub async fn add_local_repo(state: State<'_, AppState>, path: String) -> CommandResult<LocalRepo> {
+pub async fn add_local_repo(state: State<'_, AppState>, path: String) -> AppResult<LocalRepo> {
     let info = tokio::task::spawn_blocking(move || repo::inspect(&PathBuf::from(path)))
         .await
         .map_err(join_error)??;
@@ -54,7 +45,7 @@ pub async fn add_local_repo(state: State<'_, AppState>, path: String) -> Command
 
 #[tauri::command]
 #[specta::specta]
-pub async fn remove_local_repo(state: State<'_, AppState>, id: i32) -> CommandResult<()> {
+pub async fn remove_local_repo(state: State<'_, AppState>, id: i32) -> AppResult<()> {
     crate::store::cache::clear_repo(state.db().await?, id).await?;
     local_repos::remove(state.db().await?, id).await
 }
@@ -62,7 +53,7 @@ pub async fn remove_local_repo(state: State<'_, AppState>, id: i32) -> CommandRe
 /// The commits that are not pushed yet.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_unpushed(state: State<'_, AppState>, repo_id: i32) -> CommandResult<Unpushed> {
+pub async fn get_unpushed(state: State<'_, AppState>, repo_id: i32) -> AppResult<Unpushed> {
     let path = repo_path(&state, repo_id).await?;
     tokio::task::spawn_blocking(move || unpushed::unpushed(&path))
         .await
@@ -84,7 +75,7 @@ pub async fn get_commit_detail(
     state: State<'_, AppState>,
     repo_id: i32,
     sha: String,
-) -> CommandResult<CommitDetail> {
+) -> AppResult<CommitDetail> {
     let cache_key = format!("commit:{sha}");
     let cacheable = diff::is_immutable_rev(&sha);
     if cacheable
@@ -96,7 +87,7 @@ pub async fn get_commit_detail(
     let path = repo_path(&state, repo_id).await?;
     let lookup_path = path.clone();
     let lookup_sha = sha.clone();
-    let commit = tokio::task::spawn_blocking(move || -> CommandResult<CommitInfo> {
+    let commit = tokio::task::spawn_blocking(move || -> AppResult<CommitInfo> {
         let repo = repo::open(&lookup_path)?;
         let id = repo
             .rev_parse_single(lookup_sha.as_str())
@@ -121,7 +112,7 @@ pub async fn get_commit_detail(
 /// Staged and unstaged files, plus the branch and its remote position.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_status(state: State<'_, AppState>, repo_id: i32) -> CommandResult<RepoStatus> {
+pub async fn get_status(state: State<'_, AppState>, repo_id: i32) -> AppResult<RepoStatus> {
     changes::status(&repo_path(&state, repo_id).await?).await
 }
 
@@ -132,7 +123,7 @@ pub async fn get_changes_patch(
     state: State<'_, AppState>,
     repo_id: i32,
     staged: bool,
-) -> CommandResult<String> {
+) -> AppResult<String> {
     let path = repo_path(&state, repo_id).await?;
     if staged {
         diff::staged_patch(&path).await
@@ -150,7 +141,7 @@ pub async fn read_file_version(
     repo_id: i32,
     rev: String,
     path: String,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     let cache_key = format!("file:{rev}:{path}");
     let cacheable = diff::is_immutable_rev(&rev);
     if cacheable && let Some(text) = cache::get(state.db().await?, repo_id, &cache_key).await? {
@@ -171,7 +162,7 @@ pub async fn read_image_version(
     repo_id: i32,
     rev: String,
     path: String,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     let cache_key = format!("img:{rev}:{path}");
     let cacheable = diff::is_immutable_rev(&rev);
     if cacheable && let Some(url) = cache::get(state.db().await?, repo_id, &cache_key).await? {
@@ -198,7 +189,7 @@ pub async fn save_local_media(
     rev: String,
     path: String,
     dest: String,
-) -> CommandResult<f64> {
+) -> AppResult<f64> {
     let bytes = diff::read_bytes(&repo_path(&state, repo_id).await?, &rev, &path)
         .await
         .ok_or_else(|| AppError::NotFound("that file".to_owned()))?;
@@ -214,7 +205,7 @@ pub async fn stage_files(
     state: State<'_, AppState>,
     repo_id: i32,
     paths: Vec<String>,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     changes::stage(&repo_path(&state, repo_id).await?, &paths).await
 }
 
@@ -225,7 +216,7 @@ pub async fn unstage_files(
     state: State<'_, AppState>,
     repo_id: i32,
     paths: Vec<String>,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     changes::unstage(&repo_path(&state, repo_id).await?, &paths).await
 }
 
@@ -237,13 +228,13 @@ pub async fn discard_changes(
     repo_id: i32,
     tracked: Vec<String>,
     untracked: Vec<String>,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     changes::discard(&repo_path(&state, repo_id).await?, &tracked, &untracked).await
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn list_branches(state: State<'_, AppState>, repo_id: i32) -> CommandResult<Vec<Branch>> {
+pub async fn list_branches(state: State<'_, AppState>, repo_id: i32) -> AppResult<Vec<Branch>> {
     branches::list(&repo_path(&state, repo_id).await?).await
 }
 
@@ -253,7 +244,7 @@ pub async fn switch_branch(
     state: State<'_, AppState>,
     repo_id: i32,
     name: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     branches::switch(&repo_path(&state, repo_id).await?, &name).await
 }
 
@@ -264,7 +255,7 @@ pub async fn set_remote_url(
     state: State<'_, AppState>,
     repo_id: i32,
     url: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let repo = repo_path(&state, repo_id).await?;
     branches::set_origin(&repo, url.trim()).await
 }
@@ -300,7 +291,7 @@ pub async fn add_worktree(
     repo_id: i32,
     folder: String,
     branch: String,
-) -> CommandResult<String> {
+) -> AppResult<String> {
     let repo = repo_path(&state, repo_id).await?;
     branches::add_worktree(&repo, &PathBuf::from(folder), &branch).await
 }
@@ -312,7 +303,7 @@ pub async fn match_local_repo(
     state: State<'_, AppState>,
     host: String,
     project_path: String,
-) -> CommandResult<Option<LocalRepo>> {
+) -> AppResult<Option<LocalRepo>> {
     for repo in local_repos::list(state.db().await?).await? {
         let Some((remote_host, remote_path)) = branches::origin_web(&PathBuf::from(&repo.path)).await
         else {
@@ -342,7 +333,7 @@ pub struct WorkItemTarget {
 pub async fn get_repo_work_items(
     state: State<'_, AppState>,
     repo_id: i32,
-) -> CommandResult<Option<WorkItemTarget>> {
+) -> AppResult<Option<WorkItemTarget>> {
     let path = repo_path(&state, repo_id).await?;
     let Some((org, project, repo)) = branches::origin_azure(&path).await else {
         return Ok(None);
@@ -361,7 +352,7 @@ pub async fn get_repo_work_items(
 pub async fn get_repo_web_url(
     state: State<'_, AppState>,
     repo_id: i32,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     let path = repo_path(&state, repo_id).await?;
     Ok(branches::origin_web(&path)
         .await
@@ -375,7 +366,7 @@ pub async fn cherry_pick_commit(
     state: State<'_, AppState>,
     repo_id: i32,
     sha: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     commit_ops::cherry_pick(&repo_path(&state, repo_id).await?, &sha).await
 }
 
@@ -386,7 +377,7 @@ pub async fn get_commit_state(
     state: State<'_, AppState>,
     repo_id: i32,
     sha: String,
-) -> CommandResult<CommitState> {
+) -> AppResult<CommitState> {
     commit_ops::state(&repo_path(&state, repo_id).await?, &sha).await
 }
 
@@ -397,7 +388,7 @@ pub async fn get_revert_preview(
     state: State<'_, AppState>,
     repo_id: i32,
     sha: String,
-) -> CommandResult<RevertPreview> {
+) -> AppResult<RevertPreview> {
     commit_ops::revert_preview(&repo_path(&state, repo_id).await?, &sha).await
 }
 
@@ -408,7 +399,7 @@ pub async fn revert_commit(
     state: State<'_, AppState>,
     repo_id: i32,
     sha: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     commit_ops::revert(&repo_path(&state, repo_id).await?, &sha).await
 }
 
@@ -420,7 +411,7 @@ pub async fn create_branch_at(
     repo_id: i32,
     name: String,
     sha: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     commit_ops::branch_here(&repo_path(&state, repo_id).await?, &name, &sha).await
 }
 
@@ -431,7 +422,7 @@ pub async fn checkout_commit(
     state: State<'_, AppState>,
     repo_id: i32,
     sha: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     commit_ops::checkout(&repo_path(&state, repo_id).await?, &sha).await
 }
 
@@ -442,7 +433,7 @@ pub async fn get_reset_preview(
     state: State<'_, AppState>,
     repo_id: i32,
     sha: String,
-) -> CommandResult<ResetPreview> {
+) -> AppResult<ResetPreview> {
     commit_ops::reset_preview(&repo_path(&state, repo_id).await?, &sha).await
 }
 
@@ -456,7 +447,7 @@ pub async fn reset_to_commit(
     mode: ResetMode,
     allow_pushed: bool,
     discard_changes: bool,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     commit_ops::reset(
         &repo_path(&state, repo_id).await?,
         &sha,
@@ -474,7 +465,7 @@ pub async fn get_compare_patch(
     state: State<'_, AppState>,
     repo_id: i32,
     sha: String,
-) -> CommandResult<String> {
+) -> AppResult<String> {
     commit_ops::compare_with_head(&repo_path(&state, repo_id).await?, &sha).await
 }
 #[tauri::command]
@@ -483,7 +474,7 @@ pub async fn create_branch(
     state: State<'_, AppState>,
     repo_id: i32,
     name: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     branches::create(&repo_path(&state, repo_id).await?, &name).await
 }
 
@@ -493,7 +484,7 @@ pub async fn create_branch(
 pub async fn get_pull_request_url(
     state: State<'_, AppState>,
     repo_id: i32,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     let path = repo_path(&state, repo_id).await?;
     let status = changes::status(&path).await?;
     match status.branch {
@@ -507,7 +498,7 @@ pub async fn get_pull_request_url(
 pub async fn list_contributors(
     state: State<'_, AppState>,
     repo_id: i32,
-) -> CommandResult<Vec<Contributor>> {
+) -> AppResult<Vec<Contributor>> {
     branches::contributors(&repo_path(&state, repo_id).await?).await
 }
 
@@ -518,7 +509,7 @@ pub async fn stash_changes(
     state: State<'_, AppState>,
     repo_id: i32,
     message: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     branches::stash(&repo_path(&state, repo_id).await?, &message).await
 }
 
@@ -528,14 +519,14 @@ pub async fn delete_branch(
     state: State<'_, AppState>,
     repo_id: i32,
     name: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     branches::delete(&repo_path(&state, repo_id).await?, &name).await
 }
 
 /// Read new commits from the remote. This is a user action.
 #[tauri::command]
 #[specta::specta]
-pub async fn fetch_remote(state: State<'_, AppState>, repo_id: i32) -> CommandResult<()> {
+pub async fn fetch_remote(state: State<'_, AppState>, repo_id: i32) -> AppResult<()> {
     branches::fetch(&repo_path(&state, repo_id).await?).await
 }
 
@@ -554,7 +545,7 @@ pub struct RepoOverview {
 pub async fn get_repo_overview(
     state: State<'_, AppState>,
     repo_id: i32,
-) -> CommandResult<RepoOverview> {
+) -> AppResult<RepoOverview> {
     let path = repo_path(&state, repo_id).await?;
     let unpushed_path = path.clone();
     let (status, branches, unpushed) = tokio::join!(
@@ -582,7 +573,7 @@ pub async fn get_log(
     skip: u32,
     limit: Option<u32>,
     filter: Option<LogFilter>,
-) -> CommandResult<LogPage> {
+) -> AppResult<LogPage> {
     let limit = limit.map_or(log::PAGE_COMMITS, |value| value as usize);
     let filter = filter.unwrap_or_default();
     log::log(&repo_path(&state, repo_id).await?, skip as usize, limit, &filter).await
@@ -592,7 +583,7 @@ pub async fn get_log(
 /// nobody else has it.
 #[tauri::command]
 #[specta::specta]
-pub async fn undo_last_commit(state: State<'_, AppState>, repo_id: i32) -> CommandResult<()> {
+pub async fn undo_last_commit(state: State<'_, AppState>, repo_id: i32) -> AppResult<()> {
     let path = repo_path(&state, repo_id).await?;
     let head = crate::git::exec::run(&path, &["rev-parse", "HEAD"], &[]).await?;
     let head = head.trim().to_owned();
@@ -616,7 +607,7 @@ pub async fn amend_commit_message(
     state: State<'_, AppState>,
     repo_id: i32,
     message: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let message = message.trim().to_owned();
     if message.is_empty() {
         return Err(AppError::InvalidInput("A commit needs a message.".to_owned()));
@@ -663,7 +654,7 @@ pub async fn open_in_editor(
     custom_command: String,
     path: Option<String>,
     line: Option<u32>,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let root = repo_path(&state, repo_id).await?;
     let target = match path.as_deref().filter(|path| !path.is_empty()) {
         Some(relative) => root.join(relative),
@@ -680,7 +671,7 @@ pub async fn ignore_paths(
     repo_id: i32,
     patterns: Vec<String>,
     untrack: Vec<String>,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     changes::ignore(&repo_path(&state, repo_id).await?, &patterns, &untrack).await
 }
 
@@ -694,7 +685,7 @@ pub async fn get_branch_stats(
     limit: u32,
     include_remote: bool,
     fresh: bool,
-) -> CommandResult<BranchStats> {
+) -> AppResult<BranchStats> {
     branch_stats::stats(&repo_path(&state, repo_id).await?, limit, include_remote, fresh).await
 }
 
@@ -707,6 +698,6 @@ pub async fn get_branch_diff(
     repo_id: i32,
     branch: String,
     base: String,
-) -> CommandResult<BranchDiff> {
+) -> AppResult<BranchDiff> {
     branch_stats::diff(&repo_path(&state, repo_id).await?, &branch, &base).await
 }

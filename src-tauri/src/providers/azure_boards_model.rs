@@ -4,7 +4,7 @@
 use serde_json::{Value, json};
 
 use crate::providers::azure_markup::{html_to_markdown, markdown_to_html};
-use crate::providers::gitlab::percent_encode;
+use crate::util::percent_encode;
 use crate::providers::issues::{
     DEFAULT_PAGE, DeletedIssue, Field, Issue, IssueChange, IssueComment, IssueEvent, IssueFilter,
     IssueLabel, IssuePatch, IssuePerson, IssueScope, IssueState, MAX_PAGE, NewIssue, RequestState,

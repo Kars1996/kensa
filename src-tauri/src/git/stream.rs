@@ -17,6 +17,7 @@ use tokio::process::Command;
 use tokio::sync::{Notify, mpsc};
 
 use crate::devtools;
+use crate::util::NoWindow;
 
 /// Seconds of silence after which a write is stopped. `0` means never.
 pub const DEFAULT_INACTIVITY_SECS: u64 = 600;
@@ -160,9 +161,8 @@ pub fn configure(command: &mut Command) {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    // Stop a console window from flashing on Windows. A new process group lets the whole tree die.
-    #[cfg(windows)]
-    command.creation_flags(0x0800_0000);
+    command.no_window();
+    // A new process group lets the whole tree die.
     #[cfg(unix)]
     command.process_group(0);
 }
@@ -177,7 +177,7 @@ async fn kill_tree(pid: Option<u32>) {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
-            .creation_flags(0x0800_0000);
+            .no_window();
         let _ = kill.status().await;
     }
     #[cfg(not(windows))]
@@ -200,14 +200,10 @@ async fn pump<R: AsyncRead + Unpin>(
 ) {
     let mut chunk = [0u8; 8192];
     let mut pending: Vec<u8> = Vec::new();
-    let line_of = |bytes: &[u8]| -> Option<String> {
+    let line_of = |bytes: &[u8]| -> String {
         let text = String::from_utf8_lossy(bytes);
         let last = text.rsplit('\r').find(|part| !part.is_empty()).unwrap_or("");
-        let last = last.trim_end_matches('\r');
-        if last.is_empty() && text.trim().is_empty() {
-            return Some(String::new());
-        }
-        Some(last.to_owned())
+        last.trim_end_matches('\r').to_owned()
     };
     loop {
         match reader.read(&mut chunk).await {
@@ -217,17 +213,15 @@ async fn pump<R: AsyncRead + Unpin>(
                 while let Some(index) = pending.iter().position(|byte| *byte == b'\n') {
                     let rest = pending.split_off(index + 1);
                     pending.pop();
-                    if let Some(text) = line_of(&pending) {
-                        let _ = sender.send(ProgressLine { stream: stream.to_owned(), text });
-                    }
+                    let text = line_of(&pending);
+                    let _ = sender.send(ProgressLine { stream: stream.to_owned(), text });
                     pending = rest;
                 }
             }
         }
     }
-    if !pending.is_empty()
-        && let Some(text) = line_of(&pending)
-    {
+    if !pending.is_empty() {
+        let text = line_of(&pending);
         let _ = sender.send(ProgressLine { stream: stream.to_owned(), text });
     }
 }

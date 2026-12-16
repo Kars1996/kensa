@@ -294,32 +294,7 @@ pub async fn diff(repo: &Path, branch: &str, base: &str) -> AppResult<BranchDiff
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn run(dir: &Path, args: &[&str]) -> String {
-        let out = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(["-c", "user.name=Ada", "-c", "user.email=ada@t", "-c", "commit.gpgsign=false"])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-        String::from_utf8_lossy(&out.stdout).trim().to_owned()
-    }
-
-    fn commit_file(dir: &Path, name: &str, text: &str) {
-        std::fs::write(dir.join(name), text).unwrap();
-        run(dir, &["add", "."]);
-        run(dir, &["commit", "-q", "-m", &format!("change {name}")]);
-    }
-
-    fn temp(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("kensa-branch-stats-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        run(&dir, &["init", "-q", "-b", "main"]);
-        dir
-    }
+    use crate::git::test_support::{commit_file, run, temp};
 
     /// `main` has two commits after the fork. `feat` has two commits and three changed lines.
     fn forked(name: &str) -> std::path::PathBuf {

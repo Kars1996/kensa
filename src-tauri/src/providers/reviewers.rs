@@ -4,7 +4,7 @@ use serde::Deserialize;
 use specta::Type;
 
 use crate::error::{AppError, AppResult};
-use crate::providers::gitlab::Person;
+use crate::providers::model::Person;
 
 /// A person picked in the panel. `id` is what a host adds by: a GitLab user id or an Azure identity
 /// id. `username` is how the page lists them, and it is the GitHub login (or `org/team`).

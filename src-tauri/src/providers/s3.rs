@@ -2,7 +2,7 @@
 //! Requests are signed with AWS Signature Version 4. The secret access key comes from the OS
 //! keychain, it is never part of the config, and it never appears in a log or an error.
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use hmac::{Hmac, KeyInit, Mac};
 use reqwest::Client;
@@ -11,7 +11,8 @@ use sha2::{Digest, Sha256};
 use specta::Type;
 
 use crate::error::{AppError, AppResult};
-use crate::providers::gitlab::UploadedFile;
+use crate::util::now_secs;
+use crate::providers::model::UploadedFile;
 use crate::providers::uploads::{clean_name, content_hash, file_markdown};
 
 type HmacSha256 = Hmac<Sha256>;
@@ -73,7 +74,7 @@ fn service_host(config: &S3Config) -> (String, String) {
 
 /// Percent-encode a key for a URL path. Slashes stay. This is the form S3 signs.
 pub fn encode_key(key: &str) -> String {
-    key.split('/').map(crate::providers::gitlab::percent_encode).collect::<Vec<_>>().join("/")
+    key.split('/').map(crate::util::percent_encode).collect::<Vec<_>>().join("/")
 }
 
 /// The address of an object, the `Host` header value and the encoded path that is signed.
@@ -88,7 +89,7 @@ pub fn object_url(config: &S3Config, key: &str) -> ObjectUrl {
     let (scheme, host) = service_host(config);
     let bucket = config.bucket.trim();
     let (host, path) = if config.path_style {
-        (host, format!("/{}/{}", crate::providers::gitlab::percent_encode(bucket), encode_key(key)))
+        (host, format!("/{}/{}", crate::util::percent_encode(bucket), encode_key(key)))
     } else {
         (format!("{bucket}.{host}"), format!("/{}", encode_key(key)))
     };
@@ -227,10 +228,6 @@ pub fn amz_date(epoch_secs: i64) -> String {
         secs % 3600 / 60,
         secs % 60
     )
-}
-
-fn now_secs() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs() as i64)
 }
 
 /// The words for a failed answer. S3 sends XML with a `Code` and a `Message`.

@@ -6,13 +6,11 @@ use std::path::PathBuf;
 use tauri::{AppHandle, State};
 
 use crate::commands::git_ops::{self, GitRun, RunOutcome};
-use crate::error::AppError;
+use crate::error::{AppError, AppResult};
 use crate::git::conflict_markers::Side;
 use crate::git::conflicts::{self, ConflictFileContent, ConflictStatus, Prepare, Strategy};
 use crate::state::AppState;
 use crate::store::local_repos;
-
-type CommandResult<T> = Result<T, AppError>;
 
 /// Fetch both branches and start the merge (or the rebase) in a throwaway worktree. A session that
 /// exists for this request is reused, unless `restart` is set.
@@ -26,7 +24,7 @@ pub async fn prepare_conflicts(
     strategy: Strategy,
     diff3: bool,
     restart: bool,
-) -> CommandResult<ConflictStatus> {
+) -> AppResult<ConflictStatus> {
     let repo = local_repos::find(state.db().await?, repo_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("local repo {repo_id}")))?;
@@ -49,7 +47,7 @@ pub async fn prepare_conflicts(
 pub async fn conflict_status(
     state: State<'_, AppState>,
     session: String,
-) -> CommandResult<ConflictStatus> {
+) -> AppResult<ConflictStatus> {
     conflicts::status(state.data_dir(), &session).await
 }
 
@@ -60,7 +58,7 @@ pub async fn get_conflict_file(
     state: State<'_, AppState>,
     session: String,
     path: String,
-) -> CommandResult<ConflictFileContent> {
+) -> AppResult<ConflictFileContent> {
     conflicts::file(state.data_dir(), &session, &path).await
 }
 
@@ -73,7 +71,7 @@ pub async fn save_conflict_resolution(
     path: String,
     text: String,
     crlf: bool,
-) -> CommandResult<ConflictStatus> {
+) -> AppResult<ConflictStatus> {
     conflicts::save(state.data_dir(), &session, &path, &text, crlf).await
 }
 
@@ -85,7 +83,7 @@ pub async fn choose_conflict_side(
     session: String,
     path: String,
     side: Side,
-) -> CommandResult<ConflictStatus> {
+) -> AppResult<ConflictStatus> {
     conflicts::choose(state.data_dir(), &session, &path, side).await
 }
 
@@ -96,7 +94,7 @@ pub async fn resolve_all_conflicts(
     state: State<'_, AppState>,
     session: String,
     side: Side,
-) -> CommandResult<ConflictStatus> {
+) -> AppResult<ConflictStatus> {
     conflicts::choose_all(state.data_dir(), &session, side).await
 }
 
@@ -107,7 +105,7 @@ pub async fn reopen_conflict_file(
     state: State<'_, AppState>,
     session: String,
     path: String,
-) -> CommandResult<ConflictStatus> {
+) -> AppResult<ConflictStatus> {
     conflicts::reopen(state.data_dir(), &session, &path).await
 }
 
@@ -121,7 +119,7 @@ pub async fn commit_conflicts(
     op_id: String,
     message: String,
     no_verify: bool,
-) -> CommandResult<GitRun> {
+) -> AppResult<GitRun> {
     let plan = conflicts::commit_plan(state.data_dir(), &session, &message, no_verify)?;
     let limit = git_ops::inactivity(&state).await;
     let mut run = git_ops::execute(&app, &plan.dir, &op_id, "commit", plan.args, limit).await?;
@@ -143,7 +141,7 @@ pub async fn push_conflicts(
     session: String,
     op_id: String,
     no_verify: bool,
-) -> CommandResult<GitRun> {
+) -> AppResult<GitRun> {
     let plan = conflicts::push_plan(state.data_dir(), &session, no_verify)?;
     let limit = git_ops::inactivity(&state).await;
     let mut run = git_ops::execute(&app, &plan.dir, &op_id, "push", plan.args, limit).await?;
@@ -157,6 +155,6 @@ pub async fn push_conflicts(
 /// Give up: stop the merge, remove the worktree and forget the session.
 #[tauri::command]
 #[specta::specta]
-pub async fn abort_conflicts(state: State<'_, AppState>, session: String) -> CommandResult<()> {
+pub async fn abort_conflicts(state: State<'_, AppState>, session: String) -> AppResult<()> {
     conflicts::remove(state.data_dir(), &session).await
 }

@@ -144,7 +144,6 @@ pub async fn set_remote_id(db: &SqlitePool, id: i32, remote_id: &str) -> AppResu
     Ok(())
 }
 
-#[allow(dead_code)] // read by the Azure provider
 pub async fn remote_id(db: &SqlitePool, id: i32) -> AppResult<String> {
     let found: Option<(String,)> = sqlx::query_as("SELECT remote_id FROM instances WHERE id = ?")
         .bind(id)

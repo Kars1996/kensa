@@ -4,6 +4,7 @@ use std::time::Duration;
 use tokio::process::Command;
 
 use crate::error::{AppError, AppResult};
+use crate::util::NoWindow;
 
 /// An editor found on this computer, or not.
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
@@ -20,7 +21,7 @@ async fn version_of(program: &str) -> Option<String> {
     let mut command = {
         let mut command = Command::new("cmd");
         command.args(["/C", program, "--version"]);
-        command.creation_flags(0x0800_0000);
+        command.no_window();
         command
     };
     #[cfg(not(windows))]
@@ -55,8 +56,7 @@ pub async fn git_info() -> (Option<String>, Option<String>) {
     let finder = "which";
     let mut command = Command::new(finder);
     command.arg("git");
-    #[cfg(windows)]
-    command.creation_flags(0x0800_0000);
+    command.no_window();
     let path = command
         .output()
         .await
@@ -119,7 +119,7 @@ pub async fn open(editor: &str, custom: &str, target: &Path, line: Option<u32>) 
     let mut command = {
         let mut command = Command::new("cmd");
         command.arg("/C").arg(&program).args(&args);
-        command.creation_flags(0x0800_0000);
+        command.no_window();
         command
     };
     #[cfg(not(windows))]

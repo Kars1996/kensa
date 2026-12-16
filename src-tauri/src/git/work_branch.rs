@@ -10,7 +10,7 @@ use crate::error::{AppError, AppResult};
 use crate::git::branches;
 use crate::git::exec::run as git;
 use crate::git::stream::{self, Ended};
-use crate::providers::gitlab::MergeRequestRow;
+use crate::providers::model::MergeRequestRow;
 
 /// The longest slug a branch name takes from a title.
 const MAX_SLUG: usize = 40;
@@ -501,7 +501,7 @@ async fn add_in_worktree(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::process::Command;
+    use crate::git::test_support::run;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     #[test]
@@ -583,21 +583,6 @@ mod tests {
     // The tests below run a real git in a scratch folder, with a bare repo as `origin`.
     static COUNTER: AtomicU32 = AtomicU32::new(0);
 
-    fn sh(dir: &Path, args: &[&str]) {
-        let status = Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(["-c", "commit.gpgsign=false"])
-            .args(args)
-            .env("GIT_AUTHOR_NAME", "T")
-            .env("GIT_AUTHOR_EMAIL", "t@example.com")
-            .env("GIT_COMMITTER_NAME", "T")
-            .env("GIT_COMMITTER_EMAIL", "t@example.com")
-            .status()
-            .expect("git runs");
-        assert!(status.success(), "git {args:?} failed");
-    }
-
     struct Scratch {
         root: PathBuf,
         repo: PathBuf,
@@ -613,22 +598,22 @@ mod tests {
             let repo = root.join("clone");
             std::fs::create_dir_all(&origin).expect("origin dir");
             std::fs::create_dir_all(&repo).expect("clone dir");
-            sh(&origin, &["init", "--bare", "-b", "main"]);
-            sh(&repo, &["init", "-b", "main"]);
+            run(&origin, &["init", "--bare", "-b", "main"]);
+            run(&repo, &["init", "-b", "main"]);
             std::fs::write(repo.join("a.txt"), "one\n").expect("write");
-            sh(&repo, &["add", "."]);
-            sh(&repo, &["commit", "-m", "first"]);
-            sh(&repo, &["remote", "add", "origin", &origin.to_string_lossy()]);
-            sh(&repo, &["push", "-u", "origin", "main"]);
+            run(&repo, &["add", "."]);
+            run(&repo, &["commit", "-m", "first"]);
+            run(&repo, &["remote", "add", "origin", &origin.to_string_lossy()]);
+            run(&repo, &["push", "-u", "origin", "main"]);
             // A branch that exists only on origin, as a request's source branch does.
-            sh(&repo, &["switch", "-c", "feat/x"]);
+            run(&repo, &["switch", "-c", "feat/x"]);
             std::fs::write(repo.join("b.txt"), "two\n").expect("write");
-            sh(&repo, &["add", "."]);
-            sh(&repo, &["commit", "-m", "second"]);
-            sh(&repo, &["push", "origin", "feat/x"]);
-            sh(&repo, &["switch", "main"]);
-            sh(&repo, &["branch", "-D", "feat/x"]);
-            sh(&repo, &["remote", "set-head", "origin", "main"]);
+            run(&repo, &["add", "."]);
+            run(&repo, &["commit", "-m", "second"]);
+            run(&repo, &["push", "origin", "feat/x"]);
+            run(&repo, &["switch", "main"]);
+            run(&repo, &["branch", "-D", "feat/x"]);
+            run(&repo, &["remote", "set-head", "origin", "main"]);
             Self { root, repo }
         }
 
@@ -730,7 +715,7 @@ mod tests {
         // The new branch starts at main, so the second commit of feat/x is not in it.
         assert!(!scratch.repo.join("b.txt").exists());
         // Asking again reuses the branch.
-        sh(&scratch.repo, &["switch", "main"]);
+        run(&scratch.repo, &["switch", "main"]);
         let again = done(
             work_on(Progress::NONE, &scratch.repo, Target::New("feature/1234-short-title"), &scratch.options(true, Dirty::Ask))
                 .await

@@ -11,12 +11,11 @@ use crate::secrets;
 use crate::state::AppState;
 use crate::providers::host::HostKind;
 use crate::store::cache;
+use crate::util::now_ms;
 use crate::store::instances;
 use crate::store::local_repos::{self, LocalRepo};
 
-type CommandResult<T> = Result<T, AppError>;
-
-async fn find_instance(state: &State<'_, AppState>, id: i32) -> CommandResult<instances::Instance> {
+async fn find_instance(state: &State<'_, AppState>, id: i32) -> AppResult<instances::Instance> {
     instances::find(state.db().await?, id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("instance {id}")))
@@ -26,12 +25,6 @@ async fn find_instance(state: &State<'_, AppState>, id: i32) -> CommandResult<in
 struct SavedRepos {
     at: i64,
     repos: Vec<RemoteRepo>,
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_millis() as i64)
 }
 
 /// The cache folder of one host's repository list, apart from the per-repo caches.
@@ -45,7 +38,7 @@ async fn github_repos(
     state: &State<'_, AppState>,
     instance_id: i32,
     force: bool,
-) -> CommandResult<Vec<RemoteRepo>> {
+) -> AppResult<Vec<RemoteRepo>> {
     let token = secrets::read_token(instance_id)?;
     saved_repos(state, instance_id, force, None, github::all_repos(&token)).await
 }
@@ -55,7 +48,7 @@ async fn github_repos(
 async fn azure_repos(
     state: &State<'_, AppState>,
     instance: &instances::Instance,
-) -> CommandResult<Vec<RemoteRepo>> {
+) -> AppResult<Vec<RemoteRepo>> {
     const MAX_AGE_MS: i64 = 10 * 60 * 1000;
     let token = secrets::read_token(instance.id)?;
     let org_url = azure::organisation_url(&instance.base_url)?;
@@ -70,7 +63,7 @@ async fn saved_repos(
     force: bool,
     max_age_ms: Option<i64>,
     read: impl std::future::Future<Output = AppResult<Vec<RemoteRepo>>>,
-) -> CommandResult<Vec<RemoteRepo>> {
+) -> AppResult<Vec<RemoteRepo>> {
     let db = state.db().await?;
     let namespace = repo_list_namespace(instance_id);
     let saved = cache::get(db, namespace, "repos")
@@ -108,7 +101,7 @@ pub async fn list_remote_repos(
     instance_id: i32,
     query: String,
     owner: Option<String>,
-) -> CommandResult<Vec<RemoteRepo>> {
+) -> AppResult<Vec<RemoteRepo>> {
     let instance = find_instance(&state, instance_id).await?;
     let owner = owner.filter(|owner| !owner.is_empty());
     let needle = query.trim().to_lowercase();
@@ -152,7 +145,7 @@ pub struct OwnerCount {
 pub async fn list_remote_owners(
     state: State<'_, AppState>,
     instance_id: i32,
-) -> CommandResult<Vec<OwnerCount>> {
+) -> AppResult<Vec<OwnerCount>> {
     let instance = find_instance(&state, instance_id).await?;
     if !HostKind::of(&instance.kind).repo_owners() {
         return Ok(Vec::new());
@@ -171,7 +164,7 @@ pub async fn list_remote_owners(
 /// returns how many repositories there are.
 #[tauri::command]
 #[specta::specta]
-pub async fn warm_remote_repos(state: State<'_, AppState>, instance_id: i32) -> CommandResult<u32> {
+pub async fn warm_remote_repos(state: State<'_, AppState>, instance_id: i32) -> AppResult<u32> {
     let instance = find_instance(&state, instance_id).await?;
     if !HostKind::of(&instance.kind).repo_owners() {
         return Ok(0);
@@ -185,7 +178,7 @@ pub async fn warm_remote_repos(state: State<'_, AppState>, instance_id: i32) -> 
 pub async fn search_people(
     state: State<'_, AppState>,
     query: String,
-) -> CommandResult<Vec<remote::PersonHit>> {
+) -> AppResult<Vec<remote::PersonHit>> {
     if query.trim().len() < 2 {
         return Ok(Vec::new());
     }
@@ -231,7 +224,7 @@ pub async fn clone_repo(
     instance_id: Option<i32>,
     url: String,
     parent_dir: String,
-) -> CommandResult<LocalRepo> {
+) -> AppResult<LocalRepo> {
     let url = url.trim().to_owned();
     if url.is_empty() {
         return Err(AppError::InvalidInput("Enter the address of a repository.".to_owned()));
@@ -290,7 +283,7 @@ pub async fn clone_repo(
 pub async fn refresh_remote_repos(
     state: State<'_, AppState>,
     instance_id: i32,
-) -> CommandResult<u32> {
+) -> AppResult<u32> {
     let instance = find_instance(&state, instance_id).await?;
     if !HostKind::of(&instance.kind).repo_owners() {
         return Ok(0);

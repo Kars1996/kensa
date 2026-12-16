@@ -1,7 +1,7 @@
 use sqlx::SqlitePool;
 
 use crate::error::AppResult;
-use crate::providers::gitlab::MergeRequestRow;
+use crate::providers::model::MergeRequestRow;
 
 /// Every cached merge request, newest first.
 pub async fn all(db: &SqlitePool) -> AppResult<Vec<MergeRequestRow>> {

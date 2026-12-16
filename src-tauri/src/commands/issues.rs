@@ -11,7 +11,7 @@ use tauri::State;
 use crate::devtools::now_ms;
 use crate::error::{AppError, AppResult};
 use crate::providers::azure_boards::{self, Org};
-use crate::providers::gitlab::UploadedFile;
+use crate::providers::model::UploadedFile;
 use crate::providers::host::HostKind;
 use crate::providers::uploads::Payload;
 use crate::providers::issues::{
@@ -22,15 +22,13 @@ use crate::secrets;
 use crate::state::AppState;
 use crate::store::{instances, issue_cache, merge_requests};
 
-type CommandResult<T> = Result<T, AppError>;
-
 /// Where a command goes: an Azure organisation, or a host that has no issues yet.
 pub(super) enum Target {
     Azure(Org),
     Unsupported(AppError),
 }
 
-pub(super) async fn target_of(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<Target> {
+pub(super) async fn target_of(state: &State<'_, AppState>, instance_id: i32) -> AppResult<Target> {
     let instance = instances::find(state.db().await?, instance_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("instance {instance_id}")))?;
@@ -46,7 +44,7 @@ pub(super) async fn target_of(state: &State<'_, AppState>, instance_id: i32) -> 
 }
 
 /// The organisation of an instance, or the error of a host that has no issues.
-async fn azure_org(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<Org> {
+async fn azure_org(state: &State<'_, AppState>, instance_id: i32) -> AppResult<Org> {
     match target_of(state, instance_id).await? {
         Target::Azure(org) => Ok(org),
         Target::Unsupported(error) => Err(error),
@@ -75,7 +73,7 @@ async fn fresh_page(
     state: &State<'_, AppState>,
     org: &Org,
     filter: &IssueFilter,
-) -> CommandResult<IssuePage> {
+) -> AppResult<IssuePage> {
     let (mut issues, total) = azure_boards::list_issues(org, filter).await?;
     // The inbox holds open requests. A row that links one of them knows its state without a call.
     if let Ok(rows) = merge_requests::all(state.db().await?).await {
@@ -91,7 +89,7 @@ async fn fresh_page(
 }
 
 /// One issue read from the host now, saved, and put into the saved lists that hold it.
-async fn fresh_detail(state: &State<'_, AppState>, org: &Org, id: i32) -> CommandResult<IssueDetail> {
+async fn fresh_detail(state: &State<'_, AppState>, org: &Org, id: i32) -> AppResult<IssueDetail> {
     let mut detail = azure_boards::get_issue(org, id).await?;
     if detail.me.id.is_empty() {
         detail.me = me_of(state, org).await?;
@@ -116,7 +114,7 @@ pub async fn list_issues(
     state: State<'_, AppState>,
     instance_id: i32,
     filter: IssueFilter,
-) -> CommandResult<IssuePage> {
+) -> AppResult<IssuePage> {
     let org = azure_org(&state, instance_id).await?;
     if filter.offset == 0
         && let Some(saved) = issue_cache::get_page(state.db().await?, instance_id, &filter).await?
@@ -133,7 +131,7 @@ pub async fn refresh_issues(
     state: State<'_, AppState>,
     instance_id: i32,
     filter: IssueFilter,
-) -> CommandResult<IssuePage> {
+) -> AppResult<IssuePage> {
     let org = azure_org(&state, instance_id).await?;
     fresh_page(&state, &org, &filter).await
 }
@@ -146,7 +144,7 @@ pub async fn get_issue(
     state: State<'_, AppState>,
     instance_id: i32,
     id: i32,
-) -> CommandResult<IssueDetail> {
+) -> AppResult<IssueDetail> {
     let org = azure_org(&state, instance_id).await?;
     if let Some(saved) = issue_cache::get_detail(state.db().await?, instance_id, id).await? {
         return Ok(saved);
@@ -160,7 +158,7 @@ pub async fn refresh_issue(
     state: State<'_, AppState>,
     instance_id: i32,
     id: i32,
-) -> CommandResult<IssueDetail> {
+) -> AppResult<IssueDetail> {
     let org = azure_org(&state, instance_id).await?;
     fresh_detail(&state, &org, id).await
 }
@@ -173,7 +171,7 @@ pub async fn update_issue(
     instance_id: i32,
     id: i32,
     patch: IssuePatch,
-) -> CommandResult<IssueDetail> {
+) -> AppResult<IssueDetail> {
     let org = azure_org(&state, instance_id).await?;
     let mut detail = azure_boards::update_issue(&org, id, &patch).await?;
     if detail.me.id.is_empty() {
@@ -190,7 +188,7 @@ pub async fn add_issue_comment(
     instance_id: i32,
     id: i32,
     body: String,
-) -> CommandResult<IssueComment> {
+) -> AppResult<IssueComment> {
     let org = azure_org(&state, instance_id).await?;
     let comment = azure_boards::add_comment(&org, id, &body).await?;
     let saved = comment.clone();
@@ -211,7 +209,7 @@ pub async fn edit_issue_comment(
     id: i32,
     comment_id: String,
     body: String,
-) -> CommandResult<IssueComment> {
+) -> AppResult<IssueComment> {
     let org = azure_org(&state, instance_id).await?;
     let comment = azure_boards::edit_comment(&org, id, &comment_id, &body).await?;
     let saved = comment.clone();
@@ -231,7 +229,7 @@ pub async fn delete_issue_comment(
     instance_id: i32,
     id: i32,
     comment_id: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let org = azure_org(&state, instance_id).await?;
     azure_boards::delete_comment(&org, id, &comment_id).await?;
     let _ = issue_cache::update_detail(state.db().await?, instance_id, id, move |detail| {
@@ -253,7 +251,7 @@ pub async fn upload_issue_attachment(
     file_name: String,
     data_base64: String,
     issue_id: Option<i32>,
-) -> CommandResult<UploadedFile> {
+) -> AppResult<UploadedFile> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data_base64.as_bytes())
         .map_err(|_| AppError::InvalidInput("The file could not be read.".to_owned()))?;
@@ -267,7 +265,7 @@ pub(crate) async fn upload_issue_payload(
     file_name: &str,
     payload: Payload,
     issue_id: Option<i32>,
-) -> CommandResult<UploadedFile> {
+) -> AppResult<UploadedFile> {
     if let Some(target) = crate::commands::s3::enabled(state).await? {
         return crate::commands::s3::upload(&target, file_name, payload).await;
     }
@@ -281,7 +279,7 @@ pub async fn create_issue(
     state: State<'_, AppState>,
     instance_id: i32,
     issue: NewIssue,
-) -> CommandResult<Issue> {
+) -> AppResult<Issue> {
     let org = azure_org(&state, instance_id).await?;
     let created = azure_boards::create_issue(&org, &issue).await?;
     // The new issue can belong in any saved list. The lists are read again on the next visit.
@@ -296,7 +294,7 @@ pub async fn list_issue_options(
     state: State<'_, AppState>,
     instance_id: i32,
     project: Option<String>,
-) -> CommandResult<IssueOptions> {
+) -> AppResult<IssueOptions> {
     let org = azure_org(&state, instance_id).await?;
     azure_boards::list_options(&org, project.as_deref()).await
 }
@@ -311,7 +309,7 @@ pub async fn delete_issue(
     project: String,
     id: i32,
     destroy: bool,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let org = azure_org(&state, instance_id).await?;
     azure_boards::delete_issue(&org, &project, id, destroy).await?;
     let _ = issue_cache::remove_issue(state.db().await?, instance_id, id).await;
@@ -326,7 +324,7 @@ pub async fn restore_issue(
     instance_id: i32,
     project: String,
     id: i32,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let org = azure_org(&state, instance_id).await?;
     azure_boards::restore_issue(&org, &project, id).await?;
     let _ = issue_cache::drop_lists(state.db().await?, instance_id).await;
@@ -341,7 +339,7 @@ pub async fn destroy_deleted_issue(
     instance_id: i32,
     project: String,
     id: i32,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let org = azure_org(&state, instance_id).await?;
     azure_boards::destroy_deleted(&org, &project, id).await?;
     let _ = issue_cache::remove_issue(state.db().await?, instance_id, id).await;
@@ -355,7 +353,7 @@ pub async fn list_deleted_issues(
     state: State<'_, AppState>,
     instance_id: i32,
     project: Option<String>,
-) -> CommandResult<Vec<DeletedIssue>> {
+) -> AppResult<Vec<DeletedIssue>> {
     let org = azure_org(&state, instance_id).await?;
     azure_boards::list_deleted(&org, project.as_deref()).await
 }
@@ -368,7 +366,7 @@ pub async fn load_issue_requests(
     state: State<'_, AppState>,
     instance_id: i32,
     ids: Vec<i32>,
-) -> CommandResult<Vec<LinkedRequest>> {
+) -> AppResult<Vec<LinkedRequest>> {
     let org = azure_org(&state, instance_id).await?;
     Ok(azure_boards::requests_by_id(&org, &ids).await)
 }

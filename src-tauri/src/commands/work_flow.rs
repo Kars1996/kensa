@@ -7,13 +7,12 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, State};
 
-use crate::error::AppError;
+use crate::error::{AppError, AppResult};
 use crate::git::work_branch::{self, Dirty, Options, Progress, Step, Target};
 use crate::git::{branches, repo};
 use crate::state::AppState;
-use crate::store::{instances, local_repos, merge_requests};
-
-type CommandResult<T> = Result<T, AppError>;
+use crate::store::local_repos::{self, repo_path};
+use crate::store::{instances, merge_requests};
 
 /// How the branch is put in front of the user, and what to do with uncommitted work.
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -65,13 +64,6 @@ pub struct LinkedRequestRef {
     pub target_branch: String,
 }
 
-async fn repo_path(state: &State<'_, AppState>, repo_id: i32) -> CommandResult<PathBuf> {
-    let found = local_repos::find(state.db().await?, repo_id)
-        .await?
-        .ok_or_else(|| AppError::NotFound(format!("local repo {repo_id}")))?;
-    Ok(PathBuf::from(found.path))
-}
-
 fn options_of(options: &WorkOptions) -> Options {
     let folder = options.worktree_folder.trim();
     Options {
@@ -90,7 +82,7 @@ async fn run_work(
     op_id: &str,
     target: Target<'_>,
     options: &WorkOptions,
-) -> CommandResult<WorkResult> {
+) -> AppResult<WorkResult> {
     let path = repo_path(state, repo_id).await?;
     let progress = Progress { app: Some(app), op_id: Some(op_id) };
     let step = work_branch::work_on(progress, &path, target, &options_of(options)).await?;
@@ -156,7 +148,7 @@ pub async fn checkout_request_branch(
     branch: String,
     op_id: String,
     options: WorkOptions,
-) -> CommandResult<WorkResult> {
+) -> AppResult<WorkResult> {
     run_work(&app, &state, repo_id, &op_id, Target::Existing(branch.trim()), &options).await
 }
 
@@ -171,7 +163,7 @@ pub async fn prepare_work_branch(
     name: String,
     op_id: String,
     options: WorkOptions,
-) -> CommandResult<WorkResult> {
+) -> AppResult<WorkResult> {
     let name = work_branch::sanitize_ref(name.trim());
     run_work(&app, &state, repo_id, &op_id, Target::New(&name), &options).await
 }
@@ -184,7 +176,7 @@ pub async fn linked_for_branch(
     state: State<'_, AppState>,
     repo_id: i32,
     branch: String,
-) -> CommandResult<Vec<LinkedRequestRef>> {
+) -> AppResult<Vec<LinkedRequestRef>> {
     let path = repo_path(&state, repo_id).await?;
     let Some((host, project)) = branches::origin_web(&path).await else {
         return Ok(Vec::new());
@@ -213,7 +205,7 @@ pub async fn linked_for_branch(
 /// Write text to a file the user chose in the save dialog. It is for the handover note.
 #[tauri::command]
 #[specta::specta]
-pub async fn save_text_file(path: String, content: String) -> CommandResult<()> {
+pub async fn save_text_file(path: String, content: String) -> AppResult<()> {
     if path.trim().is_empty() {
         return Err(AppError::InvalidInput("Choose a file to save to.".to_owned()));
     }

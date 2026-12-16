@@ -23,10 +23,10 @@ pub fn start_hidden<S: AsRef<str>>(args: &[S], setting: bool) -> bool {
 pub fn refresh_entry() {
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
+        use crate::util::NoWindow;
         let Ok(output) = std::process::Command::new("reg")
             .args(["query", KEY, "/v", NAME])
-            .creation_flags(0x0800_0000)
+            .no_window()
             .output()
         else {
             return;
@@ -43,10 +43,10 @@ pub fn refresh_entry() {
 pub fn get_autostart() -> bool {
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
+        use crate::util::NoWindow;
         std::process::Command::new("reg")
             .args(["query", KEY, "/v", NAME])
-            .creation_flags(0x0800_0000)
+            .no_window()
             .output()
             .map(|output| output.status.success())
             .unwrap_or(false)
@@ -64,7 +64,7 @@ pub fn get_autostart() -> bool {
 pub fn set_autostart(enabled: bool) -> Result<(), AppError> {
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
+        use crate::util::NoWindow;
         let mut command = std::process::Command::new("reg");
         if enabled {
             let exe = std::env::current_exe().map_err(|error| AppError::Io(error.to_string()))?;
@@ -83,7 +83,7 @@ pub fn set_autostart(enabled: bool) -> Result<(), AppError> {
             command.args(["delete", KEY, "/v", NAME, "/f"]);
         }
         let output = command
-            .creation_flags(0x0800_0000)
+            .no_window()
             .output()
             .map_err(|error| AppError::Io(error.to_string()))?;
         // Deleting an entry that is not there is not a failure.

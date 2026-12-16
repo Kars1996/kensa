@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use super::ai::agent_path;
 use super::inbox::get_merge_request_file;
-use crate::error::AppError;
+use crate::error::{AppError, AppResult};
 use crate::lsp::install::{extra_dirs, plan_for, with_extra_dirs};
 use crate::lsp::manager::{Key, LspFailure, LspManager, Session};
 use crate::lsp::position::{line_of, path_to_uri};
@@ -20,8 +20,6 @@ use crate::lsp::registry::{LspSettings, ServerDef, all_servers, find_on_path, pi
 use crate::lsp::response::{LspHover, LspLocation, parse_hover, parse_locations};
 use crate::state::AppState;
 use crate::store::local_repos;
-
-type CommandResult<T> = Result<T, AppError>;
 
 /// How long a PATH read stays good. Reading it on Windows starts two programs.
 const PATH_TTL: Duration = Duration::from_secs(30);
@@ -196,7 +194,7 @@ pub async fn lsp_status(
     state: State<'_, AppState>,
     manager: State<'_, LspManager>,
     target: LspTarget,
-) -> CommandResult<LspStatus> {
+) -> AppResult<LspStatus> {
     Ok(match resolve(&state, &manager, &target, false).await {
         Ok(ready) => LspStatus {
             state: if ready.approximate { LspState::Approximate } else { LspState::Ready },
@@ -218,7 +216,7 @@ async fn ask(
     line: u32,
     character: u32,
     extra: serde_json::Value,
-) -> CommandResult<Option<(serde_json::Value, Ready, String, std::sync::Arc<Session>)>> {
+) -> AppResult<Option<(serde_json::Value, Ready, String, std::sync::Arc<Session>)>> {
     let Ok(ready) = resolve(state, manager, target, false).await else {
         return Ok(None);
     };
@@ -268,7 +266,7 @@ pub async fn lsp_hover(
     target: LspTarget,
     line: u32,
     character: u32,
-) -> CommandResult<Option<LspHover>> {
+) -> AppResult<Option<LspHover>> {
     let Some((value, _, text, _)) =
         ask(&state, &manager, &target, "textDocument/hover", line, character, json!({})).await?
     else {
@@ -297,7 +295,7 @@ async fn locations(
     line: u32,
     character: u32,
     extra: serde_json::Value,
-) -> CommandResult<Vec<LspLocation>> {
+) -> AppResult<Vec<LspLocation>> {
     let Some((value, ready, _, session)) = ask(&state, &manager, &target, method, line, character, extra).await?
     else {
         return Ok(vec![]);
@@ -317,7 +315,7 @@ pub async fn lsp_definition(
     target: LspTarget,
     line: u32,
     character: u32,
-) -> CommandResult<Vec<LspLocation>> {
+) -> AppResult<Vec<LspLocation>> {
     locations(state, manager, target, "textDocument/definition", line, character, json!({})).await
 }
 
@@ -330,7 +328,7 @@ pub async fn lsp_references(
     target: LspTarget,
     line: u32,
     character: u32,
-) -> CommandResult<Vec<LspLocation>> {
+) -> AppResult<Vec<LspLocation>> {
     locations(
         state,
         manager,
@@ -381,7 +379,7 @@ pub async fn lsp_servers(
     manager: State<'_, LspManager>,
     settings: LspSettings,
     fresh: bool,
-) -> CommandResult<Vec<LspServerInfo>> {
+) -> AppResult<Vec<LspServerInfo>> {
     let path_var = search_path(fresh).await;
     let mut out = Vec::new();
     for server in all_servers(&settings) {
@@ -419,7 +417,7 @@ pub struct LspInstallLine {
 /// or a file typed ever reaches a shell. Each line of output is emitted as `lsp:install`.
 #[tauri::command]
 #[specta::specta]
-pub async fn lsp_install(app: AppHandle, server_id: String) -> CommandResult<LspTestResult> {
+pub async fn lsp_install(app: AppHandle, server_id: String) -> AppResult<LspTestResult> {
     use std::process::Stdio;
     use tokio::io::BufReader;
 
@@ -433,9 +431,10 @@ pub async fn lsp_install(app: AppHandle, server_id: String) -> CommandResult<Lsp
     #[cfg(windows)]
     let mut command = {
         // npm and pip are scripts on Windows, which only a shell can start.
+        use crate::util::NoWindow;
         let mut command = tokio::process::Command::new("cmd");
         command.arg("/C").arg(plan.tool).args(plan.args);
-        command.creation_flags(0x0800_0000);
+        command.no_window();
         command
     };
     #[cfg(not(windows))]
@@ -511,7 +510,7 @@ pub struct LspTestResult {
 /// Start a server in an empty folder, check that it answers the handshake, and stop it.
 #[tauri::command]
 #[specta::specta]
-pub async fn lsp_test(settings: LspSettings, server_id: String) -> CommandResult<LspTestResult> {
+pub async fn lsp_test(settings: LspSettings, server_id: String) -> AppResult<LspTestResult> {
     let Some(def) = all_servers(&settings).into_iter().find(|server| server.id == server_id) else {
         return Err(AppError::NotFound(format!("language server {server_id}")));
     };
@@ -541,7 +540,7 @@ pub async fn lsp_test(settings: LspSettings, server_id: String) -> CommandResult
 /// Stop every running server. They start again on the next question.
 #[tauri::command]
 #[specta::specta]
-pub async fn lsp_stop_all(manager: State<'_, LspManager>) -> CommandResult<()> {
+pub async fn lsp_stop_all(manager: State<'_, LspManager>) -> AppResult<()> {
     manager.shutdown_all().await;
     Ok(())
 }

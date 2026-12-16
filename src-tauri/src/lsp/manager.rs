@@ -15,6 +15,7 @@ use tokio::process::{Child, Command};
 use super::position::path_to_uri;
 use super::registry::ServerDef;
 use super::rpc::{Rpc, RpcError};
+use crate::util::NoWindow;
 
 /// A server that nobody asked anything for this long is stopped.
 const IDLE_LIMIT: Duration = Duration::from_secs(10 * 60);
@@ -81,9 +82,7 @@ impl Session {
             // A server writes logs here. Nobody reads them, so a full pipe must not block it.
             .stderr(Stdio::null())
             .kill_on_drop(true);
-        // Stop a console window from flashing on Windows.
-        #[cfg(windows)]
-        command.creation_flags(0x0800_0000);
+        command.no_window();
         let mut child = command
             .spawn()
             .map_err(|error| format!("{} could not start: {error}", def.command))?;

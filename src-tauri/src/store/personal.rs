@@ -1,13 +1,13 @@
 //! Personal notes and todos. They are the user's own writing, kept in SQLite on this machine. No
 //! host ever sees them, and the cache clear leaves them alone.
 
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use sqlx::{AssertSqlSafe, FromRow, SqlitePool};
 
 use crate::error::{AppError, AppResult};
+use crate::util::now_ms;
 
 const SCOPE_KINDS: [&str; 4] = ["request", "issue", "branch", "general"];
 const KINDS: [&str; 2] = ["note", "todo"];
@@ -116,10 +116,6 @@ pub struct PersonalPatch {
     pub scope: Option<PersonalScope>,
     pub scope_label: Option<String>,
     pub repo_id: Option<i32>,
-}
-
-fn now_ms() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |span| span.as_millis() as i64)
 }
 
 fn check_scope(kind: &str, key: &str) -> AppResult<()> {
