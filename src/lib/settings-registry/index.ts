@@ -10,12 +10,12 @@ import { ISSUE_ENTRIES } from './issues';
 import { KEYBOARD_ENTRIES } from './keyboard';
 import { LANGUAGE_SERVER_ENTRIES } from './language-servers';
 import { NOTIFICATION_ENTRIES } from './notifications';
+import { SETTINGS_PAGE_BY_ID } from './pages';
 import { PERSONAL_ENTRIES } from './personal';
 import { PROFILE_ENTRIES } from './profile';
 import { PULL_REQUEST_ENTRIES } from './pull-requests';
 import { SHELL_ENTRIES } from './shell';
 import { UPLOAD_ENTRIES } from './uploads';
-import { SETTINGS_PAGE_BY_ID } from './pages';
 import type { SettingEntry } from './types';
 
 /**
