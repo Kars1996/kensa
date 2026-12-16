@@ -15,6 +15,7 @@ pub mod lsp;
 pub mod notes;
 pub mod personal;
 pub mod pull_requests;
+pub mod registry;
 pub mod reviewers;
 pub mod s3;
 pub mod settings;
