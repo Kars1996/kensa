@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
+import { useCopied } from '@/hooks/use-copied';
 import { closeHandover, useHandoverState } from '@/hooks/use-handover';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
@@ -67,7 +68,7 @@ function Body({ subject }: { subject: HandoverSubject }) {
   const saved = key ? savedNarrative(queryClient, key) : null;
   const narrative = typed ?? saved;
   const text = narrative && showAi ? narrative : instant;
-  const [copied, setCopied] = useState(false);
+  const [copied, copyTo] = useCopied();
   const [confirming, setConfirming] = useState(false);
 
   const write = useMutation({
@@ -79,9 +80,7 @@ function Body({ subject }: { subject: HandoverSubject }) {
   });
 
   const copyText = () => {
-    void navigator.clipboard.writeText(text);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
+    copyTo(text);
   };
   const saveFile = async () => {
     const path = await save({

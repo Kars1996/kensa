@@ -139,6 +139,10 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `mrKeyOf()`, `issueKey()` | `src/lib/keys.ts` | Make the one key of a request or an issue across hosts. Use them for every list key, cache key and map key. |
 | `clamp()` | `src/lib/utils.ts` | Keep a number between a minimum and a maximum. Use it instead of `Math.min(Math.max(...))`. |
 | `fileNameOf()` | `src/lib/paths.ts` | Get the last part of a path, with either kind of separator. Use it instead of `split('/').pop()`. |
+| `useCopied()` | `src/hooks/use-copied.ts` | Copy text and show a short copied state. Use it for every copy button. |
+| `Kbd` | `src/components/global/kbd.tsx` | Show a key cap in a quiet, inverse or soft tone. Use it instead of a hand-styled `kbd`. |
+| `PillPicker` | `src/components/global/pill-picker.tsx` | A pill that opens a popover. Give it the look of your dialog with `className`. |
+| `SelectionBar`, `SelectionAction`, `SELECTION_ACTION_CLASS` | `src/components/global/selection-bar.tsx` | The bar for bulk actions on selected rows. Use it for every list that selects rows. |
 
 ## Shell and settings (shell-settings change)
 

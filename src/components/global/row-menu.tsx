@@ -1,3 +1,4 @@
+import { Kbd } from '@/components/global/kbd';
 import type { ReactNode } from 'react';
 
 import { FaCheck } from 'react-icons/fa';
@@ -65,9 +66,9 @@ function ActionItem({ entry }: { entry: Action }) {
     >
       {entry.label}
       {entry.shortcut && (
-        <kbd className='ml-auto rounded bg-surface-3 px-1 font-sans text-[11px] text-foreground-muted'>
+        <Kbd className='ml-auto'>
           {entry.shortcut}
-        </kbd>
+        </Kbd>
       )}
       {entry.checked && <FaCheck size={10} className='size-2.5 shrink-0 text-foreground-muted' />}
     </ContextMenuItem>

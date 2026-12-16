@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm';
 import { MarkdownTable, MarkdownTd, MarkdownTh } from '@/components/global/markdown-table';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
+import { useCopied } from '@/hooks/use-copied';
 import { useAi } from '@/lib/ai';
 import { buildChecksPrompt, CHECKS_SYSTEM, checksKey } from '@/lib/ai-checks';
 import type { GitRun, ParsedChecks } from '@/lib/bindings.gen';
@@ -16,7 +17,7 @@ import { AI_TOKENS, COPY } from '@/constants';
 const copy = COPY.gitChecks;
 
 function CodeBlock({ children }: { children: ReactNode }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, copyTo] = useCopied();
   const text = typeof children === 'string' ? children : '';
   return (
     <div className='group/code relative my-2'>
@@ -26,10 +27,7 @@ function CodeBlock({ children }: { children: ReactNode }) {
       <button
         type='button'
         onClick={() => {
-          void navigator.clipboard.writeText(text.replace(/\n$/, '')).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          });
+          copyTo(text.replace(/\n$/, ''));
         }}
         className='absolute top-1.5 right-1.5 rounded-md bg-surface-3 px-2 py-0.5 text-[11px] text-foreground-muted transition-colors hover:bg-surface-3 hover:text-foreground'
       >

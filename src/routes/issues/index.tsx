@@ -6,6 +6,7 @@ import { AnimatePresence } from 'motion/react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { FaPlus } from 'react-icons/fa';
 
+import { Kbd } from '@/components/global/kbd';
 import { RowMenu, type MenuEntry } from '@/components/global/row-menu';
 import { Segmented } from '@/components/global/segmented';
 import { Button } from '@/components/ui/button';
@@ -74,7 +75,7 @@ import { rowId } from './-components/issue-row';
 import { EmptyState, ErrorState, NoHostState } from './-components/issue-states';
 import { IssueTree } from './-components/issue-tree';
 import { RequestsContext } from './-components/request-chip';
-import { SelectionBar } from './-components/selection-bar';
+import { IssueSelectionBar } from './-components/selection-bar';
 import { StatusDrag } from './-components/status-drag';
 import { UndoBar, type UndoRequest } from './-components/undo-bar';
 
@@ -761,9 +762,9 @@ function IssuesPage() {
                 >
                   <FaPlus size={10} />
                   {copy.states.create}
-                  <kbd className='ml-1 rounded bg-black/15 px-1 font-sans text-[11px]'>
+                  <Kbd tone='inverse' className='ml-1'>
                     {label('issueCreate')}
-                  </kbd>
+                  </Kbd>
                 </Button>
               </div>
               <div className='mt-4 flex flex-wrap items-center gap-2 pb-2.5'>
@@ -850,7 +851,7 @@ function IssuesPage() {
                 />
               )}
             </AnimatePresence>
-            <SelectionBar
+            <IssueSelectionBar
               issues={selectedIssues}
               onClear={() => setSelected(new Set())}
               onDelete={() => deletion.ask(selectedIssues, allIssues)}

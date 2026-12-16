@@ -5,6 +5,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { FaCheck, FaExclamationTriangle, FaRedo } from 'react-icons/fa';
 
 import { Button } from '@/components/ui/button';
+import { useCopied } from '@/hooks/use-copied';
 import { useInboxRows } from '@/hooks/use-focus';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { openDevTab } from '@/lib/dev-link';
@@ -32,7 +33,7 @@ type ErrorProps = {
  * host, the request, the HTTP status and the reason the core gave, with the ways out.
  */
 export function LoadError({ error, instanceId, projectId, iid, retrying, onRetry }: ErrorProps) {
-  const [copied, setCopied] = useState(false);
+  const [copied, copyTo] = useCopied();
   const refMark = useRefMark();
   const { data: instances = [] } = useQuery(instancesQuery);
   const { data: rows } = useInboxRows();
@@ -56,9 +57,7 @@ export function LoadError({ error, instanceId, projectId, iid, retrying, onRetry
     webUrl
   });
   const copyDetails = () => {
-    void navigator.clipboard.writeText(details);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    copyTo(details);
   };
   return (
     <div className='grid min-h-0 flex-1 place-items-start overflow-y-auto px-6 py-10'>

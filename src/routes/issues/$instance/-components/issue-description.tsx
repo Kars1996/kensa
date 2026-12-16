@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { Kbd } from '@/components/global/kbd';
 import { Card } from '@/components/global/card';
 import { Markdown } from '@/components/global/markdown';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
@@ -74,9 +75,9 @@ export function IssueDescription({ value, instanceId, issueId, project, saving, 
                 </Button>
                 <Button size='sm' disabled={saving || draft === value} onClick={() => finish(true)}>
                   {copy.save}
-                  <kbd className='ml-1 rounded bg-black/15 px-1 font-sans text-[11px]'>
+                  <Kbd tone='inverse' className='ml-1'>
                     {keysLabel('mod+enter')}
-                  </kbd>
+                  </Kbd>
                 </Button>
               </>
             }

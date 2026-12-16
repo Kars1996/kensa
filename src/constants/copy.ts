@@ -2662,8 +2662,6 @@ export const COPY = {
     },
     justNow: 'moments',
     you: 'You',
-    selected: (count: number) => `${count} selected`,
-    clearSelection: 'Clear selection',
     bulk: { status: 'Status', assignee: 'Assignee', priority: 'Priority', labels: 'Labels' },
     addIn: (group: string) => `New issue in ${group}`,
     expand: (group: string) => `Expand ${group}`,

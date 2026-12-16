@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FaArrowUp, FaExchangeAlt } from 'react-icons/fa';
 
+import { Kbd } from '@/components/global/kbd';
 import { Avatar } from '@/components/global/avatar';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';
@@ -153,9 +154,9 @@ export function CommentComposer({
               onClick={() => send('now')}
             >
               {labels?.now ?? copy.commentNow}
-              <kbd className='ml-1 rounded bg-white/8 px-1 font-sans text-[11px] text-foreground-muted'>
+              <Kbd tone='soft' className='ml-1'>
                 ↵
-              </kbd>
+              </Kbd>
             </Button>
           </>
         )

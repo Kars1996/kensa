@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 
+import { Kbd } from '@/components/global/kbd';
 import { Avatar } from '@/components/global/avatar';
 import { Card } from '@/components/global/card';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
@@ -110,9 +111,9 @@ function Composer({
           onClick={send}
         >
           {pending ? copy.commenting : copy.commentSend}
-          <kbd className='ml-1 rounded bg-white/8 px-1 font-sans text-[11px] text-foreground-muted'>
+          <Kbd tone='soft' className='ml-1'>
             {keysLabel('mod+enter')}
-          </kbd>
+          </Kbd>
         </Button>
       }
     />
