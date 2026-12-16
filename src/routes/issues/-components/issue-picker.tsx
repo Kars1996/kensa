@@ -33,7 +33,7 @@ export type PickerKind = 'status' | 'priority' | 'assignee' | 'labels' | 'iterat
 /** The pickers that change a field of the issues they are given. A parent has its own. */
 export type FieldPickerKind = Exclude<PickerKind, 'parent'>;
 
-export type Choice = {
+type Choice = {
   value: string;
   label: string;
   icon?: ReactNode;

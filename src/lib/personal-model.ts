@@ -210,8 +210,8 @@ export function reminderTime(due: string, hour = 9): number {
 
 // Lists
 
-export type SortMode = 'manual' | 'newest' | 'oldest';
-export type DoneMode = 'show' | 'hide' | 'afterDays';
+type SortMode = 'manual' | 'newest' | 'oldest';
+type DoneMode = 'show' | 'hide' | 'afterDays';
 
 /** Pinned first. Then the user's own order, or the creation time, newest or oldest first. */
 export function sortItems(items: PersonalItem[], mode: SortMode): PersonalItem[] {

@@ -16,7 +16,7 @@ const ISSUES_URL = 'https://github.com/Kars1996/kensa/issues/new';
 type FailedProps = { name: string; patch?: string; error: unknown };
 
 /** What shows in place of a file that cannot be drawn: the reason, the raw patch and two actions. */
-export function DiffFailed({ name, patch, error }: FailedProps) {
+function DiffFailed({ name, patch, error }: FailedProps) {
   const [raw, setRaw] = useState(false);
   const copyPatch = () => {
     if (!patch) return;

@@ -40,7 +40,7 @@ function CodeBlock({ children }: { children: ReactNode }) {
 }
 
 /** The model's answer. Commands come as blocks with a copy button, and nothing in it runs by itself. */
-export function AiAnswer({ source }: { source: string }) {
+function AiAnswer({ source }: { source: string }) {
   return (
     <div className='text-[13.5px] leading-6 text-foreground [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:text-[13px] [&_h3]:font-semibold [&_li]:my-0.5 [&_ol]:ml-5 [&_ol]:list-decimal [&_p]:my-1 [&_ul]:ml-5 [&_ul]:list-disc'>
       <ReactMarkdown

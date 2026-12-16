@@ -28,7 +28,7 @@ export type Finding = {
   confidence: Confidence;
 };
 
-export type SavedReview = { sha: string; findings: Finding[]; looked: string[] };
+type SavedReview = { sha: string; findings: Finding[]; looked: string[] };
 
 export const reviewKey = (mrKey: string) => `review:${mrKey}`;
 
@@ -50,7 +50,7 @@ const MAX_LOOKUP_LINES = 160;
 const MAX_FINDINGS = 12;
 
 /** What is under review. A branch has no request yet, so there is no one else to catch a mistake. */
-export type ReviewSubject = 'request' | 'branch';
+type ReviewSubject = 'request' | 'branch';
 
 const INTRO: Record<ReviewSubject, string> = {
   request: 'You review a merge request for a careful human reviewer.',

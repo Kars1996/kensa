@@ -50,7 +50,7 @@ export const DEFAULT_ISSUES_VIEW: IssuesView = {
 export type SavedIssuesView = { id: string; name: string; view: IssuesView };
 
 /** A reviewer saved as a default. `id` is what the host takes: a user id, a login or an identity id. */
-export type PrPerson = { id: string; name: string; username: string };
+type PrPerson = { id: string; name: string; username: string };
 
 /** What privacy mode can cover. Each kind has a switch on the Privacy page. */
 export const PRIVATE_KINDS = [

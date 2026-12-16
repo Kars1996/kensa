@@ -41,7 +41,7 @@ import { issueOptionsQuery, useIssueActions, useIssueFixtures } from '@/lib/issu
 import { COPY } from '@/constants';
 
 /** `ok` can take the drop, `same` is where the issue is already, `blocked` has no such state for it. */
-export type DropState = 'ok' | 'same' | 'blocked';
+type DropState = 'ok' | 'same' | 'blocked';
 
 type DragState = {
   /** The issues that are being moved: the card in hand, or the whole selection. */

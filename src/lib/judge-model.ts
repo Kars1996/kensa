@@ -1,8 +1,8 @@
-export const VERDICTS = ['valid', 'partly', 'unclear', 'already-addressed', 'nit'] as const;
+const VERDICTS = ['valid', 'partly', 'unclear', 'already-addressed', 'nit'] as const;
 export type Verdict = (typeof VERDICTS)[number];
-export type JudgeConfidence = 'high' | 'medium' | 'low';
+type JudgeConfidence = 'high' | 'medium' | 'low';
 
-export type JudgeAction =
+type JudgeAction =
   /** Replacement for the commented line(s), as a suggestion block. */
   | { kind: 'change'; code: string }
   | { kind: 'reply'; text: string }
@@ -90,7 +90,7 @@ export function numberedWindow(text: string, line: number, radius = 30): string 
   return out.join('\n');
 }
 
-export type JudgeInput = {
+type JudgeInput = {
   path: string;
   line: number | null;
   /** The comment first, then replies, oldest first. */

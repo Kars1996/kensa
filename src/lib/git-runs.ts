@@ -28,7 +28,7 @@ export const NO_FLAGS: RunFlags = {
 };
 
 /** Everything needed to run an operation again, with other flags. */
-export type RunSpec = {
+type RunSpec = {
   op: GitOp;
   exec: (opId: string, flags: RunFlags) => Promise<GitRun>;
   flags: RunFlags;
@@ -102,7 +102,7 @@ export const isRunning = (state: RepoRuns) =>
   state.run !== null && state.run.result === null && state.run.error === null;
 
 /** How the panel behaves for a repo: the repo's own choice, then the general setting. */
-export function panelMode(queryClient: QueryClient, repoId: number): 'always' | 'failure' {
+function panelMode(queryClient: QueryClient, repoId: number): 'always' | 'failure' {
   const own = read(queryClient, 'gitRepoChoices')[String(repoId)]?.panel;
   return own ?? read(queryClient, 'gitChecksPanel');
 }

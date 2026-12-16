@@ -5,7 +5,7 @@ import { read } from '@/lib/notify';
 import { instancesQuery, localReposQuery } from '@/lib/queries';
 import { hostOfBase, type WorkTarget } from '@/lib/work-flow-model';
 
-export type FoundRepos = {
+type FoundRepos = {
   /** Clones that fit the target. A request has at most one. An issue may have several. */
   repos: LocalRepo[];
   /** Where to clone from, when the target names a project. */

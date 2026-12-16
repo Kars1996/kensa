@@ -8,7 +8,7 @@ import { runJson, type JsonAsk } from '@/lib/ai-json';
 import { commands } from '@/lib/ipc';
 import { read } from '@/lib/notify';
 
-export type AiFeature =
+type AiFeature =
   | 'guide'
   | 'summary'
   | 'jobs'

@@ -60,7 +60,7 @@ export function useConflictRepo(instanceId: number, projectPath: string) {
   };
 }
 
-export type SessionKey = readonly ['conflicts', number, string, string, Strategy, boolean];
+type SessionKey = readonly ['conflicts', number, string, string, Strategy, boolean];
 
 /**
  * The conflict session of a request. The first read fetches both branches and starts the merge,

@@ -39,7 +39,7 @@ export type Judgeable = {
   position: Note['position'] | NotePosition | null;
 };
 
-export type JudgeScope = { instanceId: number; projectId: number; iid: number };
+type JudgeScope = { instanceId: number; projectId: number; iid: number };
 
 export const judgeCacheKey = (scope: JudgeScope, threadId: string, headSha: string) =>
   `${scope.instanceId}:${scope.projectId}:${scope.iid}:${judgeKey(threadId, headSha)}`;

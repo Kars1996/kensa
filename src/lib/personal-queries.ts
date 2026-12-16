@@ -28,7 +28,7 @@ import { inboxQuery, instancesQuery } from '@/lib/queries';
 import { branchWorkItemIds } from '@/lib/work-items';
 
 /** Notes and todos live in SQLite behind a few commands. Every list reads from this one prefix. */
-export const personalKeys = {
+const personalKeys = {
   all: ['personal'] as const,
   list: (scopes: Scope[]) => ['personal', 'list', scopes.map(scopeId).sort().join(',')] as const,
   todos: (includeDone: boolean) => ['personal', 'todos', includeDone] as const,

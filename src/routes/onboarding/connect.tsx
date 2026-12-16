@@ -103,7 +103,7 @@ function Checklist({ instanceId, host }: { instanceId: number; host: string }) {
 }
 
 /** What the connection learned, shown when it worked. */
-export function ConnectedCard({
+function ConnectedCard({
   name,
   line,
   detail,

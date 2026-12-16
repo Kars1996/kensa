@@ -1,5 +1,5 @@
 /** The part of JSON Schema that Kensa asks a model to follow. */
-export type JsonType = 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean' | 'null';
+type JsonType = 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean' | 'null';
 
 export type JsonSchema = {
   type: JsonType | JsonType[];

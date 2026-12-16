@@ -1,7 +1,7 @@
 /** What kind of problem a failed load was, from the code and the words the core gave. */
-export type LoadErrorKind = 'unauthorized' | 'notFound' | 'unreadable' | 'network' | 'other';
+type LoadErrorKind = 'unauthorized' | 'notFound' | 'unreadable' | 'network' | 'other';
 
-export type LoadFailure = {
+type LoadFailure = {
   kind: LoadErrorKind;
   /** The reason as the core wrote it. */
   reason: string;

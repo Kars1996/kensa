@@ -5,7 +5,7 @@
  */
 
 /** Settings that are state, caches or device paths, not choices. They are not exported or imported. */
-export const NOT_EXPORTED = new Set([
+const NOT_EXPORTED = new Set([
   'unread',
   'openTabs',
   'commandLearned',
@@ -40,7 +40,7 @@ export const NOT_EXPORTED = new Set([
   'localReposOpen'
 ]);
 
-export type SettingsFile = { app: 'kensa'; version: 1; settings: Record<string, unknown> };
+type SettingsFile = { app: 'kensa'; version: 1; settings: Record<string, unknown> };
 
 /** The text of a settings file, from the saved values (each is JSON text). */
 export function buildExport(saved: Record<string, string>, defaults: Record<string, unknown>) {

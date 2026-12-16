@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { LSP_COPY } from '@/constants';
 
 /** The sentence that says what the status means and what to do about it. */
-export function statusSentence(status: LspStatus) {
+function statusSentence(status: LspStatus) {
   const copy = LSP_COPY.status;
   const server = status.server ?? '';
   switch (status.state) {

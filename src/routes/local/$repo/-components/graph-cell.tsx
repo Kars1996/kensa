@@ -12,11 +12,11 @@ export const GRAPH_METRICS = {
 
 const PADDING = 8;
 // Lanes past this are drawn on the last column. A repo with 30 live branches stays readable.
-export const MAX_DRAWN_LANES = 10;
+const MAX_DRAWN_LANES = 10;
 
 // Eight lane colours from the design tokens, so the light theme follows. Blends fill the gaps
 // between the status colours. A branch keeps its index, so its colour stays the same.
-export const LANE_COLORS = [
+const LANE_COLORS = [
   'var(--color-info)',
   'var(--color-positive)',
   'var(--color-warning)',

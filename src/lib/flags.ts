@@ -39,7 +39,7 @@ function globToRegExp(pattern: string) {
   return regexp;
 }
 
-export function matchesAny(patterns: string[], path: string) {
+function matchesAny(patterns: string[], path: string) {
   return patterns.some(
     (pattern) => pattern.trim() !== '' && globToRegExp(pattern.trim()).test(path)
   );

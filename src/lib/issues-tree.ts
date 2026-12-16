@@ -21,7 +21,7 @@ export type TreeRow =
     };
 
 /** The group of an Azure backlog for work with no parent: a story, task or bug on its own. */
-export const UNPARENTED = 'unparented' as const;
+const UNPARENTED = 'unparented' as const;
 
 /** Epics first, then features, stories, and tasks and bugs; newest change first inside a level. */
 const byLevel = (a: Issue, b: Issue) =>

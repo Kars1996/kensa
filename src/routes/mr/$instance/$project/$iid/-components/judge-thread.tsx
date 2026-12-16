@@ -95,7 +95,7 @@ export function useThreadJudge(thread: Judgeable, context: Context) {
   };
 }
 
-export type ThreadJudge = ReturnType<typeof useThreadJudge>;
+type ThreadJudge = ReturnType<typeof useThreadJudge>;
 
 /** The Judge button, or the verdict chip once there is one. */
 export function JudgeControl({ judge, className }: { judge: ThreadJudge; className?: string }) {

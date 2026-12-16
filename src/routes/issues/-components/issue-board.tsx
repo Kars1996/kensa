@@ -33,7 +33,7 @@ import { useIssueDrag, useStatusDrag, useStatusDrop } from './status-drag';
 /** A first guess for the height of a card. The real height is measured once it is on screen. */
 const CARD_ESTIMATE = 92;
 const CARD_GAP = 8;
-export const COLUMN_WIDTH = 288;
+const COLUMN_WIDTH = 288;
 
 /** The part of a card that is only looks, so the card in the page and the one in hand match. */
 function CardFace({

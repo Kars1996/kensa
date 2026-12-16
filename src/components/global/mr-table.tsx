@@ -112,7 +112,7 @@ function SizeCell({
 }
 
 /** One row of the table. Pipeline and approvals load once the row is on screen. */
-export function TableRow({
+function TableRow({
   row,
   onOpen,
   badges,

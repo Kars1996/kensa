@@ -9,7 +9,7 @@ import { COPY } from '@/constants';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
 
 /** Saved settings as the settings query holds them: each value is JSON text. */
-export type SettingsData = Record<string, string> | undefined;
+type SettingsData = Record<string, string> | undefined;
 
 /** Settings that need more than a saved value, so the command menu sends the person to the page. */
 const PAGE_ONLY = new Set<SettingKey>();

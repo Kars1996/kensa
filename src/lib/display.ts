@@ -8,7 +8,7 @@ export const SCALE_MAX = 125;
 export const SCALE_STEP = 5;
 
 /** A zoom in percent, kept in range and on a step. */
-export function clampScale(percent: number): number {
+function clampScale(percent: number): number {
   if (!Number.isFinite(percent)) return 100;
   const stepped = Math.round(percent / SCALE_STEP) * SCALE_STEP;
   return Math.min(SCALE_MAX, Math.max(SCALE_MIN, stepped));
@@ -36,8 +36,8 @@ export function reducedMotionNow(): boolean {
   return typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduce';
 }
 
-export type DateFormat = 'relative' | 'absolute' | 'both';
-export type TimeFormat = 'auto' | '12' | '24';
+type DateFormat = 'relative' | 'absolute' | 'both';
+type TimeFormat = 'auto' | '12' | '24';
 
 let dateFormat: DateFormat = 'relative';
 let timeFormat: TimeFormat = 'auto';
@@ -66,7 +66,7 @@ export function relativeAge(unixSeconds: number, now = Date.now()): string {
 }
 
 /** A date such as `12 Mar, 14:05`. The year shows when it is not this year. */
-export function absoluteDate(
+function absoluteDate(
   unixSeconds: number,
   time: TimeFormat = timeFormat,
   now = Date.now()

@@ -26,7 +26,7 @@ const COLLAPSE_MS = 180;
  * A group with more rows than this opens and closes at once. Moving every row of a long group each
  * frame is where a virtualised list janks, and nobody watches forty rows slide.
  */
-export const ANIMATED_GROUP_MAX = 40;
+const ANIMATED_GROUP_MAX = 40;
 
 type Item =
   | { type: 'group'; category: StatusCategory; count: number; state: string | null; first: boolean }

@@ -21,7 +21,7 @@ export type MentionState = {
   rect: () => DOMRect;
 };
 
-export type MentionOptions = {
+type MentionOptions = {
   /** The host of the text, read when needed. Without one (a personal note) nothing is a mention. */
   host: () => MentionHost | null;
   /** Called as the typed word changes, and with null when it ends. */
@@ -153,7 +153,7 @@ export function mentionNode(host: MentionHost, person: MentionPerson) {
 }
 
 /** The chip text for a mention read from saved markdown. */
-export function labelFor(host: MentionHost, raw: string): string {
+function labelFor(host: MentionHost, raw: string): string {
   const found = readMention(host, raw);
   if (!found) return raw;
   return `@${nameOfMention(host, found.key) ?? raw.replace(/^@<?|>$/g, '')}`;

@@ -8,7 +8,7 @@ import { uploadName, type UploadNaming } from '@/lib/upload-names';
 import { COPY } from '@/constants';
 
 /** Where an upload belongs: a request (merge or pull request) or an issue. */
-export type UploadTarget =
+type UploadTarget =
   | { kind: 'request'; host: HostInfo; instanceId: number; projectId: number; iid: number }
   | { kind: 'issue'; host: HostInfo; instanceId: number; issueId: number | null };
 
@@ -78,7 +78,7 @@ export async function uploadAttachment(
 }
 
 /** The last part of a file path, for either kind of separator. */
-export function fileNameOf(path: string): string {
+function fileNameOf(path: string): string {
   return path.split(/[\\/]/).pop() || 'file';
 }
 

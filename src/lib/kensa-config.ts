@@ -5,7 +5,7 @@ import type { FileCategory, FileCategoryId, FlagRule, FlagSeverity } from '@/con
 const SEVERITIES: FlagSeverity[] = ['review', 'block', 'heads-up'];
 const CATEGORY_IDS: FileCategoryId[] = ['tests', 'dependencies', 'generated', 'binaries'];
 
-export type KensaConfig = { rules: FlagRule[]; categories: FileCategory[] };
+type KensaConfig = { rules: FlagRule[]; categories: FileCategory[] };
 
 const strings = (value: unknown) =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];

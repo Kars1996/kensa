@@ -17,7 +17,7 @@ export function branchWorkItemIds(branch: string | undefined | null): number[] {
 }
 
 /** The line that links a commit to work items in Azure DevOps, which reads `#id` in a message. */
-export function workItemsLine(ids: number[]): string {
+function workItemsLine(ids: number[]): string {
   return ids.length === 0 ? '' : `Related work items: ${ids.map((id) => `#${id}`).join(', ')}`;
 }
 

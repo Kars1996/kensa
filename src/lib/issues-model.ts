@@ -14,7 +14,7 @@ import { fitsRequestFilter } from '@/lib/issues-requests';
 import type { IssuesView } from '@/constants/settings';
 
 /** The order Linear shows the groups in: what is being worked on first, what is finished last. */
-export const CATEGORY_ORDER: StatusCategory[] = ['started', 'todo', 'backlog', 'done', 'canceled'];
+const CATEGORY_ORDER: StatusCategory[] = ['started', 'todo', 'backlog', 'done', 'canceled'];
 
 export const CLOSED_CATEGORIES: StatusCategory[] = ['done', 'canceled'];
 
@@ -39,7 +39,7 @@ export type IssueGroup = {
 };
 
 /** The state every issue shares, or `null` when they differ. */
-export function sharedState(issues: Issue[]): string | null {
+function sharedState(issues: Issue[]): string | null {
   const first = issues[0]?.state;
   return first !== undefined && issues.every((issue) => issue.state === first) ? first : null;
 }
@@ -178,7 +178,7 @@ export function matchesView(issue: Issue, view: IssuesView) {
 export const NO_ITERATION = '__no_iteration__';
 
 /** How many days back each "updated" choice reaches. */
-export const UPDATED_DAYS: Partial<Record<IssuesView['updated'], number>> = {
+const UPDATED_DAYS: Partial<Record<IssuesView['updated'], number>> = {
   '1d': 1,
   '7d': 7,
   '30d': 30,

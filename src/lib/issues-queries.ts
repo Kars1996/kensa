@@ -168,7 +168,7 @@ function api(fixtures: boolean) {
 
 // A saved list never changes on its own, so the query keeps it for good. The host is asked only by
 // `refreshList`, which the screen calls when the saved copy is old or the user presses Refresh.
-export const issueListQuery = (fixtures: boolean, instanceId: number, filter: IssueFilter) =>
+const issueListQuery = (fixtures: boolean, instanceId: number, filter: IssueFilter) =>
   queryOptions({
     queryKey: queryKeys.issueList(fixtures, instanceId, filter),
     queryFn: () => api(fixtures).list(instanceId, filter),
@@ -197,7 +197,7 @@ export function useIssueOptions(instanceId: number, project: string | null, enab
 }
 
 /** The text of a failed command. A host that cannot do issues yet has its own message. */
-export const UNSUPPORTED = /cannot do that yet/i;
+const UNSUPPORTED = /cannot do that yet/i;
 
 export function isUnsupported(error: unknown) {
   return UNSUPPORTED.test(describeError(error));
@@ -618,7 +618,7 @@ export const requestIssuesQuery = (
     staleTime: LINK_STALE_MS
   });
 
-export const requestSuggestionsQuery = (
+const requestSuggestionsQuery = (
   fixtures: boolean,
   instanceId: number,
   projectId: number,
@@ -811,7 +811,7 @@ export function useIssueSearch(instanceId: number, query: string, enabled: boole
 /** Where the work items of a local repo live: the organisation and the project and repo in it. */
 export type RepoWorkItemTarget = { instanceId: number; project: string; repo: string };
 
-export const commitIssuesQuery = (fixtures: boolean, target: RepoWorkItemTarget, sha: string) =>
+const commitIssuesQuery = (fixtures: boolean, target: RepoWorkItemTarget, sha: string) =>
   queryOptions({
     queryKey: queryKeys.commitIssues(fixtures, target.instanceId, target.project, target.repo, sha),
     queryFn: () =>
@@ -901,7 +901,7 @@ export function useCommitLinks(target: RepoWorkItemTarget | null) {
  * A work item the query client already holds, from a list, a request's links or a page. This
  * never asks the host, so it is safe to call for every mention on a screen.
  */
-export function findCachedIssue(
+function findCachedIssue(
   client: QueryClient,
   fixtures: boolean,
   instanceId: number,
@@ -1195,7 +1195,7 @@ export function useDeletedActions() {
 type KnownRecord = Record<string, KnownRequest>;
 
 /** Keep what was read about some pull requests, so every row that links them can show it. */
-export function learnRequests(client: QueryClient, fixtures: boolean, list: KnownRequest[]) {
+function learnRequests(client: QueryClient, fixtures: boolean, list: KnownRequest[]) {
   client.setQueryData<KnownRecord>(queryKeys.issueRequests(fixtures), (old) => {
     const next = { ...(old ?? {}) };
     let changed = false;

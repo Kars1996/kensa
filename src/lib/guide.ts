@@ -14,7 +14,7 @@ import {
 
 import { AI_TOKENS, COPY } from '@/constants';
 
-export type GuideStep = {
+type GuideStep = {
   title: string;
   summary: string;
   caveat?: string | null;

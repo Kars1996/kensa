@@ -34,11 +34,11 @@ export type HandoverSubject =
   | { kind: 'branch'; repoId: number; branch: string };
 
 /** Where "Post as a comment" would go. */
-export type PostTarget =
+type PostTarget =
   | { kind: 'request'; instanceId: number; projectId: number; iid: number; label: string }
   | { kind: 'issue'; instanceId: number; id: number; label: string };
 
-export type Collected = {
+type Collected = {
   facts: HandoverFacts;
   /** Changes whenever the state the note describes changes. It keys the saved AI text. */
   version: string;

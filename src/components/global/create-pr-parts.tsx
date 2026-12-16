@@ -96,7 +96,7 @@ export function TogglePill({
 }
 
 /** Two letters in a circle, for a person with no picture. */
-export function PersonDot({ name, size = 18 }: { name: string; size?: number }) {
+function PersonDot({ name, size = 18 }: { name: string; size?: number }) {
   return (
     <span
       style={{ width: size, height: size, fontSize: size * 0.45 }}

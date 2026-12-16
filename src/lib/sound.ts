@@ -120,7 +120,7 @@ const PEAK = 0.18;
 let context: AudioContext | null = null;
 
 /** The volume setting, 0 to 100, as a gain. A curve makes the low end of the slider usable. */
-export const volumeGain = (volume: number) => (Math.max(0, Math.min(100, volume)) / 100) ** 2;
+const volumeGain = (volume: number) => (Math.max(0, Math.min(100, volume)) / 100) ** 2;
 
 /** Play one voice, made in the browser, so no sound files ship with the app. */
 export function playSound(voice: SoundVoice, volume = 70) {

@@ -10,7 +10,7 @@ export const MENTION_LINK_SCHEME = 'kensa-mention:';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export const isGuid = (text: string) => GUID.test(text);
+const isGuid = (text: string) => GUID.test(text);
 
 /** The sign-in name without the domain, which is what GitHub and GitLab take after the `@`. */
 const handle = (username: string) => username.replace(/^@/, '').split('@')[0];

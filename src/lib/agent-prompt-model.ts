@@ -2,10 +2,10 @@ import type { Discussion, DraftNote, NotePosition } from './bindings.gen';
 import { codeAround } from './diff-context.ts';
 
 /** One comment in a thread, as plain text. */
-export type PromptNote = { author: string; body: string };
+type PromptNote = { author: string; body: string };
 
 /** Where a comment sits. `line` is the last line. `startLine` is the first line of a range. */
-export type PromptPlace = {
+type PromptPlace = {
   path: string | null;
   line: number | null;
   startLine: number | null;
@@ -13,14 +13,14 @@ export type PromptPlace = {
   side: 'old' | 'new';
 };
 
-export type PromptThread = PromptPlace & {
+type PromptThread = PromptPlace & {
   resolved: boolean;
   notes: PromptNote[];
   /** The code lines at the place, or `null` when the patch and the file do not have them. */
   code: string[] | null;
 };
 
-export type PromptDraft = PromptPlace & {
+type PromptDraft = PromptPlace & {
   body: string;
   /** Set when the draft replies in a thread. The text then says so. */
   replyTo: string | null;

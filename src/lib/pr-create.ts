@@ -14,7 +14,7 @@ export function workItemFromBranch(branch: string): number | null {
 }
 
 /** A readable title from a branch name: `feat/1242-rate-limit-api` gives `Rate limit api`. */
-export function titleFromBranch(branch: string): string {
+function titleFromBranch(branch: string): string {
   const parts = branch.split('/').filter(Boolean);
   const kept = parts.length > 1 && BRANCH_KINDS.test(parts[0]) ? parts.slice(1) : parts;
   const words = kept
@@ -27,7 +27,7 @@ export function titleFromBranch(branch: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-export type TitleSource = (typeof SETTING_DEFAULTS)['prTitleFrom'];
+type TitleSource = (typeof SETTING_DEFAULTS)['prTitleFrom'];
 
 type TitleInput = {
   from: TitleSource;
@@ -60,7 +60,7 @@ export function deriveDescription(commits: CommitInfo[]): string {
 const CLOSING_LINE = /^(?:Closes|Fixes) #\d+(?:, #\d+)*\s*$/;
 
 /** The line that closes issues when the request merges, on GitHub and GitLab. */
-export function closingLine(numbers: number[]): string {
+function closingLine(numbers: number[]): string {
   return numbers.length === 0 ? '' : `Closes ${numbers.map((n) => `#${n}`).join(', ')}`;
 }
 
@@ -150,7 +150,7 @@ export function defaultReviewers<T>(
   return saved[reviewerKey(instanceId, project)] ?? saved[reviewerKey(instanceId)] ?? [];
 }
 
-export type PrDraft = { title: string; description: string };
+type PrDraft = { title: string; description: string };
 
 /** The draft in a checked answer, with the title on one line. */
 export function toPrDraft(answer: { title: string; description: string }): PrDraft {

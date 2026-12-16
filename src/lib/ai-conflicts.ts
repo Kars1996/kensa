@@ -6,7 +6,7 @@ import { JsonAnswerError, type JsonSchema } from '@/lib/ai-json';
 import type { Segment } from '@/lib/bindings.gen';
 import { contextAround, plainLine, type ConflictSegment } from '@/lib/conflicts';
 
-export const CONFLICTS_SYSTEM = `You help a developer merge one conflict in a source file. You are given the conflict only: the common ancestor (when known), the version on the developer's branch ("source"), the version on the target branch ("target"), and a few lines of code before and after it.
+const CONFLICTS_SYSTEM = `You help a developer merge one conflict in a source file. You are given the conflict only: the common ancestor (when known), the version on the developer's branch ("source"), the version on the target branch ("target"), and a few lines of code before and after it.
 Give the text that replaces the whole conflict (no conflict markers), one short sentence on what you kept and why, and your confidence.
 Rules: keep the indentation and the line endings style of the code around it. Keep every change that both sides made unless they contradict each other. Never invent code that neither side has, except the glue needed to join them. Say "low" when the two sides disagree about behaviour and a person must decide. Do not repeat the lines before and after the conflict.`;
 
@@ -51,7 +51,7 @@ function block(name: string, lines: string[] | null | undefined) {
 }
 
 /** What the model sees: one conflict and up to 20 lines each side of it, never the whole file. */
-export function buildConflictPrompt(path: string, segments: Segment[], conflict: ConflictSegment) {
+function buildConflictPrompt(path: string, segments: Segment[], conflict: ConflictSegment) {
   const around = contextAround(segments, conflict.id, 20);
   return [
     `File: ${path.split('/').pop() ?? path}`,

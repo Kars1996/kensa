@@ -68,7 +68,7 @@ const DUE_TONE: Record<DueState, string> = {
 };
 
 /** The text of a due date: Today, Tomorrow, or a short date. */
-export function dueText(due: string, now: Date = new Date()): string {
+function dueText(due: string, now: Date = new Date()): string {
   const { day, time } = splitDue(due);
   const today = dateText(now);
   const tomorrow = new Date(now);

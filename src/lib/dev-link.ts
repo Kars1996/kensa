@@ -3,7 +3,7 @@
  * The toolbar may not be mounted yet, so the request waits here until it reads it.
  */
 
-export type DevTab = 'network' | 'logs';
+type DevTab = 'network' | 'logs';
 
 const EVENT = 'kensa:dev-tab';
 let pending: DevTab | null = null;

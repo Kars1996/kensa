@@ -90,7 +90,7 @@ type SearchProps = {
 };
 
 /** The people search of every picker: type, see who is already there, pick. */
-export function PersonSearch({
+function PersonSearch({
   instanceId,
   projectPath,
   host,
@@ -236,7 +236,7 @@ export function ReviewerPicker({
 }
 
 /** What each reviewer decided. Hosts without a vote per person fall back to the reviewer list. */
-export function reviewerEntries(detail: MergeRequestDetail) {
+function reviewerEntries(detail: MergeRequestDetail) {
   if (detail.reviewerVotes.length > 0) return detail.reviewerVotes;
   const approved = new Set(detail.approvals?.approvedBy.map((person) => person.username));
   return detail.reviewers.map((person) => ({

@@ -161,7 +161,7 @@ export function extractHints(
 const section = (heading: string, lines: string[]) => [`## ${heading}`, '', ...lines, ''];
 
 /** Which sections are on. A section is on unless the setting says `false`. */
-export const sectionOn = (sections: HandoverSections, id: string) => sections[id] !== false;
+const sectionOn = (sections: HandoverSections, id: string) => sections[id] !== false;
 
 /**
  * The handover note as markdown, from facts and nothing else. It needs no model and no network, so

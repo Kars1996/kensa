@@ -17,7 +17,7 @@ export type DropTarget = {
 
 export type BoardColumn = DropTarget & { issues: Issue[] };
 
-export const dropId = (category: StatusCategory, state: string | null) =>
+const dropId = (category: StatusCategory, state: string | null) =>
   `drop:${category}:${state ?? ''}`;
 
 /** The account and project every issue belongs to, or `null` when they come from more than one. */
@@ -31,7 +31,7 @@ export function sharedProject(issues: Issue[]): { instanceId: number; project: s
 }
 
 /** The states of a whole project in process order, each name once. A kind that lacks one skips it. */
-export function processStates(options: IssueOptions | undefined): IssueState[] {
+function processStates(options: IssueOptions | undefined): IssueState[] {
   const seen = new Set<string>();
   const states: IssueState[] = [];
   for (const entry of options?.statesByKind ?? []) {

@@ -44,7 +44,7 @@ export function hostOfBase(baseUrl: string): string {
   }
 }
 
-export type StateLike = { name: string; category: string };
+type StateLike = { name: string; category: string };
 
 /**
  * The state that means "being worked on": the first one in the started category, preferring a name
