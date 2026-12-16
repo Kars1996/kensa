@@ -7,24 +7,28 @@ import { commands, describeError } from '@/lib/ipc';
 import {
   fixtureComment,
   fixtureCreate,
-  fixtureDelete,
   fixtureDeleteComment,
-  fixtureDestroy,
-  fixtureListDeleted,
-  fixtureLoadRequests,
-  fixtureRestore,
   fixtureEditComment,
   fixtureGet,
   fixtureList,
   fixtureOptions,
   fixtureRefreshDetail,
   fixtureRefreshList,
-  fixtureRequestIssues,
-  fixtureSuggestions,
   fixtureUpdate,
-  fixtureUpload,
-  FIXTURE_INSTANCE_ID
-} from '@/lib/issues-fixtures';
+  fixtureUpload
+} from '@/lib/issues-fixtures/issues';
+import {
+  fixtureDelete,
+  fixtureDestroy,
+  fixtureListDeleted,
+  fixtureRestore
+} from '@/lib/issues-fixtures/deletion';
+import {
+  fixtureLoadRequests,
+  fixtureRequestIssues,
+  fixtureSuggestions
+} from '@/lib/issues-fixtures/requests';
+import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures/data';
 import { instancesQuery } from '@/lib/queries';
 
 /** After a background refresh was tried, the same list is not tried again for this long. */

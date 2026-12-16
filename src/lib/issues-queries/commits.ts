@@ -2,7 +2,11 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 
 import type { Issue } from '@/lib/bindings.gen';
 import { commands, describeError } from '@/lib/ipc';
-import { fixtureCommitIssues, fixtureLinkCommit, fixtureUnlinkCommit } from '@/lib/issues-fixtures';
+import {
+  fixtureCommitIssues,
+  fixtureLinkCommit,
+  fixtureUnlinkCommit
+} from '@/lib/issues-fixtures/requests';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 import { useIssueFixtures } from '@/lib/issues-queries/core';

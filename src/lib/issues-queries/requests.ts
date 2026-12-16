@@ -14,7 +14,7 @@ import {
   fixtureLinkRequest,
   fixtureSearchRequests,
   fixtureUnlinkRequest
-} from '@/lib/issues-fixtures';
+} from '@/lib/issues-fixtures/requests';
 import {
   requestKey,
   unresolvedIds,

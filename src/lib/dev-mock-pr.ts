@@ -7,7 +7,7 @@ import type {
   PrTemplate,
   RequestPerson
 } from '@/lib/bindings.gen';
-import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
+import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures/data';
 
 /**
  * Development only. The create pull request dialog in the `?fixtures` browser mode. Add `&pr=github`

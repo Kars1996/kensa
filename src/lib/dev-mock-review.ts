@@ -8,7 +8,7 @@ import type {
   ReviewerVote
 } from '@/lib/bindings.gen';
 import { NOT_HANDLED } from '@/lib/dev-mock-checks';
-import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
+import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures/data';
 
 /**
  * Development only. In the `?fixtures` browser mode, three request pages on the three hosts, so the

@@ -17,7 +17,7 @@ import { personalFixtures } from '@/lib/dev-mock-personal';
 import { NOT_PR, prFixtures, prInstances } from '@/lib/dev-mock-pr';
 import { reviewFixtures } from '@/lib/dev-mock-review';
 import { workflowFixtures } from '@/lib/dev-mock-workflow';
-import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
+import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures/data';
 
 const person = { id: 1, name: 'Sam Rivera', username: 'sam.rivera@example.com', avatarUrl: null };
 

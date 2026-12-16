@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { commands } from '@/lib/ipc';
-import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
+import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures/data';
 import { useIssueFixtures } from '@/lib/issues-queries/core';
 import { type RepoWorkItemTarget } from '@/lib/issues-queries/commits';
 import { queryKeys } from '@/lib/query-keys';
