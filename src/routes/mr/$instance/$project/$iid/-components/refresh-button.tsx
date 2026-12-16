@@ -6,12 +6,13 @@ import { FaExclamationTriangle, FaSyncAlt } from 'react-icons/fa';
 
 import { toast } from '@/components/global/toaster';
 import { mergeRequestQuery } from '@/lib/queries';
-import { refreshAge } from '@/lib/refresh-age';
 import { onRefreshRequest, refreshRequestQueries } from '@/lib/refresh-request';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
+
+import { refreshAge } from '../-lib/refresh-age';
 
 type Props = {
   instanceId: number;

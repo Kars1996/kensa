@@ -6,13 +6,13 @@ import { FaMinus, FaPlus } from 'react-icons/fa';
 import { PatchView } from '@/components/diff/lazy-patch-view';
 import { fileAnchor, usePatchFiles } from '@/components/diff/patch-stats';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
-import { useRepoActions } from '@/hooks/use-repo-actions';
 import { useSetting } from '@/hooks/use-setting';
-import { fileLoader, mediaSource } from '@/lib/file-loader';
 import { changesPatchQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';
 
+import { fileLoader, mediaSource } from '../-lib/file-loader';
+import { useRepoActions } from '../-lib/use-repo-actions';
 import { groupOf, type FileSource } from './sources';
 
 type Props = { repoId: number; file?: string; source?: FileSource };

@@ -5,7 +5,7 @@ import { Card } from '@/components/global/card';
 import { Markdown } from '@/components/global/markdown';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';
-import { useIssueUpload } from '@/lib/issues-queries';
+import { useIssueUpload } from '@/lib/issues-queries/mutations';
 import { keysLabel } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';

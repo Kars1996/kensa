@@ -7,7 +7,7 @@ import { useRegisterPlace } from '@/hooks/use-personal-place';
 import { useSetting } from '@/hooks/use-setting';
 import { hostOf } from '@/lib/hosts';
 import { commands } from '@/lib/ipc';
-import { useIssueFixtures } from '@/lib/issues-queries';
+import { useIssueFixtures } from '@/lib/issues-queries/core';
 import type { Place } from '@/lib/personal-model';
 import { usePersonalItems, usePersonalScopes } from '@/lib/personal-queries';
 import { instancesQuery, statusQuery } from '@/lib/queries';

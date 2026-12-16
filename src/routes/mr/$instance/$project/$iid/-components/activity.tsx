@@ -16,8 +16,6 @@ import { PatchView } from '@/components/diff/lazy-patch-view';
 import { Private } from '@/components/global/private';
 import { Segmented } from '@/components/global/segmented';
 import { Button } from '@/components/ui/button';
-import { useCommentDisplay } from '@/hooks/use-comment-display';
-import { useReviewActions } from '@/hooks/use-review-actions';
 import { addedLines, codeAround, miniPatch, windowRows } from '@/lib/diff-context';
 import { formatCommentTime, shortenHashes } from '@/lib/format';
 import { commands, type Discussion, type DraftNote, type Note } from '@/lib/ipc';
@@ -33,6 +31,8 @@ import { cn } from '@/lib/utils';
 
 import { COPY, WORK_COPY } from '@/constants';
 
+import { useCommentDisplay } from '../-lib/use-comment-display';
+import { useReviewActions } from '../-lib/use-review-actions';
 import { CommentComposer } from './comment-composer';
 import { JudgeBatch, toJudgeable } from './judge-batch';
 import {

@@ -17,22 +17,22 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { useRepoActions } from '@/hooks/use-repo-actions';
-import { useRepoWorkItems } from '@/hooks/use-repo-work-items';
 import { useSetting } from '@/hooks/use-setting';
 import type { Issue } from '@/lib/bindings.gen';
 import { formatAge, formatWhen, initials } from '@/lib/format';
 import { maxLanes, type LayoutRow } from '@/lib/graph-layout';
-import { hidesCommits, toFilter, type FilterSearch } from '@/lib/history-filter';
 import type { LogCommit, RefLabel } from '@/lib/ipc';
 import { mentionedWorkItems } from '@/lib/issues-model';
-import { useCommitLinks } from '@/lib/issues-queries';
+import { useCommitLinks } from '@/lib/issues-queries/commits';
 import { commitDetailQuery, unpushedQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 import { addWorkItemToMessage, fullMessage } from '@/lib/work-items';
 
 import { COPY } from '@/constants';
 
+import { hidesCommits, toFilter, type FilterSearch } from '../-lib/history-filter';
+import { useRepoActions } from '../-lib/use-repo-actions';
+import { useRepoWorkItems } from '../-lib/use-repo-work-items';
 import { useCommitActions } from './commit-actions';
 import { GRAPH_METRICS, GraphCell, graphWidth, laneColor, type Density } from './graph-cell';
 import { HistoryFilters } from './history-filters';

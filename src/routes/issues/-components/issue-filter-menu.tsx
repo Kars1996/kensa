@@ -25,6 +25,12 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import type { Issue } from '@/lib/bindings.gen';
+import { viewIsFiltered } from '@/lib/issues-model';
+import { cn } from '@/lib/utils';
+
+import { COPY } from '@/constants';
+import { DEFAULT_ISSUES_VIEW, type IssuesView } from '@/constants/settings';
+
 import {
   activeFields,
   FILTER_FIELDS,
@@ -38,13 +44,7 @@ import {
   withValues,
   type FilterField,
   type FilterOption
-} from '@/lib/issues-filter';
-import { viewIsFiltered } from '@/lib/issues-model';
-import { cn } from '@/lib/utils';
-
-import { COPY } from '@/constants';
-import { DEFAULT_ISSUES_VIEW, type IssuesView } from '@/constants/settings';
-
+} from '../-lib/issues-filter';
 import { PersonAvatar } from './issue-chips';
 import { KindIcon, PriorityIcon, StatusIcon } from './issue-icons';
 

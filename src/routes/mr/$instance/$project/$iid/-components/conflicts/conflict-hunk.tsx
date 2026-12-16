@@ -6,7 +6,6 @@ import { FaCheck, FaChevronDown, FaChevronRight } from 'react-icons/fa';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useAi } from '@/lib/ai';
-import { suggestResolution, suggestSkipReason, type Suggestion } from '@/lib/ai-conflicts';
 import type { Segment } from '@/lib/bindings.gen';
 import {
   plainLine,
@@ -20,6 +19,7 @@ import { cn } from '@/lib/utils';
 
 import { CONFLICT_COPY } from '@/constants';
 
+import { suggestResolution, suggestSkipReason, type Suggestion } from '../../-lib/ai-conflicts';
 import { ResultEditor } from './result-editor';
 
 const copy = CONFLICT_COPY.hunk;

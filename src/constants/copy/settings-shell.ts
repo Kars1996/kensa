@@ -1,0 +1,207 @@
+export const SETTINGS_SHELL_COPY = {
+  title: 'Settings',
+  back: 'Back to reviews',
+  soon: 'Soon',
+  groups: {
+    you: 'You',
+    accounts: 'Signed in',
+    device: 'This device',
+    alerts: 'Alerts',
+    delivery: 'Delivery',
+    look: 'How code looks',
+    reviewing: 'While reviewing'
+  },
+  searchHint: 'Search settings…',
+  nav: {
+    overview: 'All settings',
+    account: 'Account',
+    profile: 'Profile',
+    notifications: 'Notifications',
+    keyboard: 'Keyboard',
+    review: 'Review',
+    diff: 'Diff and review',
+    flagRules: 'Flag rules',
+    fileCategories: 'File categories',
+    ai: 'AI',
+    pullRequests: 'Pull requests',
+    issues: 'Issues',
+    desktop: 'Desktop',
+    privacy: 'Privacy',
+    editor: 'Editor and local repos',
+    providers: 'Providers',
+    connections: 'Accounts & hosts',
+    appearance: 'Appearance',
+    general: 'General'
+  },
+  overview: {
+    title: 'Settings',
+    description:
+      'Everything you can change in Kensa. Pick a page, or search for one setting from the command menu.',
+    recent: 'Recently changed',
+    suggested: 'Suggested',
+    noRecent: 'Settings you change will show here.',
+    open: 'Open',
+    pages: {
+      profile: 'Your name, your picture and the accounts you are signed in with.',
+      appearance: 'Interface size, density, motion, fonts, and how dates and times read.',
+      notifications: 'Which events show a pop-up, a dot or a sound, and when Kensa stays quiet.',
+      keyboard: 'Choose a set of shortcuts, and change any single shortcut.',
+      diff: 'How changes look, and how a review behaves: layout, theme, font and viewed marks.',
+      flags: 'The rules that flag risky changes, such as migrations or edits to CI.',
+      categories: 'Which kinds of file are shown, collapsed or hidden.',
+      pullRequests: 'What the create pull request dialog fills in, and what it does by default.',
+      issues: 'How the Issues page opens, and what deleting an issue asks.',
+      ai: 'Bring your own model for guides and summaries. Off until you turn it on.',
+      editor:
+        'The editor Kensa opens files in, your local clones, and how a branch is checked out.',
+      connections: 'GitLab, GitHub and Azure DevOps accounts Kensa reads from',
+      general: 'Updates, start at login, the tray, the sidebar and the cache.',
+      privacy: 'Hide or blur names and text, so you can share your screen.'
+    },
+    accounts: (count: number) =>
+      count === 0
+        ? 'No account connected'
+        : `${count} ${count === 1 ? 'account' : 'accounts'} connected`,
+    signedInAs: (name: string) => `Signed in as ${name}`,
+    alertsOn: (count: number, total: number) => `Pop-ups on for ${count} of ${total} events`,
+    quietOn: 'Quiet hours: on',
+    quietOff: 'Quiet hours: off',
+    soundIs: (volume: number) => (volume === 0 ? 'Sound off' : `Sound volume ${volume}%`),
+    presetIs: (name: string) => `Shortcuts: ${name}`,
+    customShortcuts: (count: number) =>
+      count === 0
+        ? 'No custom shortcuts'
+        : `${count} custom ${count === 1 ? 'shortcut' : 'shortcuts'}`,
+    layoutIs: (name: string) => `Layout: ${name}`,
+    themeIs: (name: string) => `Theme: ${name}`,
+    fontIs: (size: number) => `Code size: ${size} px`,
+    rulesOn: (on: number, total: number) => `${on} of ${total} rules on`,
+    categoryCount: (count: number) => `${count} categories`,
+    hiddenCount: (count: number) =>
+      count === 0 ? 'Nothing hidden' : `${count} ${count === 1 ? 'kind' : 'kinds'} hidden`,
+    aiOff: 'AI: off',
+    aiOn: (provider: string) => `AI: on · ${provider}`,
+    editorIs: (name: string) => `Opens in ${name}`,
+    checkoutIs: (name: string) => `Checkout: ${name}`,
+    repoCount: (count: number) => `${count} local ${count === 1 ? 'repo' : 'repos'}`,
+    trayIs: (on: boolean) => `Close to tray: ${on ? 'on' : 'off'}`,
+    updatesIs: (on: boolean) => `Updates: ${on ? 'automatic' : 'by hand'}`,
+    versionIs: (version: string) => `Version ${version}`,
+    privacyIs: (name: string) => `Private mode: ${name}`,
+    scaleIs: (percent: number) => `Size ${percent}%`
+  },
+  issues: {
+    title: 'Issues',
+    description: 'How the Issues page opens, and what deleting an issue asks.',
+    confirmDelete: 'Ask before deleting an issue',
+    noConfirmDelete: 'Deletes without asking',
+    confirmDeleteHint:
+      'Deleting moves an issue to the recycle bin, so you can turn the question off.',
+    openAs: 'Open Issues as',
+    openAsHint:
+      'The layout the page uses when Kensa starts. Last used keeps the way you left it.',
+    openAsOptions: { last: 'Last used', list: 'List', board: 'Board', tree: 'Parent tree' },
+    openScope: 'Start with',
+    openScopeHint: 'Which issues the page starts from when Kensa starts.',
+    openScopeOptions: {
+      last: 'Last used',
+      assigned: 'Assigned to me',
+      sprint: 'Current sprint',
+      recent: 'Recently changed',
+      created: 'Created by me',
+      all: 'All issues'
+    },
+    openClosed: 'Finished issues',
+    openClosedHint: 'Whether done and canceled issues show when Kensa starts.',
+    openClosedOptions: { last: 'Last used', show: 'Show', hide: 'Hide' },
+    pullRequests: 'Pull request chip',
+    pullRequestsHint: 'Show the linked pull requests on rows and cards. Also in the Display menu.'
+  },
+  privacyTitle: 'Private mode',
+  privacyModes: { off: 'Off', blur: 'Blur', hide: 'Hide' },
+  search: {
+    on: 'On',
+    off: 'Off'
+  },
+  appearance: {
+    title: 'Appearance',
+    description: 'Size, spacing, motion, fonts and how dates read, everywhere in Kensa.',
+    nav: 'Appearance',
+    displayGroup: 'Display',
+    scale: 'Interface size',
+    scaleHint:
+      'Zoom the whole app from 90% to 125%. Ctrl or Cmd with = and - change it, with 0 to reset.',
+    scaleValue: (percent: number) => `${percent}%`,
+    density: 'Density',
+    densityHint: 'Compact makes rows in lists and tables shorter, so more fit on screen.',
+    densities: { comfortable: 'Comfortable', compact: 'Compact' },
+    motion: 'Reduce motion',
+    motionHint: 'Cut down animations. System follows the setting of your operating system.',
+    motions: { system: 'Follow system', on: 'On', off: 'Off' },
+    fontsGroup: 'Fonts',
+    uiFont: 'Interface font',
+    uiFontHint: 'Geist, or the font your operating system uses for its own windows.',
+    uiFonts: { geist: 'Geist', system: 'System font' },
+    monoFont: 'Code font',
+    monoFontHint:
+      'A font family for code, diffs and hashes, such as "JetBrains Mono". Leave it empty for Geist Mono.',
+    monoFontPlaceholder: 'Geist Mono',
+    datesGroup: 'Dates and times',
+    dateFormat: 'Show dates as',
+    dateFormatHint:
+      'How ages show in lists and on comments. A date inside a sentence changes too.',
+    dateFormats: { relative: 'Relative (2 d)', absolute: 'Date and time', both: 'Both' },
+    timeFormat: 'Clock',
+    timeFormatHint: 'The clock for dates and times. Automatic follows your system.',
+    timeFormats: { auto: 'Automatic', '12': '12-hour', '24': '24-hour' },
+    writingGroup: 'Writing',
+    spellcheck: 'Check spelling',
+    spellcheckHint: 'Underline misspelt words in text fields and comment boxes.'
+  },
+  shell: {
+    startGroup: 'Startup',
+    startPage: 'Start page',
+    startPageHint: 'The screen Kensa opens on.',
+    startPages: { inbox: 'Review requests', issues: 'Issues', last: 'Where I left off' },
+    commandLearning: 'Learn from what I pick in the command menu',
+    commandLearningHint:
+      'Kensa remembers which commands you use, on this computer only, and lists them first. Turn it off to stop remembering and to ignore what it knows.',
+    commandReset: 'Reset learned ranking',
+    commandResetHint: 'Forget what the command menu learned.',
+    commandResetButton: 'Reset',
+    tabs: 'Tabs',
+    tabsHint:
+      'Keep open requests, issues and local repositories in a tab strip. The search bar becomes a search icon.',
+    sidebarCollapsed: 'Start with the sidebar hidden',
+    sidebarCollapsedHint:
+      'The sidebar is closed when Kensa opens. Press the sidebar key to show it.',
+    sidebarPeek: 'Peek at the sidebar on hover',
+    sidebarPeekHint:
+      'With the sidebar hidden, point at the left edge of the window to slide it over the page. It hides again when you move away.',
+    windowGroup: 'Window',
+    alwaysOnTop: 'Keep the window on top',
+    alwaysOnTopHint: 'Kensa stays above other windows.',
+    safetyGroup: 'Safety',
+    confirmDestructive: 'Ask before destructive actions',
+    confirmDestructiveHint:
+      'Show a question before a discard or a delete. Off makes these actions run at once.',
+    dataGroup: 'Your settings',
+    export: 'Export settings',
+    exportHint: 'Save your settings as a JSON file. Accounts, tokens and caches are not in it.',
+    exportButton: 'Export…',
+    exported: (count: number) => `Exported ${count} settings`,
+    import: 'Import settings',
+    importHint: 'Load a settings file made by Export. It replaces the settings it contains.',
+    importButton: 'Import…',
+    imported: (count: number) => `Imported ${count} settings`,
+    importFailed: 'That file is not a Kensa settings file.',
+    reset: 'Reset all settings',
+    resetHint: 'Put every setting back to its default. Accounts and local repositories stay.',
+    resetButton: 'Reset…',
+    resetTitle: 'Reset all settings?',
+    resetBody: 'Every setting goes back to its default. This cannot be undone.',
+    resetConfirm: 'Reset settings',
+    resetDone: 'Settings reset',
+    cancel: 'Cancel'
+  }
+} as const;

@@ -22,9 +22,6 @@ import { RowMenu } from '@/components/global/row-menu';
 import { WorkButtons } from '@/components/global/work-buttons';
 import { Input } from '@/components/ui/input';
 import { useCopied } from '@/hooks/use-copied';
-import { useAutoOpenConflicts } from '@/hooks/use-conflict-auto-open';
-import { useGuideOnOpen } from '@/hooks/use-guide-on-open';
-import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { hostOf } from '@/lib/hosts';
 import { markRead } from '@/lib/notify';
@@ -38,6 +35,9 @@ import { PatchTotals } from './-components/patch-totals';
 import { RefreshButton } from './-components/refresh-button';
 import { RequestReviewButton } from './-components/request-review';
 import { SubmitReview } from './-components/submit-review';
+import { useAutoOpenConflicts } from './-lib/use-conflict-auto-open';
+import { useGuideOnOpen } from './-lib/use-guide-on-open';
+import { useMergeRequestActions } from './-lib/use-merge-request-actions';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid')({
   // Start the requests and return. The header paints first and the details fill in. Each query

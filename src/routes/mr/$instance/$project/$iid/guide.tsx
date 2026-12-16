@@ -11,11 +11,10 @@ import { Markdown } from '@/components/global/markdown';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useSetting } from '@/hooks/use-setting';
-import { mrKeyOf } from '@/lib/keys';
 import { useAi } from '@/lib/ai';
 import { guideKey, makeGuide, type SavedGuide } from '@/lib/guide';
 import { describeError } from '@/lib/ipc';
-import { mergeRequestFileLoader } from '@/lib/mr-file-loader';
+import { mrKeyOf } from '@/lib/keys';
 import {
   mergeRequestCommitsQuery,
   mergeRequestPatchQuery,
@@ -25,6 +24,8 @@ import {
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
+
+import { mergeRequestFileLoader } from './-lib/mr-file-loader';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid/guide')({ component: GuidePage });
 

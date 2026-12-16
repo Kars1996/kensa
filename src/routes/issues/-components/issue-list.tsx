@@ -5,14 +5,14 @@ import { motion, useReducedMotion } from 'motion/react';
 import { FaChevronRight, FaPlus } from 'react-icons/fa';
 
 import { Skeleton } from '@/components/ui/skeleton';
-import { issueKey } from '@/lib/keys';
 import type { Issue, IssuePerson, StatusCategory } from '@/lib/bindings.gen';
-import { categoryTarget } from '@/lib/issues-board';
 import { isMe, type IssueGroup, type SelectMode } from '@/lib/issues-model';
+import { issueKey } from '@/lib/keys';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { categoryTarget } from '../-lib/issues-board';
 import { StatusIcon } from './issue-icons';
 import type { PickerKind } from './issue-picker';
 import { IssueRow, ROW_GRID, rowHeight } from './issue-row';

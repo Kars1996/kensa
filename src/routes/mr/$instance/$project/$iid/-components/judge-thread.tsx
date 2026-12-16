@@ -7,14 +7,14 @@ import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useAi } from '@/lib/ai';
 import { describeError, type Note } from '@/lib/ipc';
-import { forgetJudge, judgeCacheKey, judgeComment, loadJudge, type Judgeable } from '@/lib/judge';
 import { onJudgeRequest } from '@/lib/judge-bus';
-import { suggestionBlock, type JudgeResult, type Verdict } from '@/lib/judge-model';
 import { instancesQuery, mergeRequestQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 import { WORK_COPY } from '@/constants';
 
+import { forgetJudge, judgeCacheKey, judgeComment, loadJudge, type Judgeable } from '../-lib/judge';
+import { suggestionBlock, type JudgeResult, type Verdict } from '../-lib/judge-model';
 import type { Context } from './activity';
 import { NoteBody } from './suggestion-card';
 

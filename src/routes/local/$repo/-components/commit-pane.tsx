@@ -16,13 +16,13 @@ import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { useSetting } from '@/hooks/use-setting';
-import { fileLoader, mediaSource } from '@/lib/file-loader';
 import { formatWhen } from '@/lib/format';
 import { commitDetailQuery, unpushedQuery } from '@/lib/queries';
 import { fullMessage } from '@/lib/work-items';
 
 import { COPY } from '@/constants';
 
+import { fileLoader, mediaSource } from '../-lib/file-loader';
 import { CommitWorkItems } from './commit-work-items';
 
 type Props = { repoId: number; sha?: string };

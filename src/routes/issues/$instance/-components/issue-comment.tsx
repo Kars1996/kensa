@@ -24,7 +24,7 @@ import {
 import type { IssueComment } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
 import { toUnixSeconds } from '@/lib/people';
-import { useIssueUpload } from '@/lib/issues-queries';
+import { useIssueUpload } from '@/lib/issues-queries/mutations';
 import { keysLabel } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';

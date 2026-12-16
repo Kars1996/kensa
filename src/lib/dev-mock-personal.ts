@@ -5,7 +5,7 @@ import type {
   PersonalScope
 } from '@/lib/bindings.gen';
 import { NOT_HANDLED } from '@/lib/dev-mock-checks';
-import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
+import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures/data';
 import { dateText } from '@/lib/personal-model';
 
 /**

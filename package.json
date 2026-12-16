@@ -1,6 +1,6 @@
 {
   "name": "kensa",
-  "version": "0.2.126",
+  "version": "0.2.138",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,9 +12,7 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check .",
     "typecheck": "tsc --noEmit",
-    "test:graph": "node --test src/lib/graph-layout.test.ts src/lib/history-window.test.ts src/lib/branch-sort.test.ts src/lib/refresh-age.test.ts",
-    "test:command": "node --test src/lib/command-rank.test.mjs src/lib/command-priority.test.mjs",
-    "test:prompt": "node --test src/lib/agent-prompt-model.test.mjs",
+    "test": "node --test \"src/**/*.test.mjs\" \"src/**/*.test.ts\"",
     "design:extract": "node scripts/extract-design.mjs"
   },
   "dependencies": {

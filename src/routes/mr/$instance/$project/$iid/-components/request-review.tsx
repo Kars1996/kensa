@@ -13,7 +13,7 @@ import { useShortcuts } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';
 
-import { ReviewerPicker } from './pickers';
+import { ReviewerPicker } from './reviewers-section';
 
 type Props = { instanceId: number; projectId: number; iid: number };
 

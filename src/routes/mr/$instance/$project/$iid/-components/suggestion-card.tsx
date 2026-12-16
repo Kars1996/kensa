@@ -7,11 +7,11 @@ import { commands, describeError, type Note } from '@/lib/ipc';
 import { mergeRequestQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
-import { applySuggestionToText, splitSuggestions } from '@/lib/suggestions';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { applySuggestionToText, splitSuggestions } from '../-lib/suggestions';
 import type { Context } from './activity';
 
 const copy = COPY.review.suggestion;

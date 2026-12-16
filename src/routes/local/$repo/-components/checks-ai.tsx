@@ -8,11 +8,12 @@ import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useCopied } from '@/hooks/use-copied';
 import { useAi } from '@/lib/ai';
-import { buildChecksPrompt, CHECKS_SYSTEM, checksKey } from '@/lib/ai-checks';
 import type { GitRun, ParsedChecks } from '@/lib/bindings.gen';
 import { describeError } from '@/lib/ipc';
 
 import { AI_TOKENS, COPY } from '@/constants';
+
+import { buildChecksPrompt, CHECKS_SYSTEM, checksKey } from '../-lib/ai-checks';
 
 const copy = COPY.gitChecks;
 

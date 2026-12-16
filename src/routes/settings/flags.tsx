@@ -19,13 +19,13 @@ import { SelectField } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { countHits } from '@/hooks/use-flag-hits';
 import { useSetting } from '@/hooks/use-setting';
-import { exportKensaConfig, parseKensaConfig } from '@/lib/kensa-config';
 import { useShellActions } from '@/lib/shell-context';
 
 import { COPY } from '@/constants';
 import type { FlagRule, FlagSeverity } from '@/constants/flags';
 
 import { SettingsPage } from './-components/settings-page';
+import { exportKensaConfig, parseKensaConfig } from './-lib/kensa-config';
 
 export const Route = createFileRoute('/settings/flags')({ component: FlagRulesPage });
 

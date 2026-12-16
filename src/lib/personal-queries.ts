@@ -13,7 +13,8 @@ import type { NewPersonalItem, PersonalItem, PersonalPatch } from '@/lib/binding
 import { hostOf } from '@/lib/hosts';
 import { commands } from '@/lib/ipc';
 import { mentionedWorkItems } from '@/lib/issues-model';
-import { requestIssuesQuery, useIssueFixtures } from '@/lib/issues-queries';
+import { requestIssuesQuery } from '@/lib/issues-queries/requests';
+import { useIssueFixtures } from '@/lib/issues-queries/core';
 import {
   EMPTY_FACTS,
   resolveScopes,

@@ -18,7 +18,6 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useCommentDisplay } from '@/hooks/use-comment-display';
 import { useSeen } from '@/hooks/use-seen';
 import { glyphOf } from '@/lib/emoji';
 import { formatCommentTime } from '@/lib/format';
@@ -33,6 +32,7 @@ import { cn } from '@/lib/utils';
 
 import { COPY, WORK_COPY } from '@/constants';
 
+import { useCommentDisplay } from '../-lib/use-comment-display';
 import type { Context } from './activity';
 import { NoteBody } from './suggestion-card';
 

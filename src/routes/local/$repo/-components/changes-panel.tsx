@@ -19,7 +19,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useRangeSelection } from '@/hooks/use-range-selection';
-import { useRepoActions } from '@/hooks/use-repo-actions';
 import { useSetting } from '@/hooks/use-setting';
 import type { ChangeEntry, ChangeStatus } from '@/lib/ipc';
 import { localReposQuery, statusQuery } from '@/lib/queries';
@@ -27,6 +26,7 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { useRepoActions } from '../-lib/use-repo-actions';
 import { CommitBox } from './commit-box';
 import { FileContextMenu, type MenuTarget } from './file-context-menu';
 import type { FileSource } from './sources';

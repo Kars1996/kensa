@@ -15,7 +15,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
-import { useRepoActions } from '@/hooks/use-repo-actions';
 import { currentStep, isRunning, setCommitDraft, useGitRun } from '@/lib/git-runs';
 import { commands, type Contributor } from '@/lib/ipc';
 import { contributorsQuery, statusQuery } from '@/lib/queries';
@@ -23,6 +22,7 @@ import { chosenWorkItems, rememberWorkItems, withWorkItemsLine } from '@/lib/wor
 
 import { COPY } from '@/constants';
 
+import { useRepoActions } from '../-lib/use-repo-actions';
 import { HooksPopover } from './hooks-popover';
 import { WorkItemLinks } from './work-item-links';
 

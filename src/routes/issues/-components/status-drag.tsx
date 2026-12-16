@@ -27,19 +27,22 @@ import {
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useReducedMotion } from 'motion/react';
 
-import { issueKey } from '@/lib/keys';
 import type { Issue, IssueOptions } from '@/lib/bindings.gen';
+import { stateChange } from '@/lib/issues-model';
+import { useIssueFixtures } from '@/lib/issues-queries/core';
+import { issueOptionsQuery } from '@/lib/issues-queries/detail';
+import { useIssueActions } from '@/lib/issues-queries/mutations';
+import { issueKey } from '@/lib/keys';
+
+import { COPY } from '@/constants';
+
 import {
   isInTarget,
   optionsKey,
   sharedProject,
   stateForDrop,
   type DropTarget
-} from '@/lib/issues-board';
-import { stateChange } from '@/lib/issues-model';
-import { issueOptionsQuery, useIssueActions, useIssueFixtures } from '@/lib/issues-queries';
-
-import { COPY } from '@/constants';
+} from '../-lib/issues-board';
 
 /** `ok` can take the drop, `same` is where the issue is already, `blocked` has no such state for it. */
 type DropState = 'ok' | 'same' | 'blocked';

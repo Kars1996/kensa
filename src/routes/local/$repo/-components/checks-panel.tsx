@@ -10,7 +10,6 @@ import { useCopied } from '@/hooks/use-copied';
 import { openCreatePr } from '@/hooks/use-create-pr';
 import { useNow } from '@/hooks/use-now';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
-import { useRepoActions } from '@/hooks/use-repo-actions';
 import type { GitRun, ParsedChecks, RunState } from '@/lib/bindings.gen';
 import {
   cancelRun,
@@ -29,6 +28,7 @@ import { cn } from '@/lib/utils';
 
 import { COPY, PR_COPY } from '@/constants';
 
+import { useRepoActions } from '../-lib/use-repo-actions';
 import { ChecksAi } from './checks-ai';
 import { LocationList, OutputLog, StepList } from './checks-log';
 

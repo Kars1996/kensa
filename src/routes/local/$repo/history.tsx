@@ -3,12 +3,12 @@ import { useCallback, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 
-import { parseFilterSearch, toFilter, type FilterSearch } from '@/lib/history-filter';
 import { logQuery } from '@/lib/queries';
 
 import { CommitPane } from './-components/commit-pane';
 import { HistoryPanel } from './-components/history-panel';
 import { RepoSplit } from './-components/repo-split';
+import { parseFilterSearch, toFilter, type FilterSearch } from './-lib/history-filter';
 
 type Search = FilterSearch & { sha?: string };
 

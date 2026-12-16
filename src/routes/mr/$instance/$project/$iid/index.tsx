@@ -3,7 +3,6 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { RequestNotes } from '@/components/personal/place-cards';
 import { Button } from '@/components/ui/button';
-import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { hostOf } from '@/lib/hosts';
 import { instancesQuery, mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
 
@@ -11,10 +10,14 @@ import { COPY } from '@/constants';
 
 import { Activity } from './-components/activity';
 import { ApprovalBox } from './-components/approval-box';
+import { AssigneesSection } from './-components/assignees-section';
 import { ConflictBanner } from './-components/conflict-banner';
 import { DescriptionEditor } from './-components/description-editor';
+import { DetailsCard } from './-components/details-card';
+import { LabelsSection } from './-components/labels-section';
 import { LoadError, LoadWarnings } from './-components/load-error';
 import { MergeBox } from './-components/merge-box';
+import { MilestonePicker } from './-components/milestone-picker';
 import {
   CommitsPanel,
   FlaggedPanel,
@@ -22,15 +25,10 @@ import {
   SummaryPanel,
   WhatChangedPanel
 } from './-components/overview-panels';
-import {
-  AssigneesSection,
-  DetailsCard,
-  LabelsSection,
-  MilestonePicker,
-  ReviewersSection
-} from './-components/pickers';
 import { ReviewPanel } from './-components/review-panel';
+import { ReviewersSection } from './-components/reviewers-section';
 import { useWorkItemsAvailable, WorkItemsPanel } from './-components/work-items-panel';
+import { useMergeRequestActions } from './-lib/use-merge-request-actions';
 
 export const Route = createFileRoute('/mr/$instance/$project/$iid/')({
   component: OverviewPage

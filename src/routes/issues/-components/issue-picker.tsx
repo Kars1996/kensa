@@ -20,7 +20,9 @@ import {
   stateChange,
   statesOfKind
 } from '@/lib/issues-model';
-import { issueOptionsQuery, useIssueActions, useIssueFixtures } from '@/lib/issues-queries';
+import { issueOptionsQuery } from '@/lib/issues-queries/detail';
+import { useIssueActions } from '@/lib/issues-queries/mutations';
+import { useIssueFixtures } from '@/lib/issues-queries/core';
 
 import { COPY } from '@/constants';
 

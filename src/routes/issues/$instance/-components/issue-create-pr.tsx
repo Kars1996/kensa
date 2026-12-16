@@ -17,7 +17,7 @@ import { openCreatePr } from '@/hooks/use-create-pr';
 import { useSetting } from '@/hooks/use-setting';
 import type { Issue } from '@/lib/bindings.gen';
 import { commands } from '@/lib/ipc';
-import { useIssueFixtures, useIssueInstances } from '@/lib/issues-queries';
+import { useIssueFixtures, useIssueInstances } from '@/lib/issues-queries/core';
 import { localReposQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 
