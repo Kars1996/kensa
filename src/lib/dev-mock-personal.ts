@@ -6,6 +6,7 @@ import type {
 } from '@/lib/bindings.gen';
 import { NOT_HANDLED } from '@/lib/dev-mock-checks';
 import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures';
+import { dateText } from '@/lib/personal-model';
 
 /**
  * Development only. Personal notes and todos in the `?fixtures` browser mode: an in-memory copy of
@@ -48,11 +49,6 @@ const make = (
   };
 };
 
-const today = () => {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-};
-
 let items: PersonalItem[] = [
   make(
     'request',
@@ -71,7 +67,7 @@ let items: PersonalItem[] = [
     'todo',
     'Ask Ada about the 429 body',
     {
-      due: today()
+      due: dateText(new Date())
     }
   ),
   make(

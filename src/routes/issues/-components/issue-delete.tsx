@@ -14,7 +14,7 @@ import { useSetting } from '@/hooks/use-setting';
 import type { DeletedIssue, Issue } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
 import { describeError } from '@/lib/ipc';
-import { ageSeconds } from '@/lib/issues-model';
+import { toUnixSeconds } from '@/lib/people';
 import { useDeletedActions, useDeletedIssues, useIssueDeletion } from '@/lib/issues-queries';
 import { childrenOfIssue } from '@/lib/issues-requests';
 
@@ -107,7 +107,7 @@ function DeletedRow({
   busy: boolean;
 }) {
   const copy = COPY.issues.delete;
-  const seconds = ageSeconds(item.deletedAt);
+  const seconds = toUnixSeconds(item.deletedAt);
   const age = seconds === null ? '' : formatAge(seconds);
   return (
     <li className='flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-white/5'>

@@ -1,4 +1,5 @@
 import type { CommitInfo, PrTemplate } from '@/lib/bindings.gen';
+import { hashText } from '@/lib/hash';
 
 import type { SETTING_DEFAULTS } from '@/constants/settings';
 
@@ -111,13 +112,6 @@ export function startTarget(
 /** Whether a host's refusal says a request for this branch already exists. */
 export function isExistingRequestError(message: string): boolean {
   return /already exists|another open merge request/i.test(message);
-}
-
-/** A small, fast hash. It only needs to tell two texts apart. */
-export function hashText(text: string): string {
-  let hash = 5381;
-  for (let index = 0; index < text.length; index += 1) hash = (hash * 33) ^ text.charCodeAt(index);
-  return (hash >>> 0).toString(36);
 }
 
 /** The key of a cached AI draft: the same branch head, template and options are written once. */

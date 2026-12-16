@@ -33,6 +33,7 @@ import { PR_DRAFT_SCHEMA, type PrDraftAnswer } from '@/lib/ai-schemas';
 import type { Issue, PrContext, RequestPerson } from '@/lib/bindings.gen';
 import { HOSTS, type HostKind } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
+import { hashText } from '@/lib/hash';
 import { useIssueSearch } from '@/lib/issues-queries';
 import {
   closingNumbers,
@@ -40,7 +41,6 @@ import {
   deriveDescription,
   deriveTitle,
   draftKey,
-  hashText,
   isExistingRequestError,
   reviewerKey,
   startTarget,

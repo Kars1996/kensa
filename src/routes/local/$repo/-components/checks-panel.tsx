@@ -4,16 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { FaCheck, FaChevronDown, FaChevronUp, FaClock, FaTimes } from 'react-icons/fa';
 
+import { ConfirmDialog } from '@/components/global/confirm-dialog';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog';
 import { openCreatePr } from '@/hooks/use-create-pr';
+import { useNow } from '@/hooks/use-now';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useRepoActions } from '@/hooks/use-repo-actions';
 import type { GitRun, ParsedChecks, RunState } from '@/lib/bindings.gen';
@@ -81,56 +75,9 @@ function useParsed(run: LiveRun, running: boolean) {
   return parsed;
 }
 
-function useNow(active: boolean) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [active]);
-  return now;
-}
-
 function Spinner() {
   return (
     <span className='block size-3.5 animate-spin rounded-full border-2 border-info border-t-transparent' />
-  );
-}
-
-function ConfirmDialog({
-  open,
-  title,
-  body,
-  confirm,
-  destructive,
-  onConfirm,
-  onClose
-}: {
-  open: boolean;
-  title: string;
-  body: string;
-  confirm: string;
-  destructive?: boolean;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{body}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant='ghost' onClick={onClose}>
-            {copy.confirm.cancel}
-          </Button>
-          <Button variant={destructive ? 'destructive' : 'default'} onClick={onConfirm}>
-            {confirm}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
@@ -412,6 +359,7 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
           hookNames.map((hook) => hook.name)
         )}
         confirm={copy.confirm.skipConfirm}
+        cancel={copy.confirm.cancel}
         onClose={() => setSkipAsk(false)}
         onConfirm={() => {
           setSkipAsk(false);
@@ -423,6 +371,7 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
         title={copy.confirm.forceTitle}
         body={copy.confirm.forceBody}
         confirm={copy.confirm.forceConfirm}
+        cancel={copy.confirm.cancel}
         destructive
         onClose={() => setForceAsk(false)}
         onConfirm={() => {

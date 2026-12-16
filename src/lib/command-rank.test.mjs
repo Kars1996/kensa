@@ -9,11 +9,11 @@ import {
   decayed,
   fuzzyMatch,
   parsePrefix,
-  pushRecentPick,
   rankItems,
   recordPick,
   scoreItem
 } from './command-rank.ts';
+import { pushRecent } from './recent.ts';
 
 const NOW = Date.UTC(2026, 11, 6);
 const DAY = 24 * 60 * 60 * 1000;
@@ -150,6 +150,6 @@ test('old and weak entries are dropped, and the record stays small', () => {
 });
 
 test('recent picks are newest first, once each, and capped', () => {
-  assert.deepEqual(pushRecentPick(['a', 'b'], 'b'), ['b', 'a']);
-  assert.deepEqual(pushRecentPick(['a', 'b'], 'c', 2), ['c', 'a']);
+  assert.deepEqual(pushRecent(['a', 'b'], 'b'), ['b', 'a']);
+  assert.deepEqual(pushRecent(['a', 'b'], 'c', 2), ['c', 'a']);
 });

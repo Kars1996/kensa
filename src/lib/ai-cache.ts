@@ -2,8 +2,8 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { read, write } from '@/lib/notify';
 
-/** The saved caches of answers that have a setting of their own, so they do not push out the guide. */
-type CacheSetting = 'judgeCache' | 'handoverCache';
+/** The saved caches of answers. Each has a setting of its own, so one does not push out another. */
+type CacheSetting = 'aiCache' | 'judgeCache' | 'handoverCache';
 
 /** A saved answer, or `null`. */
 export function readCached(queryClient: QueryClient, setting: CacheSetting, key: string) {

@@ -1,5 +1,6 @@
 import { aiSkipReason, skippedNote, trimForAi, type Skipped } from '@/lib/ai-input';
 import type { GitRun, ParsedChecks } from '@/lib/bindings.gen';
+import { hashText } from '@/lib/hash';
 import { commands } from '@/lib/ipc';
 
 export const CHECKS_SYSTEM = `You help a developer whose git commit, push, pull or git hook failed. You are given the end of the output, the hook and command names, the staged file names and a few lines of code around each reported error.
@@ -13,15 +14,6 @@ A numbered list in the order to do the steps. Put every command in a fenced code
 ### Safe to retry or skip?
 Say whether running it again is safe, and whether skipping the hook with --no-verify is reasonable here or would hide a real problem.
 Rules: never invent file contents or output you were not shown. If the output is not enough, say what to look at next. Keep it short. No praise, no filler.`;
-
-/** A small, fast hash for the cache key. It only needs to tell two outputs apart. */
-function hashText(text: string) {
-  let hash = 5381;
-  for (let index = 0; index < text.length; index += 1) {
-    hash = (hash * 33) ^ text.charCodeAt(index);
-  }
-  return (hash >>> 0).toString(36);
-}
 
 /** The cache key of an explanation: the same output of the same operation is asked about once. */
 export function checksKey(run: GitRun) {

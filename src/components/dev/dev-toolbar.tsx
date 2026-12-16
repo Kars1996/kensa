@@ -35,7 +35,6 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 const NETWORK_GRID = 'grid grid-cols-[96px_48px_minmax(0,1fr)_44px_64px_60px_52px] gap-2.5';
 
 // Placeholder numbers until the Rust core reports real ones.
-const STATS = { flags: 0 };
 
 /** Frames per second over a short window, measured on the real UI thread. */
 function useFps() {
@@ -62,12 +61,6 @@ function useFps() {
 function statusTone(entry: HttpEntry) {
   if (entry.status === 0 || entry.status >= 400) return 'text-negative';
   return 'text-positive';
-}
-
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 }
 
 function curlFor(entry: HttpEntry) {
@@ -167,7 +160,7 @@ function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
           />
         </div>
         <p className='mt-1 font-mono text-[11px] text-foreground-muted'>
-          {Math.round(entry.durationMs ?? 0)} ms · {formatSize(entry.size ?? 0)}
+          {Math.round(entry.durationMs ?? 0)} ms · {formatBytes(entry.size ?? 0)}
         </p>
       </div>
       <div className='mt-auto flex gap-1.5'>
@@ -342,7 +335,7 @@ function NetworkTable() {
                   {Math.round(entry.durationMs ?? 0)} ms
                 </span>
                 <span className='text-right text-foreground-subtle'>
-                  {formatSize(entry.size ?? 0)}
+                  {formatBytes(entry.size ?? 0)}
                 </span>
                 <span className='text-foreground-subtle'>{entry.from}</span>
               </button>
@@ -717,7 +710,7 @@ export function DevToolbar() {
         <Divider />
         <OnboardingChip />
         <IssuesFixturesChip />
-        <Chip onClick={() => toggle('flags')}>{STATS.flags} flags</Chip>
+        <Chip onClick={() => toggle('flags')}>Flags</Chip>
         <span className='flex-1' />
         <Chip>
           <kbd className='kbd-chip'>

@@ -21,31 +21,6 @@ export type JudgeResult = {
   sha: string;
 };
 
-/**
- * The shape of the answer, as a JSON schema. The prompt below states the same shape in words. A
- * structured-output call can take this object as it is.
- */
-export const JUDGE_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['verdict', 'confidence', 'reasoning', 'action', 'addressed'],
-  properties: {
-    verdict: { type: 'string', enum: [...VERDICTS] },
-    confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
-    reasoning: { type: 'string', maxLength: 700 },
-    action: {
-      type: 'object',
-      additionalProperties: false,
-      required: ['kind', 'text'],
-      properties: {
-        kind: { type: 'string', enum: ['change', 'reply', 'ask', 'none'] },
-        text: { type: 'string', maxLength: 2000 }
-      }
-    },
-    addressed: { type: 'string', enum: ['yes', 'no', 'unknown'] }
-  }
-} as const;
-
 export const JUDGE_SYSTEM = `You judge one review comment on a merge request, for the person who must decide what to do with it. You can be wrong, so stay modest.
 You get the comment and its replies, the diff lines it points at, the file around them at the head commit, and sometimes what changed in that file since the comment was written.
 Reply with only one JSON object, no other text:

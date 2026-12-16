@@ -1,19 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { useSetting } from '@/hooks/use-setting';
 
 /** The theme that is on screen: the choice, or the system's when the choice is `system`. */
 export function useResolvedTheme(): 'dark' | 'light' {
   const [theme] = useSetting('theme');
-  const [systemLight, setSystemLight] = useState(
-    () => window.matchMedia('(prefers-color-scheme: light)').matches
-  );
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-color-scheme: light)');
-    const onChange = () => setSystemLight(query.matches);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, []);
+  const systemLight = useMediaQuery('(prefers-color-scheme: light)');
   if (theme === 'system') return systemLight ? 'light' : 'dark';
   return theme;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FaRegSmile, FaRegThumbsUp, FaThumbsUp } from 'react-icons/fa';
@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useCommentDisplay } from '@/hooks/use-comment-display';
+import { useSeen } from '@/hooks/use-seen';
 import { glyphOf } from '@/lib/emoji';
 import { formatCommentTime } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
@@ -38,24 +39,6 @@ import { NoteBody } from './suggestion-card';
 const copy = COPY.review;
 
 /** `true` once the element has been on screen, so reactions load only for what is read. */
-function useSeen() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || seen) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        setSeen(true);
-        observer.disconnect();
-      }
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [seen]);
-  return { ref, seen };
-}
-
 type Props = { note: Note; discussionId: string; context: Context };
 
 /**
