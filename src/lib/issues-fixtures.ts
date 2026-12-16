@@ -630,8 +630,6 @@ export const fixtureOptions = (): Promise<IssueOptions> =>
     iterations: ITERATIONS
   });
 
-export const FIXTURE_ME = ME;
-
 // Which issues each request links to, by `projectId:iid`. A request nobody linked yet starts with
 // the first issue linked, so the card has something to show.
 const requestLinks = new Map<string, number[]>();

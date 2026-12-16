@@ -7,6 +7,7 @@ import { FaCheck, FaChevronDown, FaChevronUp, FaClock, FaTimes } from 'react-ico
 import { ConfirmDialog } from '@/components/global/confirm-dialog';
 import { Button } from '@/components/ui/button';
 import { openCreatePr } from '@/hooks/use-create-pr';
+import { useNow } from '@/hooks/use-now';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useRepoActions } from '@/hooks/use-repo-actions';
 import type { GitRun, ParsedChecks, RunState } from '@/lib/bindings.gen';
@@ -72,16 +73,6 @@ function useParsed(run: LiveRun, running: boolean) {
     // The lines array is shared and grows, so the version says when to read it again.
   }, [run.lines, run.version, state]);
   return parsed;
-}
-
-function useNow(active: boolean) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [active]);
-  return now;
 }
 
 function Spinner() {

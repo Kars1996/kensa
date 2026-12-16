@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
-
 import { useQueryClient } from '@tanstack/react-query';
 import { FaCheck, FaTimes } from 'react-icons/fa';
 
 import { Button } from '@/components/ui/button';
+import { useNow } from '@/hooks/use-now';
 import {
   cancelRun,
   currentStep,
@@ -19,16 +18,6 @@ import { OutputLog } from '@/routes/local/$repo/-components/checks-log';
 import { CONFLICT_COPY, COPY } from '@/constants';
 
 const copy = COPY.gitChecks;
-
-function useNow(active: boolean) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [active]);
-  return now;
-}
 
 type Props = {
   runKey: number;

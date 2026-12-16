@@ -1847,8 +1847,6 @@ export const SETTING_ENTRIES: SettingEntry[] = [
   })
 ];
 
-export const SETTING_BY_ID = new Map(SETTING_ENTRIES.map((entry) => [entry.id, entry]));
-
 /** The element id a page gives the row of this entry. */
 export const anchorOf = (entry: SettingEntry) => entry.anchor ?? entry.id;
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { openUrl } from '@tauri-apps/plugin-opener';
@@ -9,6 +9,7 @@ import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { RowCheckbox } from '@/components/global/selection-bar';
 import { openHandover } from '@/hooks/use-handover';
+import { useSeen } from '@/hooks/use-seen';
 import type { ClickModifiers } from '@/hooks/use-range-selection';
 import { useSetting } from '@/hooks/use-setting';
 import { openWorkFlow } from '@/hooks/use-work-flow';
@@ -35,24 +36,6 @@ const TABLE_COLUMNS =
   'grid grid-cols-[36px_170px_minmax(0,1fr)_84px_104px_36px_56px_56px_70px_24px] gap-3';
 
 /** `true` once the element has been on screen. Detail requests wait for it, so a long table stays cheap. */
-function useSeen() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || seen) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        setSeen(true);
-        observer.disconnect();
-      }
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [seen]);
-  return { ref, seen };
-}
-
 const CI_STYLE: Record<string, string> = {
   success: 'bg-positive text-black',
   failed: 'bg-negative text-black',

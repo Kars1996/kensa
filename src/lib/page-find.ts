@@ -1,12 +1,6 @@
 const ALL = 'kensa-page-find';
 const CURRENT = 'kensa-page-find-current';
 
-/** The rules that paint the matches of the page find. They go into `globals.css`. */
-export const PAGE_FIND_CSS = `
-::highlight(${ALL}) { background-color: rgba(242, 180, 107, 0.38); color: inherit; }
-::highlight(${CURRENT}) { background-color: #f2b46b; color: #0c0c0b; }
-`;
-
 // Stops a one-letter search on a long page from building a list nobody can step through.
 export const MAX_PAGE_MATCHES = 2000;
 
