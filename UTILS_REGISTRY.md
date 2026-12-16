@@ -139,7 +139,6 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `mrKeyOf()`, `issueKey()` | `src/lib/keys.ts` | Make the one key of a request or an issue across hosts. Use them for every list key, cache key and map key. |
 | `clamp()` | `src/lib/utils.ts` | Keep a number between a minimum and a maximum. Use it instead of `Math.min(Math.max(...))`. |
 | `fileNameOf()` | `src/lib/paths.ts` | Get the last part of a path, with either kind of separator. Use it instead of `split('/').pop()`. |
-| `initials()` | `src/lib/format.ts` | Make up to two capital letters from a name. Use it for every avatar fallback. |
 
 ## Shell and settings (shell-settings change)
 
