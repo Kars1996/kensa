@@ -7,6 +7,7 @@ import { Card } from '@/components/global/card';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useReviewActions } from '@/hooks/use-review-actions';
+import { mrKeyOf } from '@/lib/keys';
 import { useAi } from '@/lib/ai';
 import { prepareDiff } from '@/lib/ai-input';
 import {
@@ -90,7 +91,7 @@ function FindingRow({
 export function ReviewPanel(ids: Ids) {
   const ai = useAi();
   const queryClient = useQueryClient();
-  const mrKey = `${ids.instanceId}:${ids.projectId}:${ids.iid}`;
+  const mrKey = mrKeyOf(ids);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());

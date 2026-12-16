@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { mrKeyOf } from '@/lib/keys';
 import { askAi } from '@/lib/ai';
 import { readCached, writeCached } from '@/lib/ai-cache';
 import { trimForAi } from '@/lib/ai-input';
@@ -47,7 +48,7 @@ type Collected = {
 
 export const subjectKey = (subject: HandoverSubject) =>
   subject.kind === 'request'
-    ? `r:${subject.instanceId}:${subject.projectId}:${subject.iid}`
+    ? `r:${mrKeyOf(subject)}`
     : subject.kind === 'issue'
       ? `i:${subject.instanceId}:${subject.id}`
       : `b:${subject.repoId}:${subject.branch}`;
@@ -142,7 +143,7 @@ async function requestFacts(
     ),
     tryRead(missing, 'work items', () => commands.listRequestIssues(instanceId, projectId, iid))
   ]);
-  const mrKey = `${instanceId}:${projectId}:${iid}`;
+  const mrKey = mrKeyOf({ instanceId, projectId, iid });
   const guide = loadGuide(queryClient, mrKey);
   const review = loadReview(queryClient, mrKey);
   const repos = await findRepos(queryClient, {

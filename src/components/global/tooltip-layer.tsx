@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { TIP_SURFACE, TipKeys } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
+import { clamp, cn } from '@/lib/utils';
 
 type Tip = { text: string; keys: string | null; x: number; top: number; bottom: number };
 
@@ -115,7 +115,7 @@ export function TooltipLayer() {
     const element = box.current;
     if (!tip || !element) return;
     const { offsetWidth: width, offsetHeight: height } = element;
-    const left = Math.min(Math.max(tip.x - width / 2, MARGIN), window.innerWidth - width - MARGIN);
+    const left = clamp(tip.x - width / 2, MARGIN, window.innerWidth - width - MARGIN);
     const above = tip.top - height >= MARGIN || tip.bottom + height > window.innerHeight - MARGIN;
     element.style.left = `${left}px`;
     element.style.top = `${above ? tip.top - height : tip.bottom}px`;

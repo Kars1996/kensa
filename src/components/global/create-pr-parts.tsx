@@ -18,7 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useDebounced } from '@/hooks/use-debounced';
 import type { BranchRange, Issue, RequestPerson } from '@/lib/bindings.gen';
 import { describeError } from '@/lib/ipc';
-import { initials } from '@/lib/people';
+import { initials } from '@/lib/format';
 import { prBranchesQuery, prLabelsQuery, prPeopleQuery } from '@/lib/pr-queries';
 import { cn } from '@/lib/utils';
 

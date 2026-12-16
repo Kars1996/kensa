@@ -1,6 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import { patchFilesOf } from '@/components/diff/patch-stats';
+import { clamp } from '@/lib/utils';
+import { mrKeyOf } from '@/lib/keys';
 import { askAiJson, loadAi, storeAi } from '@/lib/ai';
 import { prepareDiff, skippedNote } from '@/lib/ai-input';
 import { JsonAnswerError } from '@/lib/ai-json';
@@ -122,7 +124,7 @@ export async function reviewMergeRequest({
   ]);
   return reviewPatch({
     queryClient,
-    cacheKey: reviewKey(`${instanceId}:${projectId}:${iid}`),
+    cacheKey: reviewKey(mrKeyOf({ instanceId, projectId, iid })),
     sha: headSha,
     title: detail.row.title,
     description: detail.description,
@@ -239,7 +241,7 @@ export async function reviewPatch({
       }
     }
     if (confidence === 'unverified')
-      line = Math.min(Math.max(claimed, 1), Math.max(body.length, 1));
+      line = clamp(claimed, 1, Math.max(body.length, 1));
     findings.push({
       id: `${headSha.slice(0, 7)}-${index}`,
       file,

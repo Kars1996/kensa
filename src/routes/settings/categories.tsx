@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { createFileRoute } from '@tanstack/react-router';
 
+import { clamp } from '@/lib/utils';
 import { SelectField } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useSetting } from '@/hooks/use-setting';
@@ -43,7 +44,7 @@ function CategoryRow({
         />
       </div>
       <Textarea
-        rows={Math.max(2, Math.min(6, text.split('\n').length))}
+        rows={clamp(text.split('\n').length, 2, 6)}
         value={text}
         onChange={(event) => setText(event.target.value)}
         onBlur={() =>

@@ -1,8 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 
+import { mrKeyOf } from '@/lib/keys';
 import { FlagBadge } from '@/components/global/flag-badge';
 import { MrListPage } from '@/components/global/mr-list-page';
-import { flaggedKey, useFlagged } from '@/hooks/use-flagged';
+import { useFlagged } from '@/hooks/use-flagged';
 
 import { COPY } from '@/constants';
 
@@ -13,10 +14,10 @@ function Page() {
   return (
     <MrListPage
       title={COPY.sidebar.flagged}
-      pick={(row) => flagged.has(flaggedKey(row))}
+      pick={(row) => flagged.has(mrKeyOf(row))}
       badgesFor={(row) =>
         flagged
-          .get(flaggedKey(row))
+          .get(mrKeyOf(row))
           ?.map((flag) => (
             <FlagBadge
               key={flag.rule.id}

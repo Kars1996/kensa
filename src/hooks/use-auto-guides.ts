@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { mrKeyOf } from '@/lib/keys';
 import { aiReady } from '@/lib/ai';
 import { loadGuide, makeGuide } from '@/lib/guide';
 import { commands } from '@/lib/ipc';
-import { read, rowKey } from '@/lib/notify';
+import { read } from '@/lib/notify';
 import { inboxQuery, mergeRequestQuery } from '@/lib/queries';
 
 // A pass drafts a few, so turning this on for a long list does not start a flood of paid requests.
@@ -38,7 +39,7 @@ export function useAutoGuides() {
       for (const row of wanted) {
         if (done >= PER_PASS) break;
         try {
-          const mrKey = rowKey(row);
+          const mrKey = mrKeyOf(row);
           // A GitHub list row has no head commit, so the request is read once for it.
           const sha =
             row.headSha ||

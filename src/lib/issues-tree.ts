@@ -2,10 +2,10 @@
 import type { Issue } from '@/lib/bindings.gen';
 
 import { kindLevel } from './issue-kind.ts';
+import { issueKey } from './keys.ts';
 
-const keyOf = (issue: Pick<Issue, 'instanceId' | 'id'>) => `${issue.instanceId}:${issue.id}`;
 const parentKeyOf = (issue: Issue) =>
-  issue.parentId === null ? null : keyOf({ instanceId: issue.instanceId, id: issue.parentId });
+  issue.parentId === null ? null : issueKey({ instanceId: issue.instanceId, id: issue.parentId });
 
 export type TreeRow =
   | { type: 'group'; id: 'unparented'; count: number }
@@ -39,25 +39,25 @@ export function buildTree(
   parents: Issue[],
   collapsed: ReadonlySet<string>
 ): TreeRow[] {
-  const shown = new Set(issues.map(keyOf));
+  const shown = new Set(issues.map(issueKey));
   const all = new Map<string, Issue>();
-  for (const issue of [...parents, ...issues]) all.set(keyOf(issue), issue);
+  for (const issue of [...parents, ...issues]) all.set(issueKey(issue), issue);
   const children = new Map<string, Issue[]>();
   const roots: Issue[] = [];
   for (const issue of all.values()) {
     const parent = parentKeyOf(issue);
-    if (parent !== null && all.has(parent) && parent !== keyOf(issue)) {
+    if (parent !== null && all.has(parent) && parent !== issueKey(issue)) {
       children.set(parent, [...(children.get(parent) ?? []), issue]);
     } else {
       roots.push(issue);
     }
   }
   const lone = (issue: Issue) =>
-    issue.parentId === null && !children.has(keyOf(issue)) && kindLevel(issue.kind) >= 2;
+    issue.parentId === null && !children.has(issueKey(issue)) && kindLevel(issue.kind) >= 2;
   const rows: TreeRow[] = [];
   const seen = new Set<string>();
   const visit = (issue: Issue, depth: number) => {
-    const key = keyOf(issue);
+    const key = issueKey(issue);
     if (seen.has(key)) return;
     seen.add(key);
     const kids = (children.get(key) ?? []).sort(byLevel);
@@ -84,7 +84,7 @@ export function buildTree(
 
 /** The keys of every issue that has children in these rows, for "expand all" and "collapse all". */
 export function branchKeys(issues: Issue[], parents: Issue[]): string[] {
-  const all = new Set([...parents, ...issues].map(keyOf));
+  const all = new Set([...parents, ...issues].map(issueKey));
   const found = new Set<string>();
   for (const issue of [...parents, ...issues]) {
     const parent = parentKeyOf(issue);
@@ -108,8 +108,8 @@ export function ancestorsOf(issue: Issue, known: Map<string, Issue>): Issue[] {
 
 /** Whether `candidate` is the issue itself or sits below it, so it cannot become its parent. */
 export function wouldLoop(issue: Issue, candidate: Issue, known: Map<string, Issue>) {
-  if (keyOf(issue) === keyOf(candidate)) return true;
-  return ancestorsOf(candidate, known).some((parent) => keyOf(parent) === keyOf(issue));
+  if (issueKey(issue) === issueKey(candidate)) return true;
+  return ancestorsOf(candidate, known).some((parent) => issueKey(parent) === issueKey(issue));
 }
 
 /** The parents that the loaded issues name and the loaded issues do not hold. */
@@ -117,7 +117,7 @@ export function missingParents(
   issues: Issue[],
   known: Issue[]
 ): Array<{ instanceId: number; id: number }> {
-  const have = new Set(known.map(keyOf));
+  const have = new Set(known.map(issueKey));
   const found = new Map<string, { instanceId: number; id: number }>();
   for (const issue of issues) {
     const key = parentKeyOf(issue);

@@ -1,6 +1,6 @@
 import { usePrivate } from '@/components/global/private';
 import { useAsset } from '@/hooks/use-asset';
-import { initials } from '@/lib/people';
+import { initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 type Props = {

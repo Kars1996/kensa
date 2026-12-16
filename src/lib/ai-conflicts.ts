@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { fileNameOf } from '@/lib/paths';
 import { askAiJson } from '@/lib/ai';
 import { aiSkipReason, trimForAi } from '@/lib/ai-input';
 import { JsonAnswerError, type JsonSchema } from '@/lib/ai-json';
@@ -54,7 +55,7 @@ function block(name: string, lines: string[] | null | undefined) {
 function buildConflictPrompt(path: string, segments: Segment[], conflict: ConflictSegment) {
   const around = contextAround(segments, conflict.id, 20);
   return [
-    `File: ${path.split('/').pop() ?? path}`,
+    `File: ${fileNameOf(path, path)}`,
     block('Lines before the conflict', around.before),
     block('Common ancestor', conflict.base),
     block('Source (the developer’s branch)', conflict.source),

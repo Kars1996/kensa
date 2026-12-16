@@ -3,11 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { useSetting } from '@/hooks/use-setting';
+import { mrKeyOf } from '@/lib/keys';
 import { chime } from '@/lib/notify';
 import { nextMorning } from '@/lib/snooze';
 
 type Keyed = { instanceId: number; projectId: number; iid: number };
-const keyOf = (row: Keyed) => `${row.instanceId}:${row.projectId}:${row.iid}`;
 const TICK_MS = 60 * 1000;
 
 /** Hide a merge request until 09:00. It comes back by itself, or when the user brings it back. */
@@ -21,13 +21,13 @@ export function useSnooze() {
     const timer = setInterval(() => setNow(Date.now()), TICK_MS);
     return () => clearInterval(timer);
   }, []);
-  const isSnoozed = useCallback((row: Keyed) => (snoozed[keyOf(row)] ?? 0) > now, [snoozed, now]);
+  const isSnoozed = useCallback((row: Keyed) => (snoozed[mrKeyOf(row)] ?? 0) > now, [snoozed, now]);
   const toggle = useCallback(
     (row: Keyed) => {
       const next = { ...snoozed };
-      if ((next[keyOf(row)] ?? 0) > Date.now()) delete next[keyOf(row)];
+      if ((next[mrKeyOf(row)] ?? 0) > Date.now()) delete next[mrKeyOf(row)];
       else {
-        next[keyOf(row)] = nextMorning(hour);
+        next[mrKeyOf(row)] = nextMorning(hour);
         chime(queryClient, 'snooze');
       }
       // Drop the ones that ended, so the setting does not grow for ever.
@@ -42,8 +42,8 @@ export function useSnooze() {
       const next = { ...snoozed };
       const until = nextMorning(hour);
       for (const row of rows) {
-        if (on) next[keyOf(row)] = until;
-        else delete next[keyOf(row)];
+        if (on) next[mrKeyOf(row)] = until;
+        else delete next[mrKeyOf(row)];
       }
       for (const [key, ends] of Object.entries(next)) if (ends <= Date.now()) delete next[key];
       setSnoozed(next);

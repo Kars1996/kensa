@@ -13,10 +13,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { issueKey } from '@/lib/keys';
 import type { Issue, IssuePerson } from '@/lib/bindings.gen';
 import { BOARD_ORDER, type BoardColumn } from '@/lib/issues-board';
 import { useIssueDisplay } from '@/lib/issues-display';
-import { isMe, issueKey, selectModeOf, type SelectMode } from '@/lib/issues-model';
+import { isMe, selectModeOf, type SelectMode } from '@/lib/issues-model';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 

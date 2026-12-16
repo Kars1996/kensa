@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import { fileStats, patchFilesOf } from '@/components/diff/patch-stats';
+import { mrKeyOf } from '@/lib/keys';
 import { askAiJson, loadAi, storeAi } from '@/lib/ai';
 import { prepareDiff, skippedNote } from '@/lib/ai-input';
 import { JsonAnswerError } from '@/lib/ai-json';
@@ -69,7 +70,7 @@ export async function makeGuide({
   headSha,
   reuse
 }: Options): Promise<SavedGuide> {
-  const mrKey = `${instanceId}:${projectId}:${iid}`;
+  const mrKey = mrKeyOf({ instanceId, projectId, iid });
   const [detail, commits, whole] = await Promise.all([
     queryClient.fetchQuery(mergeRequestQuery(instanceId, projectId, iid)),
     queryClient.fetchQuery(mergeRequestCommitsQuery(instanceId, projectId, iid)),

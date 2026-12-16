@@ -15,6 +15,7 @@ import {
 import { closeAgentPrompt, useAgentPromptState } from '@/hooks/use-agent-prompt';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
+import { mrKeyOf } from '@/lib/keys';
 import { agentPromptText, collectPromptFacts, type AgentPromptSubject } from '@/lib/agent-prompt';
 import { describeError } from '@/lib/ipc';
 
@@ -30,7 +31,7 @@ export function AgentPromptDialog() {
       <DialogContent className='max-h-[86vh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-[720px]'>
         {open && subject && (
           <Body
-            key={`${subject.instanceId}:${subject.projectId}:${subject.iid}`}
+            key={mrKeyOf(subject)}
             subject={subject}
           />
         )}

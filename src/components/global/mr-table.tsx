@@ -13,6 +13,8 @@ import { useSeen } from '@/hooks/use-seen';
 import type { ClickModifiers } from '@/hooks/use-range-selection';
 import { useSetting } from '@/hooks/use-setting';
 import { openWorkFlow } from '@/hooks/use-work-flow';
+import { fileNameOf } from '@/lib/paths';
+import { mrKeyOf } from '@/lib/keys';
 import { evaluateFlags, summarizePatch } from '@/lib/flags';
 import { formatWhen } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
@@ -29,8 +31,6 @@ export type RowSelection = {
   /** Returns `true` when the click was a selection click. `force` toggles with no modifier. */
   onSelect: (row: MergeRequestRow, event: ClickModifiers, force?: boolean) => boolean;
 };
-
-export const rowKey = (row: MergeRequestRow) => `${row.instanceId}:${row.projectId}:${row.iid}`;
 
 const TABLE_COLUMNS =
   'grid grid-cols-[36px_170px_minmax(0,1fr)_84px_104px_36px_56px_56px_70px_24px] gap-3';
@@ -230,7 +230,7 @@ function TableRow({
             {host.short}
           </span>
           <span className='truncate font-mono text-[12.5px] text-foreground-subtle'>
-            <Private kind='path'>{row.projectPath.split('/').pop()}</Private>{' '}
+            <Private kind='path'>{fileNameOf(row.projectPath, '')}</Private>{' '}
             <span className='text-foreground-muted'>
               {host.mark}
               {row.iid}
@@ -350,7 +350,7 @@ export function TableGroup({
         <div className='pt-px'>
           {rows.map((row) => (
             <TableRow
-              key={rowKey(row)}
+              key={mrKeyOf(row)}
               row={row}
               onOpen={() => onOpen(row)}
               badges={badgesFor?.(row)}

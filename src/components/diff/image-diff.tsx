@@ -4,7 +4,7 @@ import type { FileDiffMetadata } from '@pierre/diffs';
 import { FaDownload, FaMinus, FaPlus, FaRegQuestionCircle } from 'react-icons/fa';
 
 import { useMediaKeys } from '@/hooks/use-media-keys';
-import { cn } from '@/lib/utils';
+import { clamp, cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
@@ -93,7 +93,7 @@ export function ImageDiff({ file, media }: { file: FileDiffMetadata; media: Medi
   const moveMode = (by: number) =>
     setMode((value) => MODES[(MODES.indexOf(value) + by + MODES.length) % MODES.length] ?? 'swipe');
   const zoomTo = (next: number) => {
-    const clamped = Math.max(1, Math.min(ZOOM_MAX, Math.round(next * 100) / 100));
+    const clamped = clamp(Math.round(next * 100) / 100, 1, ZOOM_MAX);
     setZoom(clamped);
     if (clamped === 1) viewport.current?.scrollTo({ left: 0, top: 0 });
   };
@@ -133,7 +133,7 @@ export function ImageDiff({ file, media }: { file: FileDiffMetadata; media: Medi
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     const move = (clientX: number) => {
       const rect = element.getBoundingClientRect();
-      setSplit(Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100)));
+      setSplit(clamp(((clientX - rect.left) / rect.width) * 100, 0, 100));
     };
     move(event.clientX);
     const onMove = (moveEvent: PointerEvent) => move(moveEvent.clientX);

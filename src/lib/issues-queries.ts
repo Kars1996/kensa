@@ -25,6 +25,7 @@ import type {
   LinkedRequest,
   NewIssue
 } from '@/lib/bindings.gen';
+import { issueKey } from '@/lib/keys';
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { issuesFrom } from '@/lib/issue-cache';
@@ -59,7 +60,6 @@ import {
   appendRows,
   applyChange,
   baseFilter,
-  issueKey,
   narrowFilter,
   SAVED_STALE_MS,
   type RowChange

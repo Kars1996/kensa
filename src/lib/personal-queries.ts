@@ -8,6 +8,7 @@ import {
   type QueryClient
 } from '@tanstack/react-query';
 
+import { mrKeyOf } from '@/lib/keys';
 import type { NewPersonalItem, PersonalItem, PersonalPatch } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
 import { commands } from '@/lib/ipc';
@@ -241,7 +242,7 @@ ${text}`)
     const out: Facts['linkedIssues'] = {};
     candidates.forEach(([instanceId, projectId, iid], index) => {
       const data = linked[index]?.data;
-      if (data) out[`${instanceId}:${projectId}:${iid}`] = data.map((issue) => issue.id);
+      if (data) out[mrKeyOf({ instanceId, projectId, iid })] = data.map((issue) => issue.id);
     });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps

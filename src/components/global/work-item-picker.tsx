@@ -9,8 +9,8 @@ import {
   CommandList
 } from '@/components/ui/command';
 import { useDebounced } from '@/hooks/use-debounced';
+import { issueKey } from '@/lib/keys';
 import type { Issue } from '@/lib/bindings.gen';
-import { issueKey } from '@/lib/issues-model';
 import { useIssueSearch } from '@/lib/issues-queries';
 import { PersonAvatar } from '@/routes/issues/-components/issue-chips';
 import { PriorityIcon, StatusIcon } from '@/routes/issues/-components/issue-icons';

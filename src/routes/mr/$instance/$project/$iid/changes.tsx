@@ -30,6 +30,7 @@ import { useLsp } from '@/hooks/use-lsp';
 import { useReviewActions } from '@/hooks/use-review-actions';
 import { useSetting } from '@/hooks/use-setting';
 import { useWideScreen } from '@/hooks/use-wide-screen';
+import { mrKeyOf } from '@/lib/keys';
 import { categoryOf, evaluateFlags, statKind, summarizePatch } from '@/lib/flags';
 import { hostOf } from '@/lib/hosts';
 import { commands } from '@/lib/ipc';
@@ -134,7 +135,7 @@ function ChangesPage() {
   }, [targetFile, files.length]);
   // A file marked as viewed is remembered with a signature of its changes.
   const [viewedAll, setViewedAll] = useSetting('viewedFiles');
-  const mrKey = `${instanceId}:${projectId}:${iid}`;
+  const mrKey = mrKeyOf({ instanceId, projectId, iid });
   const viewed = viewedAll[mrKey] ?? {};
   // A file's signature changes only when its own hunks do, so a push that leaves a file alone
   // keeps it viewed.

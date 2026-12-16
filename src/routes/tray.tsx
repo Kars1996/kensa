@@ -11,6 +11,8 @@ import { Private } from '@/components/global/private';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { useApplyTheme } from '@/hooks/use-theme';
+import { fileNameOf } from '@/lib/paths';
+import { mrKeyOf } from '@/lib/keys';
 import { formatWhen } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
 import { commands, type MergeRequestRow } from '@/lib/ipc';
@@ -106,7 +108,7 @@ function TrayPopover() {
   }, []);
   const waiting = rows
     .filter((row) => row.reason === 'review' || row.reason === 'assigned')
-    .filter((row) => (snoozed[`${row.instanceId}:${row.projectId}:${row.iid}`] ?? 0) <= now)
+    .filter((row) => (snoozed[mrKeyOf(row)] ?? 0) <= now)
     .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   const hosts = [...new Set(instances.map((instance) => hostOf(instance).label))].join(' · ');
   // This window lives apart from the main one. Read the settings again each time it comes forward.
@@ -175,7 +177,7 @@ function TrayPopover() {
           {waiting.slice(0, 6).map((row) => {
             const reason = reasonOf(row);
             return (
-              <li key={`${row.instanceId}:${row.projectId}:${row.iid}`}>
+              <li key={mrKeyOf(row)}>
                 <button
                   type='button'
                   onClick={() => void open(row)}
@@ -191,7 +193,7 @@ function TrayPopover() {
                   <span className='min-w-0 flex-1'>
                     <span className='flex items-center gap-2'>
                       <span className='min-w-0 flex-1 truncate font-mono text-xs text-foreground-muted'>
-                        <Private kind='path'>{row.projectPath.split('/').pop()}</Private>{' '}
+                        <Private kind='path'>{fileNameOf(row.projectPath, '')}</Private>{' '}
                         {refMark(row.instanceId, row.iid)}
                       </span>
                       <span className='text-xs text-foreground-subtle tabular-nums'>

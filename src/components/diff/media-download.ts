@@ -5,6 +5,7 @@ import { save } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 
 import { toast } from '@/components/global/toaster';
+import { fileNameOf } from '@/lib/paths';
 import { formatBytes } from '@/lib/format';
 import { describeError } from '@/lib/ipc';
 
@@ -31,7 +32,7 @@ export function useMediaDownload(media: MediaSource | undefined, file: FileDiffM
         if (!dest) return;
         setBusy(true);
         const bytes = await media.save(file, side, dest);
-        toast(copy.saved(dest.split(/[\\/]/).pop() ?? name, formatBytes(bytes)), {
+        toast(copy.saved(fileNameOf(dest, name), formatBytes(bytes)), {
           action: { label: copy.showInFolder, run: () => void revealItemInDir(dest) }
         });
       } catch (error) {

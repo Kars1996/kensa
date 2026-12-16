@@ -4,14 +4,12 @@ import { useQueries } from '@tanstack/react-query';
 
 import { useInboxRows } from '@/hooks/use-focus';
 import { useSetting } from '@/hooks/use-setting';
+import { mrKeyOf } from '@/lib/keys';
 import { evaluateFlags, summarizePatch, type Flag } from '@/lib/flags';
 import { mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
 
 // Looking at every request would cost a patch each. The first ones are the ones that wait longest.
 const MAX_CHECKED = 20;
-
-const rowKey = (row: { instanceId: number; projectId: number; iid: number }) =>
-  `${row.instanceId}:${row.projectId}:${row.iid}`;
 
 /**
  * The review requests that trip a flag rule, with the rules that matched. A request is checked
@@ -61,11 +59,10 @@ export function useFlagged() {
       const patch = patches[index]?.data;
       if (!patch) return;
       const flags = evaluateFlags(rules, categories, summarizePatch(patch));
-      if (flags.length > 0) flagged.set(rowKey(row), flags);
+      if (flags.length > 0) flagged.set(mrKeyOf(row), flags);
     });
     return flagged;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, rules, categories, stamp]);
 }
 
-export { rowKey as flaggedKey };

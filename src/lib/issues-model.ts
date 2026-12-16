@@ -8,6 +8,7 @@ import type {
   IssueState,
   StatusCategory
 } from '@/lib/bindings.gen';
+import { issueKey } from './keys.ts';
 import { formatAge } from '@/lib/format';
 import { fitsRequestFilter } from '@/lib/issues-requests';
 
@@ -26,10 +27,6 @@ export type SelectMode = 'toggle' | 'range';
 /** Shift extends a range from the last pick. Anything else toggles the one issue. */
 export const selectModeOf = (event: { shiftKey: boolean }): SelectMode =>
   event.shiftKey ? 'range' : 'toggle';
-
-/** An issue is told apart by its host and its number, as ids repeat between hosts. */
-export const issueKey = (issue: Pick<Issue, 'instanceId' | 'id'>) =>
-  `${issue.instanceId}:${issue.id}`;
 
 export type IssueGroup = {
   category: StatusCategory;

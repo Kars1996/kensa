@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useReviewActions } from '@/hooks/use-review-actions';
+import { fileNameOf } from '@/lib/paths';
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError, type ReviewDecision } from '@/lib/ipc';
 import { draftsQuery, instancesQuery, mergeRequestQuery } from '@/lib/queries';
@@ -222,7 +223,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
                     >
                       <span className='truncate pt-0.5 font-mono text-xs text-foreground-subtle'>
                         {place
-                          ? `${place.split('/').pop()}${line ? `:${line}` : ` · ${copy.fileDraft}`}`
+                          ? `${fileNameOf(place, place)}${line ? `:${line}` : ` · ${copy.fileDraft}`}`
                           : copy.general}
                       </span>
                       <span className='line-clamp-2 text-[13.5px] leading-5'>{item.body}</span>

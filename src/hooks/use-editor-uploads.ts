@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 import { useSetting } from '@/hooks/use-setting';
+import { fileNameOf } from '@/lib/paths';
 import { useHost } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
 import { useShellActions } from '@/lib/shell-context';
@@ -154,7 +155,7 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
             void upload(
               payload.paths.map((path) => ({
                 path,
-                name: path.split(/[\\/]/).pop() || 'file'
+                name: fileNameOf(path)
               }))
             );
           }

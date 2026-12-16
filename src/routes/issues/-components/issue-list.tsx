@@ -5,9 +5,10 @@ import { motion, useReducedMotion } from 'motion/react';
 import { FaChevronRight, FaPlus } from 'react-icons/fa';
 
 import { Skeleton } from '@/components/ui/skeleton';
+import { issueKey } from '@/lib/keys';
 import type { Issue, IssuePerson, StatusCategory } from '@/lib/bindings.gen';
 import { categoryTarget } from '@/lib/issues-board';
-import { isMe, issueKey, type IssueGroup, type SelectMode } from '@/lib/issues-model';
+import { isMe, type IssueGroup, type SelectMode } from '@/lib/issues-model';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';

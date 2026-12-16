@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { mrKeyOf } from '@/lib/keys';
 import { askAi, extractJson } from '@/lib/ai';
 import { readCached, removeCached, writeCached } from '@/lib/ai-cache';
 import { aiSkipReason, trimForAi } from '@/lib/ai-input';
@@ -42,7 +43,7 @@ export type Judgeable = {
 type JudgeScope = { instanceId: number; projectId: number; iid: number };
 
 export const judgeCacheKey = (scope: JudgeScope, threadId: string, headSha: string) =>
-  `${scope.instanceId}:${scope.projectId}:${scope.iid}:${judgeKey(threadId, headSha)}`;
+  `${mrKeyOf(scope)}:${judgeKey(threadId, headSha)}`;
 
 /** A saved verdict for this thread at this head commit, or `null`. */
 export function loadJudge(queryClient: QueryClient, key: string): JudgeResult | null {
