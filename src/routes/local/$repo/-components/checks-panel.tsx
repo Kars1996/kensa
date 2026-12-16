@@ -6,6 +6,7 @@ import { FaCheck, FaChevronDown, FaChevronUp, FaClock, FaTimes } from 'react-ico
 
 import { ConfirmDialog } from '@/components/global/confirm-dialog';
 import { Button } from '@/components/ui/button';
+import { useCopied } from '@/hooks/use-copied';
 import { openCreatePr } from '@/hooks/use-create-pr';
 import { useNow } from '@/hooks/use-now';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
@@ -97,7 +98,7 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
   const { data: hooks } = useQuery(hooksQuery(repoId));
   const [skipAsk, setSkipAsk] = useState(false);
   const [forceAsk, setForceAsk] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copied, copyTo] = useCopied();
 
   const result = run.result;
   const op = run.spec.op;
@@ -149,10 +150,7 @@ function Panel({ repoId, run, open }: { repoId: number; run: LiveRun; open: bool
   };
   const copyOutput = () => {
     const text = run.lines.map((line) => line.text).join('\n');
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
+    copyTo(text);
   };
   const toneIcon =
     tone === 'running' ? (

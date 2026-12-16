@@ -16,6 +16,7 @@ import {
   refreshInbox,
   type InboxSyncState
 } from '@/hooks/use-inbox-sync';
+import { useCopied } from '@/hooks/use-copied';
 import { useSetting } from '@/hooks/use-setting';
 import { onDevTab, takePendingDevTab } from '@/lib/dev-link';
 import { formatAge, formatBytes } from '@/lib/format';
@@ -218,7 +219,7 @@ function NetworkTable() {
   // Requests ticked for copying. Ctrl or Cmd click toggles one, Shift click ticks a range.
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [anchor, setAnchor] = useState<number | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, copyTo] = useCopied();
   const selected = requests.find((entry) => entry.id === selectedId) ?? null;
   const newestFirst = [...requests].reverse();
   const pick = (id: number, event: React.MouseEvent) => {
@@ -237,9 +238,7 @@ function NetworkTable() {
   };
   const chosen = requests.filter((entry) => picked.has(entry.id));
   const copy = (withBodies: boolean) => {
-    void navigator.clipboard.writeText(requestsAsText(chosen, withBodies));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    copyTo(requestsAsText(chosen, withBodies));
   };
   const failed = requests.filter((entry) => entry.status === 0 || entry.status >= 400);
   return (

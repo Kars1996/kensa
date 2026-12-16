@@ -21,6 +21,7 @@ import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { WorkButtons } from '@/components/global/work-buttons';
 import { Input } from '@/components/ui/input';
+import { useCopied } from '@/hooks/use-copied';
 import { useAutoOpenConflicts } from '@/hooks/use-conflict-auto-open';
 import { useGuideOnOpen } from '@/hooks/use-guide-on-open';
 import { useMergeRequestActions } from '@/hooks/use-merge-request-actions';
@@ -109,7 +110,7 @@ function MergeRequestLayout() {
   const { update } = useMergeRequestActions(instanceId, projectId, iid);
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [copied, copyTo] = useCopied();
   const startEditing = () => {
     if (!row) return;
     setTitleDraft(row.title);
@@ -117,9 +118,7 @@ function MergeRequestLayout() {
   };
   const copyLink = () => {
     if (!row) return;
-    void navigator.clipboard.writeText(row.webUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    copyTo(row.webUrl);
   };
   const [group, ...rest] = (row?.projectPath ?? '').split('/').reverse();
   const projectName = group ?? '';

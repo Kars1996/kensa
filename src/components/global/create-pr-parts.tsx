@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FaCheck, FaChevronDown, FaCodeBranch, FaPlus, FaTimes } from 'react-icons/fa';
 
+import { PillPicker, type PillPickerProps } from '@/components/global/pill-picker';
 import { WorkItemPicker } from '@/components/global/work-item-picker';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,7 +15,6 @@ import {
   CommandList
 } from '@/components/ui/command';
 import { Input } from '@/components/ui/input';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDebounced } from '@/hooks/use-debounced';
 import type { BranchRange, Issue, RequestPerson } from '@/lib/bindings.gen';
 import { describeError } from '@/lib/ipc';
@@ -30,28 +30,8 @@ const copy = PR_COPY.dialog;
 export const PILL =
   'inline-flex h-8 items-center gap-2 rounded-[10px] bg-surface-1 px-2.5 text-[13px] text-foreground-muted ring-1 ring-line transition-colors outline-none hover:text-foreground data-popup-open:text-foreground';
 
-export function PillPicker({
-  label,
-  trigger,
-  width = 'w-72',
-  children
-}: {
-  label: string;
-  trigger: ReactNode;
-  width?: string;
-  children: (close: () => void) => ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger aria-label={label} className={PILL}>
-        {trigger}
-      </PopoverTrigger>
-      <PopoverContent align='start' className={cn(width, 'gap-0 p-0')}>
-        {children(() => setOpen(false))}
-      </PopoverContent>
-    </Popover>
-  );
+export function PrPillPicker({ width = 'w-72', ...props }: Omit<PillPickerProps, 'className'>) {
+  return <PillPicker {...props} width={width} className={PILL} />;
 }
 
 /** A switch shaped like a pill: it lights up when on. */
@@ -130,7 +110,7 @@ export function BranchPicker({
     ...new Set([...local, ...(text === query.trim() ? (host.data ?? []) : [])])
   ].filter((name) => name !== exclude);
   return (
-    <PillPicker
+    <PrPillPicker
       label={copy.target}
       trigger={
         <>
@@ -168,7 +148,7 @@ export function BranchPicker({
           </CommandList>
         </Command>
       )}
-    </PillPicker>
+    </PrPillPicker>
   );
 }
 
@@ -217,7 +197,7 @@ export function PeoplePicker({
   };
   const results = found.data ?? [];
   return (
-    <PillPicker
+    <PrPillPicker
       label={label}
       trigger={
         <>
@@ -313,7 +293,7 @@ export function PeoplePicker({
           )}
         </Command>
       )}
-    </PillPicker>
+    </PrPillPicker>
   );
 }
 
@@ -330,7 +310,7 @@ export function LabelsPicker({
 }) {
   const labels = useQuery(prLabelsQuery(instanceId, project));
   return (
-    <PillPicker
+    <PrPillPicker
       label={copy.labels}
       trigger={
         <>
@@ -380,7 +360,7 @@ export function LabelsPicker({
           </CommandList>
         </Command>
       )}
-    </PillPicker>
+    </PrPillPicker>
   );
 }
 
@@ -413,7 +393,7 @@ export function WorkItemsPicker({
           </button>
         </span>
       ))}
-      <PillPicker
+      <PrPillPicker
         label={copy.workItems}
         width='w-96'
         trigger={
@@ -433,7 +413,7 @@ export function WorkItemsPicker({
             }}
           />
         )}
-      </PillPicker>
+      </PrPillPicker>
     </div>
   );
 }
@@ -472,7 +452,7 @@ export function ClosesPicker({
           </button>
         </span>
       ))}
-      <PillPicker
+      <PrPillPicker
         label={copy.closes}
         width='w-64'
         trigger={
@@ -506,7 +486,7 @@ export function ClosesPicker({
             <p className='field-hint'>{copy.closesHint}</p>
           </div>
         )}
-      </PillPicker>
+      </PrPillPicker>
     </div>
   );
 }

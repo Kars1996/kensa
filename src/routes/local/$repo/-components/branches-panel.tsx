@@ -28,7 +28,7 @@ type Props = {
   onSelect: (fullRef: string) => void;
 };
 
-function Toggle({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+function FilterToggle({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
   return (
     <button
       type='button'
@@ -187,12 +187,12 @@ export function BranchesPanel({
           </button>
         </div>
         <div className='flex flex-wrap gap-1.5'>
-          <Toggle
+          <FilterToggle
             on={options.hideMerged}
             label={COPY_BRANCHES.hideMerged}
             onClick={() => onOptions({ ...options, hideMerged: !options.hideMerged })}
           />
-          <Toggle
+          <FilterToggle
             on={options.hideRemote}
             label={COPY_BRANCHES.hideRemote}
             onClick={() => onOptions({ ...options, hideRemote: !options.hideRemote })}

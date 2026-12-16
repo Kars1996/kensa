@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FaCheck, FaRegCopy } from 'react-icons/fa';
 
@@ -12,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
+import { useCopied } from '@/hooks/use-copied';
 import { closeAgentPrompt, useAgentPromptState } from '@/hooks/use-agent-prompt';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
@@ -47,7 +46,7 @@ function Body({ subject }: { subject: AgentPromptSubject }) {
   const [footer] = useSetting('agentPromptFooter');
   const [includeResolved] = useSetting('agentPromptResolved');
   const [includeDrafts] = useSetting('agentPromptDrafts');
-  const [copied, setCopied] = useState(false);
+  const [copied, copyTo] = useCopied();
   const markText = mark(subject.instanceId, subject.iid);
   const collected = useQuery({
     queryKey: ['agent-prompt', subject.instanceId, subject.projectId, subject.iid],
@@ -65,9 +64,7 @@ function Body({ subject }: { subject: AgentPromptSubject }) {
   const shownDrafts = facts && includeDrafts ? facts.drafts.length : 0;
 
   const copyText = () => {
-    void navigator.clipboard.writeText(text);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
+    copyTo(text);
   };
 
   return (

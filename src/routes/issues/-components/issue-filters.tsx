@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { FaBookmark, FaChevronDown, FaLayerGroup, FaSlidersH, FaTimes } from 'react-icons/fa';
 
+import { Kbd } from '@/components/global/kbd';
 import { Segmented } from '@/components/global/segmented';
 import { Toggle } from '@/components/global/toggle';
 import { Button } from '@/components/ui/button';
@@ -140,9 +141,9 @@ export function GroupingMenu({
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onExpandAll} className='justify-between'>
               {copy.expandAll}
-              <kbd className='rounded bg-white/8 px-1 font-sans text-[11px] text-foreground-muted'>
+              <Kbd tone='soft'>
                 *
-              </kbd>
+              </Kbd>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onCollapseAll}>{copy.collapseAll}</DropdownMenuItem>
           </>

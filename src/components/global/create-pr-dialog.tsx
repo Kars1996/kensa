@@ -12,7 +12,7 @@ import {
   LabelsPicker,
   PeoplePicker,
   PILL,
-  PillPicker,
+  PrPillPicker,
   TogglePill,
   WorkItemsPicker
 } from '@/components/global/create-pr-parts';
@@ -559,7 +559,7 @@ function PrForm({ repoId, ctx, source, workItemId, pushed, ahead }: FormProps) {
       <div className='flex flex-col gap-2'>
         <div className='flex flex-wrap items-center gap-2'>
           {(templates.data?.length ?? 0) > 0 && (
-            <PillPicker
+            <PrPillPicker
               label={copy.template}
               width='w-64'
               trigger={<span>{templateName ?? copy.noTemplate}</span>}
@@ -593,7 +593,7 @@ function PrForm({ repoId, ctx, source, workItemId, pushed, ahead }: FormProps) {
                   </CommandList>
                 </Command>
               )}
-            </PillPicker>
+            </PrPillPicker>
           )}
           <span className='flex-1' />
           {canAi && (

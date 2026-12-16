@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
@@ -11,7 +11,9 @@ import {
   FaTimes
 } from 'react-icons/fa';
 
+import { Kbd } from '@/components/global/kbd';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
+import { PillPicker, type PillPickerProps } from '@/components/global/pill-picker';
 import { Toggle } from '@/components/global/toggle';
 import { Button } from '@/components/ui/button';
 import {
@@ -61,30 +63,11 @@ const PILL =
 /** A pill that holds a choice reads brighter than one that is still empty, as in Linear. */
 const CHOSEN = 'bg-white/[0.07] font-medium text-foreground';
 
-function PillPicker({
-  label,
+function IssuePill({
   chosen,
-  trigger,
-  width = 'w-64',
-  children
-}: {
-  label: string;
-  chosen: boolean;
-  trigger: ReactNode;
-  width?: string;
-  children: (close: () => void) => ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger aria-label={label} className={cn(PILL, chosen && CHOSEN)}>
-        {trigger}
-      </PopoverTrigger>
-      <PopoverContent align='start' className={cn(width, 'gap-0 p-0')}>
-        {open && children(() => setOpen(false))}
-      </PopoverContent>
-    </Popover>
-  );
+  ...props
+}: Omit<PillPickerProps, 'className'> & { chosen: boolean }) {
+  return <PillPicker {...props} className={cn(PILL, chosen && CHOSEN)} />;
 }
 
 /** Each type with a line that says what it is for, so nobody has to guess what "Task" means here. */
@@ -378,7 +361,7 @@ function CreateForm({
       <header className='flex items-center gap-1.5 px-4 pt-3.5'>
         {instances.length > 1 && (
           <>
-            <PillPicker
+            <IssuePill
               label={copy.account}
               chosen
               trigger={
@@ -402,11 +385,11 @@ function CreateForm({
                   }}
                 />
               )}
-            </PillPicker>
+            </IssuePill>
             <FaChevronRight size={9} aria-hidden className='text-foreground-subtle' />
           </>
         )}
-        <PillPicker
+        <IssuePill
           label={copy.project}
           chosen
           trigger={<span className='truncate'>{chosenProject || copy.noProject}</span>}
@@ -425,7 +408,7 @@ function CreateForm({
               }}
             />
           )}
-        </PillPicker>
+        </IssuePill>
         <FaChevronRight size={9} aria-hidden className='text-foreground-subtle' />
         <DialogTitle className='text-[13px] font-medium'>{copy.breadcrumb}</DialogTitle>
         <span className='flex-1' />
@@ -479,7 +462,7 @@ function CreateForm({
       </div>
 
       <div className='flex flex-wrap items-center gap-1.5 px-5 pt-3 pb-4'>
-        <PillPicker
+        <IssuePill
           label={copy.status}
           chosen={shownState !== undefined}
           trigger={
@@ -504,8 +487,8 @@ function CreateForm({
               }}
             />
           )}
-        </PillPicker>
-        <PillPicker
+        </IssuePill>
+        <IssuePill
           label={copy.priority}
           chosen={priority !== 0}
           trigger={
@@ -527,8 +510,8 @@ function CreateForm({
               }}
             />
           )}
-        </PillPicker>
-        <PillPicker
+        </IssuePill>
+        <IssuePill
           label={copy.assignee}
           chosen={person !== null}
           trigger={
@@ -548,8 +531,8 @@ function CreateForm({
               }}
             />
           )}
-        </PillPicker>
-        <PillPicker
+        </IssuePill>
+        <IssuePill
           label={copy.typeTitle}
           chosen
           width='w-72'
@@ -570,8 +553,8 @@ function CreateForm({
               }}
             />
           )}
-        </PillPicker>
-        <PillPicker
+        </IssuePill>
+        <IssuePill
           label={copy.labels}
           chosen={labels.length > 0}
           trigger={
@@ -591,8 +574,8 @@ function CreateForm({
               }
             />
           )}
-        </PillPicker>
-        <PillPicker
+        </IssuePill>
+        <IssuePill
           label={copy.iteration}
           chosen={iteration !== null}
           trigger={<span className='truncate'>{iteration ?? copy.iteration}</span>}
@@ -614,7 +597,7 @@ function CreateForm({
               }}
             />
           )}
-        </PillPicker>
+        </IssuePill>
         {parent && (
           <span className={cn(PILL, CHOSEN, 'pr-1.5')}>
             <span className='font-mono text-xs text-foreground-subtle'>{parent.key}</span>
@@ -697,9 +680,9 @@ function CreateForm({
           className='h-8 rounded-full bg-primary px-3.5 text-[13px] font-medium text-primary-foreground hover:bg-primary-hover disabled:opacity-45'
         >
           {create.isPending ? copy.creating : copy.submit}
-          <kbd className='ml-1 rounded bg-black/15 px-1 font-sans text-[11px]'>
+          <Kbd tone='inverse' className='ml-1'>
             {keysLabel('mod+enter')}
-          </kbd>
+          </Kbd>
         </Button>
       </footer>
     </div>

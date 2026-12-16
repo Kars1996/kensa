@@ -13,6 +13,7 @@ import {
   FaSyncAlt
 } from 'react-icons/fa';
 
+import { Kbd } from '@/components/global/kbd';
 import { WorkButtons } from '@/components/global/work-buttons';
 import { IssueNotes } from '@/components/personal/place-cards';
 import { Button } from '@/components/ui/button';
@@ -25,6 +26,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useCopied } from '@/hooks/use-copied';
 import { openCreateIssue } from '@/hooks/use-create-issue';
 import { hostOf } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
@@ -75,7 +77,7 @@ function IssuePage() {
   const [picker, setPicker] = useState<FieldPickerKind | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [draft, setDraft] = useState('');
-  const [copied, setCopied] = useState<'link' | 'key' | null>(null);
+  const [copied, copyTo] = useCopied<'link' | 'key'>();
 
   const issue = detail?.issue;
   const ancestors = useAncestors(detail?.parent);
@@ -106,9 +108,7 @@ function IssuePage() {
   );
 
   const copyText = (text: string, what: 'link' | 'key') => {
-    void navigator.clipboard.writeText(text);
-    setCopied(what);
-    window.setTimeout(() => setCopied(null), 1500);
+    copyTo(text, what);
   };
   // The copy on screen is a saved one when the host could not be asked, or it is old and being read.
   const fetchedAt = detail?.fetchedAt ?? null;
@@ -281,9 +281,9 @@ function IssuePage() {
                     <FaRegTrashAlt size={11} />
                     {COPY.issues.row.delete}
                   </span>
-                  <kbd className='rounded bg-surface-3 px-1 font-sans text-[11px] text-foreground-muted'>
+                  <Kbd>
                     {label('issueDelete')}
-                  </kbd>
+                  </Kbd>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

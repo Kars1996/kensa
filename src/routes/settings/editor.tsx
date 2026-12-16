@@ -22,7 +22,7 @@ import { cloneUrlFor } from '@/lib/work-flow-model';
 
 import { COPY } from '@/constants';
 
-import { SettingsPage } from './-components/settings-page';
+import { SettingsGroup, SettingsPage, SettingsRow } from './-components/settings-page';
 import { WorkFlowSettings } from './-components/work-flow-settings';
 
 export const Route = createFileRoute('/settings/editor')({ component: EditorPage });
@@ -50,42 +50,6 @@ function Section({
       </div>
       {children}
     </section>
-  );
-}
-
-/** A framed list of rows, in the same lighter surface the other cards use. */
-function Frame({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div
-      className={cn(
-        'divide-y divide-line-subtle overflow-hidden rounded-[14px] bg-surface-1 ring-1 ring-line',
-        className
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Row({
-  title,
-  hint,
-  children,
-  settingId
-}: {
-  title: string;
-  hint?: string;
-  children?: React.ReactNode;
-  settingId?: string;
-}) {
-  return (
-    <div data-setting-id={settingId} className='flex items-center gap-4 px-4 py-3'>
-      <div className='min-w-0 flex-1'>
-        <p className='text-[13.5px] font-medium'>{title}</p>
-        {hint && <p className='mt-0.5 field-hint'>{hint}</p>}
-      </div>
-      {children}
-    </div>
   );
 }
 
@@ -308,7 +272,7 @@ function EditorPage() {
       }
     >
       <Section settingId='editor-choice' title={copy.openIn} hint={copy.openInHint}>
-        <Frame>
+        <SettingsGroup>
           {editorRows.map((row) => {
             const info = editors.find((item) => item.id === row.id);
             const chosen = editor === row.id;
@@ -345,24 +309,24 @@ function EditorPage() {
             );
           })}
           {editor === 'custom' && (
-            <Row settingId='editor-command' title={copy.command} hint={copy.commandHint}>
+            <SettingsRow settingId='editor-command' title={copy.command} hint={copy.commandHint}>
               <Input
                 value={custom}
                 onChange={(event) => setCustom(event.target.value)}
                 placeholder='subl {path}:{line}'
                 className='w-64 font-mono'
               />
-            </Row>
+            </SettingsRow>
           )}
-          <Row settingId='editor-at-line' title={copy.atLine} hint={copy.atLineHint}>
+          <SettingsRow settingId='editor-at-line' title={copy.atLine} hint={copy.atLineHint}>
             <Toggle checked={atLine} onChange={setAtLine} label={copy.atLine} />
-          </Row>
-        </Frame>
+          </SettingsRow>
+        </SettingsGroup>
       </Section>
 
       <Section title={checks.title} hint={checks.hint}>
-        <Frame>
-          <Row title={checks.timeout} hint={checks.timeoutHint}>
+        <SettingsGroup>
+          <SettingsRow title={checks.timeout} hint={checks.timeoutHint}>
             <Input
               type='number'
               min={0}
@@ -373,8 +337,8 @@ function EditorPage() {
               className='w-20 text-right'
             />
             <span className='text-xs text-foreground-subtle'>{checks.minutes}</span>
-          </Row>
-          <Row title={checks.panel} hint={checks.panelHint}>
+          </SettingsRow>
+          <SettingsRow title={checks.panel} hint={checks.panelHint}>
             <Segmented
               value={checksPanel}
               onChange={setChecksPanel}
@@ -383,8 +347,8 @@ function EditorPage() {
                 { value: 'failure', label: checks.failure }
               ]}
             />
-          </Row>
-          <Row settingId='git-push-sound' title={checks.pushSound} hint={checks.pushSoundHint}>
+          </SettingsRow>
+          <SettingsRow settingId='git-push-sound' title={checks.pushSound} hint={checks.pushSoundHint}>
             <Segmented
               value={pushSound}
               onChange={setPushSound}
@@ -394,22 +358,22 @@ function EditorPage() {
                 { value: 'always', label: checks.soundAlways }
               ]}
             />
-          </Row>
-          <Row title={checks.noVerify} hint={checks.noVerifyHint}>
+          </SettingsRow>
+          <SettingsRow title={checks.noVerify} hint={checks.noVerifyHint}>
             <Toggle checked={skipHooks} onChange={setSkipHooks} label={checks.noVerify} />
-          </Row>
-        </Frame>
+          </SettingsRow>
+        </SettingsGroup>
       </Section>
 
       <Section settingId='repo-links' title={copy.repos} hint={copy.reposHint}>
-        <Frame>
-          <Row settingId='clone-folder' title={copy.cloneFolder} hint={copy.cloneFolderHint}>
+        <SettingsGroup>
+          <SettingsRow settingId='clone-folder' title={copy.cloneFolder} hint={copy.cloneFolderHint}>
             <FolderField
               value={cloneDir}
               onChange={setCloneDir}
               placeholder={copy.cloneFolderPlaceholder}
             />
-          </Row>
+          </SettingsRow>
           <div className='grid grid-cols-[44px_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] gap-3 px-4 py-2 eyebrow'>
             <span />
             <span>{copy.columns.project}</span>
@@ -455,7 +419,7 @@ function EditorPage() {
           {projects.length === 0 && others.length === 0 && (
             <p className='px-4 py-5 text-[13px] text-foreground-subtle'>{copy.noRepos}</p>
           )}
-        </Frame>
+        </SettingsGroup>
       </Section>
 
       <CloneDialog
@@ -464,8 +428,8 @@ function EditorPage() {
         initialUrl={cloning ?? undefined}
       />
       <Section title={copy.checkout} hint={copy.checkoutHint}>
-        <Frame>
-          <Row settingId='checkout-method' title={copy.checkoutWith} hint={copy.worktreeHint}>
+        <SettingsGroup>
+          <SettingsRow settingId='checkout-method' title={copy.checkoutWith} hint={copy.worktreeHint}>
             <Segmented
               value={method}
               onChange={setMethod}
@@ -474,9 +438,9 @@ function EditorPage() {
                 { value: 'worktree', label: copy.newWorktree }
               ]}
             />
-          </Row>
+          </SettingsRow>
           {method === 'worktree' && (
-            <Row
+            <SettingsRow
               settingId='worktree-folder'
               title={copy.worktreeFolder}
               hint={copy.worktreeFolderHint}
@@ -486,12 +450,12 @@ function EditorPage() {
                 onChange={setWorktreeFolder}
                 placeholder={copy.worktreePlaceholder}
               />
-            </Row>
+            </SettingsRow>
           )}
-          <Row title={copy.git} hint={git?.path ?? copy.gitMissing}>
+          <SettingsRow title={copy.git} hint={git?.path ?? copy.gitMissing}>
             <span className='font-mono text-xs text-foreground-muted'>{git?.version ?? '—'}</span>
-          </Row>
-        </Frame>
+          </SettingsRow>
+        </SettingsGroup>
       </Section>
       <WorkFlowSettings />
     </SettingsPage>

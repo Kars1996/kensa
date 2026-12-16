@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { FaEllipsisH } from 'react-icons/fa';
 
+import { Kbd } from '@/components/global/kbd';
 import { Avatar } from '@/components/global/avatar';
 import { Markdown } from '@/components/global/markdown';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
@@ -130,9 +131,9 @@ export function CommentCard({
               </Button>
               <Button size='sm' disabled={saving || !draft.trim()} onClick={() => void save()}>
                 {saving ? copy.saving : copy.saveComment}
-                <kbd className='ml-1 rounded bg-black/15 px-1 font-sans text-[11px]'>
+                <Kbd tone='inverse' className='ml-1'>
                   {keysLabel('mod+enter')}
-                </kbd>
+                </Kbd>
               </Button>
             </>
           }

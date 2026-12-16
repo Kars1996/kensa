@@ -49,6 +49,10 @@ export function SelectionBar({ count, onClear, children, className }: Props) {
   );
 }
 
+/** The look of one bulk action. A popover trigger can wear it too. */
+export const SELECTION_ACTION_CLASS =
+  'inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-foreground-muted transition-colors outline-none hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60';
+
 export function SelectionAction({
   label,
   icon,
@@ -65,7 +69,7 @@ export function SelectionAction({
       type='button'
       onClick={onClick}
       className={cn(
-        'inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-foreground-muted transition-colors outline-none hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60',
+        SELECTION_ACTION_CLASS,
         destructive && 'text-negative hover:text-negative'
       )}
     >
