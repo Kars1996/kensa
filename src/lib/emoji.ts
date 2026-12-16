@@ -1,5 +1,5 @@
 /** An emoji by the short name GitLab uses, with words to search by. */
-export type Emoji = { name: string; glyph: string; words: string };
+type Emoji = { name: string; glyph: string; words: string };
 
 const E = (name: string, glyph: string, words = ''): Emoji => ({ name, glyph, words });
 

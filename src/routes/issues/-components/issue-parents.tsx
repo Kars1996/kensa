@@ -19,7 +19,7 @@ export const ParentsContext = createContext<(issue: Issue) => Issue[]>(() => [])
 export const useParents = (issue: Issue) => useContext(ParentsContext)(issue);
 
 /** What a breadcrumb says in a tooltip: every parent with its type, then a chevron. */
-export const crumbText = (chain: Issue[]) =>
+const crumbText = (chain: Issue[]) =>
   chain.map((parent) => `${parent.kind} ${parent.key} ${parent.title}`).join(' › ');
 
 /**

@@ -259,9 +259,9 @@ export const SETTINGS_PAGES: SettingsPageInfo[] = [
 
 export const SETTINGS_PAGE_BY_ID = new Map(SETTINGS_PAGES.map((page) => [page.id, page]));
 
-export type ChoiceOption = { value: string | number; label: string };
+type ChoiceOption = { value: string | number; label: string };
 
-export type SettingControl =
+type SettingControl =
   /** `key` is absent when the switch is not a saved setting (start at login lives in the OS). */
   | { kind: 'toggle'; key?: SettingKey; sub?: string; subDefault?: boolean }
   | { kind: 'choice'; key: SettingKey; sub?: string; options: ChoiceOption[]; subDefault?: string }
@@ -1851,7 +1851,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
 export const anchorOf = (entry: SettingEntry) => entry.anchor ?? entry.id;
 
 /** Catch a mistake in the registry while developing. It never runs in a build. */
-export function checkRegistry(entries: SettingEntry[] = SETTING_ENTRIES): string[] {
+function checkRegistry(entries: SettingEntry[] = SETTING_ENTRIES): string[] {
   const problems: string[] = [];
   const seen = new Set<string>();
   const defaults = SETTING_DEFAULTS as Record<string, unknown>;

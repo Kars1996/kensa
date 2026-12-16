@@ -4,7 +4,7 @@ import { formatAge, formatBytes } from '@/lib/format';
 import { commands } from '@/lib/ipc';
 import { cacheSizeQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
-import { cn } from '@/lib/utils';
+import { clamp, cn } from '@/lib/utils';
 
 import { CACHE_CAP_BYTES, COPY } from '@/constants';
 
@@ -45,7 +45,7 @@ function Bar({ share, tone = 'bg-info' }: { share: number; tone?: string }) {
     <div className='h-1 w-full overflow-hidden rounded-full bg-secondary'>
       <div
         className={cn('h-full origin-left rounded-full', tone)}
-        style={{ transform: `scaleX(${Math.max(0.01, Math.min(1, share))})` }}
+        style={{ transform: `scaleX(${clamp(share, 0.01, 1)})` }}
       />
     </div>
   );

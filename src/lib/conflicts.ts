@@ -9,7 +9,7 @@ export type Resolutions = Record<number, Resolution>;
 
 export type ConflictSegment = Extract<Segment, { type: 'conflict' }>;
 
-export function isConflict(segment: Segment): segment is ConflictSegment {
+function isConflict(segment: Segment): segment is ConflictSegment {
   return segment.type === 'conflict';
 }
 

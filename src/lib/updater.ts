@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { check, type Update } from '@tauri-apps/plugin-updater';
 
-export type UpdateState = {
+type UpdateState = {
   phase: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'ready' | 'error';
   version?: string;
   notes?: string;

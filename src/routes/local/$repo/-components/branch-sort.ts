@@ -2,7 +2,7 @@ import type { BranchStat } from '@/lib/ipc';
 
 export const DEFAULT_BRANCH_LIMIT = 100;
 
-export type BranchSort = 'recent' | 'changes' | 'ahead';
+type BranchSort = 'recent' | 'changes' | 'ahead';
 
 export type BranchOptions = { sort: BranchSort; hideMerged: boolean; hideRemote: boolean };
 

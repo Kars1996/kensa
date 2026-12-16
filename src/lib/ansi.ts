@@ -1,6 +1,6 @@
 /* eslint-disable no-control-regex */
 
-export type AnsiSpan = {
+type AnsiSpan = {
   text: string;
   color?: string;
   bold?: boolean;

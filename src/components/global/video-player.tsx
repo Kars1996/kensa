@@ -13,7 +13,7 @@ import {
 
 import { MediaHelp } from '@/components/diff/media-help';
 import { useMediaKeys } from '@/hooks/use-media-keys';
-import { cn } from '@/lib/utils';
+import { clamp, cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
@@ -104,12 +104,12 @@ export function VideoPlayer({ src, title, className, onDownload }: Props) {
   };
   const seekTo = (seconds: number) => {
     const element = video.current;
-    if (element) element.currentTime = Math.max(0, Math.min(duration, seconds));
+    if (element) element.currentTime = clamp(seconds, 0, duration);
   };
   const fraction = (clientX: number) => {
     const rect = bar.current?.getBoundingClientRect();
     if (!rect) return 0;
-    return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    return clamp((clientX - rect.left) / rect.width, 0, 1);
   };
   const scrub = (event: React.PointerEvent) => {
     const target = event.currentTarget as HTMLElement;
@@ -135,7 +135,7 @@ export function VideoPlayer({ src, title, className, onDownload }: Props) {
   const nextSpeed = () => applySpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] ?? 1);
   const stepSpeed = (by: number) => {
     const at = SPEEDS.indexOf(speed);
-    const next = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, at + by))] ?? 1;
+    const next = SPEEDS[clamp(at + by, 0, SPEEDS.length - 1)] ?? 1;
     applySpeed(next);
     return `${next}×`;
   };
@@ -163,7 +163,7 @@ export function VideoPlayer({ src, title, className, onDownload }: Props) {
     };
     const volume = (by: number) => {
       element.muted = false;
-      element.volume = Math.max(0, Math.min(1, Math.round((element.volume + by) * 100) / 100));
+      element.volume = clamp(Math.round((element.volume + by) * 100) / 100, 0, 1);
       say(`${Math.round(element.volume * 100)}%`);
     };
     if (help && key === 'Escape') setHelp(false);

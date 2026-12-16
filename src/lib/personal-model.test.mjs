@@ -9,13 +9,12 @@ import {
   matchesFilter,
   noteTitle,
   reminderTime,
-  requestKey,
-  issueKey,
   resolveScopes,
   scopeLabel,
   showsDone,
   sortItems
 } from './personal-model.ts';
+import { issueKey, mrKeyOf } from './keys.ts';
 
 const req = (iid, branch, workItemIds = [], projectId = 7, projectPath = 'Shop/web') => ({
   instanceId: 1,
@@ -32,7 +31,7 @@ const facts = {
     req(13, 'fix/other', []),
     req(14, 'feat/1242-rate-limit', [], 8, 'Shop/api')
   ],
-  linkedIssues: { [requestKey(1, 7, 13)]: [900] },
+  linkedIssues: { [mrKeyOf({ instanceId: 1, projectId: 7, iid: 13 })]: [900] },
   issueRequests: []
 };
 
@@ -45,8 +44,8 @@ test('a local branch relates to its request on the same project, and to the issu
   );
   assert.deepEqual(ids(refs), [
     `branch:${branchKey(1, 'Shop/web', 'feat/1242-rate-limit')}`,
-    `request:${requestKey(1, 7, 12)}`,
-    `issue:${issueKey(1, 1242)}`
+    `request:${mrKeyOf({ instanceId: 1, projectId: 7, iid: 12 })}`,
+    `issue:${issueKey({ instanceId: 1, id: 1242 })}`
   ]);
   assert.equal(refs[0].relation, 'here');
   assert.equal(refs[1].relation, 'linked');
@@ -57,28 +56,28 @@ test('a branch of another project with the same name is not related', () => {
     { kind: 'branch', instanceId: 1, projectPath: 'Shop/api', branch: 'feat/1242-rate-limit' },
     facts
   );
-  assert.ok(!ids(refs).includes(`request:${requestKey(1, 7, 12)}`));
-  assert.ok(ids(refs).includes(`request:${requestKey(1, 8, 14)}`));
+  assert.ok(!ids(refs).includes(`request:${mrKeyOf({ instanceId: 1, projectId: 7, iid: 12 })}`));
+  assert.ok(ids(refs).includes(`request:${mrKeyOf({ instanceId: 1, projectId: 8, iid: 14 })}`));
 });
 
 test('a request relates to its branch, linked issues and named issues', () => {
   const refs = resolveScopes({ kind: 'request', instanceId: 1, projectId: 7, iid: 13 }, facts);
   assert.deepEqual(ids(refs), [
-    `request:${requestKey(1, 7, 13)}`,
+    `request:${mrKeyOf({ instanceId: 1, projectId: 7, iid: 13 })}`,
     `branch:${branchKey(1, 'Shop/web', 'fix/other')}`,
-    `issue:${issueKey(1, 900)}`
+    `issue:${issueKey({ instanceId: 1, id: 900 })}`
   ]);
 });
 
 test('an issue relates to the requests that link or name it, and their branches', () => {
   const refs = resolveScopes({ kind: 'issue', instanceId: 1, id: 1242 }, facts);
   assert.deepEqual(ids(refs).slice(0, 3), [
-    `issue:${issueKey(1, 1242)}`,
-    `request:${requestKey(1, 7, 12)}`,
+    `issue:${issueKey({ instanceId: 1, id: 1242 })}`,
+    `request:${mrKeyOf({ instanceId: 1, projectId: 7, iid: 12 })}`,
     `branch:${branchKey(1, 'Shop/web', 'feat/1242-rate-limit')}`
   ]);
   const linked = resolveScopes({ kind: 'issue', instanceId: 1, id: 900 }, facts);
-  assert.ok(ids(linked).includes(`request:${requestKey(1, 7, 13)}`));
+  assert.ok(ids(linked).includes(`request:${mrKeyOf({ instanceId: 1, projectId: 7, iid: 13 })}`));
   assert.ok(ids(linked).includes(`branch:${branchKey(1, 'Shop/web', 'fix/other')}`));
 });
 
@@ -87,7 +86,7 @@ test('an issue page lists a request the inbox does not hold', () => {
     { kind: 'issue', instanceId: 1, id: 5 },
     { ...facts, issueRequests: [{ instanceId: 1, projectId: 7, iid: 99 }] }
   );
-  assert.ok(ids(refs).includes(`request:${requestKey(1, 7, 99)}`));
+  assert.ok(ids(refs).includes(`request:${mrKeyOf({ instanceId: 1, projectId: 7, iid: 99 })}`));
 });
 
 test('an unknown place has only itself, and no place appears twice', () => {
@@ -103,8 +102,8 @@ test('an unknown place has only itself, and no place appears twice', () => {
 });
 
 test('labels name the place', () => {
-  assert.equal(scopeLabel({ kind: 'request', key: requestKey(1, 7, 12) }), '!12');
-  assert.equal(scopeLabel({ kind: 'issue', key: issueKey(1, 456) }), '#456');
+  assert.equal(scopeLabel({ kind: 'request', key: mrKeyOf({ instanceId: 1, projectId: 7, iid: 12 }) }), '!12');
+  assert.equal(scopeLabel({ kind: 'issue', key: issueKey({ instanceId: 1, id: 456 }) }), '#456');
   assert.equal(
     scopeLabel({ kind: 'branch', key: branchKey(1, 'Shop/web', 'feat/a:b') }),
     'feat/a:b'
@@ -114,7 +113,7 @@ test('labels name the place', () => {
 const item = (id, over = {}) => ({
   id,
   scopeKind: 'request',
-  scopeKey: requestKey(1, 7, 12),
+  scopeKey: mrKeyOf({ instanceId: 1, projectId: 7, iid: 12 }),
   scopeLabel: '',
   repoId: null,
   kind: 'todo',
@@ -131,7 +130,7 @@ const item = (id, over = {}) => ({
 
 test('groups put the current place first and keep the order inside', () => {
   const refs = resolveScopes({ kind: 'request', instanceId: 1, projectId: 7, iid: 12 }, facts);
-  const items = [item(1, { scopeKind: 'issue', scopeKey: issueKey(1, 1242) }), item(2), item(3)];
+  const items = [item(1, { scopeKind: 'issue', scopeKey: issueKey({ instanceId: 1, id: 1242 }) }), item(2), item(3)];
   const groups = groupByScope(items, refs);
   assert.deepEqual(
     groups.map((group) => group.scope.kind),
@@ -195,6 +194,6 @@ test('a branch with a work item number in its name relates to that issue, with o
   );
   assert.deepEqual(ids(refs), [
     `branch:${branchKey(1, 'Shop/web', 'feat/777-solo')}`,
-    `issue:${issueKey(1, 777)}`
+    `issue:${issueKey({ instanceId: 1, id: 777 })}`
   ]);
 });

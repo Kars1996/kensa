@@ -28,7 +28,7 @@ export const FIND_EVENT = 'kensa:diff-find';
 export type FindScope = 'all' | 'file';
 
 /** What each file section needs to paint and reveal matches. */
-export type FindShare = {
+type FindShare = {
   byFile: Map<string, FindMatch[]>;
   current: FindMatch | null;
   /** Counts up on every step, so stepping onto the same match scrolls to it again. */

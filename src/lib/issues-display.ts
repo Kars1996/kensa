@@ -15,10 +15,10 @@ export const DISPLAY_KEYS = [
   'comments',
   'pullRequests'
 ] as const;
-export type DisplayKey = (typeof DISPLAY_KEYS)[number];
+type DisplayKey = (typeof DISPLAY_KEYS)[number];
 
 /** Everything shows, except the parent: it is a lot of text on a card, so it waits to be asked for. */
-export const DISPLAY_DEFAULTS: Record<DisplayKey, boolean> = {
+const DISPLAY_DEFAULTS: Record<DisplayKey, boolean> = {
   id: true,
   priority: true,
   status: true,

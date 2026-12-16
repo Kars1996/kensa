@@ -5,7 +5,7 @@ import { instancesQuery } from '@/lib/queries';
 export type HostKind = 'gitlab' | 'github' | 'azure';
 
 /** See `HostInfo.uploads`. */
-export type UploadSupport = 'native' | 'repo' | 'none';
+type UploadSupport = 'native' | 'repo' | 'none';
 
 /** The ways a merge can join the branch. `rebase` fast-forwards, `rebaseMerge` makes a merge commit. */
 export type MergeStrategy = 'merge' | 'squash' | 'rebase' | 'rebaseMerge';

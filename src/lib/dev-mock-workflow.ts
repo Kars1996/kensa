@@ -24,7 +24,7 @@ export function limit(token: string) {
   const base = 100;
   return token.startsWith('pro_') ? base * 10 : base;
 }
-export const BURST = 20;
+const BURST = 20;
 `;
 
 const PATCH = `diff --git a/src/limit.ts b/src/limit.ts

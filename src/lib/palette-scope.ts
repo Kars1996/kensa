@@ -14,7 +14,7 @@ export function parseScope(raw: string): { scoped: boolean; rest: string } {
   return match ? { scoped: true, rest: raw.slice(match[0].length) } : { scoped: false, rest: raw };
 }
 
-export type StepBackState = {
+type StepBackState = {
   /** A list of options for one setting is open. */
   choiceOpen: boolean;
   scope: PaletteScope;
@@ -22,7 +22,7 @@ export type StepBackState = {
   scopeOrigin: 'typed' | 'opened';
 };
 
-export type StepBack = 'leave-choice' | 'leave-scope' | 'close';
+type StepBack = 'leave-choice' | 'leave-scope' | 'close';
 
 /** What Escape does: go back one level, and close the menu only when there is no level left. */
 export function stepBack({ choiceOpen, scope, scopeOrigin }: StepBackState): StepBack {

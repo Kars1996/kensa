@@ -18,7 +18,7 @@ import { TodoGroup } from './todo-group';
 export type CardFilter = 'open' | 'done' | 'all';
 
 /** The todos that show, in order, by the filter and by the user's settings for sorting and done items. */
-export function useVisibleTodos(items: PersonalItem[], filter: CardFilter) {
+function useVisibleTodos(items: PersonalItem[], filter: CardFilter) {
   const [sort] = useSetting('personalSort');
   const [doneMode] = useSetting('personalDoneMode');
   const [doneDays] = useSetting('personalDoneDays');

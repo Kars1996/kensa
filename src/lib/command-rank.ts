@@ -86,7 +86,7 @@ export function bestMatch(query: string, title: string, words: string[] = []): M
   return best;
 }
 
-export type PalettePrefix = '>' | '#' | '!' | '@' | '?';
+type PalettePrefix = '>' | '#' | '!' | '@' | '?';
 
 const PREFIXES = new Set(['>', '#', '!', '@', '?']);
 
@@ -105,7 +105,7 @@ export function clock(): number {
 }
 
 /** One learned entry: a score that grows with each pick, and when it was last updated. */
-export type LearnedEntry = { s: number; t: number };
+type LearnedEntry = { s: number; t: number };
 export type Learned = Record<string, LearnedEntry>;
 
 export const HALF_LIFE_MS = 14 * 24 * 60 * 60 * 1000;
@@ -144,7 +144,7 @@ export function boostOf(learned: Learned, id: string, prefix: string, now: numbe
   return Math.min(MAX_BOOST, overall + under);
 }
 
-export type Rankable = { id: string; title: string; words?: string[] };
+type Rankable = { id: string; title: string; words?: string[] };
 
 /**
  * The score of an item for a query. Zero hides the item. With no query every item scores one

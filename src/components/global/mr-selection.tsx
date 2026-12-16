@@ -4,10 +4,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { FaCheck, FaExternalLinkAlt, FaRegClock, FaRegCopy, FaRegCircle } from 'react-icons/fa';
 
-import { rowKey, type RowSelection } from '@/components/global/mr-table';
+import { type RowSelection } from '@/components/global/mr-table';
 import { SelectionAction, SelectionBar } from '@/components/global/selection-bar';
 import { useRangeSelection } from '@/hooks/use-range-selection';
 import { useSnooze } from '@/hooks/use-snooze';
+import { mrKeyOf } from '@/lib/keys';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { markRead, markUnread } from '@/lib/notify';
 
@@ -23,8 +24,8 @@ const MAX_OPEN = 8;
 export function useMrSelection(rows: MergeRequestRow[]) {
   const queryClient = useQueryClient();
   const snooze = useSnooze();
-  const byKey = useMemo(() => new Map(rows.map((row) => [rowKey(row), row])), [rows]);
-  const keys = useMemo(() => rows.map(rowKey), [rows]);
+  const byKey = useMemo(() => new Map(rows.map((row) => [mrKeyOf(row), row])), [rows]);
+  const keys = useMemo(() => rows.map(mrKeyOf), [rows]);
   const range = useRangeSelection(keys);
 
   const chosen = useMemo(
@@ -34,8 +35,8 @@ export function useMrSelection(rows: MergeRequestRow[]) {
 
   const selection: RowSelection = useMemo(
     () => ({
-      isSelected: (row) => range.isSelected(rowKey(row)),
-      onSelect: (row, event, force) => range.select(rowKey(row), event, force)
+      isSelected: (row) => range.isSelected(mrKeyOf(row)),
+      onSelect: (row, event, force) => range.select(mrKeyOf(row), event, force)
     }),
     [range]
   );
@@ -52,7 +53,7 @@ export function useMrSelection(rows: MergeRequestRow[]) {
         label={copy.markRead}
         icon={<FaCheck size={11} />}
         onClick={() => {
-          markRead(queryClient, chosen.map(rowKey));
+          markRead(queryClient, chosen.map(mrKeyOf));
           after();
         }}
       />
@@ -60,7 +61,7 @@ export function useMrSelection(rows: MergeRequestRow[]) {
         label={copy.markUnread}
         icon={<FaRegCircle size={11} />}
         onClick={() => {
-          markUnread(queryClient, chosen.map(rowKey));
+          markUnread(queryClient, chosen.map(mrKeyOf));
           after();
         }}
       />

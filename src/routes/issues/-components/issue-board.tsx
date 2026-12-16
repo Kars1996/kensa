@@ -13,10 +13,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { issueKey } from '@/lib/keys';
 import type { Issue, IssuePerson } from '@/lib/bindings.gen';
 import { BOARD_ORDER, type BoardColumn } from '@/lib/issues-board';
 import { useIssueDisplay } from '@/lib/issues-display';
-import { isMe, issueKey, selectModeOf, type SelectMode } from '@/lib/issues-model';
+import { isMe, selectModeOf, type SelectMode } from '@/lib/issues-model';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
@@ -33,7 +34,7 @@ import { useIssueDrag, useStatusDrag, useStatusDrop } from './status-drag';
 /** A first guess for the height of a card. The real height is measured once it is on screen. */
 const CARD_ESTIMATE = 92;
 const CARD_GAP = 8;
-export const COLUMN_WIDTH = 288;
+const COLUMN_WIDTH = 288;
 
 /** The part of a card that is only looks, so the card in the page and the one in hand match. */
 function CardFace({

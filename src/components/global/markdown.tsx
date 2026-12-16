@@ -24,7 +24,7 @@ import { COPY } from '@/constants';
  * GitLab writes `/uploads/…` for a file in the project. The real address has the project path
  * in front. Other paths that start with a slash are already complete.
  */
-export function resolveGitlabPath(src: string, projectPath: string) {
+function resolveGitlabPath(src: string, projectPath: string) {
   if (src.startsWith('/uploads/')) return `/${projectPath}${src}`;
   return src;
 }
@@ -33,7 +33,7 @@ export function resolveGitlabPath(src: string, projectPath: string) {
  * GitLab lets a picture carry a size: `![x](/uploads/a/b.png){width=648 height=210}`.
  * Markdown does not know that block, so it would show as text. Drop it.
  */
-export function stripImageAttributes(source: string) {
+function stripImageAttributes(source: string) {
   return source.replace(/(!\[[^\]]*\]\([^)]*\))\{[^}]*\}/g, '$1');
 }
 

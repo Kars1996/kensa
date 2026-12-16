@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 
+import { issueKey } from '@/lib/keys';
 import type { Issue, IssuePerson } from '@/lib/bindings.gen';
-import { isMe, issueKey, type SelectMode } from '@/lib/issues-model';
+import { isMe, type SelectMode } from '@/lib/issues-model';
 import type { TreeRow } from '@/lib/issues-tree';
 import { cn } from '@/lib/utils';
 

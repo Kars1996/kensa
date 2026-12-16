@@ -1,5 +1,6 @@
 import { open } from '@tauri-apps/plugin-dialog';
 
+import { fileNameOf } from '@/lib/paths';
 import type { UploadedFile } from '@/lib/bindings.gen';
 import type { HostInfo } from '@/lib/hosts';
 import { commands } from '@/lib/ipc';
@@ -8,7 +9,7 @@ import { uploadName, type UploadNaming } from '@/lib/upload-names';
 import { COPY } from '@/constants';
 
 /** Where an upload belongs: a request (merge or pull request) or an issue. */
-export type UploadTarget =
+type UploadTarget =
   | { kind: 'request'; host: HostInfo; instanceId: number; projectId: number; iid: number }
   | { kind: 'issue'; host: HostInfo; instanceId: number; issueId: number | null };
 
@@ -75,11 +76,6 @@ export async function uploadAttachment(
   return target.kind === 'request'
     ? commands.uploadFilePath(target.instanceId, target.projectId, target.iid, source.path, renamed)
     : commands.uploadIssueFilePath(target.instanceId, source.path, target.issueId, renamed);
-}
-
-/** The last part of a file path, for either kind of separator. */
-export function fileNameOf(path: string): string {
-  return path.split(/[\\/]/).pop() || 'file';
 }
 
 /** Ask for files with the system dialog. The answer is paths, which Rust reads from disk. */

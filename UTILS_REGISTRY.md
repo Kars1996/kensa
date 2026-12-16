@@ -136,6 +136,9 @@ Check here before you write a helper. Add every shared util, hook, constant and 
 | `useMediaQuery()` | `src/hooks/use-media-query.ts` | Follow a CSS media query. Use it instead of a new `matchMedia` listener. |
 | `useNow()` | `src/hooks/use-now.ts` | Get the time, updated every second while `active` is true. Use it for a running timer. |
 | `useSeen()` | `src/hooks/use-seen.ts` | Tell when an element first scrolls into view. Use it to load a row only when it shows. |
+| `mrKeyOf()`, `issueKey()` | `src/lib/keys.ts` | Make the one key of a request or an issue across hosts. Use them for every list key, cache key and map key. |
+| `clamp()` | `src/lib/utils.ts` | Keep a number between a minimum and a maximum. Use it instead of `Math.min(Math.max(...))`. |
+| `fileNameOf()` | `src/lib/paths.ts` | Get the last part of a path, with either kind of separator. Use it instead of `split('/').pop()`. |
 
 ## Shell and settings (shell-settings change)
 

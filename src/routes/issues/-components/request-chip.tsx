@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { COPY } from '@/constants';
 
 /** What the list knows about pull requests, and the action that reads the rest from the host. */
-export type RequestsApi = {
+type RequestsApi = {
   known: Map<string, KnownRequest>;
   load: (rows: Issue[]) => Promise<void>;
   loading: boolean;
@@ -23,7 +23,7 @@ export type RequestsApi = {
 export const RequestsContext = createContext<RequestsApi | null>(null);
 
 /** The colour of a state: open is the text colour, merged is purple, anything else is quiet. */
-export const REQUEST_TONE: Record<RequestState, string> = {
+const REQUEST_TONE: Record<RequestState, string> = {
   none: 'text-foreground-subtle',
   unknown: 'text-foreground-subtle',
   open: 'text-foreground',
@@ -34,7 +34,7 @@ export const REQUEST_TONE: Record<RequestState, string> = {
 const ORDER: RequestState[] = ['open', 'merged', 'closed'];
 
 /** Open a pull request in Kensa. A request with no place in Kensa opens on the web. */
-export function useOpenRequest() {
+function useOpenRequest() {
   const navigate = useNavigate();
   return (request: Pick<KnownRequest, 'instanceId' | 'projectId' | 'iid' | 'webUrl'>) => {
     if (request.instanceId !== 0 && request.projectId !== 0) {

@@ -22,6 +22,7 @@ import { SelectField } from '@/components/ui/select';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { closeWorkFlow, useWorkFlowState } from '@/hooks/use-work-flow';
+import { mrKeyOf } from '@/lib/keys';
 import type { WorkResult } from '@/lib/bindings.gen';
 import { commands, describeError, type LocalRepo } from '@/lib/ipc';
 import { issueDetailQuery, useIssueActions, useIssueFixtures } from '@/lib/issues-queries';
@@ -61,7 +62,7 @@ function useProgress(opId: string | null) {
 
 const targetKey = (target: WorkTarget) =>
   target.kind === 'request'
-    ? `r:${target.instanceId}:${target.projectId}:${target.iid}`
+    ? `r:${mrKeyOf(target)}`
     : `i:${target.instanceId}:${target.id}`;
 
 /** The dialog behind every "Work on this" button. Mount it once, in the root route. */

@@ -16,6 +16,7 @@ import {
   CommandList
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { mrKeyOf } from '@/lib/keys';
 import type { Issue, LinkedCommit, LinkedRequest, MergeRequestRow } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
 import { pullRequestNumber } from '@/lib/issues-model';
@@ -165,7 +166,7 @@ function RequestPicker({
           <CommandGroup heading={copy.inInbox}>
             {cached.map((row) => (
               <RequestItem
-                key={`${row.instanceId}:${row.projectId}:${row.iid}`}
+                key={mrKeyOf(row)}
                 row={row}
                 onPick={(picked) => onPick(picked, false)}
               />
@@ -182,7 +183,7 @@ function RequestPicker({
             )}
             {found.map((row) => (
               <RequestItem
-                key={`${row.instanceId}:${row.projectId}:${row.iid}`}
+                key={mrKeyOf(row)}
                 row={row}
                 forceMount
                 onPick={(picked) => onPick(picked, true)}
@@ -286,7 +287,7 @@ export function LinkedRequests({ issue, requests }: { issue: Issue; requests: Li
         <ul>
           {requests.map((request) => (
             <li
-              key={`${request.instanceId}:${request.projectId}:${request.iid}:${request.webUrl}`}
+              key={`${mrKeyOf(request)}:${request.webUrl}`}
               className='group/item flex items-center rounded-lg transition-colors hover:bg-white/5'
             >
               <button

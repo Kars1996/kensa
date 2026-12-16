@@ -11,6 +11,7 @@ import { Markdown } from '@/components/global/markdown';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useSetting } from '@/hooks/use-setting';
+import { mrKeyOf } from '@/lib/keys';
 import { useAi } from '@/lib/ai';
 import { guideKey, makeGuide, type SavedGuide } from '@/lib/guide';
 import { describeError } from '@/lib/ipc';
@@ -45,7 +46,7 @@ function GuidePage() {
   const instanceId = Number(params.instance);
   const projectId = Number(params.project);
   const iid = Number(params.iid);
-  const mrKey = `${instanceId}:${projectId}:${iid}`;
+  const mrKey = mrKeyOf({ instanceId, projectId, iid });
   const ai = useAi();
   const queryClient = useQueryClient();
   const { data: detail } = useQuery(mergeRequestQuery(instanceId, projectId, iid));

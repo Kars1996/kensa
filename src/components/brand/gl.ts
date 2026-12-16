@@ -95,7 +95,7 @@ export function useRenderLoop(draw: (seconds: number) => void, active = true) {
   }, [active, reduced]);
 }
 
-export function compile(gl: WebGL2RenderingContext, type: number, source: string) {
+function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
   if (!shader) throw new Error('no shader');
   gl.shaderSource(shader, source);

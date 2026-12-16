@@ -1,6 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import { patchFilesOf } from '@/components/diff/patch-stats';
+import { clamp } from '@/lib/utils';
+import { mrKeyOf } from '@/lib/keys';
 import { askAiJson, loadAi, storeAi } from '@/lib/ai';
 import { prepareDiff, skippedNote } from '@/lib/ai-input';
 import { JsonAnswerError } from '@/lib/ai-json';
@@ -28,7 +30,7 @@ export type Finding = {
   confidence: Confidence;
 };
 
-export type SavedReview = { sha: string; findings: Finding[]; looked: string[] };
+type SavedReview = { sha: string; findings: Finding[]; looked: string[] };
 
 export const reviewKey = (mrKey: string) => `review:${mrKey}`;
 
@@ -50,7 +52,7 @@ const MAX_LOOKUP_LINES = 160;
 const MAX_FINDINGS = 12;
 
 /** What is under review. A branch has no request yet, so there is no one else to catch a mistake. */
-export type ReviewSubject = 'request' | 'branch';
+type ReviewSubject = 'request' | 'branch';
 
 const INTRO: Record<ReviewSubject, string> = {
   request: 'You review a merge request for a careful human reviewer.',
@@ -122,7 +124,7 @@ export async function reviewMergeRequest({
   ]);
   return reviewPatch({
     queryClient,
-    cacheKey: reviewKey(`${instanceId}:${projectId}:${iid}`),
+    cacheKey: reviewKey(mrKeyOf({ instanceId, projectId, iid })),
     sha: headSha,
     title: detail.row.title,
     description: detail.description,
@@ -239,7 +241,7 @@ export async function reviewPatch({
       }
     }
     if (confidence === 'unverified')
-      line = Math.min(Math.max(claimed, 1), Math.max(body.length, 1));
+      line = clamp(claimed, 1, Math.max(body.length, 1));
     findings.push({
       id: `${headSha.slice(0, 7)}-${index}`,
       file,

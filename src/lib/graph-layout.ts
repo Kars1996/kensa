@@ -7,7 +7,7 @@
  */
 
 /** How many colours the palette has. The UI maps a colour index to a design token. */
-export const LANE_COLOR_COUNT = 8;
+const LANE_COLOR_COUNT = 8;
 
 export type LayoutCommit = { sha: string; parents: string[] };
 
@@ -16,10 +16,10 @@ type Slot = { sha: string; color: number } | null;
 /** The lanes after a page. Small and plain, so a page can start again from it. */
 export type LayoutState = { slots: Slot[]; nextColor: number };
 
-export type EdgeKind = 'pass' | 'top' | 'bottom';
+type EdgeKind = 'pass' | 'top' | 'bottom';
 
 /** One line in a row. `pass` runs through, `top` enters the node, `bottom` leaves it. */
-export type LayoutEdge = { kind: EdgeKind; from: number; to: number; color: number };
+type LayoutEdge = { kind: EdgeKind; from: number; to: number; color: number };
 
 export type LayoutRow = {
   lane: number;

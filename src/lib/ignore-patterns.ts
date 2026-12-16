@@ -1,8 +1,8 @@
 import { COPY } from '@/constants';
 
-export type IgnoreTarget = { path: string; tracked: boolean };
+type IgnoreTarget = { path: string; tracked: boolean };
 
-export type IgnoreOption = {
+type IgnoreOption = {
   id: string;
   label: string;
   /** Lines to add to `.gitignore`. */

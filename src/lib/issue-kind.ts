@@ -1,7 +1,7 @@
 // No imports: this file is read by `node --test` as well as by the app.
 
 /** The ideas a title can point at. Each host names them its own way, so they are mapped to its kinds. */
-export type KindIdea = 'epic' | 'feature' | 'story' | 'task' | 'bug';
+type KindIdea = 'epic' | 'feature' | 'story' | 'task' | 'bug';
 
 const WORDS: Array<[KindIdea, RegExp]> = [
   ['epic', /\b(epic|initiative|roadmap|programme|program)\b/i],
@@ -29,7 +29,7 @@ const NAMES: Record<KindIdea, string[]> = {
 };
 
 /** The idea a text points at, or `null`. The title counts first, the description only if it has nothing. */
-export function kindIdea(title: string, description = ''): KindIdea | null {
+function kindIdea(title: string, description = ''): KindIdea | null {
   const read = (text: string) => {
     for (const [idea, pattern] of WORDS) if (pattern.test(text)) return idea;
     return null;

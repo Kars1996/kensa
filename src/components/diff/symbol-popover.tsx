@@ -8,7 +8,7 @@ import remarkGfm from 'remark-gfm';
 import type { LspBinding } from '@/hooks/use-lsp';
 import type { LspLocation } from '@/lib/bindings.gen';
 import { queryKeys } from '@/lib/query-keys';
-import { cn } from '@/lib/utils';
+import { clamp, cn } from '@/lib/utils';
 
 import { LSP_COPY } from '@/constants';
 
@@ -97,7 +97,7 @@ function SymbolCard({ anchor, lsp, repoKey, onEnter, onLeave, onClose }: CardPro
   // Place the card under the name, or above it when there is no room below.
   const below = rect.bottom + 8;
   const room = window.innerHeight - below;
-  const left = Math.max(8, Math.min(rect.left, window.innerWidth - CARD_WIDTH - 8));
+  const left = clamp(rect.left, 8, window.innerWidth - CARD_WIDTH - 8);
   const style =
     room > 220
       ? { top: below, left, width: CARD_WIDTH }

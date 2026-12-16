@@ -11,6 +11,8 @@ import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useRecordFlagHits } from '@/hooks/use-flag-hits';
 import { useSetting } from '@/hooks/use-setting';
+import { fileNameOf } from '@/lib/paths';
+import { mrKeyOf } from '@/lib/keys';
 import { useAi } from '@/lib/ai';
 import { prepareDiff, skippedNote } from '@/lib/ai-input';
 import {
@@ -84,7 +86,7 @@ export function usePatchSummary({ instanceId, projectId, iid, headSha }: Ids) {
     };
   }, [patch, flagRules, categories]);
   useRecordFlagHits(
-    `${instanceId}:${projectId}:${iid}`,
+    mrKeyOf({ instanceId, projectId, iid }),
     summary ? summary.flags.map((flag) => flag.rule.id) : null
   );
   return summary;
@@ -123,7 +125,7 @@ export function SummaryPanel({ instanceId, projectId, iid, headSha }: Ids) {
     [queryClient, patch]
   );
   if (!ai.on('summary')) return null;
-  const key = `summary:${instanceId}:${projectId}:${iid}:${headSha}`;
+  const key = `summary:${mrKeyOf({ instanceId, projectId, iid })}:${headSha}`;
   const text = ai.cached(key);
   const run = async () => {
     setBusy(true);
@@ -221,7 +223,7 @@ export function FlaggedPanel(props: Ids) {
             <span className='truncate font-medium'>{flag.rule.name}</span>
             <span className='truncate font-mono text-xs text-foreground-muted'>{detail}</span>
             <span className='max-w-[260px] truncate font-mono text-xs text-foreground-subtle'>
-              {flag.files.map((path) => path.split('/').pop()).join(', ')}
+              {flag.files.map((path) => fileNameOf(path, path)).join(', ')}
             </span>
           </div>
         );

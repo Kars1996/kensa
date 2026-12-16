@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-export type CreatePrRequest = {
+type CreatePrRequest = {
   repoId: number;
   /** The branch to open the request from. The checked out branch when absent. */
   source?: string;

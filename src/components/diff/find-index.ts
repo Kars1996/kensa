@@ -3,7 +3,7 @@ import { patchOfFile } from './patch-stats';
 export type FindSide = 'additions' | 'deletions';
 
 /** One line of a patch that a search can match: its file, side and number in that side. */
-export type FindLine = { file: string; side: FindSide; line: number; text: string };
+type FindLine = { file: string; side: FindSide; line: number; text: string };
 
 export type FindMatch = {
   file: string;
@@ -24,7 +24,7 @@ export type FindOptions = {
 };
 
 // Stops a one-letter search in a huge diff from building a list nobody can step through.
-export const MAX_MATCHES = 5000;
+const MAX_MATCHES = 5000;
 
 const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 

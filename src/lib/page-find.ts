@@ -2,7 +2,7 @@ const ALL = 'kensa-page-find';
 const CURRENT = 'kensa-page-find-current';
 
 // Stops a one-letter search on a long page from building a list nobody can step through.
-export const MAX_PAGE_MATCHES = 2000;
+const MAX_PAGE_MATCHES = 2000;
 
 const SKIPPED = 'script, style, noscript, textarea, input, [hidden], [aria-hidden="true"]';
 

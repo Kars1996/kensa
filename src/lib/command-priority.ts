@@ -17,18 +17,17 @@ export const PRIORITIES = ['highest', 'high', 'normal', 'low', 'hidden'] as cons
 export type Priority = (typeof PRIORITIES)[number];
 
 /** What a group priority multiplies the score by while typing. Hidden is handled apart. */
-export const PRIORITY_FACTOR: Record<Exclude<Priority, 'hidden'>, number> = {
+const PRIORITY_FACTOR: Record<Exclude<Priority, 'hidden'>, number> = {
   highest: 2,
   high: 1.4,
   normal: 1,
   low: 0.6
 };
 
-export const ITEM_MARKS = ['pin', 'boost', 'lower', 'hide'] as const;
-export type ItemMark = (typeof ITEM_MARKS)[number];
+export type ItemMark = 'pin' | 'boost' | 'lower' | 'hide';
 
 /** What an item mark multiplies the score by. A pin counts double while typing. */
-export const MARK_FACTOR: Record<Exclude<ItemMark, 'hide'>, number> = {
+const MARK_FACTOR: Record<Exclude<ItemMark, 'hide'>, number> = {
   pin: 2,
   boost: 1.5,
   lower: 0.6
@@ -52,7 +51,7 @@ export const RANKED_GROUPS = [
 ] as const;
 export type RankedGroup = (typeof RANKED_GROUPS)[number];
 
-export type ItemSetting = { mark: ItemMark; title: string };
+type ItemSetting = { mark: ItemMark; title: string };
 
 export type PriorityConfig = {
   /** Priority by group id. A group not listed is normal. */
@@ -65,7 +64,7 @@ export type PriorityConfig = {
 
 export const DEFAULT_PRIORITY: PriorityConfig = { groups: {}, order: [], items: {} };
 
-export type PriorityEntry = { id: string; group: string; title: string; words?: string[] };
+type PriorityEntry = { id: string; group: string; title: string; words?: string[] };
 
 export const priorityOf = (config: PriorityConfig, group: string): Priority =>
   config.groups[group] ?? 'normal';
@@ -107,7 +106,7 @@ export function moveGroup(
  * Whether the person asked for a hidden thing: they used a prefix, or typed its exact name. A
  * prefix such as `>` or `#` already names the groups it shows.
  */
-export function isRevealed(title: string, query: string, prefix: string): boolean {
+function isRevealed(title: string, query: string, prefix: string): boolean {
   return (
     prefix !== '' || (query.trim() !== '' && query.trim().toLowerCase() === title.toLowerCase())
   );

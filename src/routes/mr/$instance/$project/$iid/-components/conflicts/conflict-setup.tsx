@@ -26,7 +26,7 @@ function cloneUrl(instance: Instance | undefined, projectPath: string) {
 }
 
 /** The page on the host where its own conflict editor lives. */
-export function hostConflictUrl(instance: Instance | undefined, webUrl: string) {
+function hostConflictUrl(instance: Instance | undefined, webUrl: string) {
   const kind = hostOf(instance).kind;
   return kind === 'azure' ? webUrl : `${webUrl}/conflicts`;
 }

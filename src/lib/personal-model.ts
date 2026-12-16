@@ -1,4 +1,5 @@
 // Only type imports from the app, so `node --test src/lib/personal-model.test.mjs` can read this file.
+import { issueKey, mrKeyOf } from './keys.ts';
 import type { PersonalItem } from '@/lib/bindings.gen';
 
 /**
@@ -15,9 +16,6 @@ export type ScopeRef = Scope & { relation: 'here' | 'linked' };
 
 export const GENERAL: Scope = { kind: 'general', key: '' };
 
-export const requestKey = (instanceId: number, projectId: number, iid: number) =>
-  `${instanceId}:${projectId}:${iid}`;
-export const issueKey = (instanceId: number, id: number) => `${instanceId}:${id}`;
 /** The key holds the host and path, not the local repo, so a new clone of the project keeps its notes. */
 export const branchKey = (instanceId: number, projectPath: string, branch: string) =>
   `${instanceId}:${projectPath}:${branch}`;
@@ -41,8 +39,8 @@ export type Place =
 
 export const placeScope = (place: Place): Scope => {
   if (place.kind === 'request')
-    return { kind: 'request', key: requestKey(place.instanceId, place.projectId, place.iid) };
-  if (place.kind === 'issue') return { kind: 'issue', key: issueKey(place.instanceId, place.id) };
+    return { kind: 'request', key: mrKeyOf(place) };
+  if (place.kind === 'issue') return { kind: 'issue', key: issueKey(place) };
   if (place.kind === 'branch')
     return {
       kind: 'branch',
@@ -74,7 +72,7 @@ export type Facts = {
 export const EMPTY_FACTS: Facts = { requests: [], linkedIssues: {}, issueRequests: [] };
 
 const factKey = (fact: Pick<RequestFact, 'instanceId' | 'projectId' | 'iid'>) =>
-  requestKey(fact.instanceId, fact.projectId, fact.iid);
+  mrKeyOf(fact);
 
 /**
  * Every place that relates to `place`, this one first. A todo written on an issue shows on the
@@ -99,7 +97,7 @@ export function resolveScopes(place: Place, facts: Facts = EMPTY_FACTS): ScopeRe
     );
     const linked = facts.linkedIssues[factKey(fact)] ?? [];
     for (const id of [...linked, ...fact.workItemIds]) {
-      add({ kind: 'issue', key: issueKey(fact.instanceId, id) }, 'linked');
+      add({ kind: 'issue', key: issueKey({ instanceId: fact.instanceId, id }) }, 'linked');
     }
   };
 
@@ -108,7 +106,7 @@ export function resolveScopes(place: Place, facts: Facts = EMPTY_FACTS): ScopeRe
 
   if (place.kind === 'request') {
     const fact = facts.requests.find(
-      (item) => factKey(item) === requestKey(place.instanceId, place.projectId, place.iid)
+      (item) => factKey(item) === mrKeyOf(place)
     );
     if (fact) addRequest(fact);
     return out;
@@ -116,7 +114,7 @@ export function resolveScopes(place: Place, facts: Facts = EMPTY_FACTS): ScopeRe
 
   if (place.kind === 'branch') {
     for (const id of facts.branchWorkItemIds ?? []) {
-      add({ kind: 'issue', key: issueKey(place.instanceId, id) }, 'linked');
+      add({ kind: 'issue', key: issueKey({ instanceId: place.instanceId, id }) }, 'linked');
     }
     for (const fact of facts.requests) {
       if (
@@ -136,7 +134,7 @@ export function resolveScopes(place: Place, facts: Facts = EMPTY_FACTS): ScopeRe
     const fact = facts.requests.find((item) => factKey(item) === factKey(ref));
     if (fact) requests.push(fact);
     else
-      add({ kind: 'request', key: requestKey(ref.instanceId, ref.projectId, ref.iid) }, 'linked');
+      add({ kind: 'request', key: mrKeyOf(ref) }, 'linked');
   }
   for (const fact of facts.requests) {
     if (fact.instanceId !== place.instanceId) continue;
@@ -210,8 +208,8 @@ export function reminderTime(due: string, hour = 9): number {
 
 // Lists
 
-export type SortMode = 'manual' | 'newest' | 'oldest';
-export type DoneMode = 'show' | 'hide' | 'afterDays';
+type SortMode = 'manual' | 'newest' | 'oldest';
+type DoneMode = 'show' | 'hide' | 'afterDays';
 
 /** Pinned first. Then the user's own order, or the creation time, newest or oldest first. */
 export function sortItems(items: PersonalItem[], mode: SortMode): PersonalItem[] {

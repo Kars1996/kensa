@@ -7,7 +7,7 @@ import { placeScope, scopeId, type Place, type ScopeRef } from '@/lib/personal-m
  * command menu. A page with a notes card registers its place while it is open. The newest
  * registration wins, and a page that closes takes its own away.
  */
-export type CurrentPlace = {
+type CurrentPlace = {
   place: Place;
   /** The places that relate to it, so a new item can be kept on any of them. */
   refs: ScopeRef[];
@@ -64,7 +64,7 @@ export function usePlace(): CurrentPlace | null {
 
 // The quick add dialog, opened from a key or the command menu.
 
-export type QuickAddState = { open: boolean; kind: 'todo' | 'note' };
+type QuickAddState = { open: boolean; kind: 'todo' | 'note' };
 let quick: QuickAddState = { open: false, kind: 'todo' };
 const quickListeners = new Set<() => void>();
 const setQuick = (next: QuickAddState) => {

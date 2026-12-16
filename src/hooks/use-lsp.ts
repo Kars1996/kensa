@@ -8,6 +8,7 @@ import { toast } from '@/components/global/toaster';
 import { useConflictRepo } from '@/hooks/use-conflicts';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useSetting } from '@/hooks/use-setting';
+import { fileNameOf } from '@/lib/paths';
 import type { LspHover, LspLocation, LspSettings, LspStatus } from '@/lib/bindings.gen';
 import { commands, describeError } from '@/lib/ipc';
 import { queryKeys } from '@/lib/query-keys';
@@ -54,7 +55,7 @@ export function useLspSettings(): LspSettings {
 }
 
 function extensionOf(path: string) {
-  const name = path.split('/').pop() ?? path;
+  const name = fileNameOf(path, path);
   const dot = name.lastIndexOf('.');
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
 }

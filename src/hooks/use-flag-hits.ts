@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useSetting } from '@/hooks/use-setting';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-export const HIT_WINDOW_DAYS = 30;
+const HIT_WINDOW_DAYS = 30;
 
 /**
  * Remember which merge requests each rule matched, with the time. The flags page counts them over

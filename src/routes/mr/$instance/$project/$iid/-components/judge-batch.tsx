@@ -5,6 +5,7 @@ import { FaMagic } from 'react-icons/fa';
 
 import { Button } from '@/components/ui/button';
 import { useSetting } from '@/hooks/use-setting';
+import { mrKeyOf } from '@/lib/keys';
 import { useAi } from '@/lib/ai';
 import { aiSkipReason } from '@/lib/ai-input';
 import type { Discussion } from '@/lib/ipc';
@@ -119,7 +120,7 @@ export function JudgeBatch({
     []
   );
 
-  const autoKey = `${context.instanceId}:${context.projectId}:${context.iid}:${headSha}`;
+  const autoKey = `${mrKeyOf(context)}:${headSha}`;
   const ready = ai.on('judge') && headSha !== '' && candidates.length > 0;
   useEffect(() => {
     if (!auto || !ready || autoRan.has(autoKey)) return;

@@ -6,7 +6,7 @@
 
 export type Range = [start: number, end: number];
 
-export type Searchable = {
+type Searchable = {
   id: string;
   title: string;
   hint?: string;
@@ -83,7 +83,7 @@ function matchWord(text: string, word: string, loose = true): Match {
 }
 
 /** Join touching ranges, so a highlight is one mark and not many. */
-export function mergeRanges(ranges: Range[]): Range[] {
+function mergeRanges(ranges: Range[]): Range[] {
   const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
   const out: Range[] = [];
   for (const range of sorted) {

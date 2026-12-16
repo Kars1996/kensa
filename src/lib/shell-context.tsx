@@ -13,7 +13,7 @@ import { useSetting } from '@/hooks/use-setting';
 import type { PaletteScope } from '@/lib/palette-scope';
 import { clampSidebarWidth } from '@/lib/sidebar-width';
 
-export type ErrorDialogState = { title: string; message: string };
+type ErrorDialogState = { title: string; message: string };
 
 type ShellState = {
   sidebarCollapsed: boolean;

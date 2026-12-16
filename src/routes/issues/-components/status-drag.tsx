@@ -27,6 +27,7 @@ import {
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useReducedMotion } from 'motion/react';
 
+import { issueKey } from '@/lib/keys';
 import type { Issue, IssueOptions } from '@/lib/bindings.gen';
 import {
   isInTarget,
@@ -35,13 +36,13 @@ import {
   stateForDrop,
   type DropTarget
 } from '@/lib/issues-board';
-import { issueKey, stateChange } from '@/lib/issues-model';
+import { stateChange } from '@/lib/issues-model';
 import { issueOptionsQuery, useIssueActions, useIssueFixtures } from '@/lib/issues-queries';
 
 import { COPY } from '@/constants';
 
 /** `ok` can take the drop, `same` is where the issue is already, `blocked` has no such state for it. */
-export type DropState = 'ok' | 'same' | 'blocked';
+type DropState = 'ok' | 'same' | 'blocked';
 
 type DragState = {
   /** The issues that are being moved: the card in hand, or the whole selection. */

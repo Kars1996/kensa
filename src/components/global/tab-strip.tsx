@@ -23,11 +23,11 @@ import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { useTabs } from '@/hooks/use-tabs';
-import { rowKey } from '@/lib/notify';
+import { mrKeyOf } from '@/lib/keys';
 import { SIDEBAR_PAGES } from '@/lib/sidebar-items';
 import { useShortcuts } from '@/lib/shortcuts';
 import type { Tab } from '@/lib/tabs-model';
-import { cn } from '@/lib/utils';
+import { clamp, cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
@@ -279,7 +279,7 @@ export function TabStrip({ className }: { className?: string }) {
       const raw = move.clientX - startX;
       // The tab stays inside the strip, so it never slides under the buttons or gets cut off.
       const dx =
-        box && bounds ? Math.min(Math.max(raw, bounds.left - box.left), bounds.right - box.right) : raw;
+        box && bounds ? clamp(raw, bounds.left - box.left, bounds.right - box.right) : raw;
       if (!started && Math.abs(raw) < DRAG_THRESHOLD) return;
       started = true;
       setDrag({ key, dx, over: overOf(move.clientX, key) });
@@ -305,9 +305,9 @@ export function TabStrip({ className }: { className?: string }) {
   const unreadKeys = new Set(unread);
   const info = new Map<string, { title: string; unread: boolean }>();
   for (const row of rows) {
-    info.set(`request:${row.instanceId}:${row.projectId}:${row.iid}`, {
+    info.set(`request:${mrKeyOf(row)}`, {
       title: row.title,
-      unread: unreadKeys.has(rowKey(row))
+      unread: unreadKeys.has(mrKeyOf(row))
     });
   }
 

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
+import { mrKeyOf } from '@/lib/keys';
 import { aiReady } from '@/lib/ai';
 import { loadGuide, makeGuide } from '@/lib/guide';
 import { read } from '@/lib/notify';
@@ -24,7 +25,7 @@ export function useGuideOnOpen(
     if (!headSha || read(queryClient, 'aiAutoGuide') !== 'open' || !aiReady(queryClient, 'guide')) {
       return;
     }
-    const mrKey = `${instanceId}:${projectId}:${iid}`;
+    const mrKey = mrKeyOf({ instanceId, projectId, iid });
     if (tried.has(`${mrKey}:${headSha}`) || loadGuide(queryClient, mrKey)?.sha === headSha) return;
     tried.add(`${mrKey}:${headSha}`);
     void makeGuide({ queryClient, instanceId, projectId, iid, headSha, reuse: true }).catch(

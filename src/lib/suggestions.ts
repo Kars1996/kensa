@@ -1,4 +1,4 @@
-export type NoteSegment =
+type NoteSegment =
   | { type: 'text'; text: string }
   | { type: 'suggestion'; above: number; below: number; lines: string[] };
 

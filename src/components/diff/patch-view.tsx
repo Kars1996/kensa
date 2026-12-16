@@ -77,7 +77,7 @@ const UNSAFE_CSS = `
 }
 `;
 
-export type DiffStyle = 'unified' | 'split';
+type DiffStyle = 'unified' | 'split';
 
 /** Something to draw under a line of the diff, such as a thread or a comment box. */
 export type LineNote = {
@@ -155,7 +155,7 @@ const ROW_HEIGHT = 22;
 const RENDER_MARGIN = '1200px 0px';
 
 /** CSS that tints the lines a comment covers, on the side it was written on. */
-export function markedLinesCss(notes: LineNote[]): string {
+function markedLinesCss(notes: LineNote[]): string {
   const selectors: string[] = [];
   for (const note of notes) {
     if (!note.markLines) continue;

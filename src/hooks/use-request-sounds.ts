@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
+import { mrKeyOf } from '@/lib/keys';
 import type { MergeRequestDetail } from '@/lib/ipc';
 import { chime } from '@/lib/notify';
 import { instancesQuery } from '@/lib/queries';
@@ -24,7 +25,7 @@ export function useRequestSounds() {
       if (head !== 'merge-request' || extra !== undefined) return;
       const after = query.state.data as MergeRequestDetail | undefined;
       if (!after?.row) return;
-      const key = `${instanceId}:${projectId}:${iid}`;
+      const key = mrKeyOf({ instanceId, projectId, iid });
       const before = seen.get(key);
       seen.set(key, after);
       if (!before) return;

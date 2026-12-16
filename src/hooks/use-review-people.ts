@@ -25,14 +25,14 @@ function personOf(who: Pickable): Person {
 }
 
 /** The detail as it will be once a reviewer is added. The host's own answer replaces it soon after. */
-export function withReviewer(detail: MergeRequestDetail, who: Pickable, required: boolean) {
+function withReviewer(detail: MergeRequestDetail, who: Pickable, required: boolean) {
   if (detail.reviewers.some((item) => same(item, who))) return detail;
   const person = personOf(who);
   const votes: ReviewerVote[] = [...detail.reviewerVotes, { person, vote: 'none', required }];
   return { ...detail, reviewers: [...detail.reviewers, person], reviewerVotes: votes };
 }
 
-export function withoutReviewer(detail: MergeRequestDetail, who: { username: string }) {
+function withoutReviewer(detail: MergeRequestDetail, who: { username: string }) {
   return {
     ...detail,
     reviewers: detail.reviewers.filter((item) => !same(item, who)),
@@ -40,7 +40,7 @@ export function withoutReviewer(detail: MergeRequestDetail, who: { username: str
   };
 }
 
-export function withRequired(detail: MergeRequestDetail, who: { username: string }, on: boolean) {
+function withRequired(detail: MergeRequestDetail, who: { username: string }, on: boolean) {
   return {
     ...detail,
     reviewerVotes: detail.reviewerVotes.map((item) =>
@@ -49,7 +49,7 @@ export function withRequired(detail: MergeRequestDetail, who: { username: string
   };
 }
 
-export function withAssignee(detail: MergeRequestDetail, who: Pickable, add: boolean) {
+function withAssignee(detail: MergeRequestDetail, who: Pickable, add: boolean) {
   const rest = detail.assignees.filter((item) => !same(item, who));
   return { ...detail, assignees: add ? [...rest, personOf(who)] : rest };
 }

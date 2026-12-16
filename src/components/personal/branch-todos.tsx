@@ -24,7 +24,7 @@ import { TodoSections } from './todo-sections';
  * request that has it as its source branch, and the issues its name or that request names. The
  * key holds the host and project, so a new clone of the project keeps the notes of its branches.
  */
-export function useBranchPlace(repoId: number) {
+function useBranchPlace(repoId: number) {
   const { data: status } = useQuery(statusQuery(repoId));
   const { data: origin } = useQuery({
     queryKey: ['personal', 'origin', repoId],

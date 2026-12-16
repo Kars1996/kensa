@@ -5,6 +5,7 @@ import {
   sendNotification
 } from '@tauri-apps/plugin-notification';
 
+import { mrKeyOf } from '@/lib/keys';
 import { commands } from '@/lib/ipc';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { settingsQuery } from '@/lib/queries';
@@ -12,9 +13,6 @@ import { DEFAULT_VOICES, playSound, SOUND_DEFAULT_ON, type SoundEvent } from '@/
 
 import { COPY } from '@/constants';
 import { SETTING_DEFAULTS, type SettingKey } from '@/constants/settings';
-
-export const rowKey = (row: Pick<MergeRequestRow, 'instanceId' | 'projectId' | 'iid'>) =>
-  `${row.instanceId}:${row.projectId}:${row.iid}`;
 
 export function read<K extends SettingKey>(
   queryClient: QueryClient,
@@ -51,7 +49,7 @@ export function markRead(queryClient: QueryClient, keys: string[]) {
 
 /** Forget unread marks for requests that left the inbox, so a dot cannot outlive its request. */
 export function pruneUnread(queryClient: QueryClient, rows: MergeRequestRow[]) {
-  const live = new Set(rows.map(rowKey));
+  const live = new Set(rows.map(mrKeyOf));
   const current = read(queryClient, 'unread');
   const next = current.filter((key) => live.has(key));
   if (next.length !== current.length) write(queryClient, 'unread', next);
@@ -62,7 +60,7 @@ export function pruneUnread(queryClient: QueryClient, rows: MergeRequestRow[]) {
  * live in settings, and every write rewrites the whole value, so they stay small.
  */
 export function pruneLocalState(queryClient: QueryClient, rows: MergeRequestRow[]) {
-  const live = new Set(rows.map(rowKey));
+  const live = new Set(rows.map(mrKeyOf));
   const viewed = read(queryClient, 'viewedFiles');
   const keptViewed = Object.fromEntries(Object.entries(viewed).filter(([key]) => live.has(key)));
   if (Object.keys(keptViewed).length !== Object.keys(viewed).length) {
@@ -93,10 +91,10 @@ type Event = { kind: 'review' | 'rereview' | 'mention' | 'comments'; row: MergeR
 
 /** What is new between two syncs: review requests and mentions that were not there before. */
 export function diffInbox(before: MergeRequestRow[], after: MergeRequestRow[]): Event[] {
-  const known = new Map(before.map((row) => [rowKey(row), row]));
+  const known = new Map(before.map((row) => [mrKeyOf(row), row]));
   const events: Event[] = [];
   for (const row of after) {
-    const old = known.get(rowKey(row));
+    const old = known.get(mrKeyOf(row));
     if (row.reason === 'review' && old?.reason !== 'review') events.push({ kind: 'review', row });
     else if (row.mentioned && !old?.mentioned) events.push({ kind: 'mention', row });
     // New commits landed on a request the user reviews. The head commit comes with the list.
@@ -183,7 +181,7 @@ export async function announce(queryClient: QueryClient, rawEvents: Event[], for
   const dotted = relevant.filter(wantsDot);
   if (dotted.length > 0) {
     const unread = new Set(read(queryClient, 'unread'));
-    for (const event of dotted) unread.add(rowKey(event.row));
+    for (const event of dotted) unread.add(mrKeyOf(event.row));
     write(queryClient, 'unread', [...unread]);
   }
 
@@ -300,6 +298,6 @@ export function setUnreadCount(queryClient: QueryClient, amount: number) {
   write(
     queryClient,
     'unread',
-    Array.from({ length: amount }, (_, index) => rowKey(fake(index + 1, 'review')))
+    Array.from({ length: amount }, (_, index) => mrKeyOf(fake(index + 1, 'review')))
   );
 }

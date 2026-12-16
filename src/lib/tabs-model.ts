@@ -3,10 +3,10 @@
  * A tab is one open request, issue or local repository. Pinned tabs always sit first.
  */
 
-export type TabKind = 'request' | 'issue' | 'repo' | 'page';
+type TabKind = 'request' | 'issue' | 'repo' | 'page';
 
 /** The sidebar pages that can be a tab. The key of such a tab is `page:<id>`. */
-export const PAGE_TAB_IDS = [
+const PAGE_TAB_IDS = [
   'inbox',
   'reviewing',
   'mine',
@@ -29,7 +29,7 @@ export type Tab = {
 
 export const MAX_TABS = 40;
 
-export type TabTarget = { key: string; kind: TabKind; base: string };
+type TabTarget = { key: string; kind: TabKind; base: string };
 
 /** The tab an address belongs to, or `null` for a page that is not a request, issue or repository. */
 export function parseTabPath(pathname: string): TabTarget | null {

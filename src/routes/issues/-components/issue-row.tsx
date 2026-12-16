@@ -3,12 +3,13 @@ import { useState, type MouseEvent } from 'react';
 import { FaCheck, FaChevronRight, FaGripVertical, FaRegComment } from 'react-icons/fa';
 
 import { Input } from '@/components/ui/input';
+import { issueKey } from '@/lib/keys';
 import type { Issue } from '@/lib/bindings.gen';
 import { listRowHeight } from '@/lib/display';
 import { formatWhen } from '@/lib/format';
 import { useIssueDisplay } from '@/lib/issues-display';
 import { toUnixSeconds } from '@/lib/people';
-import { issueKey, selectModeOf, type SelectMode } from '@/lib/issues-model';
+import { selectModeOf, type SelectMode } from '@/lib/issues-model';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -30,11 +31,11 @@ export const ROW_GRID =
   'grid grid-cols-[20px_52px_16px_minmax(0,1fr)_96px_28px_22px_30px] items-center gap-x-2.5';
 
 /** The columns of a row in the parent tree: a chevron comes first, and the indent is padding. */
-export const ROW_GRID_TREE =
+const ROW_GRID_TREE =
   'grid grid-cols-[16px_20px_52px_16px_minmax(0,1fr)_96px_28px_22px_30px] items-center gap-x-2.5';
 
 /** Where a row in the tree sits: how deep, and whether it has a branch to open. */
-export type TreeInfo = {
+type TreeInfo = {
   depth: number;
   expandable: boolean;
   expanded: boolean;
@@ -43,7 +44,7 @@ export type TreeInfo = {
   onToggle: () => void;
 };
 
-export const TREE_INDENT = 18;
+const TREE_INDENT = 18;
 
 export const rowId = (issue: Pick<Issue, 'instanceId' | 'id'>) => `issue-row-${issueKey(issue)}`;
 

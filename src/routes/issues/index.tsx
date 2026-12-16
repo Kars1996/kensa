@@ -15,6 +15,7 @@ import { useDebounced } from '@/hooks/use-debounced';
 import { openHandover } from '@/hooks/use-handover';
 import { useSetting } from '@/hooks/use-setting';
 import { openWorkFlow } from '@/hooks/use-work-flow';
+import { issueKey } from '@/lib/keys';
 import type { Issue, StatusCategory } from '@/lib/bindings.gen';
 import { hostOf, hostTitle } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
@@ -24,7 +25,6 @@ import {
   childProgress,
   CLOSED_CATEGORIES,
   groupIssues,
-  issueKey,
   matchesQuery,
   matchesView,
   viewIsFiltered,

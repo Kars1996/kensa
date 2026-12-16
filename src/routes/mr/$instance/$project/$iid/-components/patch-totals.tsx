@@ -5,6 +5,7 @@ import { MiddleClip } from '@/components/global/middle-clip';
 import { RichTooltip, TipKeys } from '@/components/ui/tooltip';
 import { useCountTween } from '@/hooks/use-count-tween';
 import { useSetting } from '@/hooks/use-setting';
+import { mrKeyOf } from '@/lib/keys';
 import type { StatKind } from '@/lib/flags';
 import { useShortcuts } from '@/lib/shortcuts';
 import {
@@ -190,7 +191,7 @@ function Breakdown({ summary, view, next, keys, alsoFilter, onAlsoFilter }: Brea
  */
 export function PatchTotals(props: Ids) {
   const summary = usePatchSummary(props);
-  const requestKey = `${props.instanceId}:${props.projectId}:${props.iid}`;
+  const requestKey = mrKeyOf(props);
   const stored = useStatView(requestKey);
   const [alsoFilter, setAlsoFilter] = useSetting('statFiltersChanges');
   const { keys, label: keysLabel } = useShortcuts();

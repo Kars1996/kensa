@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { FaChevronDown, FaChevronUp, FaDownload, FaLink, FaTimes } from 'react-icons/fa';
 
 import { useAsset } from '@/hooks/use-asset';
+import { fileNameOf } from '@/lib/paths';
 import { commands, describeError } from '@/lib/ipc';
 import { instancesQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
@@ -44,7 +45,7 @@ export function useLightbox() {
 const copy = COPY.lightbox;
 
 function fileName(resolved: string) {
-  return decodeURIComponent(resolved.split('?')[0].split('/').pop() || 'image');
+  return decodeURIComponent(fileNameOf(resolved.split('?')[0], 'image'));
 }
 
 function ToolButton({

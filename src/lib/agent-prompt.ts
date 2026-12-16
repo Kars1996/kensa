@@ -16,7 +16,7 @@ import {
 
 import { WORK_COPY } from '@/constants';
 
-export const AGENT_WORDS: PromptWords = WORK_COPY.agentPrompt.words;
+const AGENT_WORDS: PromptWords = WORK_COPY.agentPrompt.words;
 
 export type AgentPromptSubject = { instanceId: number; projectId: number; iid: number };
 

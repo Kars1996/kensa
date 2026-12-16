@@ -14,7 +14,7 @@ type Placed = {
 };
 
 /** The file a position is on. */
-export function positionPath(position: Placed | null | undefined): string | null {
+function positionPath(position: Placed | null | undefined): string | null {
   return position ? position.newPath || position.oldPath || null : null;
 }
 
@@ -23,7 +23,7 @@ export function positionPath(position: Placed | null | undefined): string | null
  * a path and no line. GitLab says `position_type: file`, GitHub `subject_type: file`, and Azure
  * DevOps a thread context with a path and no range.
  */
-export function isFileLevel(position: NotePosition | null | undefined): boolean {
+function isFileLevel(position: NotePosition | null | undefined): boolean {
   return (
     position != null &&
     positionPath(position) !== null &&

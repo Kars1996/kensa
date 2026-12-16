@@ -18,7 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useDebounced } from '@/hooks/use-debounced';
 import type { BranchRange, Issue, RequestPerson } from '@/lib/bindings.gen';
 import { describeError } from '@/lib/ipc';
-import { initials } from '@/lib/people';
+import { initials } from '@/lib/format';
 import { prBranchesQuery, prLabelsQuery, prPeopleQuery } from '@/lib/pr-queries';
 import { cn } from '@/lib/utils';
 
@@ -96,7 +96,7 @@ export function TogglePill({
 }
 
 /** Two letters in a circle, for a person with no picture. */
-export function PersonDot({ name, size = 18 }: { name: string; size?: number }) {
+function PersonDot({ name, size = 18 }: { name: string; size?: number }) {
   return (
     <span
       style={{ width: size, height: size, fontSize: size * 0.45 }}

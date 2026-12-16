@@ -40,7 +40,7 @@ const instance = (id: number, kind: Instance['kind'], baseUrl: string): Instance
   pollBackgroundSecs: 0
 });
 
-export function reviewInstances(): Instance[] {
+function reviewInstances(): Instance[] {
   return [
     instance(AZURE, 'azure', 'https://dev.azure.com/example'),
     instance(GITHUB, 'github', 'https://github.com'),

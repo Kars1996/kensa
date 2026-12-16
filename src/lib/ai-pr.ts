@@ -3,7 +3,7 @@ import type { CommitInfo } from '@/lib/bindings.gen';
 
 import type { SETTING_DEFAULTS } from '@/constants/settings';
 
-export type PrStyle = (typeof SETTING_DEFAULTS)['prAiStyle'];
+type PrStyle = (typeof SETTING_DEFAULTS)['prAiStyle'];
 export type PrTweak = 'shorter' | 'detail' | null;
 
 export const PR_SYSTEM = `You write the title and description of a pull request (or merge request) for a developer who will read and edit it before sending.

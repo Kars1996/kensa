@@ -1,8 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { listen } from '@tauri-apps/api/event';
 
+import { mrKeyOf } from '@/lib/keys';
 import { commands } from '@/lib/ipc';
-import { read, rowKey, write } from '@/lib/notify';
+import { read, write } from '@/lib/notify';
 import { inboxQuery, settingsQuery } from '@/lib/queries';
 import { nextMorning } from '@/lib/snooze';
 
@@ -20,7 +21,7 @@ export function listenTray(queryClient: QueryClient) {
     const until = nextMorning(read(queryClient, 'snoozeHour'));
     const snoozed = { ...read(queryClient, 'snoozed') };
     for (const row of rows) {
-      if (row.reason === 'review' || row.reason === 'assigned') snoozed[rowKey(row)] = until;
+      if (row.reason === 'review' || row.reason === 'assigned') snoozed[mrKeyOf(row)] = until;
     }
     write(queryClient, 'snoozed', snoozed);
   });

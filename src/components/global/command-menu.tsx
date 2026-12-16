@@ -59,6 +59,8 @@ import { openHandover } from '@/hooks/use-handover';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { openWorkFlow } from '@/hooks/use-work-flow';
+import { fileNameOf } from '@/lib/paths';
+import { mrKeyOf } from '@/lib/keys';
 import type { Issue, MergeRequestRow } from '@/lib/bindings.gen';
 import {
   RANKED_GROUPS,
@@ -394,12 +396,12 @@ export function CommandMenu() {
     goTo('settings', COPY.sidebar.settings, <FaCog />, '/settings');
 
     const requestEntry = (row: MergeRequestRow, group: EntryGroup): Entry => ({
-      id: `request:${row.instanceId}:${row.projectId}:${row.iid}`,
+      id: `request:${mrKeyOf(row)}`,
       group,
       title: row.title,
       icon: <FaCodeBranch />,
       lead: refMark(row.instanceId, row.iid),
-      trail: row.projectPath.split('/').pop(),
+      trail: fileNameOf(row.projectPath, ''),
       words: [refMark(row.instanceId, row.iid), row.projectPath, row.author.name, row.sourceBranch],
       preview: copy.previewRequest(
         row.projectPath,

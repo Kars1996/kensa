@@ -1,7 +1,7 @@
 // No app imports, so `node --test src/lib/squash-message.test.mjs` can read this file.
 
 /** What goes under the subject of a squash commit. */
-export type SquashBody = 'description' | 'commits' | 'none';
+type SquashBody = 'description' | 'commits' | 'none';
 
 export type SquashMessage = { subject: string; body: string };
 
