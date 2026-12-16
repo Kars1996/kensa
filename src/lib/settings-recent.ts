@@ -1,16 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import { read, write } from '@/lib/notify';
+import { pushRecent } from '@/lib/recent';
 import { SETTING_ENTRIES } from '@/lib/settings-registry';
 
 import type { SettingKey } from '@/constants/settings';
-
-const MAX_RECENT = 8;
-
-/** The list with `id` first, once, and no longer than `max`. */
-export function pushRecent(list: string[], id: string, max = MAX_RECENT): string[] {
-  return [id, ...list.filter((item) => item !== id)].slice(0, max);
-}
 
 // The first plain entry of each saved key, so a change on a page can be named like a change in ⌘K.
 const ENTRY_BY_KEY = new Map<string, string>();

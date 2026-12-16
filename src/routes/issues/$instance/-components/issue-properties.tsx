@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Issue, IssuePatch } from '@/lib/bindings.gen';
 import { formatAgo } from '@/lib/format';
-import { ageSeconds, type RowChange } from '@/lib/issues-model';
+import { toUnixSeconds } from '@/lib/people';
+import { type RowChange } from '@/lib/issues-model';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 
@@ -83,8 +84,8 @@ type Props = {
 export function IssueProperties({ issue, parent, open, onOpen, onPatch, children }: Props) {
   const copy = COPY.issues.detail;
   const set = (kind: FieldPickerKind) => (next: boolean) => onOpen(next ? kind : null);
-  const created = ageSeconds(issue.createdAt);
-  const updated = ageSeconds(issue.updatedAt);
+  const created = toUnixSeconds(issue.createdAt);
+  const updated = toUnixSeconds(issue.updatedAt);
   return (
     <aside
       aria-label={copy.properties}

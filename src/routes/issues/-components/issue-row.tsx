@@ -7,7 +7,8 @@ import type { Issue } from '@/lib/bindings.gen';
 import { listRowHeight } from '@/lib/display';
 import { formatWhen } from '@/lib/format';
 import { useIssueDisplay } from '@/lib/issues-display';
-import { ageSeconds, issueKey, selectModeOf, type SelectMode } from '@/lib/issues-model';
+import { toUnixSeconds } from '@/lib/people';
+import { issueKey, selectModeOf, type SelectMode } from '@/lib/issues-model';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -134,7 +135,7 @@ export function IssueRow({
   const chain = useParents(issue);
   const shownLabels = issue.labels.slice(0, 2);
   const hiddenLabels = issue.labels.length - shownLabels.length;
-  const age = ageSeconds(issue.updatedAt);
+  const age = toUnixSeconds(issue.updatedAt);
   const chip = issue.iteration ?? issue.project;
   const stop = (event: MouseEvent) => event.stopPropagation();
   // Shift extends a range from the last pick, Ctrl or Cmd toggles one row. A plain click opens.

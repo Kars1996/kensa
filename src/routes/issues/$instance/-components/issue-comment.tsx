@@ -22,14 +22,14 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { IssueComment } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
-import { ageSeconds } from '@/lib/issues-model';
+import { toUnixSeconds } from '@/lib/people';
 import { useIssueUpload } from '@/lib/issues-queries';
 import { keysLabel } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';
 
 export const ageOf = (iso: string) => {
-  const seconds = ageSeconds(iso);
+  const seconds = toUnixSeconds(iso);
   return seconds === null ? '' : formatAge(seconds);
 };
 

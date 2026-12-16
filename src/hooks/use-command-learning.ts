@@ -3,7 +3,8 @@ import { useCallback } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { useSetting } from '@/hooks/use-setting';
-import { pushRecentPick, recordPick, type Learned } from '@/lib/command-rank';
+import { pushRecent } from '@/lib/recent';
+import { recordPick, type Learned } from '@/lib/command-rank';
 import { read, write } from '@/lib/notify';
 
 const NONE: Learned = {};
@@ -32,7 +33,7 @@ export function useCommandLearning() {
         'commandLearned',
         recordPick(read(queryClient, 'commandLearned'), id, prefix, Date.now())
       );
-      write(queryClient, 'commandRecents', pushRecentPick(read(queryClient, 'commandRecents'), id));
+      write(queryClient, 'commandRecents', pushRecent(read(queryClient, 'commandRecents'), id));
     },
     [queryClient]
   );

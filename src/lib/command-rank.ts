@@ -180,7 +180,3 @@ export function rankItems<T extends Rankable>(
     .map((entry) => entry.item);
 }
 
-/** Keep the most recent picks, newest first, each once. */
-export function pushRecentPick(list: string[], id: string, max = 8): string[] {
-  return [id, ...list.filter((item) => item !== id)].slice(0, max);
-}

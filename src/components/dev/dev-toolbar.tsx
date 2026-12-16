@@ -63,12 +63,6 @@ function statusTone(entry: HttpEntry) {
   return 'text-positive';
 }
 
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-}
-
 function curlFor(entry: HttpEntry) {
   // The token is never in the log. The command reads it from your own environment.
   return `curl -X ${entry.method} -H "PRIVATE-TOKEN: $GITLAB_TOKEN" '${entry.url}'`;
@@ -166,7 +160,7 @@ function Detail({ entry, onClose }: { entry: HttpEntry; onClose: () => void }) {
           />
         </div>
         <p className='mt-1 font-mono text-[11px] text-foreground-muted'>
-          {Math.round(entry.durationMs ?? 0)} ms · {formatSize(entry.size ?? 0)}
+          {Math.round(entry.durationMs ?? 0)} ms · {formatBytes(entry.size ?? 0)}
         </p>
       </div>
       <div className='mt-auto flex gap-1.5'>
@@ -341,7 +335,7 @@ function NetworkTable() {
                   {Math.round(entry.durationMs ?? 0)} ms
                 </span>
                 <span className='text-right text-foreground-subtle'>
-                  {formatSize(entry.size ?? 0)}
+                  {formatBytes(entry.size ?? 0)}
                 </span>
                 <span className='text-foreground-subtle'>{entry.from}</span>
               </button>

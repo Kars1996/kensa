@@ -3,9 +3,10 @@ import { useCallback, useMemo } from 'react';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { useSetting } from '@/hooks/use-setting';
+import { readCached, removeCached, writeCached } from '@/lib/ai-cache';
 import { runJson, type JsonAsk } from '@/lib/ai-json';
 import { commands } from '@/lib/ipc';
-import { read, write } from '@/lib/notify';
+import { read } from '@/lib/notify';
 
 export type AiFeature =
   | 'guide'
@@ -66,14 +67,11 @@ function sendJson<T>(config: AiConfig, ask: JsonAsk<T>): Promise<T> {
 
 /** Save an answer in the small cache. The oldest answers go first. */
 export function storeAi(queryClient: QueryClient, key: string, value: string) {
-  const next = { ...read(queryClient, 'aiCache'), [key]: value };
-  const keys = Object.keys(next);
-  for (const old of keys.slice(0, Math.max(0, keys.length - CACHE_LIMIT))) delete next[old];
-  write(queryClient, 'aiCache', next);
+  writeCached(queryClient, 'aiCache', key, value, CACHE_LIMIT);
 }
 
 export function loadAi(queryClient: QueryClient, key: string): string | null {
-  return read(queryClient, 'aiCache')[key] ?? null;
+  return readCached(queryClient, 'aiCache', key);
 }
 
 /** Whether AI is switched on, usable and wanted for a feature, read outside a component. */
@@ -138,11 +136,7 @@ export function useAi() {
     [queryClient]
   );
   const forgetKey = useCallback(
-    (key: string) => {
-      const next = { ...read(queryClient, 'aiCache') };
-      delete next[key];
-      write(queryClient, 'aiCache', next);
-    },
+    (key: string) => removeCached(queryClient, 'aiCache', key),
     [queryClient]
   );
   return {

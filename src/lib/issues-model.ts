@@ -255,12 +255,6 @@ export function savedAgeOf(fetchedAt: number | null): string | null {
   return formatAge(fetchedAt / 1000);
 }
 
-/** ISO text from the host to Unix seconds for the age helper. */
-export function ageSeconds(iso: string) {
-  const time = Date.parse(iso);
-  return Number.isNaN(time) ? null : time / 1000;
-}
-
 /** The first state of a category, which is where a new issue in that group starts. */
 export function firstStateOf(states: IssueState[], category: StatusCategory) {
   return states.find((state) => state.category === category) ?? null;
