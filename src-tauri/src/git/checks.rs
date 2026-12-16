@@ -346,7 +346,6 @@ pub fn parse(output: &str, state: RunState) -> ParsedChecks {
             missing = found.get(1).or_else(|| found.get(2)).map(|m| m.as_str().to_owned());
         }
 
-        // Steps.
         if let Some(found) = LINT_STAGED.captures(line) {
             let tag = &found[1];
             let mut name = found[2].trim().to_owned();
@@ -399,7 +398,6 @@ pub fn parse(output: &str, state: RunState) -> ParsedChecks {
             }
         }
 
-        // Locations.
         let mut push = |path: &str, l: Option<&str>, c: Option<&str>, severity: String, message: &str| {
             found.push(CheckLocation {
                 path: path.trim().replace('\\', "/"),

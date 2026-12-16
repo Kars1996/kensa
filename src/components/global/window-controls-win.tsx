@@ -7,7 +7,6 @@ import { cn } from '@/lib/utils';
 import { COPY } from '@/constants';
 
 const ICON = {
-  // todo: use real icons lol
   minimise: 'M5 8h6',
   maximise: 'M5.5 5.5h5v5h-5z',
   restore: 'M6.5 5.5h4v4M5.5 6.5h4v4h-4z',

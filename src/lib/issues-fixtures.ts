@@ -688,8 +688,6 @@ export function fixtureUnlinkRequest(projectId: number, iid: number, issueId: nu
   return wait(null);
 }
 
-// ---- links from commits and pull request search ----
-
 const commitLinks = new Map<string, number[]>();
 
 export const fixtureCommitIssues = (sha: string) =>
@@ -741,8 +739,6 @@ export function fixtureSearchRequests(query: string): Promise<MergeRequestRow[]>
     row(298, `Another change about ${text}`, 'fix/another')
   ]);
 }
-
-// ---- delete, restore and pull request status ----
 
 const summarize = (states: LinkedRequest['state'][]): Issue['requestState'] => {
   if (states.length === 0) return 'none';

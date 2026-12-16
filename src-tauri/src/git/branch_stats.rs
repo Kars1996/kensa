@@ -390,7 +390,6 @@ mod tests {
         let page = stats(&dir, 2, false, true).await.unwrap();
         assert_eq!((page.branches.len(), page.total), (2, 3));
 
-        // Detached HEAD.
         run(&dir, &["checkout", "-q", "--detach"]);
         let detached = stats(&dir, 100, false, true).await.unwrap();
         assert!(detached.detached);

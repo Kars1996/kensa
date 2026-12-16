@@ -30,7 +30,6 @@ const copy = PR_COPY.dialog;
 export const PILL =
   'inline-flex h-8 items-center gap-2 rounded-[10px] bg-surface-1 px-2.5 text-[13px] text-foreground-muted ring-1 ring-line transition-colors outline-none hover:text-foreground data-popup-open:text-foreground';
 
-/** A pill that opens a popover. */
 export function PillPicker({
   label,
   trigger,

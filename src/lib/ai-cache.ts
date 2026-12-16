@@ -24,7 +24,6 @@ export function writeCached(
   write(queryClient, setting, next);
 }
 
-/** Forget one saved answer. */
 export function removeCached(queryClient: QueryClient, setting: CacheSetting, key: string) {
   const next = { ...read(queryClient, setting) };
   delete next[key];

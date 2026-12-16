@@ -54,8 +54,6 @@ pub struct Org {
     pub token: String,
 }
 
-// ---- calls ----
-
 pub(crate) async fn get(org: &Org, path: &str) -> AppResult<Value> {
     azure::get(&org.url, &org.token, path).await
 }
@@ -68,8 +66,6 @@ pub(crate) async fn send_patch(org: &Org, method: Method, path: &str, ops: &[Val
     let body = Value::Array(ops.to_vec());
     azure::request_with_type(method, &org.url, &org.token, path, Some(&body), PATCH_TYPE).await
 }
-
-// ---- states, cached ----
 
 /// The states of each work item type, kept for the life of the app. They change only when an admin
 /// edits the process, and a list needs them for every row. The key is organisation, project, type.
@@ -144,8 +140,6 @@ async fn closed_state_names(org: &Org, project: Option<&str>) -> Vec<String> {
     names
 }
 
-// ---- the signed-in person ----
-
 static ME: LazyLock<Mutex<HashMap<String, IssuePerson>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Who the token belongs to, as an issue person, so "assigned to me" and "my comment" can be told.
@@ -161,8 +155,6 @@ pub async fn current_user(org: &Org) -> Option<IssuePerson> {
     }
     Some(me)
 }
-
-// ---- rows ----
 
 /// The work items of some ids. The relations come with them, as they hold the sub-issues and the
 /// pull requests of each row. Azure may refuse relations together with a field list, so the
@@ -235,8 +227,6 @@ pub(crate) async fn rows_checked(org: &Org, ids: &[i32]) -> (Vec<Issue>, bool) {
         Err(_) => (Vec::new(), false),
     }
 }
-
-// ---- list ----
 
 async fn run_wiql(org: &Org, project: Option<&str>, query: &str) -> AppResult<Vec<i32>> {
     let scope = project.map(|project| format!("{}/", encode(project))).unwrap_or_default();
@@ -366,8 +356,6 @@ pub async fn list_issues(org: &Org, filter: &IssueFilter) -> AppResult<(Vec<Issu
     Ok((issues, total))
 }
 
-// ---- one issue ----
-
 async fn comments_of(org: &Org, project: &str, id: i32) -> AppResult<Vec<IssueComment>> {
     let path = format!(
         "{}/_apis/wit/workItems/{id}/comments?api-version={COMMENTS_VERSION}",
@@ -468,8 +456,6 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
         issue,
     })
 }
-
-// ---- writes ----
 
 /// Delete a work item. It goes to the recycle bin and can be restored. With `destroy` it is gone for
 /// good, and Azure asks the user for a permission that most people do not have.
@@ -752,8 +738,6 @@ async fn fetched_issue(org: &Org, id: i32) -> AppResult<Issue> {
     let detail = get_issue(org, id).await?;
     Ok(detail.issue)
 }
-
-// ---- pickers ----
 
 fn names_of(answer: &Value, field: &str) -> Vec<String> {
     answer["value"]

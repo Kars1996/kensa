@@ -167,8 +167,6 @@ pub fn explain(error: AppError) -> AppError {
     }
 }
 
-// ---- GitLab ----
-
 #[derive(Deserialize)]
 struct GitlabProject {
     id: i32,
@@ -234,8 +232,6 @@ pub async fn existing_gitlab(
         None => Ok(None),
     }
 }
-
-// ---- GitHub ----
 
 pub async fn github_info(token: &str, full_name: &str, query: &str) -> AppResult<HostBranches> {
     #[derive(Deserialize)]
@@ -335,8 +331,6 @@ pub async fn existing_github(
         None => Ok(None),
     }
 }
-
-// ---- Azure DevOps ----
 
 #[derive(Deserialize)]
 struct Refs {

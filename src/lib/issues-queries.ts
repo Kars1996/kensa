@@ -166,8 +166,6 @@ function api(fixtures: boolean) {
   };
 }
 
-// ---- lists: saved first, read again in the background ----
-
 // A saved list never changes on its own, so the query keeps it for good. The host is asked only by
 // `refreshList`, which the screen calls when the saved copy is old or the user presses Refresh.
 export const issueListQuery = (fixtures: boolean, instanceId: number, filter: IssueFilter) =>
@@ -327,7 +325,6 @@ export function useIssueList(
   const pending =
     shown.length === 0 || shown.every((entry) => entry.page === undefined && !entry.error);
 
-  // ---- refresh ----
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState<unknown[]>([]);
   const shownRef = useRef(shown);
@@ -375,7 +372,6 @@ export function useIssueList(
     return () => window.removeEventListener('focus', refreshIfDue);
   }, [dueKey, fixtures, refresh]);
 
-  // ---- load more ----
   const [loadingMore, setLoadingMore] = useState(false);
   const hasMore = shown.some((entry) => entry.page && entry.page.total > entry.page.issues.length);
   const loadMore = useCallback(async () => {
@@ -420,8 +416,6 @@ export function useIssueList(
     loaded
   };
 }
-
-// ---- one issue ----
 
 /**
  * One issue. The saved copy shows first, and an old one is read again in the background. `refresh`
@@ -611,8 +605,6 @@ export function useIssueUpload(instanceId: number, issueId: number | null) {
     [fixtures, instanceId, issueId]
   );
 }
-
-// ---- links between requests and issues ----
 
 export const requestIssuesQuery = (
   fixtures: boolean,
@@ -816,8 +808,6 @@ export function useIssueSearch(instanceId: number, query: string, enabled: boole
   };
 }
 
-// ---- links from commits, mentions and pull request search ----
-
 /** Where the work items of a local repo live: the organisation and the project and repo in it. */
 export type RepoWorkItemTarget = { instanceId: number; project: string; repo: string };
 
@@ -969,8 +959,6 @@ export function useRequestSearch(instanceId: number) {
   });
 }
 
-// ---- parents ----
-
 /**
  * The parents of some issues that the list does not hold. A parent that a cache has is used at once,
  * as it costs nothing. Any other is read from the host only when `load` is on, which a click turns
@@ -1025,8 +1013,6 @@ export function useAncestors(parent: Issue | null | undefined) {
   });
   return [third.data?.issue ?? null, above, parent ?? null].flatMap((item) => item ?? []);
 }
-
-// ---- delete and restore ----
 
 type ListSnapshot = Array<[readonly unknown[], IssuePage | undefined]>;
 
@@ -1205,8 +1191,6 @@ export function useDeletedActions() {
   });
   return { restore, destroy };
 }
-
-// ---- pull requests of issues ----
 
 type KnownRecord = Record<string, KnownRequest>;
 

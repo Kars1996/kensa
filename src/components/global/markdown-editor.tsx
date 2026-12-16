@@ -292,8 +292,8 @@ export function MarkdownEditor({
         return;
       }
       for (const item of markdown) {
-        // Each goes after the last one. A picture that was just added is selected, and adding
-        // over it would replace it, which is why only one of several used to stay.
+        // Each goes after the last one. A picture that was just added is selected, so adding over it
+        // would replace it.
         live.chain().focus('end').insertContent(`${item}\n\n`, { contentType: 'markdown' }).run();
       }
     }

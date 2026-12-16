@@ -49,7 +49,6 @@ export function SelectionBar({ count, onClear, children, className }: Props) {
   );
 }
 
-/** One bulk action in the selection bar. */
 export function SelectionAction({
   label,
   icon,

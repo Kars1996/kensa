@@ -1220,8 +1220,6 @@ mod tests {
         assert!(position.new_line.is_none() && position.old_line.is_none());
     }
 
-    // ---- reviewers, assignees and labels ----
-
     #[test]
     fn asks_people_and_teams_for_a_review() {
         let call = reviewers_call("octo/app", 7, true, &["ada".to_owned(), "octo/core".to_owned()]);
@@ -1255,8 +1253,6 @@ mod tests {
         assert_eq!(call.path, "repos/octo/app/issues/7/labels");
         assert_eq!(call.body, serde_json::json!({ "labels": ["bug", "ui"] }));
     }
-
-    // ---- tolerant reading of real answers ----
 
     fn detail(json: &str, reviews: &str) -> MergeRequestDetail {
         let pull: GhPull = serde_json::from_str(json).expect("pull parses");
