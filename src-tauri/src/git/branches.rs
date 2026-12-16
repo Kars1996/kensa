@@ -5,6 +5,7 @@ use specta::Type;
 
 use crate::error::{AppError, AppResult};
 use crate::git::exec::run as git;
+use crate::util::percent_encode;
 
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -173,18 +174,6 @@ pub async fn contributors(repo: &Path) -> AppResult<Vec<Contributor>> {
     Ok(people)
 }
 
-fn encode(value: &str) -> String {
-    value
-        .bytes()
-        .map(|byte| match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                (byte as char).to_string()
-            }
-            _ => format!("%{byte:02X}"),
-        })
-        .collect()
-}
-
 /// The organisation, project and repository of an Azure DevOps remote, in either of its forms:
 /// `https://org@dev.azure.com/org/Project/_git/repo` and `git@ssh.dev.azure.com:v3/org/Project/repo`.
 fn azure_remote(url: &str) -> Option<(String, String, String)> {
@@ -234,21 +223,21 @@ pub async fn pull_request_url(repo: &Path, branch: &str) -> AppResult<Option<Str
     if let Some((org, project, repo)) = azure_remote(&remote) {
         return Ok(Some(format!(
             "https://dev.azure.com/{}/{}/_git/{}/pullrequestcreate?sourceRef={}",
-            encode(&org),
-            encode(&project),
-            encode(&repo),
-            encode(branch)
+            percent_encode(&org),
+            percent_encode(&project),
+            percent_encode(&repo),
+            percent_encode(branch)
         )));
     }
     let Some((host, path)) = split_remote(&remote) else {
         return Ok(None);
     };
     let url = if host.contains("github") {
-        format!("https://{host}/{path}/compare/{}?expand=1", encode(branch))
+        format!("https://{host}/{path}/compare/{}?expand=1", percent_encode(branch))
     } else {
         format!(
             "https://{host}/{path}/-/merge_requests/new?merge_request%5Bsource_branch%5D={}",
-            encode(branch)
+            percent_encode(branch)
         )
     };
     Ok(Some(url))

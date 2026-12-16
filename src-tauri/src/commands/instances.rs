@@ -1,13 +1,11 @@
 use tauri::State;
 
-use crate::error::AppError;
+use crate::error::{AppError, AppResult};
 use crate::providers::host::HostKind;
-use crate::providers::{azure, github, gitlab};
+use crate::providers::{azure, github, gitlab, model};
 use crate::secrets;
 use crate::state::AppState;
 use crate::store::instances::{self, Instance, NewInstance};
-
-type CommandResult<T> = Result<T, AppError>;
 
 /// Check a token against the host it belongs to, whatever the kind of host.
 async fn identify(
@@ -15,7 +13,7 @@ async fn identify(
     base_url: &str,
     token: &str,
     ca_path: Option<&str>,
-) -> CommandResult<gitlab::Connection> {
+) -> AppResult<model::Connection> {
     if HostKind::of(kind) == HostKind::Azure {
         Ok(azure::connect(&azure::organisation_url(base_url)?, token).await?.connection)
     } else if kind == "github" {
@@ -31,7 +29,7 @@ async fn identify(
 pub async fn add_github_instance(
     state: State<'_, AppState>,
     token: String,
-) -> CommandResult<Instance> {
+) -> AppResult<Instance> {
     let token = token.trim().to_owned();
     if token.is_empty() {
         return Err(AppError::InvalidInput("Paste a personal access token.".to_owned()));
@@ -67,7 +65,7 @@ pub async fn add_github_instance(
 pub async fn get_connection_report(
     state: State<'_, AppState>,
     id: i32,
-) -> CommandResult<gitlab::ConnectionReport> {
+) -> AppResult<gitlab::ConnectionReport> {
     let instance = instances::find(state.db().await?, id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("instance {id}")))?;
@@ -102,7 +100,7 @@ pub async fn get_connection_report(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn list_instances(state: State<'_, AppState>) -> CommandResult<Vec<Instance>> {
+pub async fn list_instances(state: State<'_, AppState>) -> AppResult<Vec<Instance>> {
     instances::list(state.db().await?).await
 }
 
@@ -114,7 +112,7 @@ pub async fn add_azure_instance(
     state: State<'_, AppState>,
     organisation: String,
     token: String,
-) -> CommandResult<Instance> {
+) -> AppResult<Instance> {
     let token = token.trim().to_owned();
     if token.is_empty() {
         return Err(AppError::InvalidInput("Paste a personal access token.".to_owned()));
@@ -156,7 +154,7 @@ pub async fn add_gitlab_instance(
     base_url: String,
     token: String,
     ca_path: Option<String>,
-) -> CommandResult<Instance> {
+) -> AppResult<Instance> {
     let token = token.trim().to_owned();
     if token.is_empty() {
         return Err(AppError::InvalidInput("Paste a personal access token.".to_owned()));
@@ -192,7 +190,7 @@ pub async fn add_gitlab_instance(
 /// or the host is not GitLab.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_token_expiry(state: State<'_, AppState>, id: i32) -> CommandResult<Option<String>> {
+pub async fn get_token_expiry(state: State<'_, AppState>, id: i32) -> AppResult<Option<String>> {
     let db = state.db().await?;
     let instance = instances::find(db, id)
         .await?
@@ -208,7 +206,7 @@ pub async fn get_token_expiry(state: State<'_, AppState>, id: i32) -> CommandRes
 /// Check the saved token again and refresh the version and the user.
 #[tauri::command]
 #[specta::specta]
-pub async fn check_instance(state: State<'_, AppState>, id: i32) -> CommandResult<Instance> {
+pub async fn check_instance(state: State<'_, AppState>, id: i32) -> AppResult<Instance> {
     let db = state.db().await?;
     let instance = instances::find(db, id)
         .await?
@@ -237,7 +235,7 @@ pub async fn replace_instance_token(
     state: State<'_, AppState>,
     id: i32,
     token: String,
-) -> CommandResult<Instance> {
+) -> AppResult<Instance> {
     let db = state.db().await?;
     let instance = instances::find(db, id)
         .await?
@@ -267,7 +265,7 @@ pub async fn set_instance_polling(
     id: i32,
     focused_secs: i32,
     background_secs: i32,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     instances::update_polling(
         state.db().await?,
         id,
@@ -280,7 +278,7 @@ pub async fn set_instance_polling(
 /// Remove a host. Its token leaves the keychain and its rows leave SQLite.
 #[tauri::command]
 #[specta::specta]
-pub async fn remove_instance(state: State<'_, AppState>, id: i32) -> CommandResult<()> {
+pub async fn remove_instance(state: State<'_, AppState>, id: i32) -> AppResult<()> {
     secrets::delete_token(id)?;
     instances::remove(state.db().await?, id).await
 }

@@ -1,23 +1,17 @@
 use std::time::Instant;
 
-use reqwest::Client;
 use serde::Deserialize;
 
 use crate::devtools;
 use crate::error::{AppError, AppResult};
-use crate::providers::gitlab::{Connection, MergeRequestRow, Person};
+use crate::providers::http::client;
+use crate::providers::model::{Connection, MergeRequestRow, Person};
 use crate::providers::remote::RemoteRepo;
+use crate::util::stable_key;
 
 pub(crate) const API: &str = "https://api.github.com";
 /// What Kensa stores as the address of github.com.
 pub const BASE_URL: &str = "https://github.com";
-
-pub(crate) fn client() -> AppResult<Client> {
-    Client::builder()
-        .user_agent("Kensa")
-        .build()
-        .map_err(|_| AppError::Network("Could not start the network client.".to_owned()))
-}
 
 /// One GET. It goes to the dev network log like every GitLab request.
 pub(crate) async fn get<T: serde::de::DeserializeOwned>(
@@ -163,33 +157,6 @@ struct SearchItem {
     updated_at: String,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::project_key;
-
-    #[test]
-    fn the_key_is_stable_and_positive() {
-        assert_eq!(project_key("kars/kobo-web"), project_key("kars/kobo-web"));
-        assert!(project_key("kars/kobo-web") > 0);
-    }
-
-    #[test]
-    fn different_repositories_get_different_keys() {
-        assert_ne!(project_key("kars/kobo-web"), project_key("kars/dotfiles"));
-    }
-}
-
-/// GitHub has no project number a row can use, so the repository name makes a stable one.
-pub(crate) fn project_key(full_name: &str) -> i32 {
-    let mut hash: u32 = 2_166_136_261;
-    for byte in full_name.bytes() {
-        hash ^= u32::from(byte);
-        hash = hash.wrapping_mul(16_777_619);
-    }
-    // Keep it positive and clear of zero.
-    ((hash & 0x7FFF_FFFF) as i32).max(1)
-}
-
 /// The open pull requests that involve the user. A pull request in several lists keeps the
 /// strongest reason: review, then assigned, then mine.
 pub async fn inbox(token: &str, instance_id: i32, login: &str) -> AppResult<Vec<MergeRequestRow>> {
@@ -212,7 +179,7 @@ pub async fn inbox(token: &str, instance_id: i32, login: &str) -> AppResult<Vec<
                 .strip_prefix(&format!("{API}/repos/"))
                 .unwrap_or(&item.repository_url)
                 .to_owned();
-            let project_id = project_key(&full_name);
+            let project_id = stable_key(&full_name);
             if rows.iter().any(|row| row.project_id == project_id && row.iid == item.number) {
                 continue;
             }
@@ -269,7 +236,7 @@ pub async fn past(
                 .to_owned();
             MergeRequestRow {
                 instance_id,
-                project_id: project_key(&full_name),
+                project_id: stable_key(&full_name),
                 iid: item.number,
                 title: item.title,
                 project_path: full_name,

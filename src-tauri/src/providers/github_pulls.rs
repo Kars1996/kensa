@@ -6,10 +6,12 @@ use serde::Deserialize;
 
 use crate::devtools;
 use crate::error::{AppError, AppResult};
-use crate::providers::github::{client, get, API};
-use crate::providers::gitlab::{
-    ApprovalState, CommentPosition, PositionKind, PipelineInfo, PipelineJob, Discussion, MergeRequestDetail, MergeRequestRow, Milestone,
-    MrCommit, Note, NotePosition, Person, ReviewerVote, VoteKind,
+use crate::providers::github::{get, API};
+use crate::providers::http::client;
+use crate::providers::gitlab::{MrCommit, PipelineInfo, PipelineJob};
+use crate::providers::model::{
+    ApprovalState, CommentPosition, Discussion, MergeRequestDetail, MergeRequestRow, Milestone, Note,
+    NotePosition, Person, PositionKind, ReviewerVote, VoteKind,
 };
 use crate::providers::lenient::nullable;
 

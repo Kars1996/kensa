@@ -3,34 +3,24 @@
 
 use std::time::Instant;
 
-use reqwest::{Client, Method};
+use reqwest::Method;
 use serde::Deserialize;
 use serde_json::Value;
 
 use crate::devtools;
 use crate::error::{AppError, AppResult};
-use crate::providers::gitlab::Connection;
+use crate::providers::http::client;
+use crate::providers::model::Connection;
 use crate::providers::remote::RemoteRepo;
+use crate::util::{percent_encode, stable_key};
 
 pub const HOST: &str = "dev.azure.com";
 /// The API version every call asks for.
 pub const API_VERSION: &str = "7.1";
 
-pub(crate) fn client() -> AppResult<Client> {
-    Client::builder()
-        .user_agent("Kensa")
-        .build()
-        .map_err(|_| AppError::Network("Could not start the network client.".to_owned()))
-}
-
 /// A stable number for an id that is text, such as a GUID. Rows and routes use numbers.
 pub fn key(text: &str) -> i32 {
-    let mut hash: u32 = 2_166_136_261;
-    for byte in text.to_lowercase().bytes() {
-        hash ^= u32::from(byte);
-        hash = hash.wrapping_mul(16_777_619);
-    }
-    ((hash & 0x7FFF_FFFF) as i32).max(1)
+    stable_key(&text.to_lowercase())
 }
 
 /// The address Kensa stores for an organisation, from whatever the user typed: `org`,
@@ -271,7 +261,7 @@ pub(crate) fn sniff_image(bytes: &[u8]) -> Option<&'static str> {
 
 /// Text made safe for one part of a path, such as a project name with a space in it.
 pub(crate) fn segment(text: &str) -> String {
-    crate::providers::gitlab::percent_encode(text)
+    percent_encode(text)
 }
 
 /// A connected organisation and the user the token belongs to.

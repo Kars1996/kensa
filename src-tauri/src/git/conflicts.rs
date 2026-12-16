@@ -5,17 +5,17 @@
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tokio::process::Command;
 
 use crate::error::{AppError, AppResult};
 use crate::git::checks::{self, FailureKind};
 use crate::git::conflict_markers::{self as markers, Piece, Side};
-use crate::git::exec::run as git_read;
+use crate::git::exec::{run as git_read, run_bytes};
 use crate::git::stream::{self, Ended};
+use crate::util::{fnv1a, now_secs};
 
 /// Files above this size are not shown in the editor. The user picks a side for them.
 const BIG_FILE: u64 = 1024 * 1024;
@@ -199,22 +199,6 @@ fn typed(message: &str) -> AppError {
     }
 }
 
-/// The bytes of a git object, or `None` when the command fails.
-async fn bytes(dir: &Path, args: &[&str]) -> Option<Vec<u8>> {
-    let mut command = Command::new("git");
-    command
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .env("GIT_OPTIONAL_LOCKS", "0")
-        .kill_on_drop(true);
-    #[cfg(windows)]
-    command.creation_flags(0x0800_0000);
-    let output = command.output().await.ok()?;
-    output.status.success().then_some(output.stdout)
-}
-
 fn style(diff3: bool) -> &'static str {
     if diff3 {
         "merge.conflictStyle=diff3"
@@ -235,19 +219,9 @@ fn meta_path(data_dir: &Path, id: &str) -> PathBuf {
     root(data_dir).join(format!("{id}.json"))
 }
 
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs())
-}
-
 /// A short stable name for one request, so a repeat visit finds the same worktree.
 pub fn session_id(repo_id: i32, source: &str, target: &str) -> String {
-    let mut hash: u32 = 0x811c_9dc5;
-    for byte in source.bytes().chain([0]).chain(target.bytes()) {
-        hash ^= u32::from(byte);
-        hash = hash.wrapping_mul(0x0100_0193);
-    }
+    let hash = fnv1a(source.bytes().chain([0]).chain(target.bytes()));
     format!("{repo_id}-{hash:08x}")
 }
 
@@ -352,12 +326,12 @@ fn kind_of(mask: u8, strategy: Strategy) -> ConflictKind {
 }
 
 async fn stage_size(dir: &Path, stage: u8, path: &str) -> Option<u64> {
-    let out = bytes(dir, &["cat-file", "-s", &format!(":{stage}:{path}")]).await?;
+    let out = run_bytes(dir, &["cat-file", "-s", &format!(":{stage}:{path}")]).await?;
     String::from_utf8_lossy(&out).trim().parse().ok()
 }
 
 async fn stage_bytes(dir: &Path, stage: u8, path: &str) -> Option<Vec<u8>> {
-    bytes(dir, &["show", &format!(":{stage}:{path}")]).await
+    run_bytes(dir, &["show", &format!(":{stage}:{path}")]).await
 }
 
 /// Look at a conflicted file once: its kind, and whether it is binary or too big to edit.
@@ -608,7 +582,7 @@ pub async fn cleanup_stale(data_dir: &Path) {
         if let Some(id) = name.strip_suffix(".json") {
             known.push(id.to_owned());
             let old = load_meta(data_dir, id).map_or(true, |meta| {
-                now().saturating_sub(meta.created_at) > STALE_AFTER.as_secs()
+                (now_secs() as u64).saturating_sub(meta.created_at) > STALE_AFTER.as_secs()
             });
             if old {
                 let _ = remove(data_dir, id).await;
@@ -724,7 +698,7 @@ pub async fn prepare(request: Prepare<'_>) -> AppResult<ConflictStatus> {
         diff3,
         source_sha,
         target_sha,
-        created_at: now(),
+        created_at: now_secs() as u64,
         files,
     };
     save_meta(data_dir, &meta)?;
@@ -1074,6 +1048,7 @@ pub fn push_plan(data_dir: &Path, id: &str, no_verify: bool) -> AppResult<Plan> 
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU32, Ordering};
+    use crate::git::test_support::run_with;
 
     static COUNTER: AtomicU32 = AtomicU32::new(0);
 
@@ -1089,32 +1064,7 @@ mod tests {
     }
 
     fn git_sync(dir: &Path, args: &[&str]) -> String {
-        let output = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args([
-                "-c",
-                "user.name=Test",
-                "-c",
-                "user.email=test@example.com",
-                "-c",
-                "commit.gpgsign=false",
-            ])
-            .args([
-                "-c",
-                "core.autocrlf=false",
-                "-c",
-                "protocol.file.allow=always",
-            ])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "git {args:?} failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8_lossy(&output.stdout).into_owned()
+        run_with(dir, &["core.autocrlf=false", "protocol.file.allow=always"], args)
     }
 
     fn put(dir: &Path, path: &str, content: &[u8]) {

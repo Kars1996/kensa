@@ -8,6 +8,7 @@ use tokio::process::Command;
 
 use crate::devtools;
 use crate::error::{AppError, AppResult};
+use crate::util::NoWindow;
 
 /// A repository on a host that the user could clone.
 #[derive(Debug, Clone, Serialize, serde::Deserialize, Type)]
@@ -58,8 +59,7 @@ pub async fn clone(url: &str, dest: &Path, login: Option<(&str, &str)>) -> AppRe
         .arg(dest)
         .env("GIT_TERMINAL_PROMPT", "0")
         .kill_on_drop(true);
-    #[cfg(windows)]
-    command.creation_flags(0x0800_0000);
+    command.no_window();
 
     let started_at = devtools::now_ms();
     let timer = Instant::now();

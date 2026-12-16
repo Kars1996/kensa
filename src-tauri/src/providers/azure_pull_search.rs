@@ -1,7 +1,7 @@
 //! What a user types to find a pull request on Azure DevOps: a number, an address or words. The
 //! parsing and the matching are pure. The calls that use them live in `azure_pulls`.
 
-use crate::providers::gitlab::MergeRequestRow;
+use crate::providers::model::MergeRequestRow;
 
 /// The most rows one search shows.
 pub const SEARCH_CAP: usize = 25;
@@ -68,7 +68,7 @@ pub fn filter_rows(mut rows: Vec<MergeRequestRow>, words: &str) -> Vec<MergeRequ
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::providers::gitlab::Person;
+    use crate::providers::model::Person;
 
     const ORG: &str = "https://dev.azure.com/contoso";
 

@@ -3,20 +3,20 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::State;
 
-use crate::error::AppError;
+use crate::error::{AppError, AppResult};
 use crate::providers::host::HostKind;
 use crate::providers::{azure, azure_pulls, github, github_pulls};
-use crate::providers::gitlab::{
-    self, Api, CommentPosition, Discussion, DraftNote, PositionKind, MergeOptions,
-    MergeRequestDetail, MergeRequestRow, MergeRequestUpdate, Milestone,
+use crate::providers::gitlab::{self, Api};
+use crate::providers::model::{
+    CommentPosition, Discussion, DraftNote, MergeOptions, MergeRequestDetail, MergeRequestRow,
+    MergeRequestUpdate, Milestone, PositionKind,
 };
 use crate::secrets;
 use crate::state::AppState;
 use crate::store::{cache, instances, merge_requests};
+use crate::util::{data_url, now_secs};
 
-type CommandResult<T> = Result<T, AppError>;
-
-pub(crate) async fn api_for(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<Api> {
+pub(crate) async fn api_for(state: &State<'_, AppState>, instance_id: i32) -> AppResult<Api> {
     let db = state.db().await?;
     let instance = instances::find(db, instance_id)
         .await?
@@ -35,7 +35,7 @@ pub(crate) async fn github_target(
     state: &State<'_, AppState>,
     instance_id: i32,
     project_id: i32,
-) -> CommandResult<Option<(String, String, String)>> {
+) -> AppResult<Option<(String, String, String)>> {
     let db = state.db().await?;
     let Some(instance) = instances::find(db, instance_id).await? else {
         return Ok(None);
@@ -54,7 +54,7 @@ pub(crate) async fn azure_user_id(
     db: &sqlx::SqlitePool,
     instance: &instances::Instance,
     token: &str,
-) -> CommandResult<String> {
+) -> AppResult<String> {
     let saved = instances::remote_id(db, instance.id).await?;
     if !saved.is_empty() {
         return Ok(saved);
@@ -70,7 +70,7 @@ pub(crate) async fn azure_target(
     state: &State<'_, AppState>,
     instance_id: i32,
     project_id: i32,
-) -> CommandResult<Option<azure_pulls::Target>> {
+) -> AppResult<Option<azure_pulls::Target>> {
     let db = state.db().await?;
     let Some(instance) = instances::find(db, instance_id).await? else {
         return Ok(None);
@@ -98,7 +98,7 @@ pub(crate) async fn azure_target(
 
 /// The kind of a connected host. Calls only GitLab understands check it first, so they answer
 /// without asking another host a question it does not know.
-pub(crate) async fn host_of(state: &State<'_, AppState>, instance_id: i32) -> CommandResult<HostKind> {
+pub(crate) async fn host_of(state: &State<'_, AppState>, instance_id: i32) -> AppResult<HostKind> {
     Ok(instances::find(state.db().await?, instance_id)
         .await?
         .map_or(HostKind::Gitlab, |item| HostKind::of(&item.kind)))
@@ -113,7 +113,7 @@ fn unsupported() -> AppError {
 pub(crate) async fn user_id_for(
     state: &State<'_, AppState>,
     instance: &instances::Instance,
-) -> CommandResult<i32> {
+) -> AppResult<i32> {
     let db = state.db().await?;
     if let Some(user_id) = instances::user_id(db, instance.id).await? {
         return Ok(user_id);
@@ -128,7 +128,7 @@ pub(crate) async fn user_id_for(
 /// The merge requests Kensa saw last time. This answers at once, with no network.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_inbox(state: State<'_, AppState>) -> CommandResult<Vec<MergeRequestRow>> {
+pub async fn get_inbox(state: State<'_, AppState>) -> AppResult<Vec<MergeRequestRow>> {
     merge_requests::all(state.db().await?).await
 }
 
@@ -151,13 +151,6 @@ pub struct InboxRefresh {
     pub rows: Vec<MergeRequestRow>,
     /// One line per host that failed. The other hosts still update.
     pub errors: Vec<String>,
-}
-
-/// The unix seconds now.
-fn now_secs() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs() as i64)
 }
 
 /// Azure has no comment count in a list. This gives each row the last count Kensa saved, and reads
@@ -244,7 +237,7 @@ pub struct OpenedPull {
 pub async fn open_pull_request(
     state: State<'_, AppState>,
     input: String,
-) -> CommandResult<OpenedPull> {
+) -> AppResult<OpenedPull> {
     use crate::providers::azure_open::{self, Named};
 
     let Some(named) = azure_open::parse(&input) else {
@@ -285,11 +278,11 @@ pub async fn open_pull_request(
 /// Ask every connected host for its merge requests, save them, and return the full list.
 #[tauri::command]
 #[specta::specta]
-pub async fn refresh_inbox(state: State<'_, AppState>) -> CommandResult<InboxRefresh> {
+pub async fn refresh_inbox(state: State<'_, AppState>) -> AppResult<InboxRefresh> {
     let db = state.db().await?;
     let mut errors = Vec::new();
     for instance in instances::list(db).await? {
-        let outcome: CommandResult<Vec<MergeRequestRow>> = async {
+        let outcome: AppResult<Vec<MergeRequestRow>> = async {
             if HostKind::of(&instance.kind) == HostKind::Azure {
                 let token = secrets::read_token(instance.id)?;
                 let me = azure_user_id(db, &instance, &token).await?;
@@ -335,7 +328,7 @@ pub async fn get_merge_request(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-) -> CommandResult<MergeRequestDetail> {
+) -> AppResult<MergeRequestDetail> {
     if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
     }
@@ -356,7 +349,7 @@ pub async fn get_merge_request_patch(
     project_id: i32,
     iid: i32,
     head_sha: String,
-) -> CommandResult<String> {
+) -> AppResult<String> {
     let db = state.db().await?;
     // Merge request caches live under a negative id, so they never meet a local repo's rows.
     let namespace = -instance_id;
@@ -391,7 +384,7 @@ pub async fn get_merge_request_pipeline(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-) -> CommandResult<Option<gitlab::PipelineInfo>> {
+) -> AppResult<Option<gitlab::PipelineInfo>> {
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::pull_checks(&token, &name, iid).await;
     }
@@ -410,7 +403,7 @@ pub async fn get_pipeline_findings(
     instance_id: i32,
     project_id: i32,
     pipeline_id: i32,
-) -> CommandResult<Vec<gitlab::Finding>> {
+) -> AppResult<Vec<gitlab::Finding>> {
     if host_of(&state, instance_id).await? != HostKind::Gitlab {
         return Ok(Vec::new());
     }
@@ -426,7 +419,7 @@ pub async fn retry_pipeline(
     instance_id: i32,
     project_id: i32,
     pipeline_id: i32,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let api = api_for(&state, instance_id).await?;
     gitlab::retry_pipeline(&api, project_id, pipeline_id).await
 }
@@ -440,7 +433,7 @@ pub async fn retry_job(
     project_id: i32,
     job_id: i32,
     manual: bool,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let api = api_for(&state, instance_id).await?;
     gitlab::retry_job(&api, project_id, job_id, manual).await
 }
@@ -453,7 +446,7 @@ pub async fn get_job_log(
     instance_id: i32,
     project_id: i32,
     job_id: i32,
-) -> CommandResult<String> {
+) -> AppResult<String> {
     let api = api_for(&state, instance_id).await?;
     gitlab::job_log(&api, project_id, job_id).await
 }
@@ -466,7 +459,7 @@ pub async fn get_merge_request_commits(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-) -> CommandResult<Vec<gitlab::MrCommit>> {
+) -> AppResult<Vec<gitlab::MrCommit>> {
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::pull_commits(&token, &name, iid).await;
     }
@@ -485,7 +478,7 @@ pub async fn get_merge_request_versions(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-) -> CommandResult<Vec<gitlab::MrVersion>> {
+) -> AppResult<Vec<gitlab::MrVersion>> {
     if let Some(target) = azure_target(&state, instance_id, project_id).await? {
         return azure_pulls::pull_versions(&target, iid).await;
     }
@@ -506,7 +499,7 @@ pub async fn get_range_patch(
     project_id: i32,
     from_sha: String,
     to_sha: String,
-) -> CommandResult<String> {
+) -> AppResult<String> {
     let db = state.db().await?;
     let namespace = -instance_id;
     let key = format!("range:{project_id}:{from_sha}:{to_sha}");
@@ -546,7 +539,7 @@ pub async fn get_merge_request_file(
     project_id: i32,
     git_ref: String,
     path: String,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     let db = state.db().await?;
     let namespace = -instance_id;
     let key = format!("file:{project_id}:{git_ref}:{path}");
@@ -576,7 +569,7 @@ pub async fn get_merge_request_image(
     project_id: i32,
     git_ref: String,
     path: String,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     let db = state.db().await?;
     let namespace = -instance_id;
     let key = format!("img:{project_id}:{git_ref}:{path}");
@@ -599,7 +592,7 @@ async fn merge_request_blob(
     project_id: i32,
     git_ref: &str,
     path: &str,
-) -> CommandResult<Option<Vec<u8>>> {
+) -> AppResult<Option<Vec<u8>>> {
     Ok(if let Some((token, _, name)) = github_target(state, instance_id, project_id).await? {
         github_pulls::file_bytes(&token, &name, git_ref, path).await
     } else if let Some(target) = azure_target(state, instance_id, project_id).await? {
@@ -622,7 +615,7 @@ pub async fn save_merge_request_media(
     git_ref: String,
     path: String,
     dest: String,
-) -> CommandResult<f64> {
+) -> AppResult<f64> {
     let bytes = merge_request_blob(&state, instance_id, project_id, &git_ref, &path)
         .await?
         .ok_or_else(|| AppError::NotFound("that file".to_owned()))?;
@@ -637,7 +630,7 @@ pub async fn save_merge_request_media(
 pub async fn get_past_merge_requests(
     state: State<'_, AppState>,
     mr_state: String,
-) -> CommandResult<Vec<MergeRequestRow>> {
+) -> AppResult<Vec<MergeRequestRow>> {
     if mr_state != "merged" && mr_state != "closed" {
         return Err(AppError::InvalidInput("Pick merged or closed.".to_owned()));
     }
@@ -645,7 +638,7 @@ pub async fn get_past_merge_requests(
     let mut rows = Vec::new();
     for instance in instances::list(db).await? {
         // A host that fails only leaves its own requests out of the list.
-        let one: CommandResult<Vec<MergeRequestRow>> = async {
+        let one: AppResult<Vec<MergeRequestRow>> = async {
             if HostKind::of(&instance.kind) == HostKind::Azure {
                 let token = secrets::read_token(instance.id)?;
                 let me = azure_user_id(db, &instance, &token).await?;
@@ -679,7 +672,7 @@ pub async fn update_merge_request(
     project_id: i32,
     iid: i32,
     update: MergeRequestUpdate,
-) -> CommandResult<MergeRequestDetail> {
+) -> AppResult<MergeRequestDetail> {
     if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
         // GitHub names people by login, and Kensa holds their ids, so people stay GitLab-only.
         if update.reviewer_ids.is_some() || update.assignee_ids.is_some() || update.labels.is_some() {
@@ -748,7 +741,7 @@ pub async fn rerequest_review(
     project_id: i32,
     iid: i32,
     username: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::request_review(&token, &name, iid, &username).await;
     }
@@ -768,7 +761,7 @@ pub async fn approve_merge_request(
     project_id: i32,
     iid: i32,
     approve: bool,
-) -> CommandResult<MergeRequestDetail> {
+) -> AppResult<MergeRequestDetail> {
     if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
         if !approve {
             return Err(unsupported());
@@ -795,7 +788,7 @@ pub async fn merge_merge_request(
     project_id: i32,
     iid: i32,
     options: MergeOptions,
-) -> CommandResult<MergeRequestDetail> {
+) -> AppResult<MergeRequestDetail> {
     if let Some(mode) = options.rebase {
         let host = host_of(&state, instance_id).await?;
         if !host.merge_strategies().contains(&mode.name()) {
@@ -836,7 +829,7 @@ pub async fn apply_suggestion(
     path: String,
     content: String,
     message: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::commit_file(&token, &name, &branch, &path, &content, &message).await;
     }
@@ -852,7 +845,7 @@ pub async fn cancel_auto_merge(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-) -> CommandResult<MergeRequestDetail> {
+) -> AppResult<MergeRequestDetail> {
     if let Some(target) = azure_target(&state, instance_id, project_id).await? {
         let strategy = azure_pulls::MergeStrategy::NoFastForward;
         azure_pulls::set_auto_complete(&target, iid, false, strategy, false, None).await?;
@@ -873,7 +866,7 @@ pub async fn rebase_merge_request(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-) -> CommandResult<MergeRequestDetail> {
+) -> AppResult<MergeRequestDetail> {
     if let Some((token, login, name)) = github_target(&state, instance_id, project_id).await? {
         let detail =
             github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await?;
@@ -898,7 +891,7 @@ pub async fn list_milestones(
     state: State<'_, AppState>,
     instance_id: i32,
     project_id: i32,
-) -> CommandResult<Vec<Milestone>> {
+) -> AppResult<Vec<Milestone>> {
     if !host_of(&state, instance_id).await?.milestones() {
         return Ok(Vec::new());
     }
@@ -912,7 +905,7 @@ async fn azure_image(
     state: &State<'_, AppState>,
     instance_id: i32,
     url: &str,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     let Some(instance) = instances::find(state.db().await?, instance_id).await? else {
         return Ok(None);
     };
@@ -923,9 +916,7 @@ async fn azure_image(
     let Ok(bytes) = azure::get_bytes(&instance.base_url, &token, url).await else {
         return Ok(None);
     };
-    Ok(azure::sniff_image(&bytes).map(|mime| {
-        format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes))
-    }))
+    Ok(azure::sniff_image(&bytes).map(|mime| data_url(mime, &bytes)))
 }
 
 /// An image behind GitLab's login, as a data URL. Saved after the first load.
@@ -934,7 +925,7 @@ async fn image_data_url(
     instance_id: i32,
     project_id: Option<i32>,
     url: &str,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     let db = state.db().await?;
     let namespace = -instance_id;
     let key = format!("asset:{url}");
@@ -958,12 +949,9 @@ async fn image_data_url(
     let Some((content_type, bytes)) = found else {
         return Ok(None);
     };
-    let data_url = format!(
-        "data:{content_type};base64,{}",
-        base64::engine::general_purpose::STANDARD.encode(bytes)
-    );
-    cache::put(db, namespace, &key, &data_url).await?;
-    Ok(Some(data_url))
+    let url = data_url(&content_type, &bytes);
+    cache::put(db, namespace, &key, &url).await?;
+    Ok(Some(url))
 }
 
 /// Keep the media folder under a size. The oldest files go first.
@@ -1001,7 +989,7 @@ pub async fn get_media(
     instance_id: i32,
     project_id: Option<i32>,
     url: String,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     use std::hash::{Hash, Hasher};
     use tauri::Manager;
 
@@ -1044,7 +1032,7 @@ pub async fn get_asset(
     instance_id: i32,
     project_id: Option<i32>,
     url: String,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     image_data_url(&state, instance_id, project_id, &url).await
 }
 
@@ -1057,7 +1045,7 @@ pub async fn save_asset(
     project_id: Option<i32>,
     url: String,
     path: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let data_url = image_data_url(&state, instance_id, project_id, &url)
         .await?
         .ok_or_else(|| AppError::NotFound("that image".to_owned()))?;
@@ -1079,7 +1067,7 @@ pub async fn get_discussions(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-) -> CommandResult<Vec<Discussion>> {
+) -> AppResult<Vec<Discussion>> {
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::discussions(&token, &name, iid).await;
     }
@@ -1100,7 +1088,7 @@ pub async fn post_comment(
     iid: i32,
     body: String,
     reply_to: Option<String>,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::post_comment(&token, &name, iid, &body, reply_to.as_deref()).await;
     }
@@ -1121,7 +1109,7 @@ pub async fn post_diff_comment(
     iid: i32,
     body: String,
     position: CommentPosition,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     // A suggestion block only means something on a host that can apply it.
     let host = host_of(&state, instance_id).await?;
     if !host.suggestions() && body.contains("```suggestion") {
@@ -1149,7 +1137,7 @@ pub async fn resolve_thread(
     iid: i32,
     discussion_id: String,
     resolved: bool,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     if let Some(target) = azure_target(&state, instance_id, project_id).await? {
         return azure_pulls::resolve_thread(&target, iid, &discussion_id, resolved).await;
     }
@@ -1168,7 +1156,7 @@ pub async fn get_draft_notes(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-) -> CommandResult<Vec<DraftNote>> {
+) -> AppResult<Vec<DraftNote>> {
     if host_of(&state, instance_id).await? != HostKind::Gitlab {
         return Ok(Vec::new());
     }
@@ -1188,7 +1176,7 @@ pub async fn add_draft_note(
     body: String,
     position: Option<CommentPosition>,
     reply_to: Option<String>,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let host = host_of(&state, instance_id).await?;
     if !host.draft_notes() {
         return Err(host.unsupported());
@@ -1208,7 +1196,7 @@ pub async fn delete_draft_note(
     project_id: i32,
     iid: i32,
     draft_id: i32,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let host = host_of(&state, instance_id).await?;
     if !host.draft_notes() {
         return Err(host.unsupported());
@@ -1228,7 +1216,7 @@ pub async fn submit_review(
     iid: i32,
     summary: String,
     decision: ReviewDecision,
-) -> CommandResult<MergeRequestDetail> {
+) -> AppResult<MergeRequestDetail> {
     let azure = azure_target(&state, instance_id, project_id).await?;
     if azure.is_none()
         && matches!(decision, ReviewDecision::ApproveWithSuggestions | ReviewDecision::Reject)

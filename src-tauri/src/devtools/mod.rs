@@ -1,7 +1,6 @@
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use specta::Type;
@@ -74,10 +73,7 @@ fn entries() -> &'static Mutex<VecDeque<LogEntry>> {
 
 /// Unix time in milliseconds.
 pub fn now_ms() -> f64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|time| time.as_millis() as f64)
-        .unwrap_or(0.0)
+    crate::util::now_ms() as f64
 }
 
 /// Add one line to the dev log. Release builds keep no log.

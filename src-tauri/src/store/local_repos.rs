@@ -1,8 +1,12 @@
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use sqlx::{FromRow, SqlitePool};
+use tauri::State;
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
+use crate::state::AppState;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type, FromRow)]
 #[serde(rename_all = "camelCase")]
@@ -45,6 +49,14 @@ pub async fn list(db: &SqlitePool) -> AppResult<Vec<LocalRepo>> {
             .fetch_all(db)
             .await?,
     )
+}
+
+/// The folder of a saved repo, or `NotFound` when the id is unknown.
+pub async fn repo_path(state: &State<'_, AppState>, id: i32) -> AppResult<PathBuf> {
+    let repo = find(state.db().await?, id)
+        .await?
+        .ok_or_else(|| AppError::NotFound(format!("local repo {id}")))?;
+    Ok(PathBuf::from(repo.path))
 }
 
 pub async fn find(db: &SqlitePool, id: i32) -> AppResult<Option<LocalRepo>> {

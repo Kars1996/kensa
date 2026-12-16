@@ -3,15 +3,13 @@
 
 use tauri::State;
 
-use crate::error::AppError;
-use crate::providers::gitlab::UploadedFile;
+use crate::error::{AppError, AppResult};
+use crate::providers::model::UploadedFile;
 use crate::providers::s3::{self, S3Config};
 use crate::providers::uploads::Payload;
 use crate::secrets;
 use crate::state::AppState;
 use crate::store::settings;
-
-type CommandResult<T> = Result<T, AppError>;
 
 /// The setting that sends every upload to the bucket.
 pub const ENABLED_SETTING: &str = "uploadsS3";
@@ -28,7 +26,7 @@ pub fn s3_secret_saved() -> bool {
 /// Save the secret access key in the OS keychain. It is never sent back to the page.
 #[tauri::command]
 #[specta::specta]
-pub fn s3_set_secret(secret: String) -> CommandResult<()> {
+pub fn s3_set_secret(secret: String) -> AppResult<()> {
     let secret = secret.trim();
     if secret.is_empty() {
         return Err(AppError::InvalidInput("Paste the secret access key first.".to_owned()));
@@ -38,11 +36,11 @@ pub fn s3_set_secret(secret: String) -> CommandResult<()> {
 
 #[tauri::command]
 #[specta::specta]
-pub fn s3_clear_secret() -> CommandResult<()> {
+pub fn s3_clear_secret() -> AppResult<()> {
     secrets::delete_s3_secret()
 }
 
-fn saved_secret() -> CommandResult<String> {
+fn saved_secret() -> AppResult<String> {
     secrets::read_s3_secret()?
         .ok_or_else(|| AppError::InvalidInput("Save the secret access key first.".to_owned()))
 }
@@ -51,7 +49,7 @@ fn saved_secret() -> CommandResult<String> {
 /// error is the answer of the bucket, word for word.
 #[tauri::command]
 #[specta::specta]
-pub async fn s3_test(config: S3Config) -> CommandResult<String> {
+pub async fn s3_test(config: S3Config) -> AppResult<String> {
     if let Some(problem) = config.problem() {
         return Err(AppError::InvalidInput(problem.to_owned()));
     }
@@ -63,7 +61,7 @@ pub async fn s3_test(config: S3Config) -> CommandResult<String> {
 
 /// The bucket and its secret, when the user turned on uploads to a bucket. `None` means the
 /// host's own upload applies.
-pub async fn enabled(state: &State<'_, AppState>) -> CommandResult<Option<(S3Config, String)>> {
+pub async fn enabled(state: &State<'_, AppState>) -> AppResult<Option<(S3Config, String)>> {
     let saved = settings::all(state.db().await?).await?;
     if saved.get(ENABLED_SETTING).map(|value| value.trim()) != Some("true") {
         return Ok(None);
@@ -85,7 +83,7 @@ pub async fn upload(
     target: &(S3Config, String),
     name: &str,
     payload: Payload,
-) -> CommandResult<UploadedFile> {
+) -> AppResult<UploadedFile> {
     if payload.len() > s3::S3_LIMIT {
         return Err(AppError::InvalidInput(format!(
             "That file is too big. Uploads to a bucket take files up to {} MB.",

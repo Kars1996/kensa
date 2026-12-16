@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use crate::error::{AppError, AppResult};
 use crate::providers::azure::{self, API_VERSION, key};
 use crate::providers::azure_links;
+use crate::providers::http;
 use crate::providers::azure_people;
 use crate::providers::azure_boards_model::{
     LIST_FIELDS, PullRequestLink, assignee_value, attachment_markdown, build_wiql, closed_names,
@@ -23,7 +24,8 @@ use crate::providers::azure_boards_model::{
     recycle_bin_path, request_state_of, restore_body, reviewer_tally, states_from, team_wiql_path,
     teams_from, type_and_project, union_ids, wiql_ids,
 };
-use crate::providers::gitlab::{UploadedFile, percent_encode as encode};
+use crate::providers::model::UploadedFile;
+use crate::util::percent_encode;
 use crate::providers::issues::{
     DeletedIssue, Field, Issue, IssueComment, IssueDetail, IssueFilter, IssueLabel, IssueOptions,
     IssuePatch, IssuePerson, IssueScope, IssueState, KindStates, LinkedRequest, NewIssue,
@@ -85,8 +87,8 @@ async fn type_states(org: &Org, project: &str, kind: &str) -> Vec<IssueState> {
     }
     let path = format!(
         "{}/_apis/wit/workitemtypes/{}/states?api-version={API_VERSION}",
-        encode(project),
-        encode(kind)
+        percent_encode(project),
+        percent_encode(kind)
     );
     let Ok(answer) = get(org, &path).await else {
         return Vec::new();
@@ -123,7 +125,7 @@ async fn closed_state_names(org: &Org, project: Option<&str>) -> Vec<String> {
         }
     };
     let loaded = join_all(projects.iter().map(|project| async move {
-        let path = format!("{}/_apis/wit/workitemtypes?api-version={API_VERSION}", encode(project));
+        let path = format!("{}/_apis/wit/workitemtypes?api-version={API_VERSION}", percent_encode(project));
         let kinds = names_of(&get(org, &path).await.ok()?, "name");
         Some(join_all(kinds.iter().map(|kind| type_states(org, project, kind))).await)
     }))
@@ -229,7 +231,7 @@ pub(crate) async fn rows_checked(org: &Org, ids: &[i32]) -> (Vec<Issue>, bool) {
 }
 
 async fn run_wiql(org: &Org, project: Option<&str>, query: &str) -> AppResult<Vec<i32>> {
-    let scope = project.map(|project| format!("{}/", encode(project))).unwrap_or_default();
+    let scope = project.map(|project| format!("{}/", percent_encode(project))).unwrap_or_default();
     let path = format!("{scope}_apis/wit/wiql?$top={ID_CAP}&api-version={API_VERSION}");
     Ok(wiql_ids(&send(org, Method::POST, &path, &json!({ "query": query })).await?))
 }
@@ -262,8 +264,8 @@ async fn current_iteration_paths(org: &Org, teams: &[(String, String)]) -> Vec<S
     let answers = join_all(teams.iter().map(|(project, team)| {
         let path = format!(
             "{}/{}/_apis/work/teamsettings/iterations?$timeframe=current&api-version={API_VERSION}",
-            encode(project),
-            encode(team)
+            percent_encode(project),
+            percent_encode(team)
         );
         async move { get(org, &path).await }
     }))
@@ -359,7 +361,7 @@ pub async fn list_issues(org: &Org, filter: &IssueFilter) -> AppResult<(Vec<Issu
 async fn comments_of(org: &Org, project: &str, id: i32) -> AppResult<Vec<IssueComment>> {
     let path = format!(
         "{}/_apis/wit/workItems/{id}/comments?api-version={COMMENTS_VERSION}",
-        encode(project)
+        percent_encode(project)
     );
     let answer = get(org, &path).await?;
     let mut comments: Vec<IssueComment> = answer["comments"]
@@ -390,7 +392,7 @@ async fn linked_request(org: &Org, id: i32) -> Option<LinkedRequest> {
         project_id: key(&format!("{project}/{repo}")),
         iid: id,
         title: pull["title"].as_str().unwrap_or_default().to_owned(),
-        web_url: format!("{}/{}/_git/{}/pullrequest/{}", org.url, encode(project), encode(repo), id),
+        web_url: format!("{}/{}/_git/{}/pullrequest/{}", org.url, percent_encode(project), percent_encode(repo), id),
         state: request_state_of(&pull),
         repo: format!("{project}/{repo}"),
         author: pull["createdBy"]["displayName"].as_str().map(str::to_owned),
@@ -572,7 +574,7 @@ pub async fn add_comment(org: &Org, id: i32, body: &str) -> AppResult<IssueComme
     let project = project_of(org, id).await?;
     let path = format!(
         "{}/_apis/wit/workItems/{id}/comments?api-version={COMMENTS_VERSION}",
-        encode(&project)
+        percent_encode(&project)
     );
     let html = crate::providers::azure_markup::markdown_to_html(body);
     let answer = send(org, Method::POST, &path, &json!({ "text": html })).await?;
@@ -588,8 +590,8 @@ pub async fn edit_comment(org: &Org, id: i32, comment_id: &str, body: &str) -> A
     let project = project_of(org, id).await?;
     let path = format!(
         "{}/_apis/wit/workItems/{id}/comments/{}?api-version={COMMENTS_VERSION}",
-        encode(&project),
-        encode(comment_id)
+        percent_encode(&project),
+        percent_encode(comment_id)
     );
     let html = crate::providers::azure_markup::markdown_to_html(body);
     let answer = send(org, Method::PATCH, &path, &json!({ "text": html })).await?;
@@ -601,8 +603,8 @@ pub async fn delete_comment(org: &Org, id: i32, comment_id: &str) -> AppResult<(
     let project = project_of(org, id).await?;
     let path = format!(
         "{}/_apis/wit/workItems/{id}/comments/{}?api-version={COMMENTS_VERSION}",
-        encode(&project),
-        encode(comment_id)
+        percent_encode(&project),
+        percent_encode(comment_id)
     );
     let answer: Value = azure::request(Method::DELETE, &org.url, &org.token, &path, None).await?;
     drop(answer);
@@ -624,10 +626,10 @@ pub async fn upload_attachment(
     }
     let path = format!(
         "_apis/wit/attachments?fileName={}&api-version={API_VERSION}",
-        encode(file_name)
+        percent_encode(file_name)
     );
     let url = format!("{}/{path}", org.url);
-    let response = azure::client()?
+    let response = http::client()?
         .post(&url)
         .basic_auth("", Some(&org.token))
         .header("Content-Type", "application/octet-stream")
@@ -677,8 +679,8 @@ pub async fn create_issue(org: &Org, issue: &NewIssue) -> AppResult<Issue> {
     let kind = resolve_kind(org, &issue.project, &issue.kind).await?;
     let path = format!(
         "{}/_apis/wit/workitems/${}?api-version={API_VERSION}",
-        encode(&issue.project),
-        encode(&kind)
+        percent_encode(&issue.project),
+        percent_encode(&kind)
     );
     let mut issue = issue.clone();
     if let Some(person) = issue.assignee_id.as_deref().filter(|person| is_identity_id(person)) {
@@ -708,7 +710,7 @@ pub async fn create_issue(org: &Org, issue: &NewIssue) -> AppResult<Issue> {
 /// The work item type to create, matched to the ones the project has. A type the project does not
 /// have is named in the error together with the ones it does.
 async fn resolve_kind(org: &Org, project: &str, kind: &str) -> AppResult<String> {
-    let path = format!("{}/_apis/wit/workitemtypes?api-version={API_VERSION}", encode(project));
+    let path = format!("{}/_apis/wit/workitemtypes?api-version={API_VERSION}", percent_encode(project));
     let answer = match get(org, &path).await {
         Ok(answer) => answer,
         Err(AppError::NotFound(_)) => {
@@ -751,7 +753,7 @@ fn names_of(answer: &Value, field: &str) -> Vec<String> {
 
 /// Every team of the project. The list pages, and a project with many teams has more than one page.
 async fn project_teams(org: &Org, project: &str) -> Vec<(String, String)> {
-    let path = format!("_apis/projects/{}/teams", encode(project));
+    let path = format!("_apis/projects/{}/teams", percent_encode(project));
     azure_people::all_pages(org, &path, azure_people::TEAM_PAGE)
         .await
         .into_iter()
@@ -768,7 +770,7 @@ const MAX_TEAMS: usize = 60;
 async fn project_people(org: &Org, project: &str, teams: &[(String, String)]) -> Vec<IssuePerson> {
     azure_people::roster_cached(org, project, async {
         let lists = join_all(teams.iter().take(MAX_TEAMS).map(|(team_id, _)| {
-            let path = format!("_apis/projects/{}/teams/{team_id}/members", encode(project));
+            let path = format!("_apis/projects/{}/teams/{team_id}/members", percent_encode(project));
             async move { azure_people::all_pages(org, &path, azure_people::MEMBER_PAGE).await }
         }))
         .await;
@@ -796,7 +798,7 @@ pub async fn project_members(org: &Org, project: &str) -> Vec<IssuePerson> {
 }
 
 async fn project_labels(org: &Org, project: &str) -> Vec<IssueLabel> {
-    let path = format!("{}/_apis/wit/tags?api-version={API_VERSION}", encode(project));
+    let path = format!("{}/_apis/wit/tags?api-version={API_VERSION}", percent_encode(project));
     let answer = get(org, &path).await.unwrap_or_default();
     names_of(&answer, "name").into_iter().map(|name| IssueLabel { name, color: None }).collect()
 }
@@ -812,7 +814,7 @@ async fn project_iterations(org: &Org, project: &str, teams: &[(String, String)]
     };
     let path = format!(
         "{}/{team_id}/_apis/work/teamsettings/iterations?api-version={API_VERSION}",
-        encode(project)
+        percent_encode(project)
     );
     let answer = get(org, &path).await.unwrap_or_default();
     answer["value"]
@@ -838,7 +840,7 @@ pub async fn list_options(org: &Org, project: Option<&str>) -> AppResult<IssueOp
     let Some(project) = project.filter(|project| !project.is_empty()) else {
         return Ok(options);
     };
-    let kinds_path = format!("{}/_apis/wit/workitemtypes?api-version={API_VERSION}", encode(project));
+    let kinds_path = format!("{}/_apis/wit/workitemtypes?api-version={API_VERSION}", percent_encode(project));
     options.kinds = names_of(&get(org, &kinds_path).await?, "name");
     let teams = project_teams(org, project).await;
     let (states, people, labels, iterations) = tokio::join!(

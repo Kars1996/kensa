@@ -4,25 +4,23 @@
 use tauri::State;
 
 use crate::commands::issues::{Target, target_of};
-use crate::error::AppError;
+use crate::error::{AppError, AppResult};
 use crate::providers::azure_boards::Org;
 use crate::providers::azure_links;
 use crate::providers::azure_pull_search::parse_pull_query;
 use crate::providers::azure_pulls;
 use crate::providers::azure_pulls::split_path;
-use crate::providers::gitlab::MergeRequestRow;
+use crate::providers::model::MergeRequestRow;
 use crate::providers::issues::Issue;
 use crate::state::AppState;
 use crate::store::merge_requests;
-
-type CommandResult<T> = Result<T, AppError>;
 
 /// The organisation of a request on Azure, with the project and repository of its cached row.
 async fn request_target(
     state: &State<'_, AppState>,
     instance_id: i32,
     project_id: i32,
-) -> CommandResult<(Org, String, String)> {
+) -> AppResult<(Org, String, String)> {
     let org = match target_of(state, instance_id).await? {
         Target::Azure(org) => org,
         Target::Unsupported(error) => return Err(error),
@@ -43,7 +41,7 @@ pub async fn list_request_issues(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-) -> CommandResult<Vec<Issue>> {
+) -> AppResult<Vec<Issue>> {
     let (org, project, repo) = request_target(&state, instance_id, project_id).await?;
     azure_links::request_issues(&org, &project, &repo, iid).await
 }
@@ -58,7 +56,7 @@ pub async fn suggest_request_issues(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-) -> CommandResult<Vec<Issue>> {
+) -> AppResult<Vec<Issue>> {
     let (org, project, repo) = request_target(&state, instance_id, project_id).await?;
     azure_links::suggested_issues(&org, &project, &repo, iid).await
 }
@@ -72,7 +70,7 @@ pub async fn link_issue_to_request(
     project_id: i32,
     iid: i32,
     issue_id: i32,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let (org, project, repo) = request_target(&state, instance_id, project_id).await?;
     azure_links::link_request(&org, &project, &repo, iid, issue_id).await
 }
@@ -86,7 +84,7 @@ pub async fn unlink_issue_from_request(
     project_id: i32,
     iid: i32,
     issue_id: i32,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let (org, project, repo) = request_target(&state, instance_id, project_id).await?;
     azure_links::unlink_request(&org, &project, &repo, iid, issue_id).await
 }
@@ -99,7 +97,7 @@ pub async fn search_pull_requests(
     state: State<'_, AppState>,
     instance_id: i32,
     query: String,
-) -> CommandResult<Vec<MergeRequestRow>> {
+) -> AppResult<Vec<MergeRequestRow>> {
     let org = match target_of(&state, instance_id).await? {
         Target::Azure(org) => org,
         Target::Unsupported(error) => return Err(error),
@@ -120,7 +118,7 @@ pub async fn link_issue_to_request_by_path(
     project_path: String,
     iid: i32,
     issue_id: i32,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     let org = match target_of(&state, instance_id).await? {
         Target::Azure(org) => org,
         Target::Unsupported(error) => return Err(error),
@@ -140,7 +138,7 @@ pub async fn link_commit_to_issue(
     repo: String,
     sha: String,
     issue_id: i32,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     match target_of(&state, instance_id).await? {
         Target::Azure(org) => azure_links::link_commit(&org, &project, &repo, &sha, issue_id).await,
         Target::Unsupported(error) => Err(error),
@@ -157,7 +155,7 @@ pub async fn unlink_commit_from_issue(
     repo: String,
     sha: String,
     issue_id: i32,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     match target_of(&state, instance_id).await? {
         Target::Azure(org) => azure_links::unlink_commit(&org, &project, &repo, &sha, issue_id).await,
         Target::Unsupported(error) => Err(error),
@@ -173,7 +171,7 @@ pub async fn list_issues_for_commit(
     project: String,
     repo: String,
     sha: String,
-) -> CommandResult<Vec<Issue>> {
+) -> AppResult<Vec<Issue>> {
     match target_of(&state, instance_id).await? {
         Target::Azure(org) => azure_links::commit_issues(&org, &project, &repo, &sha).await,
         Target::Unsupported(error) => Err(error),

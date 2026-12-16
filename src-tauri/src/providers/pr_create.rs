@@ -13,8 +13,10 @@ use crate::providers::azure::{self, segment};
 use crate::providers::azure_pulls::{self, Target};
 use crate::providers::github;
 use crate::providers::github_pulls::{self, send_json};
-use crate::providers::gitlab::{self, Api, MergeRequestRow};
+use crate::providers::gitlab::{self, Api};
 use crate::providers::host::HostKind;
+use crate::providers::model::MergeRequestRow;
+use crate::util::{percent_encode, stable_key};
 
 /// What the create dialog sends. A field a host cannot use is left out of its request.
 #[derive(Debug, Clone, Deserialize, Type)]
@@ -176,7 +178,7 @@ struct GitlabProject {
 
 /// The id and default branch of a project, from its path.
 pub async fn gitlab_project(api: &Api, path: &str) -> AppResult<(i32, Option<String>)> {
-    let found: GitlabProject = api.get(&format!("projects/{}", gitlab::percent_encode(path))).await?;
+    let found: GitlabProject = api.get(&format!("projects/{}", percent_encode(path))).await?;
     Ok((found.id, found.default_branch))
 }
 
@@ -187,7 +189,7 @@ pub async fn gitlab_branches(api: &Api, project_id: i32, query: &str) -> AppResu
         #[serde(default)]
         default: bool,
     }
-    let search = if query.trim().is_empty() { String::new() } else { format!("&search={}", gitlab::percent_encode(query.trim())) };
+    let search = if query.trim().is_empty() { String::new() } else { format!("&search={}", percent_encode(query.trim())) };
     let found: Vec<Branch> =
         api.get(&format!("projects/{project_id}/repository/branches?per_page=100{search}")).await?;
     Ok(HostBranches {
@@ -224,7 +226,7 @@ pub async fn existing_gitlab(
     let found: Vec<Found> = api
         .get(&format!(
             "projects/{project_id}/merge_requests?state=opened&source_branch={}&per_page=1",
-            gitlab::percent_encode(source)
+            percent_encode(source)
         ))
         .await?;
     match found.first() {
@@ -301,7 +303,7 @@ pub async fn create_github(
             warnings.push(format!("The assignee was not set: {error}"));
         }
     }
-    let project_id = github::project_key(full_name);
+    let project_id = stable_key(full_name);
     let detail = github_pulls::pull_detail(token, instance_id, project_id, full_name, number, login).await?;
     Ok(CreatedRequest { row: detail.row, warnings })
 }
@@ -320,12 +322,12 @@ pub async fn existing_github(
     let owner = full_name.split('/').next().unwrap_or_default();
     let found: Vec<Found> = github::get(
         token,
-        &format!("repos/{full_name}/pulls?state=open&head={owner}:{}&per_page=1", gitlab::percent_encode(source)),
+        &format!("repos/{full_name}/pulls?state=open&head={owner}:{}&per_page=1", percent_encode(source)),
     )
     .await?;
     match found.first() {
         Some(item) => {
-            let project_id = github::project_key(full_name);
+            let project_id = stable_key(full_name);
             Ok(Some(github_pulls::pull_detail(token, instance_id, project_id, full_name, item.number, login).await?.row))
         }
         None => Ok(None),

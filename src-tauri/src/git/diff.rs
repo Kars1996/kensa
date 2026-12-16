@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use crate::error::AppResult;
-use crate::git::exec::run as git;
+use crate::git::exec::{run as git, run_bytes};
+use crate::util::data_url;
 
 /// The most untracked files the unstaged patch includes.
 const MAX_UNTRACKED_FILES: usize = 300;
@@ -121,17 +122,11 @@ pub async fn read_version(repo: &Path, rev: &str, path: &str) -> AppResult<Optio
 
 /// The bytes of a file at one point. `rev` is as for `read_version`. Used for pictures.
 pub async fn read_bytes(repo: &Path, rev: &str, path: &str) -> Option<Vec<u8>> {
-    use tokio::process::Command;
     if rev == "WORKTREE" {
         return std::fs::read(repo.join(path)).ok();
     }
     let spec = if rev == "INDEX" { format!(":{path}") } else { format!("{rev}:{path}") };
-    let mut command = Command::new("git");
-    command.arg("-C").arg(repo).args(["show", &spec]).kill_on_drop(true);
-    #[cfg(windows)]
-    command.creation_flags(0x0800_0000);
-    let output = command.output().await.ok()?;
-    output.status.success().then_some(output.stdout)
+    run_bytes(repo, &["show", &spec]).await
 }
 
 /// The picture type for a file name, or `None` when the name is not a picture.
@@ -172,14 +167,11 @@ pub const MAX_CACHED_MEDIA: usize = 8 * 1024 * 1024;
 
 /// A picture or a video as a data URL, or `None` when it is neither or is over the preview cap.
 pub fn image_data_url(path: &str, bytes: &[u8]) -> Option<String> {
-    use base64::Engine;
     let (mime, cap) = match image_mime(path) {
         Some(mime) => (mime, MAX_IMAGE_BYTES),
         None => (video_mime(path)?, MAX_VIDEO_BYTES),
     };
-    (!bytes.is_empty() && bytes.len() <= cap).then(|| {
-        format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
-    })
+    (!bytes.is_empty() && bytes.len() <= cap).then(|| data_url(mime, bytes))
 }
 
 /// `true` for a full commit hash, or a hash with `^` for its first parent. These never change.

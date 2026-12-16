@@ -2,7 +2,6 @@
 //! has no API for that, so Kensa can commit the file to the repository when the user opts in.
 
 use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 use futures_util::stream;
@@ -13,7 +12,8 @@ use tokio::io::AsyncReadExt;
 use crate::error::{AppError, AppResult};
 use crate::providers::azure_boards_model::attachment_markdown;
 use crate::providers::azure_pulls::Target;
-use crate::providers::gitlab::UploadedFile;
+use crate::providers::http;
+use crate::providers::model::UploadedFile;
 
 /// The setting that lets Kensa store uploads in a GitHub repository.
 pub const REPO_STORE_SETTING: &str = "uploadsGithubRepo";
@@ -152,7 +152,7 @@ pub fn repo_link(full_name: &str, branch: &str, path: &str) -> String {
 
 /// A path with each part percent-encoded and the slashes kept.
 fn encode_path(path: &str) -> String {
-    let parts: Vec<String> = path.split('/').map(crate::providers::gitlab::percent_encode).collect();
+    let parts: Vec<String> = path.split('/').map(crate::util::percent_encode).collect();
     parts.join("/")
 }
 
@@ -190,7 +190,7 @@ pub async fn upload_azure_pull(
     }
     let name = clean_name(name);
     let url = format!("{}/{}", target.org_url, azure_attachment_path(target, number, &name));
-    let response = crate::providers::azure::client()?
+    let response = http::client()?
         .post(&url)
         .basic_auth("", Some(&target.token))
         .header("Content-Type", "application/octet-stream")
@@ -252,7 +252,7 @@ pub async fn upload_github_repo(
     let name = clean_name(name);
     let bytes = payload.read_all().await?;
     ensure_branch(token, full_name, branch).await?;
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs() as i64);
+    let now = crate::util::now_secs();
     let path = repo_path(year_of(now), &content_hash(&bytes), &name);
     let endpoint = format!("repos/{full_name}/contents/{}", encode_path(&path));
     // The same content on the same name is already there. Reuse it.
@@ -273,7 +273,7 @@ pub async fn upload_github_repo(
 async fn ensure_branch(token: &str, full_name: &str, branch: &str) -> AppResult<()> {
     use crate::providers::github::get;
     let found: AppResult<serde_json::Value> =
-        get(token, &format!("repos/{full_name}/branches/{}", crate::providers::gitlab::percent_encode(branch))).await;
+        get(token, &format!("repos/{full_name}/branches/{}", crate::util::percent_encode(branch))).await;
     if found.is_ok() {
         return Ok(());
     }
@@ -281,7 +281,7 @@ async fn ensure_branch(token: &str, full_name: &str, branch: &str) -> AppResult<
     let default = repo["default_branch"].as_str().unwrap_or("main").to_owned();
     let head: serde_json::Value = get(
         token,
-        &format!("repos/{full_name}/git/ref/heads/{}", crate::providers::gitlab::percent_encode(&default)),
+        &format!("repos/{full_name}/git/ref/heads/{}", crate::util::percent_encode(&default)),
     )
     .await?;
     let sha = head["object"]["sha"]

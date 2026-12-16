@@ -4,14 +4,13 @@
 use tauri::State;
 
 use crate::commands::inbox::{api_for, azure_target, github_target, host_of};
-use crate::error::AppError;
-use crate::providers::gitlab::{self, MergeRequestDetail, MergeRequestUpdate};
+use crate::error::{AppError, AppResult};
+use crate::providers::gitlab;
 use crate::providers::host::HostKind;
+use crate::providers::model::{MergeRequestDetail, MergeRequestUpdate};
 use crate::providers::reviewers::{is_guid, next_ids, PersonRef, ReviewerAction};
 use crate::providers::{azure_pulls, github_pulls};
 use crate::state::AppState;
-
-type CommandResult<T> = Result<T, AppError>;
 
 fn no_update() -> MergeRequestUpdate {
     MergeRequestUpdate {
@@ -36,7 +35,7 @@ pub async fn change_reviewer(
     action: ReviewerAction,
     person: PersonRef,
     required: bool,
-) -> CommandResult<MergeRequestDetail> {
+) -> AppResult<MergeRequestDetail> {
     let host = host_of(&state, instance_id).await?;
     if !host.reviewers() || (action == ReviewerAction::SetRequired && !host.required_reviewers()) {
         return Err(host.unsupported());
@@ -81,7 +80,7 @@ pub async fn change_assignee(
     iid: i32,
     add: bool,
     person: PersonRef,
-) -> CommandResult<MergeRequestDetail> {
+) -> AppResult<MergeRequestDetail> {
     let host = host_of(&state, instance_id).await?;
     if !host.assignees() {
         return Err(host.unsupported());
@@ -107,7 +106,7 @@ pub async fn change_labels(
     project_id: i32,
     iid: i32,
     labels: Vec<String>,
-) -> CommandResult<MergeRequestDetail> {
+) -> AppResult<MergeRequestDetail> {
     if !host_of(&state, instance_id).await?.labels() {
         return Err(HostKind::Gitlab.unsupported());
     }

@@ -13,6 +13,8 @@ pub mod repo;
 pub mod scan;
 pub mod stream;
 pub mod templates;
+#[cfg(test)]
+pub mod test_support;
 pub mod unpushed;
 pub mod work_branch;
 pub mod editor;

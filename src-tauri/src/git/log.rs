@@ -231,6 +231,7 @@ pub async fn log(repo: &Path, skip: usize, limit: usize, filter: &LogFilter) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::git::test_support::run;
 
     const SHA_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const SHA_B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -283,23 +284,13 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kensa-log-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let run = |args: &[&str]| {
-            let out = std::process::Command::new("git")
-                .arg("-C")
-                .arg(&dir)
-                .args(["-c", "user.name=T", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
-                .args(args)
-                .output()
-                .unwrap();
-            assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-        };
-        run(&["init", "-q", "-b", "main"]);
-        run(&["commit", "-q", "--allow-empty", "-m", "one"]);
-        run(&["switch", "-q", "-c", "feat"]);
-        run(&["commit", "-q", "--allow-empty", "-m", "side"]);
-        run(&["switch", "-q", "main"]);
-        run(&["commit", "-q", "--allow-empty", "-m", "two"]);
-        run(&["merge", "-q", "--no-ff", "feat", "-m", "merge feat"]);
+        run(&dir, &["init", "-q", "-b", "main"]);
+        run(&dir, &["commit", "-q", "--allow-empty", "-m", "one"]);
+        run(&dir, &["switch", "-q", "-c", "feat"]);
+        run(&dir, &["commit", "-q", "--allow-empty", "-m", "side"]);
+        run(&dir, &["switch", "-q", "main"]);
+        run(&dir, &["commit", "-q", "--allow-empty", "-m", "two"]);
+        run(&dir, &["merge", "-q", "--no-ff", "feat", "-m", "merge feat"]);
         let first = log(&dir, 0, 2, &LogFilter::default()).await.unwrap();
         assert_eq!(first.total, 4);
         assert!(first.has_more);
@@ -319,17 +310,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    fn git_in(dir: &std::path::Path, args: &[&str]) {
-        let out = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(["-c", "user.name=Ada", "-c", "user.email=ada@t", "-c", "commit.gpgsign=false"])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-    }
-
     #[test]
     fn a_value_with_a_dash_is_not_an_option() {
         let filter = LogFilter { query: Some("--output=x".to_owned()), ..LogFilter::default() };
@@ -344,18 +324,18 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("kensa-filter-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        git_in(&dir, &["init", "-q", "-b", "main"]);
+        run(&dir, &["init", "-q", "-b", "main"]);
         std::fs::write(dir.join("old.txt"), "one\ntwo\nthree\nfour\nfive\n").unwrap();
-        git_in(&dir, &["add", "."]);
-        git_in(&dir, &["commit", "-q", "-m", "Add the old file"]);
-        git_in(&dir, &["mv", "old.txt", "new.txt"]);
-        git_in(&dir, &["commit", "-q", "-m", "Rename the file"]);
+        run(&dir, &["add", "."]);
+        run(&dir, &["commit", "-q", "-m", "Add the old file"]);
+        run(&dir, &["mv", "old.txt", "new.txt"]);
+        run(&dir, &["commit", "-q", "-m", "Rename the file"]);
         std::fs::write(dir.join("other.txt"), "x").unwrap();
-        git_in(&dir, &["add", "."]);
-        git_in(&dir, &["commit", "-q", "--author=Bob <bob@t>", "-m", "Add other"]);
-        git_in(&dir, &["switch", "-q", "-c", "side"]);
-        git_in(&dir, &["commit", "-q", "--allow-empty", "-m", "Only on side"]);
-        git_in(&dir, &["switch", "-q", "main"]);
+        run(&dir, &["add", "."]);
+        run(&dir, &["commit", "-q", "--author=Bob <bob@t>", "-m", "Add other"]);
+        run(&dir, &["switch", "-q", "-c", "side"]);
+        run(&dir, &["commit", "-q", "--allow-empty", "-m", "Only on side"]);
+        run(&dir, &["switch", "-q", "main"]);
 
         let summaries = |page: &LogPage| -> Vec<String> {
             page.commits.iter().map(|commit| commit.summary.clone()).collect()

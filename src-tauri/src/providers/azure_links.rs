@@ -19,7 +19,7 @@ use crate::providers::azure_boards_model::{
     commit_work_item_ids, pull_request_artifact_url, pull_work_item_ids, remove_relation_operation,
     suggestion_candidates,
 };
-use crate::providers::gitlab::percent_encode as encode;
+use crate::util::percent_encode;
 use crate::providers::issues::{Issue, LinkedCommit};
 
 /// The GUIDs a work item link needs for one repository.
@@ -43,8 +43,8 @@ async fn repo_ids(org: &Org, project: &str, repo: &str) -> AppResult<RepoIds> {
     }
     let path = format!(
         "{}/_apis/git/repositories/{}?api-version={API_VERSION}",
-        encode(project),
-        encode(repo)
+        percent_encode(project),
+        percent_encode(repo)
     );
     let answer = get(org, &path).await?;
     let ids = RepoIds {
@@ -61,7 +61,7 @@ async fn repo_ids(org: &Org, project: &str, repo: &str) -> AppResult<RepoIds> {
 }
 
 fn pull_path(project: &str, repo: &str, iid: i32) -> String {
-    format!("{}/_apis/git/repositories/{}/pullRequests/{iid}", encode(project), encode(repo))
+    format!("{}/_apis/git/repositories/{}/pullRequests/{iid}", percent_encode(project), percent_encode(repo))
 }
 
 async fn linked_ids(org: &Org, project: &str, repo: &str, iid: i32) -> AppResult<Vec<i32>> {
@@ -122,8 +122,8 @@ pub async fn suggested_issues(
 pub async fn commit_issues(org: &Org, project: &str, repo: &str, sha: &str) -> AppResult<Vec<Issue>> {
     let path = format!(
         "{}/_apis/git/repositories/{}/commitsbatch?api-version={API_VERSION}",
-        encode(project),
-        encode(repo)
+        percent_encode(project),
+        percent_encode(repo)
     );
     let answer = send(org, Method::POST, &path, &json!({ "ids": [sha], "includeWorkItems": true })).await?;
     Ok(rows_for(org, &commit_work_item_ids(&answer)).await)
@@ -134,8 +134,8 @@ pub async fn commit_issues(org: &Org, project: &str, repo: &str, sha: &str) -> A
 async fn linked_commit(org: &Org, link: &CommitLink) -> Option<LinkedCommit> {
     let path = format!(
         "_apis/git/repositories/{}/commits/{}?api-version={API_VERSION}",
-        encode(&link.repo_id),
-        encode(&link.sha)
+        percent_encode(&link.repo_id),
+        percent_encode(&link.sha)
     );
     let commit = get(org, &path).await.ok()?;
     Some(LinkedCommit {

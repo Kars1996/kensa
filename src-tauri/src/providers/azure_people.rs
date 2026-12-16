@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 use crate::error::{AppError, AppResult};
 use crate::providers::azure::{self, API_VERSION};
 use crate::providers::azure_boards::{Org, get, send};
-use crate::providers::gitlab::percent_encode as encode;
+use crate::util::percent_encode;
 use crate::providers::issues::IssuePerson;
 
 /// How long a project's roster is trusted before it is read again.
@@ -222,7 +222,7 @@ pub const PICKER_PATH: &str = "_apis/IdentityPicker/Identities?api-version=7.1-p
 
 pub fn graph_path(continuation: Option<&str>) -> String {
     match continuation {
-        Some(token) => format!("_apis/graph/users?continuationToken={}&api-version={PREVIEW}", encode(token)),
+        Some(token) => format!("_apis/graph/users?continuationToken={}&api-version={PREVIEW}", percent_encode(token)),
         None => format!("_apis/graph/users?api-version={PREVIEW}"),
     }
 }

@@ -3,17 +3,15 @@ use specta::Type;
 use tauri::State;
 
 use crate::commands::inbox::{api_for, azure_target, github_target, host_of, user_id_for};
-use crate::error::AppError;
+use crate::error::{AppError, AppResult};
 use crate::providers::azure;
 use crate::providers::github_pulls;
-use crate::providers::gitlab::Person;
+use crate::providers::model::Person;
 use crate::providers::host::HostKind;
 use crate::providers::azure_pulls;
 use crate::providers::gitlab;
 use crate::state::AppState;
 use crate::store::instances;
-
-type CommandResult<T> = Result<T, AppError>;
 
 /// The reactions GitHub has, as the GitLab name and the GitHub name. GitLab accepts any emoji.
 const REACTIONS: [(&str, &str); 8] = [
@@ -41,7 +39,7 @@ pub struct Reaction {
     pub mine: Option<String>,
 }
 
-fn gitlab_note(id: &str) -> CommandResult<i32> {
+fn gitlab_note(id: &str) -> AppResult<i32> {
     id.parse().map_err(|_| AppError::InvalidInput("That comment id is not valid.".to_owned()))
 }
 
@@ -64,7 +62,7 @@ pub async fn edit_note(
     note_id: String,
     discussion_id: String,
     body: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     if body.trim().is_empty() {
         return Err(AppError::InvalidInput("A comment cannot be empty.".to_owned()));
     }
@@ -88,7 +86,7 @@ pub async fn delete_note(
     iid: i32,
     note_id: String,
     discussion_id: String,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::delete_comment(&token, &name, &discussion_id, &note_id).await;
     }
@@ -109,7 +107,7 @@ pub async fn get_reactions(
     iid: i32,
     note_id: String,
     discussion_id: String,
-) -> CommandResult<Vec<Reaction>> {
+) -> AppResult<Vec<Reaction>> {
     // Azure has one reaction, a like. The user's own like is named by `like` too, since it is
     // taken back with the same call.
     if let Some(target) = azure_target(&state, instance_id, project_id).await? {
@@ -176,7 +174,7 @@ pub async fn toggle_reaction(
     discussion_id: String,
     name: String,
     mine: Option<String>,
-) -> CommandResult<()> {
+) -> AppResult<()> {
     if let Some(target) = azure_target(&state, instance_id, project_id).await? {
         if name != AZURE_LIKE {
             return Err(AppError::InvalidInput("Azure DevOps only has the like.".to_owned()));
@@ -216,7 +214,7 @@ pub async fn get_latest_commenter(
     instance_id: i32,
     project_id: i32,
     iid: i32,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     if let Some(target) = azure_target(&state, instance_id, project_id).await? {
         let Some((id, name)) = azure_pulls::latest_commenter(&target, iid).await else {
             return Ok(None);
@@ -243,7 +241,7 @@ pub async fn get_project_roles(
     state: State<'_, AppState>,
     instance_id: i32,
     project_id: i32,
-) -> CommandResult<Vec<ProjectRole>> {
+) -> AppResult<Vec<ProjectRole>> {
     if host_of(&state, instance_id).await? != HostKind::Gitlab {
         return Ok(Vec::new());
     }
@@ -270,7 +268,7 @@ pub async fn get_member_role(
     instance_id: i32,
     project_id: i32,
     user_id: i32,
-) -> CommandResult<Option<String>> {
+) -> AppResult<Option<String>> {
     if host_of(&state, instance_id).await? != HostKind::Gitlab {
         return Ok(None);
     }

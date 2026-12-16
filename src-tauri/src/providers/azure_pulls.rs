@@ -12,10 +12,10 @@ use crate::providers::azure::{self, segment};
 use crate::providers::azure_pull_search::{PullQuery, filter_rows};
 use crate::providers::github_pulls::epoch_secs;
 use crate::providers::lenient::nullable;
-use crate::providers::gitlab::{
-    ApprovalRule, ApprovalState, CommentPosition, Discussion, PositionKind, MergeRequestDetail, MergeRequestRow,
-    MrCommit, MrVersion, Note, NotePosition, Person, PipelineInfo, PipelineJob, RebaseMode,
-    ReviewerVote, VoteKind,
+use crate::providers::gitlab::{MrCommit, MrVersion, PipelineInfo, PipelineJob};
+use crate::providers::model::{
+    ApprovalRule, ApprovalState, CommentPosition, Discussion, MergeRequestDetail, MergeRequestRow, Note,
+    NotePosition, Person, PositionKind, RebaseMode, ReviewerVote, VoteKind,
 };
 
 const POLICY_MIN_REVIEWERS: &str = "fa4e907d-c16b-4a4c-9dfa-4906e5d171dd";

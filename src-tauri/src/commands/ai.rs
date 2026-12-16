@@ -19,9 +19,7 @@ use super::ai_structured::{
     rejects_forced_tool, rejects_output_config, rejects_response_format, schema_arg, strictify, Mode, Reply,
     TOKEN_CEILING,
 };
-use crate::error::AppError;
-
-type CommandResult<T> = Result<T, AppError>;
+use crate::error::{AppError, AppResult};
 
 const SERVICE: &str = "kensa";
 const KEY_NAME: &str = "ai-key";
@@ -44,7 +42,7 @@ pub struct AiConfig {
     pub prompt_only: bool,
 }
 
-fn key_entry() -> CommandResult<keyring::Entry> {
+fn key_entry() -> AppResult<keyring::Entry> {
     keyring::Entry::new(SERVICE, KEY_NAME).map_err(|error| AppError::Keychain(error.to_string()))
 }
 
@@ -58,7 +56,7 @@ pub fn ai_key_saved() -> bool {
 /// Save the key in the OS keychain. It never goes in the database, the logs or the webview again.
 #[tauri::command]
 #[specta::specta]
-pub fn ai_set_key(key: String) -> CommandResult<()> {
+pub fn ai_set_key(key: String) -> AppResult<()> {
     let key = key.trim();
     if key.is_empty() {
         return Err(AppError::InvalidInput("Paste a key first.".to_owned()));
@@ -68,7 +66,7 @@ pub fn ai_set_key(key: String) -> CommandResult<()> {
 
 #[tauri::command]
 #[specta::specta]
-pub fn ai_clear_key() -> CommandResult<()> {
+pub fn ai_clear_key() -> AppResult<()> {
     match key_entry()?.delete_credential() {
         Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
         Err(error) => Err(AppError::Keychain(error.to_string())),
@@ -97,7 +95,7 @@ pub(crate) fn agent_path() -> String {
     let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
+        use crate::util::NoWindow;
         let expand = |text: &str| {
             let mut out = text.to_owned();
             for (name, value) in std::env::vars() {
@@ -111,7 +109,7 @@ pub(crate) fn agent_path() -> String {
         ] {
             let output = std::process::Command::new("reg")
                 .args(["query", key, "/v", "Path"])
-                .creation_flags(0x0800_0000)
+                .no_window()
                 .output();
             if let Ok(output) = output {
                 let text = String::from_utf8_lossy(&output.stdout);
@@ -148,9 +146,10 @@ fn agent_command(program: &str) -> Command {
     // On Windows an agent is a .cmd script, which only a shell can start.
     #[cfg(windows)]
     {
+        use crate::util::NoWindow;
         let mut command = Command::new("cmd");
         command.args(["/C", program]);
-        command.creation_flags(0x0800_0000);
+        command.no_window();
         command.env("PATH", agent_path());
         command
     }
@@ -184,7 +183,7 @@ pub async fn ai_agents() -> Vec<AgentInfo> {
 }
 
 /// A model name goes on a command line, so it may only hold the characters a name has.
-fn safe_model(model: &str) -> CommandResult<&str> {
+fn safe_model(model: &str) -> AppResult<&str> {
     let model = model.trim();
     if model.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:/".contains(c)) {
         Ok(model)
@@ -193,7 +192,7 @@ fn safe_model(model: &str) -> CommandResult<&str> {
     }
 }
 
-async fn run_agent(mut command: Command, input: String) -> CommandResult<String> {
+async fn run_agent(mut command: Command, input: String) -> AppResult<String> {
     command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     // Run in an empty folder, so an agent has no project to wander into.
     command.current_dir(std::env::temp_dir());
@@ -231,7 +230,7 @@ struct Notes {
     retries: Vec<&'static str>,
 }
 
-fn http_client() -> CommandResult<reqwest::Client> {
+fn http_client() -> AppResult<reqwest::Client> {
     reqwest::Client::builder().timeout(HTTP_TIMEOUT).build().map_err(|error| AppError::Network(error.to_string()))
 }
 
@@ -262,7 +261,7 @@ impl LimitParam {
 }
 
 /// Send a request and return the status and body. A refused key is an error here.
-async fn send(request: reqwest::RequestBuilder) -> CommandResult<(u16, String)> {
+async fn send(request: reqwest::RequestBuilder) -> AppResult<(u16, String)> {
     let response = request.send().await.map_err(|error| AppError::Network(error.to_string()))?;
     let status = response.status().as_u16();
     let body = response.text().await.map_err(|error| AppError::Network(error.to_string()))?;
@@ -277,13 +276,13 @@ fn http_error(status: u16, body: &str) -> AppError {
     AppError::Network(format!("The model service answered {status}. {detail}"))
 }
 
-fn anthropic_key() -> CommandResult<String> {
+fn anthropic_key() -> AppResult<String> {
     key_entry()?
         .get_password()
         .map_err(|_| AppError::Unauthorized("No key is saved. Add one in Settings, AI.".to_owned()))
 }
 
-async fn anthropic_post(client: &reqwest::Client, key: &str, body: &serde_json::Value) -> CommandResult<(u16, String)> {
+async fn anthropic_post(client: &reqwest::Client, key: &str, body: &serde_json::Value) -> AppResult<(u16, String)> {
     send(
         client
             .post("https://api.anthropic.com/v1/messages")
@@ -303,7 +302,7 @@ async fn openai_post(
     mut body: serde_json::Value,
     limit: &LimitParam,
     tokens: u32,
-) -> CommandResult<(u16, String)> {
+) -> AppResult<(u16, String)> {
     let mut swapped = false;
     loop {
         body[limit.get()] = serde_json::json!(tokens);
@@ -325,11 +324,11 @@ async fn openai_post(
     }
 }
 
-fn read_json(text: &str) -> CommandResult<serde_json::Value> {
+fn read_json(text: &str) -> AppResult<serde_json::Value> {
     serde_json::from_str(text).map_err(|error| AppError::Network(error.to_string()))
 }
 
-async fn ask_anthropic(config: &AiConfig, system: &str, prompt: &str, max_tokens: u32) -> CommandResult<String> {
+async fn ask_anthropic(config: &AiConfig, system: &str, prompt: &str, max_tokens: u32) -> AppResult<String> {
     let key = anthropic_key()?;
     let client = http_client()?;
     let body = anthropic_text_body(&config.model, max_tokens, system, prompt);
@@ -344,7 +343,7 @@ async fn ask_anthropic(config: &AiConfig, system: &str, prompt: &str, max_tokens
     non_empty(answer)
 }
 
-fn non_empty(text: String) -> CommandResult<String> {
+fn non_empty(text: String) -> AppResult<String> {
     let text = text.trim().to_owned();
     if text.is_empty() {
         Err(AppError::Network("The model sent back nothing to read.".to_owned()))
@@ -353,7 +352,7 @@ fn non_empty(text: String) -> CommandResult<String> {
     }
 }
 
-async fn ask_openai(config: &AiConfig, system: &str, prompt: &str, max_tokens: u32) -> CommandResult<String> {
+async fn ask_openai(config: &AiConfig, system: &str, prompt: &str, max_tokens: u32) -> AppResult<String> {
     let base = openai_base(config);
     // A local model needs no key, so a missing one is only an error when the host asks for it.
     let key = key_entry().ok().and_then(|entry| entry.get_password().ok());
@@ -399,10 +398,10 @@ async fn run_chain<F, Fut>(
     max_tokens: u32,
     notes: &mut Notes,
     attempt: F,
-) -> CommandResult<(String, Mode)>
+) -> AppResult<(String, Mode)>
 where
     F: Fn(Mode, u32) -> Fut,
-    Fut: std::future::Future<Output = CommandResult<Step>>,
+    Fut: std::future::Future<Output = AppResult<Step>>,
 {
     let mut index = if chain.len() > 1 { remembered(memory_key, chain) } else { 0 };
     loop {
@@ -453,7 +452,7 @@ async fn anthropic_json(
     schema: &serde_json::Value,
     max_tokens: u32,
     notes: &mut Notes,
-) -> CommandResult<(String, Mode)> {
+) -> AppResult<(String, Mode)> {
     let key = anthropic_key()?;
     let client = http_client()?;
     let chain: &[Mode] =
@@ -490,7 +489,7 @@ async fn openai_json(
     schema: &serde_json::Value,
     max_tokens: u32,
     notes: &mut Notes,
-) -> CommandResult<(String, Mode)> {
+) -> AppResult<(String, Mode)> {
     let base = openai_base(config);
     let key = key_entry().ok().and_then(|entry| entry.get_password().ok());
     let client = http_client()?;
@@ -531,7 +530,7 @@ async fn agent_has_flag(cell: &'static tokio::sync::OnceCell<bool>, program: &st
         .await
 }
 
-async fn run_claude(config: &AiConfig, input: String, json_schema: Option<&str>) -> CommandResult<String> {
+async fn run_claude(config: &AiConfig, input: String, json_schema: Option<&str>) -> AppResult<String> {
     let mut command = agent_command("claude");
     command.args(["-p", "--output-format", if json_schema.is_some() { "json" } else { "text" }, "--permission-mode", "plan"]);
     if let Some(schema) = json_schema {
@@ -543,7 +542,7 @@ async fn run_claude(config: &AiConfig, input: String, json_schema: Option<&str>)
     run_agent(command, input).await
 }
 
-async fn run_codex(config: &AiConfig, input: String, schema_file: Option<&std::path::Path>) -> CommandResult<String> {
+async fn run_codex(config: &AiConfig, input: String, schema_file: Option<&std::path::Path>) -> AppResult<String> {
     let out = std::env::temp_dir().join(format!(
         "kensa-codex-{}-{}.txt",
         std::process::id(),
@@ -570,7 +569,7 @@ async fn agent_json(
     system: &str,
     prompt: &str,
     schema: &serde_json::Value,
-) -> CommandResult<(String, Mode)> {
+) -> AppResult<(String, Mode)> {
     let plain = format!("{system}\n\n{}\n\n{prompt}", prompt_suffix(schema));
     let enforced = format!("{system}\n\n{prompt}");
     if config.provider == "claude-code" {
@@ -638,7 +637,7 @@ fn log_call(config: &AiConfig, prompt_len: usize, started_at: f64, elapsed: f64,
 /// `max_tokens` caps the length of the answer. The call shows in the dev toolbar.
 #[tauri::command]
 #[specta::specta]
-pub async fn ai_complete(config: AiConfig, system: String, prompt: String, max_tokens: Option<u32>) -> CommandResult<String> {
+pub async fn ai_complete(config: AiConfig, system: String, prompt: String, max_tokens: Option<u32>) -> AppResult<String> {
     let started_at = crate::devtools::now_ms();
     let timer = std::time::Instant::now();
     let result = complete(&config, &system, &prompt, max_tokens.unwrap_or(DEFAULT_TOKENS)).await;
@@ -659,7 +658,7 @@ fn clip_prompt(prompt: &str) -> String {
     prompt.chars().take(MAX_PROMPT_CHARS).collect()
 }
 
-async fn complete(config: &AiConfig, system: &str, prompt: &str, max_tokens: u32) -> CommandResult<String> {
+async fn complete(config: &AiConfig, system: &str, prompt: &str, max_tokens: u32) -> AppResult<String> {
     let prompt = clip_prompt(prompt);
     // An agent has no token limit flag, so a runaway answer is cut by length.
     let cut = |text: String| text.chars().take(max_tokens as usize * 4).collect::<String>();
@@ -697,7 +696,7 @@ pub async fn ai_complete_json(
     json_schema: String,
     max_tokens: Option<u32>,
     attempt: u32,
-) -> CommandResult<JsonReply> {
+) -> AppResult<JsonReply> {
     let schema: serde_json::Value = serde_json::from_str(&json_schema)
         .map_err(|error| AppError::InvalidInput(format!("The schema is not JSON. {error}")))?;
     let started_at = crate::devtools::now_ms();

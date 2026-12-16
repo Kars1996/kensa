@@ -287,33 +287,7 @@ pub async fn compare_with_head(repo: &Path, sha: &str) -> AppResult<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn run(dir: &Path, args: &[&str]) -> String {
-        let out = std::process::Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(["-c", "user.name=Ada", "-c", "user.email=ada@t", "-c", "commit.gpgsign=false"])
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
-        String::from_utf8_lossy(&out.stdout).trim().to_owned()
-    }
-
-    fn commit_file(dir: &Path, name: &str, text: &str) -> String {
-        std::fs::write(dir.join(name), text).unwrap();
-        run(dir, &["add", "."]);
-        run(dir, &["commit", "-q", "-m", &format!("change {name}")]);
-        run(dir, &["rev-parse", "HEAD"])
-    }
-
-    fn temp(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("kensa-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        run(&dir, &["init", "-q", "-b", "main"]);
-        dir
-    }
+    use crate::git::test_support::{commit_file, run, temp};
 
     fn text_of(dir: &Path, name: &str) -> String {
         std::fs::read_to_string(dir.join(name)).unwrap_or_default().replace("\r\n", "\n")

@@ -17,21 +17,20 @@ use crate::git::branches;
 use crate::providers::azure_boards::Org;
 use crate::providers::azure_people;
 use crate::providers::azure_pulls::{self, Target};
-use crate::providers::gitlab::{self, Api, LabelInfo, MergeRequestRow};
+use crate::providers::gitlab::{self, Api};
+use crate::providers::model::{LabelInfo, MergeRequestRow};
 use crate::providers::host::HostKind;
 use crate::providers::pr_create::{self, CreatedRequest, HostBranches, NewRequest};
 use crate::secrets;
 use crate::state::AppState;
 use crate::store::{instances, local_repos, merge_requests};
 
-type CommandResult<T> = Result<T, AppError>;
-
 /// The patch of a range is cut here, so a huge change cannot fill memory. The UI refuses a change
 /// that big for the model anyway.
 const MAX_PATCH_BYTES: usize = 3 * 1024 * 1024;
 const MAX_COMMITS: usize = 100;
 
-pub(crate) async fn repo_root(state: &State<'_, AppState>, repo_id: i32) -> CommandResult<PathBuf> {
+pub(crate) async fn repo_root(state: &State<'_, AppState>, repo_id: i32) -> AppResult<PathBuf> {
     let repo = local_repos::find(state.db().await?, repo_id)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("local repo {repo_id}")))?;
@@ -50,7 +49,7 @@ fn bare_host(url: &str) -> String {
 pub(crate) async fn resolve(
     state: &State<'_, AppState>,
     root: &Path,
-) -> CommandResult<(instances::Instance, String)> {
+) -> AppResult<(instances::Instance, String)> {
     let all = instances::list(state.db().await?).await?;
     if let Some((org, project, repo)) = branches::origin_azure(root).await {
         let wanted = format!("https://dev.azure.com/{org}");
@@ -85,7 +84,7 @@ async fn host_for(
     state: &State<'_, AppState>,
     instance_id: i32,
     project: &str,
-) -> CommandResult<(Host, instances::Instance)> {
+) -> AppResult<(Host, instances::Instance)> {
     let db = state.db().await?;
     let instance = instances::find(db, instance_id)
         .await?
@@ -156,7 +155,7 @@ pub struct PrContext {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_pr_context(state: State<'_, AppState>, repo_id: i32) -> CommandResult<PrContext> {
+pub async fn get_pr_context(state: State<'_, AppState>, repo_id: i32) -> AppResult<PrContext> {
     let root = repo_root(&state, repo_id).await?;
     let (instance, project) = resolve(&state, &root).await?;
     let local = remote_branches(&root).await;
@@ -197,7 +196,7 @@ pub async fn list_remote_branches(
     state: State<'_, AppState>,
     repo_id: i32,
     query: String,
-) -> CommandResult<Vec<String>> {
+) -> AppResult<Vec<String>> {
     let root = repo_root(&state, repo_id).await?;
     let (instance, project) = resolve(&state, &root).await?;
     let needle = query.trim().to_lowercase();
@@ -222,7 +221,7 @@ pub async fn list_remote_branches(
 /// The pull request templates the repository keeps, for the host it is on.
 #[tauri::command]
 #[specta::specta]
-pub async fn get_pr_templates(state: State<'_, AppState>, repo_id: i32) -> CommandResult<Vec<PrTemplate>> {
+pub async fn get_pr_templates(state: State<'_, AppState>, repo_id: i32) -> AppResult<Vec<PrTemplate>> {
     let root = repo_root(&state, repo_id).await?;
     let (instance, _) = resolve(&state, &root).await?;
     let kind = HostKind::of(&instance.kind);
@@ -317,7 +316,7 @@ pub async fn get_branch_range(
     repo_id: i32,
     base: String,
     head: String,
-) -> CommandResult<BranchRange> {
+) -> AppResult<BranchRange> {
     let root = repo_root(&state, repo_id).await?;
     let Some(base_name) = base_ref(&root, &base).await else {
         return Ok(BranchRange { base: None, commits: Vec::new(), files: Vec::new(), patch: String::new(), truncated: false });
@@ -366,7 +365,7 @@ pub async fn search_request_people(
     instance_id: i32,
     project: String,
     query: String,
-) -> CommandResult<Vec<RequestPerson>> {
+) -> AppResult<Vec<RequestPerson>> {
     // Azure DevOps people belong to the organisation. The project is the part before the repository,
     // and an issue gives a bare project, so no repository or user lookup is needed.
     let instance = instances::find(state.db().await?, instance_id)
@@ -425,7 +424,7 @@ pub async fn list_request_labels(
     state: State<'_, AppState>,
     instance_id: i32,
     project: String,
-) -> CommandResult<Vec<LabelInfo>> {
+) -> AppResult<Vec<LabelInfo>> {
     let (host, _) = host_for(&state, instance_id, &project).await?;
     match host {
         Host::Gitlab(api) => {
@@ -449,7 +448,7 @@ pub async fn create_merge_request(
     instance_id: i32,
     project: String,
     params: NewRequest,
-) -> CommandResult<CreatedRequest> {
+) -> AppResult<CreatedRequest> {
     if params.title.trim().is_empty() {
         return Err(AppError::InvalidInput("A request needs a title.".to_owned()));
     }
@@ -480,7 +479,7 @@ pub async fn find_existing_request(
     instance_id: i32,
     project: String,
     source_branch: String,
-) -> CommandResult<Option<MergeRequestRow>> {
+) -> AppResult<Option<MergeRequestRow>> {
     let (host, _) = host_for(&state, instance_id, &project).await?;
     let found = match host {
         Host::Gitlab(api) => {
