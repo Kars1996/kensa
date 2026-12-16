@@ -49,7 +49,18 @@ const MAX_LOOKUPS = 4;
 const MAX_LOOKUP_LINES = 160;
 const MAX_FINDINGS = 12;
 
-const SYSTEM = `You review a merge request for a careful human reviewer. You only see the diff, so you can be wrong.
+/** What is under review. A branch has no request yet, so there is no one else to catch a mistake. */
+export type ReviewSubject = 'request' | 'branch';
+
+const INTRO: Record<ReviewSubject, string> = {
+  request: 'You review a merge request for a careful human reviewer.',
+  branch:
+    'You review a local branch before it is pushed or opened as a merge request, for the developer who wrote it. The title is the branch name and the description says what it is compared with. Review it with the same care and the same strict evidence rules as a merge request that other people will read.'
+};
+
+const system = (
+  subject: ReviewSubject
+) => `${INTRO[subject]} You only see the diff, so you can be wrong.
 Your answer has two lists, "need" and "findings". Fill only one of them and leave the other empty.
 
 1. If you need to read code outside the diff to judge something, list what to read in "need" as path, start line and end line. At most ${MAX_LOOKUPS} ranges of at most ${MAX_LOOKUP_LINES} lines each, from the new version of a file in this repository. You may ask in at most ${MAX_ROUNDS - 1} rounds.
@@ -66,12 +77,28 @@ Rules:
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim();
 
-type Options = {
+type MergeRequestOptions = {
   queryClient: QueryClient;
   instanceId: number;
   projectId: number;
   iid: number;
   headSha: string;
+  onStatus?: (status: string) => void;
+};
+
+type PatchOptions = {
+  queryClient: QueryClient;
+  /** Where the saved review goes, with `reviewKey`. */
+  cacheKey: string;
+  /** The commit the patch ends at. A review is only current for this commit. */
+  sha: string;
+  title: string;
+  description: string;
+  patch: string;
+  /** The new version of a file, or `null` when it cannot be read. */
+  readFile: (path: string) => Promise<string | null>;
+  /** What the patch belongs to. The default is a merge request. */
+  subject?: ReviewSubject;
   onStatus?: (status: string) => void;
 };
 
@@ -88,12 +115,36 @@ export async function reviewMergeRequest({
   iid,
   headSha,
   onStatus
-}: Options): Promise<SavedReview> {
-  const mrKey = `${instanceId}:${projectId}:${iid}`;
+}: MergeRequestOptions): Promise<SavedReview> {
   const [detail, patch] = await Promise.all([
     queryClient.fetchQuery(mergeRequestQuery(instanceId, projectId, iid)),
     queryClient.fetchQuery(mergeRequestPatchQuery(instanceId, projectId, iid, headSha))
   ]);
+  return reviewPatch({
+    queryClient,
+    cacheKey: reviewKey(`${instanceId}:${projectId}:${iid}`),
+    sha: headSha,
+    title: detail.row.title,
+    description: detail.description,
+    patch,
+    readFile: (path) =>
+      commands.getMergeRequestFile(instanceId, projectId, headSha, path).catch(() => null),
+    onStatus
+  });
+}
+
+/** The same review for any patch: a merge request, or a branch that is not pushed yet. */
+export async function reviewPatch({
+  queryClient,
+  cacheKey,
+  sha: headSha,
+  title,
+  description,
+  patch,
+  readFile,
+  subject = 'request',
+  onStatus
+}: PatchOptions): Promise<SavedReview> {
   const prepared = prepareDiff(queryClient, patch);
   if (prepared.tooBig) throw new Error(prepared.tooBig);
   const changed = new Set(patchFilesOf(patch).map((file) => file.name));
@@ -101,9 +152,7 @@ export async function reviewMergeRequest({
   const fileCache = new Map<string, string[] | null>();
   const lines = async (path: string) => {
     if (!fileCache.has(path)) {
-      const text = await commands
-        .getMergeRequestFile(instanceId, projectId, headSha, path)
-        .catch(() => null);
+      const text = await readFile(path);
       fileCache.set(path, text === null ? null : text.split(/\r?\n/));
     }
     return fileCache.get(path) ?? null;
@@ -111,8 +160,8 @@ export async function reviewMergeRequest({
 
   const looked: string[] = [];
   const base = [
-    `Title: ${detail.row.title}`,
-    `Description:\n${detail.description || '(none)'}`,
+    `Title: ${title}`,
+    `Description:\n${description || '(none)'}`,
     skippedNote(prepared.skipped),
     `Diff:\n${prepared.text}`
   ]
@@ -130,7 +179,7 @@ export async function reviewMergeRequest({
     raw = await askAiJson<ReviewAnswer>(queryClient, {
       name: 'review_round',
       schema: REVIEW_SCHEMA,
-      system: SYSTEM,
+      system: system(subject),
       prompt: `${base}${context}${closing}`,
       maxTokens: AI_TOKENS.review,
       check: (answer) =>
@@ -210,6 +259,6 @@ export async function reviewMergeRequest({
     (a, b) => trust[a.confidence] - trust[b.confidence] || rank[a.severity] - rank[b.severity]
   );
   const saved = { sha: headSha, findings, looked };
-  storeAi(queryClient, reviewKey(mrKey), JSON.stringify(saved));
+  storeAi(queryClient, cacheKey, JSON.stringify(saved));
   return saved;
 }

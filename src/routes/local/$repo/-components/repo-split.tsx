@@ -48,6 +48,14 @@ function Tabs({ repoId }: { repoId: number }) {
       >
         {COPY.localRepo.tabs.branches}
       </Link>
+      <Link
+        to='/local/$repo/preview'
+        params={params}
+        activeProps={{ className: 'active' }}
+        className={TAB_CLASS}
+      >
+        {COPY.localRepo.tabs.preview}
+      </Link>
     </div>
   );
 }
