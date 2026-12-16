@@ -1684,8 +1684,6 @@ pub async fn reset_vote(target: &Target, number: i32, username: &str) -> AppResu
         .map(|_| ())
 }
 
-// ---- reviewers and labels ----
-
 /// One write to a pull request, as data. The builders make it, so a test can check it.
 #[derive(Debug, PartialEq)]
 pub struct Call {
@@ -1779,8 +1777,6 @@ pub async fn set_labels(target: &Target, number: i32, wanted: &[String]) -> AppR
     }
     Ok(())
 }
-
-// ---- search for linking ----
 
 /// Find pull requests of the organisation for the picker that links one to a work item. A number or
 /// an address asks for that one pull request. Words filter the newest hundred, since Azure has no
@@ -2311,8 +2307,6 @@ mod tests {
         assert_eq!(row.iid, 42);
     }
 
-    // ---- reviewers and labels ----
-
     #[test]
     fn adds_a_reviewer_with_no_vote_and_the_required_mark() {
         let call = reviewer_put("AB-12", 0, true);
@@ -2354,8 +2348,6 @@ mod tests {
         assert!(find_reviewer(&pull.reviewers, "Bo").is_some());
         assert!(find_reviewer(&pull.reviewers, "nobody").is_none());
     }
-
-    // ---- tolerant reading of real answers ----
 
     #[test]
     fn reads_nulls_where_a_deleted_account_or_a_group_has_none() {

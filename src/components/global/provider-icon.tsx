@@ -10,7 +10,6 @@ const FILES = import.meta.glob('../../assets/providers/*.svg', {
 
 const urlOf = (name: string) => FILES[`../../assets/providers/${name}.svg`];
 
-/** The logo of GitHub or GitLab. */
 export function ProviderIcon({
   kind,
   size = 16,

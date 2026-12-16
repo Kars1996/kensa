@@ -2534,8 +2534,6 @@ mod tests {
         assert_eq!(project_path("group/sub/project!42"), "group/sub/project");
     }
 
-    // ---- tolerant reading of real answers ----
-
     const MINIMAL: &str = r#"{ "iid": 12, "project_id": 3, "title": "Fix it",
         "author": { "id": 1, "name": "Ada", "username": "ada" },
         "source_branch": "fix", "target_branch": "main",

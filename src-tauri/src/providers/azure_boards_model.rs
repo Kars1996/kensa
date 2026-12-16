@@ -52,8 +52,6 @@ pub fn closed_names<'a>(states: impl IntoIterator<Item = &'a IssueState>) -> Vec
 
 const DESCRIPTION: &str = "System.Description";
 
-// ---- states and priority ----
-
 /// Kensa's category for an Azure state category. Azure says `Proposed` for both a fresh backlog item
 /// ("New") and an item that is ready to start ("Approved", "To Do"), so the state name decides:
 /// names that say ready or committed are `Todo`, the rest are `Backlog`. `Resolved` is work that
@@ -111,8 +109,6 @@ pub fn priority_from_azure(value: &Value) -> u8 {
     }
 }
 
-// ---- people ----
-
 /// A picture address Kensa can load without a token. Azure's own identity images need the token,
 /// so only addresses on other hosts count as public.
 fn public_avatar(url: &str) -> Option<String> {
@@ -148,8 +144,6 @@ pub fn person_from(value: &Value) -> Option<IssuePerson> {
 pub fn unknown_person() -> IssuePerson {
     IssuePerson { id: String::new(), name: "Unknown".to_owned(), username: String::new(), avatar_url: None }
 }
-
-// ---- work items ----
 
 pub fn web_url(org_url: &str, project: &str, id: i32) -> String {
     format!("{org_url}/{}/_workitems/edit/{id}", percent_encode(project))
@@ -290,8 +284,6 @@ pub fn state_of_requests(known: &[RequestState], total: usize) -> RequestState {
     summarize_states(known, total.saturating_sub(known.len()))
 }
 
-// ---- delete and restore ----
-
 /// The path that deletes a work item. Without `destroy` Azure moves it to the recycle bin. With
 /// it the item is gone for good, which needs a permission most people do not have.
 pub fn delete_path(project: &str, id: i32, destroy: bool, api_version: &str) -> String {
@@ -369,8 +361,6 @@ pub fn deleted_from(instance_id: i32, project: &str, answer: &Value) -> Vec<Dele
 pub fn description_of(item: &Value) -> String {
     html_to_markdown(item["fields"][DESCRIPTION].as_str().unwrap_or_default())
 }
-
-// ---- relations ----
 
 /// A pull request named by a work item link.
 #[derive(Debug, PartialEq, Eq)]
@@ -503,8 +493,6 @@ pub fn commit_work_item_ids(answer: &Value) -> Vec<i32> {
     }
     ids
 }
-
-// ---- mentions ----
 
 /// The work items a text names with `#123` or `AB#123`, in the order they first appear. A `#` counts
 /// only after a space, a bracket or a line start, so anchors in addresses, entities such as `&#38;`
@@ -670,8 +658,6 @@ pub fn suggestion_candidates(
     out
 }
 
-// ---- history ----
-
 /// A text value of a change, when there is one.
 fn change_text(value: &Value) -> Option<String> {
     match value {
@@ -769,8 +755,6 @@ pub fn events_from(updates: &Value) -> Vec<IssueEvent> {
         .collect()
 }
 
-// ---- comments ----
-
 /// A comment. Azure says in `format` whether the text is Markdown or HTML, and old comments have
 /// no format, which means HTML.
 pub fn comment_from(comment: &Value) -> Option<IssueComment> {
@@ -793,8 +777,6 @@ pub fn comment_from(comment: &Value) -> Option<IssueComment> {
         edited: !modified.is_empty() && second(created) != second(modified),
     })
 }
-
-// ---- WIQL ----
 
 fn quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', "''"))
@@ -984,8 +966,6 @@ pub fn assignee_value(raw: &str, people: &[IssuePerson]) -> String {
         None => raw.to_owned(),
     }
 }
-
-// ---- JSON Patch ----
 
 fn field_op(op: &str, field: &str, value: Value) -> Value {
     json!({ "op": op, "path": format!("/fields/{field}"), "value": value })
@@ -1726,8 +1706,6 @@ mod tests {
         assert!(mentioned_work_items("#0 and #1234567890").is_empty());
         assert_eq!(mentioned_work_items("```\n#1\n```\nafter #2"), [2]);
     }
-
-    // ---- delete, restore and linked pull requests ----
 
     #[test]
     fn delete_goes_to_the_recycle_bin_unless_destroy_is_set() {

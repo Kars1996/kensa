@@ -60,8 +60,6 @@ async fn repo_ids(org: &Org, project: &str, repo: &str) -> AppResult<RepoIds> {
     Ok(ids)
 }
 
-// ---- reading ----
-
 fn pull_path(project: &str, repo: &str, iid: i32) -> String {
     format!("{}/_apis/git/repositories/{}/pullRequests/{iid}", encode(project), encode(repo))
 }
@@ -156,8 +154,6 @@ pub async fn linked_commits(org: &Org, links: &[CommitLink]) -> Vec<LinkedCommit
         .flatten()
         .collect()
 }
-
-// ---- writing ----
 
 async fn work_item_with_relations(org: &Org, id: i32) -> AppResult<Value> {
     get(org, &format!("_apis/wit/workitems/{id}?$expand=relations&api-version={API_VERSION}")).await

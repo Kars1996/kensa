@@ -49,8 +49,6 @@ static SEARCHES: LazyLock<Store> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static DIRECTORIES: LazyLock<Mutex<HashMap<String, (Instant, Vec<(IssuePerson, String)>)>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
-// ---- matching ----
-
 /// Lower case with the common Latin accents removed, so "Zoë" is found by "zoe" and the other way.
 pub fn fold(text: &str) -> String {
     text.chars()
@@ -136,8 +134,6 @@ pub fn filter_ranked(people: Vec<IssuePerson>, query: &str, limit: usize) -> Vec
     hits.truncate(limit);
     hits
 }
-
-// ---- reading answers ----
 
 /// The version the identity picker and the graph still ask for.
 const PREVIEW: &str = "7.1-preview.1";
@@ -235,8 +231,6 @@ pub fn descriptors_path(descriptors: &[String]) -> String {
     format!("_apis/identities?subjectDescriptors={}&api-version={API_VERSION}", descriptors.join(","))
 }
 
-// ---- what a token may not do ----
-
 /// A source of people that the token was refused.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Scope {
@@ -287,8 +281,6 @@ pub async fn all_pages(org: &Org, path: &str, top: usize) -> Vec<Value> {
     rows
 }
 
-// ---- cache ----
-
 fn cache_key(org_url: &str, part: &str) -> String {
     format!("{}\n{}", org_url.to_lowercase(), part.to_lowercase())
 }
@@ -335,8 +327,6 @@ pub fn forget_roster(org_url: &str, project: &str) {
 fn roster_age(org_url: &str, project: &str) -> Option<Duration> {
     cached(&ROSTERS, &cache_key(org_url, project), ROSTER_TTL).map(|(age, _)| age)
 }
-
-// ---- search ----
 
 fn vssps(org: &Org) -> Option<Org> {
     Some(Org { instance_id: org.instance_id, url: vssps_url(&org.url)?, token: org.token.clone() })

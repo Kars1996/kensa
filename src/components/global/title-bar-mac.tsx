@@ -2,7 +2,6 @@ import { TabStrip } from '@/components/global/tab-strip';
 import { useSetting } from '@/hooks/use-setting';
 
 import { NavCluster } from './nav-cluster';
-// todo: better mac drag area (inspo from slack?)
 const TRAFFIC_LIGHTS_WIDTH = 68; // native lights width (x16 y15)
 
 export function SidebarTopRowMac() {

@@ -163,8 +163,6 @@ pub struct ConflictFileContent {
     pub segments: Vec<Segment>,
 }
 
-// ---------- running git ----------
-
 /// Run git for a write with the silence timeout, never a fixed one.
 async fn write(dir: &Path, args: &[&str], ok: &[i32]) -> AppResult<(i32, String)> {
     let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
@@ -224,8 +222,6 @@ fn style(diff3: bool) -> &'static str {
         "merge.conflictStyle=merge"
     }
 }
-
-// ---------- names and folders ----------
 
 fn root(data_dir: &Path) -> PathBuf {
     data_dir.join("conflicts")
@@ -307,8 +303,6 @@ fn save_meta(data_dir: &Path, meta: &Meta) -> AppResult<()> {
     std::fs::write(meta_path(data_dir, &meta.id), text)?;
     Ok(())
 }
-
-// ---------- reading the worktree ----------
 
 /// The stages git keeps for each unmerged path: bit 1 is the base, bit 2 stage 2, bit 4 stage 3.
 async fn unmerged(dir: &Path) -> AppResult<BTreeMap<String, u8>> {
@@ -541,8 +535,6 @@ pub async fn status(data_dir: &Path, id: &str) -> AppResult<ConflictStatus> {
         head,
     })
 }
-
-// ---------- start, stop ----------
 
 /// Remove the worktree and the notes of a session. A merge or rebase in it is abandoned.
 pub async fn remove(data_dir: &Path, id: &str) -> AppResult<()> {
@@ -777,8 +769,6 @@ async fn start(dir: &Path, strategy: Strategy, diff3: bool, target: &str) -> App
     Ok(output)
 }
 
-// ---------- reading one file ----------
-
 fn pieces_to_segments(pieces: &[Piece]) -> Vec<Segment> {
     let mut next = 0;
     pieces
@@ -876,8 +866,6 @@ async fn file_without_text(
     }
     content
 }
-
-// ---------- resolving ----------
 
 /// Write the text the user settled on and stage it. A text that still holds conflict markers is refused.
 pub async fn save(
@@ -1002,8 +990,6 @@ pub async fn reopen(data_dir: &Path, id: &str, path: &str) -> AppResult<Conflict
     status(data_dir, id).await
 }
 
-// ---------- finishing ----------
-
 /// The arguments of the commit that ends the merge, or of the step that continues a rebase.
 pub fn commit_args(strategy: Strategy, message: &str, no_verify: bool) -> AppResult<Vec<String>> {
     let mut args: Vec<String> = Vec::new();
@@ -1083,8 +1069,6 @@ pub fn push_plan(data_dir: &Path, id: &str, no_verify: bool) -> AppResult<Plan> 
         ),
     })
 }
-
-// ---------- tests ----------
 
 #[cfg(test)]
 mod tests {
