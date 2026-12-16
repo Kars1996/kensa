@@ -443,8 +443,17 @@ function PrForm({ repoId, ctx, source, workItemId, pushed, ahead }: FormProps) {
     onError: (error) => setNotice(describeError(error))
   });
 
+  // Ctrl+Enter in the editor reaches both the editor and the form before React renders again. A ref
+  // stops the second call.
+  const sending = useRef(false);
   const submit = () => {
-    if (ready && !create.isPending) create.mutate();
+    if (!ready || sending.current) return;
+    sending.current = true;
+    create.mutate(undefined, {
+      onSettled: () => {
+        sending.current = false;
+      }
+    });
   };
   const onKey = (event: React.KeyboardEvent) => {
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {

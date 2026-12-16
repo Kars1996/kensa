@@ -315,8 +315,12 @@ function CreateForm({
     kind !== '' &&
     !create.isPending &&
     uploading === 0;
+  // Ctrl+Enter in the editor reaches both the editor and the form before React renders again, so
+  // `ready` is still true for the second call. A ref closes that gap.
+  const sending = useRef(false);
   const submit = () => {
-    if (!ready) return;
+    if (!ready || sending.current) return;
+    sending.current = true;
     create.mutate(
       {
         instanceId,
@@ -334,6 +338,9 @@ function CreateForm({
         }
       },
       {
+        onSettled: () => {
+          sending.current = false;
+        },
         onSuccess: (issue) => {
           setLast({ instanceId, project: chosenProject, kind });
           if (more) {
