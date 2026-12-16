@@ -5,17 +5,13 @@ import { useNavigate } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { FaArrowRight, FaCodeBranch, FaMagic } from 'react-icons/fa';
 
-import {
-  BranchPicker,
-  ChangesCard,
-  ClosesPicker,
-  LabelsPicker,
-  PeoplePicker,
-  PILL,
-  PrPillPicker,
-  TogglePill,
-  WorkItemsPicker
-} from '@/components/global/create-pr-parts';
+import { BranchPicker } from '@/components/global/create-pr/branch-picker';
+import { ChangesCard } from '@/components/global/create-pr/changes-card';
+import { ClosesPicker } from '@/components/global/create-pr/closes-picker';
+import { LabelsPicker } from '@/components/global/create-pr/labels-picker';
+import { PeoplePicker } from '@/components/global/create-pr/people-picker';
+import { PILL, PrPillPicker, TogglePill } from '@/components/global/create-pr/pill-picker';
+import { WorkItemsPicker } from '@/components/global/create-pr/work-items-picker';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Private } from '@/components/global/private';
 import { SparkLabel } from '@/components/global/spark-label';
