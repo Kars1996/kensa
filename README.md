@@ -104,8 +104,8 @@ Git is your own `git`, so your config, credentials, hooks and signing apply. Dif
 ## Releasing
 
 1. Raise the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
-2. Commit, then `git tag v0.2.1 && git push origin v0.2.1`.
-3. The `release` workflow builds the installers, signs them and attaches `latest.json`.
+2. Merge to `main`. The `release` workflow sees a version with no tag, builds the installers, signs them and attaches `latest.json`. A push without a version bump builds nothing.
+3. To rebuild or publish by hand, run the `release` workflow from the Actions tab, or push a tag such as `v0.2.1`.
 
 Updates are signed with a key that is not in the repository. Generate one with `npx tauri signer generate -w ~/.tauri/kensa.key`, put the public half in `src-tauri/tauri.conf.json`, and add the private half as the `TAURI_SIGNING_PRIVATE_KEY` repository secret. Lose it and installed copies can no longer update. To build signed locally, set `TAURI_SIGNING_PRIVATE_KEY` to the key path (and an empty `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) before `npm run tauri build`.
 

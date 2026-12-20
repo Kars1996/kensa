@@ -1,13 +1,51 @@
 name: release
 
-# Push a tag such as v0.2.1 to publish. The installers, their signatures and latest.json land on
-# the release, and every installed Kensa finds the new version from latest.json.
+# Every push to main publishes a release when the version in package.json has no tag yet, so
+# raising the version is what ships an update. Pushing a v* tag by hand, or running the workflow
+# from the Actions tab, also works. The installers, their signatures and latest.json land on the
+# release, and every installed Kensa finds the new version from latest.json.
 on:
   push:
+    branches: [main]
     tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tauri=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -n 1)
+          if [ "$version" != "$tauri" ] || [ "$version" != "$cargo" ]; then
+            echo "::error::Versions differ: package.json $version, tauri.conf.json $tauri, Cargo.toml $cargo"
+            exit 1
+          fi
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] || [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            publish=true
+          elif git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            publish=false
+          else
+            publish=true
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "Release $tag, publish=$publish"
+
   publish:
+    needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
     permissions:
       contents: write
     strategy:
@@ -39,8 +77,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Kensa ${{ github.ref_name }}
+          tagName: ${{ needs.prepare.outputs.tag }}
+          releaseName: Kensa ${{ needs.prepare.outputs.tag }}
           releaseBody: See the commits since the last tag for what changed.
           releaseDraft: false
           includeUpdaterJson: true
