@@ -39,7 +39,7 @@ pub enum Side {
 
 /// The label after a marker, when `line` is that marker. A marker is `size` copies of `ch`, then
 /// the end of the line or a space and a label.
-fn marker<'a>(line: &'a str, ch: char, size: usize) -> Option<&'a str> {
+fn marker(line: &str, ch: char, size: usize) -> Option<&str> {
     let text = line.trim_end_matches(['\n', '\r']);
     let count = text.chars().take_while(|found| *found == ch).count();
     if count != size {

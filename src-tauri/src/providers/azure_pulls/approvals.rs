@@ -193,7 +193,7 @@ fn rule_of(evaluation: &AzEvaluation, people: &[&AzReviewer]) -> ApprovalRule {
 pub enum Vote {
     Approved,
     ApprovedWithSuggestions,
-    NoVote,
+    Reset,
     WaitingForAuthor,
     Rejected,
 }
@@ -203,7 +203,7 @@ impl Vote {
         match self {
             Self::Approved => 10,
             Self::ApprovedWithSuggestions => 5,
-            Self::NoVote => 0,
+            Self::Reset => 0,
             Self::WaitingForAuthor => -5,
             Self::Rejected => -10,
         }
@@ -310,7 +310,7 @@ pub async fn reset_vote(target: &Target, number: i32, username: &str) -> AppResu
     };
     let path = format!("{}/reviewers/{}", target.pull_path(number), segment(&reviewer.who.id));
     target
-        .write(Method::PUT, &path, Some(&json!({ "vote": Vote::NoVote.value() })))
+        .write(Method::PUT, &path, Some(&json!({ "vote": Vote::Reset.value() })))
         .await
         .map(|_| ())
 }

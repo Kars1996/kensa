@@ -18,6 +18,7 @@ pub const DOT_COLOR: [u8; 4] = [239, 68, 68, 255];
 const LETTER_COLOR: [u8; 4] = [24, 16, 0, 255];
 
 /// Side of the square taskbar overlay image. Windows scales it down to 16 pixels.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const OVERLAY_SIZE: u32 = 32;
 
 const GLYPH_COLS: usize = 3;
@@ -39,6 +40,7 @@ pub struct Rgba {
 }
 
 impl Rgba {
+    #[cfg_attr(not(windows), allow(dead_code))]
     fn blank(width: u32, height: u32) -> Self {
         Self { width, height, data: vec![0; (width * height * 4) as usize] }
     }
@@ -92,6 +94,7 @@ fn draw_marker(image: &mut Rgba, left: u32, top: u32, width: u32, height: u32) {
 }
 
 /// The taskbar overlay: the marker alone, filling a square image.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn overlay() -> Rgba {
     let mut image = Rgba::blank(OVERLAY_SIZE, OVERLAY_SIZE);
     draw_marker(&mut image, 0, 0, OVERLAY_SIZE, OVERLAY_SIZE);

@@ -75,17 +75,13 @@ pub async fn pull_commits(target: &Target, number: i32) -> AppResult<Vec<MrCommi
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[derive(Default)]
 pub(super) struct AzChangeList {
     #[serde(alias = "changes")]
     change_entries: Vec<AzChange>,
     next_skip: i32,
 }
 
-impl Default for AzChangeList {
-    fn default() -> Self {
-        Self { change_entries: Vec::new(), next_skip: 0 }
-    }
-}
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]

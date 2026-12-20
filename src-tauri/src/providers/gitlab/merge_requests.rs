@@ -38,11 +38,10 @@ pub async fn merge_request(
             }
         }
     );
-    if matches!(rules, Err(AppError::NotFound(_)) | Err(AppError::Unauthorized(_))) && !skip_rules {
-        if let Ok(mut set) = no_approval_rules().lock() {
+    if matches!(rules, Err(AppError::NotFound(_)) | Err(AppError::Unauthorized(_))) && !skip_rules
+        && let Ok(mut set) = no_approval_rules().lock() {
             set.insert(host);
         }
-    }
     let raw = raw?;
     let row = to_row(&raw, instance_id, "");
     let mut warnings = Vec::new();

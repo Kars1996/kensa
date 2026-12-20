@@ -189,12 +189,11 @@ impl Session {
     pub async fn ask(&self, method: &str, params: Value) -> Result<Value, RpcError> {
         self.touch();
         let mut result = self.rpc.request(method, params.clone(), REQUEST_TIMEOUT).await;
-        if let Err(RpcError::Server { code, .. }) = &result {
-            if *code == CONTENT_MODIFIED || *code == SERVER_CANCELLED {
+        if let Err(RpcError::Server { code, .. }) = &result
+            && (*code == CONTENT_MODIFIED || *code == SERVER_CANCELLED) {
                 tokio::time::sleep(Duration::from_millis(400)).await;
                 result = self.rpc.request(method, params, REQUEST_TIMEOUT).await;
             }
-        }
         self.touch();
         result
     }
@@ -204,11 +203,10 @@ impl Session {
         let _ = self.rpc.request("shutdown", Value::Null, SHUTDOWN_TIMEOUT).await;
         self.rpc.notify("exit", Value::Null);
         let child = self.child.lock().await.take();
-        if let Some(mut child) = child {
-            if tokio::time::timeout(Duration::from_secs(2), child.wait()).await.is_err() {
+        if let Some(mut child) = child
+            && tokio::time::timeout(Duration::from_secs(2), child.wait()).await.is_err() {
                 let _ = child.kill().await;
             }
-        }
     }
 }
 

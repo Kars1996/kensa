@@ -113,11 +113,10 @@ pub(crate) fn agent_path() -> String {
                 .output();
             if let Ok(output) = output {
                 let text = String::from_utf8_lossy(&output.stdout);
-                if let Some(line) = text.lines().find(|line| line.contains("REG_")) {
-                    if let Some((_, value)) = line.split_once("REG_EXPAND_SZ").or_else(|| line.split_once("REG_SZ")) {
+                if let Some(line) = text.lines().find(|line| line.contains("REG_"))
+                    && let Some((_, value)) = line.split_once("REG_EXPAND_SZ").or_else(|| line.split_once("REG_SZ")) {
                         parts.extend(expand(value.trim()).split(';').map(str::to_owned));
                     }
-                }
             }
         }
         let app_data = std::env::var("APPDATA").unwrap_or_default();
