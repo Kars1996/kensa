@@ -15,8 +15,8 @@ import { PERSONAL_ENTRIES } from './personal';
 import { PROFILE_ENTRIES } from './profile';
 import { PULL_REQUEST_ENTRIES } from './pull-requests';
 import { SHELL_ENTRIES } from './shell';
-import { UPLOAD_ENTRIES } from './uploads';
 import type { SettingEntry } from './types';
+import { UPLOAD_ENTRIES } from './uploads';
 
 /**
  * The single list of every setting a person can change in Kensa. The settings search, the settings

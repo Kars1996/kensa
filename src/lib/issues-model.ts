@@ -8,11 +8,12 @@ import type {
   IssueState,
   StatusCategory
 } from '@/lib/bindings.gen';
-import { issueKey } from './keys.ts';
 import { formatAge } from '@/lib/format';
 import { fitsRequestFilter } from '@/lib/issues-requests';
 
 import type { IssuesView } from '@/constants/settings';
+
+import { issueKey } from './keys.ts';
 
 /** The order Linear shows the groups in: what is being worked on first, what is finished last. */
 const CATEGORY_ORDER: StatusCategory[] = ['started', 'todo', 'backlog', 'done', 'canceled'];

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { issueKey, mrKeyOf } from './keys.ts';
 import {
   branchKey,
   dueState,
@@ -14,7 +15,6 @@ import {
   showsDone,
   sortItems
 } from './personal-model.ts';
-import { issueKey, mrKeyOf } from './keys.ts';
 
 const req = (iid, branch, workItemIds = [], projectId = 7, projectPath = 'Shop/web') => ({
   instanceId: 1,
@@ -102,7 +102,10 @@ test('an unknown place has only itself, and no place appears twice', () => {
 });
 
 test('labels name the place', () => {
-  assert.equal(scopeLabel({ kind: 'request', key: mrKeyOf({ instanceId: 1, projectId: 7, iid: 12 }) }), '!12');
+  assert.equal(
+    scopeLabel({ kind: 'request', key: mrKeyOf({ instanceId: 1, projectId: 7, iid: 12 }) }),
+    '!12'
+  );
   assert.equal(scopeLabel({ kind: 'issue', key: issueKey({ instanceId: 1, id: 456 }) }), '#456');
   assert.equal(
     scopeLabel({ kind: 'branch', key: branchKey(1, 'Shop/web', 'feat/a:b') }),
@@ -130,7 +133,11 @@ const item = (id, over = {}) => ({
 
 test('groups put the current place first and keep the order inside', () => {
   const refs = resolveScopes({ kind: 'request', instanceId: 1, projectId: 7, iid: 12 }, facts);
-  const items = [item(1, { scopeKind: 'issue', scopeKey: issueKey({ instanceId: 1, id: 1242 }) }), item(2), item(3)];
+  const items = [
+    item(1, { scopeKind: 'issue', scopeKey: issueKey({ instanceId: 1, id: 1242 }) }),
+    item(2),
+    item(3)
+  ];
   const groups = groupByScope(items, refs);
   assert.deepEqual(
     groups.map((group) => group.scope.kind),

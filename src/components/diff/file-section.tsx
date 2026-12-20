@@ -10,12 +10,6 @@ import { useSetting } from '@/hooks/use-setting';
 import { useResolvedTheme } from '@/hooks/use-theme';
 import { logDiffProblem } from '@/lib/diff-report';
 import { cn } from '@/lib/utils';
-import {
-  UNSAFE_CSS,
-  UNSAFE_CSS_LIGHT,
-  UNSAFE_CSS_THEMED,
-  markedLinesCss
-} from './patch-view-css';
 
 import { COPY } from '@/constants';
 
@@ -26,6 +20,7 @@ import { ImageDiff } from './image-diff';
 import { isDownloadable, isImagePath, isVideoPath, type MediaSource } from './media';
 import { hydrationFits } from './patch-repair';
 import { fileAnchor, fileStats, patchOfFile, splitPath } from './patch-stats';
+import { UNSAFE_CSS, UNSAFE_CSS_LIGHT, UNSAFE_CSS_THEMED, markedLinesCss } from './patch-view-css';
 import { useSymbolInteraction } from './symbol-popover';
 import { useFindPaint } from './use-find-paint';
 import { VideoDiff } from './video-diff';

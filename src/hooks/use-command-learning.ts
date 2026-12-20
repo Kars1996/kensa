@@ -3,9 +3,9 @@ import { useCallback } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { useSetting } from '@/hooks/use-setting';
-import { pushRecent } from '@/lib/recent';
 import { recordPick, type Learned } from '@/lib/command-rank';
 import { read, write } from '@/lib/notify';
+import { pushRecent } from '@/lib/recent';
 
 const NONE: Learned = {};
 const NO_RECENTS: string[] = [];

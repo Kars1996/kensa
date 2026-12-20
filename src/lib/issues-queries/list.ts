@@ -9,10 +9,10 @@ import {
 } from '@tanstack/react-query';
 
 import type { IssueFilter, IssuePage, IssuePerson } from '@/lib/bindings.gen';
-import { issueKey } from '@/lib/keys';
 import { appendRows, baseFilter, narrowFilter, SAVED_STALE_MS } from '@/lib/issues-model';
-import { queryKeys } from '@/lib/query-keys';
 import { RETRY_GAP_MS, api, useIssueFixtures, useIssueInstances } from '@/lib/issues-queries/core';
+import { issueKey } from '@/lib/keys';
+import { queryKeys } from '@/lib/query-keys';
 
 import type { IssuesView } from '@/constants/settings';
 

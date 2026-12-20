@@ -8,9 +8,9 @@ import { toast } from '@/components/global/toaster';
 import { useConflictRepo } from '@/hooks/use-conflicts';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useSetting } from '@/hooks/use-setting';
-import { fileNameOf } from '@/lib/paths';
 import type { LspHover, LspLocation, LspSettings, LspStatus } from '@/lib/bindings.gen';
 import { commands, describeError } from '@/lib/ipc';
+import { fileNameOf } from '@/lib/paths';
 import { queryKeys } from '@/lib/query-keys';
 
 import { LSP_COPY } from '@/constants';

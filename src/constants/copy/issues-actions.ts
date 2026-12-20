@@ -82,8 +82,7 @@ export const ISSUES_ACTIONS_COPY = {
     deletedBy: (name: string, age: string) => `Deleted by ${name}, ${age} ago`,
     deletedAgo: (age: string) => `Deleted ${age} ago`,
     loadFailed: 'Could not read the recycle bin. Check your connection and try again.',
-    permissionHint:
-      'Permanent delete needs a permission on the host that most people do not have.',
+    permissionHint: 'Permanent delete needs a permission on the host that most people do not have.',
     menuHint: 'Delete'
   },
   requests: {
@@ -97,9 +96,8 @@ export const ISSUES_ACTIONS_COPY = {
       closed: 'Closed'
     },
     stateLabel: (state: string) =>
-      ({ unknown: 'Status not loaded', open: 'Open', merged: 'Merged', closed: 'Closed' })[
-        state
-      ] ?? state,
+      ({ unknown: 'Status not loaded', open: 'Open', merged: 'Merged', closed: 'Closed' })[state] ??
+      state,
     draft: 'Draft',
     by: (name: string) => `by ${name}`,
     notLoaded: (id: number) => `!${id} · status not loaded`,
@@ -116,8 +114,7 @@ export const ISSUES_ACTIONS_COPY = {
       return parts.length > 0 ? parts.join(', ') : 'No review yet';
     },
     create: 'Create pull request',
-    createHint:
-      'Open the pull request dialog for a clone of this project, with this issue linked',
+    createHint: 'Open the pull request dialog for a clone of this project, with this issue linked',
     noClone: 'No local clone of this project is known.',
     locate: 'Locate a clone…',
     clone: 'Clone it…',

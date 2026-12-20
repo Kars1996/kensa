@@ -22,12 +22,12 @@ import { SelectField } from '@/components/ui/select';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { closeWorkFlow, useWorkFlowState } from '@/hooks/use-work-flow';
-import { mrKeyOf } from '@/lib/keys';
 import type { WorkResult } from '@/lib/bindings.gen';
 import { commands, describeError, type LocalRepo } from '@/lib/ipc';
+import { useIssueFixtures } from '@/lib/issues-queries/core';
 import { issueDetailQuery } from '@/lib/issues-queries/detail';
 import { useIssueActions } from '@/lib/issues-queries/mutations';
-import { useIssueFixtures } from '@/lib/issues-queries/core';
+import { mrKeyOf } from '@/lib/keys';
 import { instancesQuery, mergeRequestQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
@@ -63,9 +63,7 @@ function useProgress(opId: string | null) {
 }
 
 const targetKey = (target: WorkTarget) =>
-  target.kind === 'request'
-    ? `r:${mrKeyOf(target)}`
-    : `i:${target.instanceId}:${target.id}`;
+  target.kind === 'request' ? `r:${mrKeyOf(target)}` : `i:${target.instanceId}:${target.id}`;
 
 /** The dialog behind every "Work on this" button. Mount it once, in the root route. */
 export function WorkFlowDialog() {

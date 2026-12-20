@@ -22,25 +22,25 @@ Our twist: Kensa is a desktop app, so we also own the process, the disk and the 
 
 These are limits, not goals. A change that breaks one needs a reason in its description.
 
-| Area                                 | Budget                                                            |
-| ------------------------------------ | ----------------------------------------------------------------- |
-| Frame rate while scrolling or moving | 120 fps on a 120 Hz display. Never below 60 fps.                  |
-| Click to visible response            | Under 100 ms. Local data shows in one frame.                      |
-| Open a screen whose data is cached   | First paint with data in under 50 ms. No spinner.                 |
+| Area                                   | Budget                                                                |
+| -------------------------------------- | --------------------------------------------------------------------- |
+| Frame rate while scrolling or moving   | 120 fps on a 120 Hz display. Never below 60 fps.                      |
+| Click to visible response              | Under 100 ms. Local data shows in one frame.                          |
+| Open a screen whose data is cached     | First paint with data in under 50 ms. No spinner.                     |
 | Open a screen whose data is not cached | First paint of the shell in under 50 ms. Data fills in as it arrives. |
-| App start to usable window           | Under 400 ms on a warm start.                                     |
-| Commands that read the cache         | Under 5 ms in the core.                                           |
-| Commands that run `git`              | Never more than one process per user action where git allows it.  |
-| Memory, idle                         | Under 250 MB. Diffs outside the viewport are not in memory as DOM. |
-| Main-thread task                     | No task longer than 50 ms.                                        |
-| JavaScript for the first screen      | Under 300 KB gzip. Route and diff code load later.                |
+| App start to usable window             | Under 400 ms on a warm start.                                         |
+| Commands that read the cache           | Under 5 ms in the core.                                               |
+| Commands that run `git`                | Never more than one process per user action where git allows it.      |
+| Memory, idle                           | Under 250 MB. Diffs outside the viewport are not in memory as DOM.    |
+| Main-thread task                       | No task longer than 50 ms.                                            |
+| JavaScript for the first screen        | Under 300 KB gzip. Route and diff code load later.                    |
 
 ## How data flows (the "local database")
 
 Kensa has three cache layers. Data moves down only when the layer above misses.
 
-| Layer | Where                         | Holds                                              | Lives for                                         | Invalidated by                             |
-| ----- | ----------------------------- | -------------------------------------------------- | ------------------------------------------------- | ------------------------------------------ |
+| Layer | Where                          | Holds                                              | Lives for                                         | Invalidated by                             |
+| ----- | ------------------------------ | -------------------------------------------------- | ------------------------------------------------- | ------------------------------------------ |
 | L0    | TanStack Query, in the webview | Anything the UI showed                             | `gcTime` 24 h; `staleTime` 30 s by default        | Query keys after a user action or an event |
 | L1    | SQLite `blob_cache` and tables | Commit patches, file versions at a commit, MR data | Until the size cap (512 MB); oldest rows go first | Never for immutable data; events for MRs   |
 | L2    | `git`, the provider API        | The truth                                          | n/a                                               | n/a                                        |

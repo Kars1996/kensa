@@ -1,5 +1,3 @@
-
-
 // The first-run intro, ported from design/onboarding-intro.html. Every beat is a pure function of
 // the clock `t`, so a frame is the same however the clock got there.
 export const DURATION = 5.9;
@@ -16,7 +14,8 @@ export const outCubic = (x: number) => 1 - Math.pow(1 - x, 3);
 
 export const inCubic = (x: number) => x * x * x;
 
-export const inOutCubic = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+export const inOutCubic = (x: number) =>
+  x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 
 export const outExpo = (x: number) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
 
@@ -39,4 +38,5 @@ export function pal(x: number): [number, number, number] {
   return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 }
 
-export const rgba = (c: readonly number[], a: number) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+export const rgba = (c: readonly number[], a: number) =>
+  `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;

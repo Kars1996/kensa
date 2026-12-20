@@ -3593,7 +3593,7 @@ dependencies = [
 
 [[package]]
 name = "kensa"
-version = "0.2.139"
+version = "0.2.141"
 dependencies = [
  "base64 0.23.1",
  "futures-util",

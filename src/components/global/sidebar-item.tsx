@@ -42,7 +42,15 @@ type ItemProps = {
   onCustomize?: () => void;
 };
 
-export function SidebarItem({ to, icon: Icon, label, count, attention, pageId, onCustomize }: ItemProps) {
+export function SidebarItem({
+  to,
+  icon: Icon,
+  label,
+  count,
+  attention,
+  pageId,
+  onCustomize
+}: ItemProps) {
   const { pathname } = useLocation();
   const [visibility, setVisibility] = useSetting('sidebarVisibility');
   const [badge] = useSetting('sidebarBadge');

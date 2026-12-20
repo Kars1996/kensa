@@ -1,6 +1,10 @@
 import { useState } from 'react';
 
-import { SELECTION_ACTION_CLASS, SelectionAction, SelectionBar } from '@/components/global/selection-bar';
+import {
+  SELECTION_ACTION_CLASS,
+  SelectionAction,
+  SelectionBar
+} from '@/components/global/selection-bar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Issue } from '@/lib/bindings.gen';
 import { cn } from '@/lib/utils';
@@ -25,9 +29,16 @@ export function IssueSelectionBar({
   return (
     <SelectionBar count={issues.length} onClear={onClear}>
       {KINDS.map((kind) => (
-        <Popover key={kind} open={open === kind} onOpenChange={(next) => setOpen(next ? kind : null)}>
+        <Popover
+          key={kind}
+          open={open === kind}
+          onOpenChange={(next) => setOpen(next ? kind : null)}
+        >
           <PopoverTrigger
-            className={cn(SELECTION_ACTION_CLASS, 'data-popup-open:bg-surface-2 data-popup-open:text-foreground')}
+            className={cn(
+              SELECTION_ACTION_CLASS,
+              'data-popup-open:bg-surface-2 data-popup-open:text-foreground'
+            )}
           >
             {COPY.issues.bulk[kind]}
           </PopoverTrigger>
@@ -36,7 +47,11 @@ export function IssueSelectionBar({
           </PopoverContent>
         </Popover>
       ))}
-      <SelectionAction label={COPY.issues.row.delete.replace('…', '')} onClick={onDelete} destructive />
+      <SelectionAction
+        label={COPY.issues.row.delete.replace('…', '')}
+        onClick={onDelete}
+        destructive
+      />
     </SelectionBar>
   );
 }

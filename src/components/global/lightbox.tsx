@@ -8,8 +8,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { FaChevronDown, FaChevronUp, FaDownload, FaLink, FaTimes } from 'react-icons/fa';
 
 import { useAsset } from '@/hooks/use-asset';
-import { fileNameOf } from '@/lib/paths';
 import { commands, describeError } from '@/lib/ipc';
+import { fileNameOf } from '@/lib/paths';
 import { instancesQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 

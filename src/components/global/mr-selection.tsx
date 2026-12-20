@@ -8,8 +8,8 @@ import { type RowSelection } from '@/components/global/mr-table';
 import { SelectionAction, SelectionBar } from '@/components/global/selection-bar';
 import { useRangeSelection } from '@/hooks/use-range-selection';
 import { useSnooze } from '@/hooks/use-snooze';
-import { mrKeyOf } from '@/lib/keys';
 import type { MergeRequestRow } from '@/lib/ipc';
+import { mrKeyOf } from '@/lib/keys';
 import { markRead, markUnread } from '@/lib/notify';
 
 import { COPY } from '@/constants';

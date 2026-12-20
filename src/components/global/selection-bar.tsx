@@ -68,10 +68,7 @@ export function SelectionAction({
     <button
       type='button'
       onClick={onClick}
-      className={cn(
-        SELECTION_ACTION_CLASS,
-        destructive && 'text-negative hover:text-negative'
-      )}
+      className={cn(SELECTION_ACTION_CLASS, destructive && 'text-negative hover:text-negative')}
     >
       {icon}
       {label}

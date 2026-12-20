@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
+import { COLUMN_WIDTH } from './board-layout';
 import { LabelPill, PersonAvatar } from './issue-chips';
 import { PriorityIcon, StatusIcon } from './issue-icons';
 import { ParentChip, useParents } from './issue-parents';
@@ -18,8 +19,6 @@ import type { PickerKind } from './issue-picker';
 import { rowId } from './issue-row';
 import { RequestChip } from './request-chip';
 import { useIssueDrag } from './status-drag';
-
-import { COLUMN_WIDTH } from './board-layout';
 
 /** The part of a card that is only looks, so the card in the page and the one in hand match. */
 function CardFace({

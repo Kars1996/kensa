@@ -3,8 +3,8 @@ import type { ReactNode } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import type { Issue, IssuePatch } from '@/lib/bindings.gen';
 import { formatAgo } from '@/lib/format';
-import { toUnixSeconds } from '@/lib/people';
 import { type RowChange } from '@/lib/issues-model';
+import { toUnixSeconds } from '@/lib/people';
 import { useShortcuts } from '@/lib/shortcuts';
 import { cn } from '@/lib/utils';
 

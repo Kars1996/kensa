@@ -1,7 +1,7 @@
-import { mrKeyOf } from '@/lib/keys';
 import { useFlagged } from '@/hooks/use-flagged';
 import { useInboxRows } from '@/hooks/use-focus';
 import { useSetting } from '@/hooks/use-setting';
+import { mrKeyOf } from '@/lib/keys';
 
 /** The numbers beside the sidebar pages, from the cached inbox. */
 export function useInboxCounts() {

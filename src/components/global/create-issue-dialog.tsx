@@ -10,7 +10,6 @@ import {
 } from 'react-icons/fa';
 
 import { Kbd } from '@/components/global/kbd';
-import { MarkdownEditor } from './markdown-editor';
 import { PillPicker, type PillPickerProps } from '@/components/global/pill-picker';
 import { Toggle } from '@/components/global/toggle';
 import { Button } from '@/components/ui/button';
@@ -41,6 +40,7 @@ import {
 
 import { COPY } from '@/constants';
 
+import { MarkdownEditor } from './markdown-editor';
 import { useCreateIssueForm, type FormProps } from './use-create-issue-form';
 
 const copy = COPY.issues.create;

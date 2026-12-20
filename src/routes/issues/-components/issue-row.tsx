@@ -3,13 +3,13 @@ import { useState, type MouseEvent } from 'react';
 import { FaCheck, FaChevronRight, FaGripVertical, FaRegComment } from 'react-icons/fa';
 
 import { Input } from '@/components/ui/input';
-import { issueKey } from '@/lib/keys';
 import type { Issue } from '@/lib/bindings.gen';
 import { listRowHeight } from '@/lib/display';
 import { formatWhen } from '@/lib/format';
 import { useIssueDisplay } from '@/lib/issues-display';
-import { toUnixSeconds } from '@/lib/people';
 import { selectModeOf, type SelectMode } from '@/lib/issues-model';
+import { issueKey } from '@/lib/keys';
+import { toUnixSeconds } from '@/lib/people';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';

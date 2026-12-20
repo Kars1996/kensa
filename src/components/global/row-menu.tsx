@@ -1,8 +1,8 @@
-import { Kbd } from '@/components/global/kbd';
 import type { ReactNode } from 'react';
 
 import { FaCheck } from 'react-icons/fa';
 
+import { Kbd } from '@/components/global/kbd';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -65,11 +65,7 @@ function ActionItem({ entry }: { entry: Action }) {
       className='justify-between gap-6'
     >
       {entry.label}
-      {entry.shortcut && (
-        <Kbd className='ml-auto'>
-          {entry.shortcut}
-        </Kbd>
-      )}
+      {entry.shortcut && <Kbd className='ml-auto'>{entry.shortcut}</Kbd>}
       {entry.checked && <FaCheck size={10} className='size-2.5 shrink-0 text-foreground-muted' />}
     </ContextMenuItem>
   );

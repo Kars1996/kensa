@@ -15,6 +15,7 @@ import {
   fixtureSearchRequests,
   fixtureUnlinkRequest
 } from '@/lib/issues-fixtures/requests';
+import { LINK_STALE_MS, api, useIssueFixtures } from '@/lib/issues-queries/core';
 import {
   requestKey,
   unresolvedIds,
@@ -24,7 +25,6 @@ import {
 import { inboxQuery, pastMergeRequestsQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
-import { LINK_STALE_MS, api, useIssueFixtures } from '@/lib/issues-queries/core';
 
 import { COPY } from '@/constants';
 

@@ -7,8 +7,8 @@ import {
   PROJECTS,
   rows
 } from '@/lib/issues-fixtures/data';
-import { clone, failDelete, wait } from '@/lib/issues-fixtures/util';
 import { fail } from '@/lib/issues-fixtures/issues';
+import { clone, failDelete, wait } from '@/lib/issues-fixtures/util';
 
 /** The recycle bin. The first two were deleted before, so the Recently deleted view has rows. */
 const bin: Array<{ meta: DeletedIssue; fixture: Fixture | null }> = [

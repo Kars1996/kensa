@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 
-import { Kbd } from '@/components/global/kbd';
 import { Avatar } from '@/components/global/avatar';
 import { Card } from '@/components/global/card';
+import { Kbd } from '@/components/global/kbd';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';
 import { useProfile } from '@/hooks/use-profile';

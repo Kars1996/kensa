@@ -4,11 +4,11 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 
 import { toast } from '@/components/global/toaster';
 import type { DeletedIssue, Issue, IssueDetail, IssuePage } from '@/lib/bindings.gen';
-import { issueKey } from '@/lib/keys';
 import { describeError } from '@/lib/ipc';
+import { api, useIssueFixtures, useIssueInstances } from '@/lib/issues-queries/core';
+import { issueKey } from '@/lib/keys';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
-import { api, useIssueFixtures, useIssueInstances } from '@/lib/issues-queries/core';
 
 import { COPY } from '@/constants';
 

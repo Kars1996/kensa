@@ -34,7 +34,9 @@ test('alignment is kept', () => {
 });
 
 test('a picture in a cell is kept as markdown inside the cell', () => {
-  const withImage = ['| Name | Shot |', '| --- | --- |', '| a | ![b](https://x/y.png) |'].join('\n');
+  const withImage = ['| Name | Shot |', '| --- | --- |', '| a | ![b](https://x/y.png) |'].join(
+    '\n'
+  );
   const out = manager.serialize(manager.parse(withImage));
   assert.match(out, /\| a\s+\| !\[b\]\(https:\/\/x\/y\.png\) \|/);
   assert.equal(manager.serialize(manager.parse(out)), out);

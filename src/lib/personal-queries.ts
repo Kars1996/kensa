@@ -8,13 +8,13 @@ import {
   type QueryClient
 } from '@tanstack/react-query';
 
-import { mrKeyOf } from '@/lib/keys';
 import type { NewPersonalItem, PersonalItem, PersonalPatch } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
 import { commands } from '@/lib/ipc';
 import { mentionedWorkItems } from '@/lib/issues-model';
-import { requestIssuesQuery } from '@/lib/issues-queries/requests';
 import { useIssueFixtures } from '@/lib/issues-queries/core';
+import { requestIssuesQuery } from '@/lib/issues-queries/requests';
+import { mrKeyOf } from '@/lib/keys';
 import {
   EMPTY_FACTS,
   resolveScopes,

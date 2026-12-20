@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router';
 
-import { mrKeyOf } from '@/lib/keys';
 import { FlagBadge } from '@/components/global/flag-badge';
 import { MrListPage } from '@/components/global/mr-list-page';
 import { useFlagged } from '@/hooks/use-flagged';
+import { mrKeyOf } from '@/lib/keys';
 
 import { COPY } from '@/constants';
 

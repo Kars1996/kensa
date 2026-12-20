@@ -1,9 +1,9 @@
 import { open } from '@tauri-apps/plugin-dialog';
 
-import { fileNameOf } from '@/lib/paths';
 import type { UploadedFile } from '@/lib/bindings.gen';
 import type { HostInfo } from '@/lib/hosts';
 import { commands } from '@/lib/ipc';
+import { fileNameOf } from '@/lib/paths';
 import { uploadName, type UploadNaming } from '@/lib/upload-names';
 
 import { COPY } from '@/constants';

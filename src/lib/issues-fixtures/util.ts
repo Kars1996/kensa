@@ -1,5 +1,3 @@
-
-
 export const wait = <T>(value: T, ms = 140) =>
   new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
 

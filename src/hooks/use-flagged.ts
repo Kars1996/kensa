@@ -4,8 +4,8 @@ import { useQueries } from '@tanstack/react-query';
 
 import { useInboxRows } from '@/hooks/use-focus';
 import { useSetting } from '@/hooks/use-setting';
-import { mrKeyOf } from '@/lib/keys';
 import { evaluateFlags, summarizePatch, type Flag } from '@/lib/flags';
+import { mrKeyOf } from '@/lib/keys';
 import { mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
 
 // Looking at every request would cost a patch each. The first ones are the ones that wait longest.
@@ -65,4 +65,3 @@ export function useFlagged() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [waiting, rules, categories, stamp]);
 }
-

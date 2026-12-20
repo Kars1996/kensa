@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-import { Kbd } from '@/components/global/kbd';
 import { Card } from '@/components/global/card';
+import { Kbd } from '@/components/global/kbd';
 import { Markdown } from '@/components/global/markdown';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';

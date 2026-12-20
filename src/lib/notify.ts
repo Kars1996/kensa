@@ -5,9 +5,9 @@ import {
   sendNotification
 } from '@tauri-apps/plugin-notification';
 
-import { mrKeyOf } from '@/lib/keys';
 import { commands } from '@/lib/ipc';
 import type { MergeRequestRow } from '@/lib/ipc';
+import { mrKeyOf } from '@/lib/keys';
 import { settingsQuery } from '@/lib/queries';
 import { DEFAULT_VOICES, playSound, SOUND_DEFAULT_ON, type SoundEvent } from '@/lib/sound';
 

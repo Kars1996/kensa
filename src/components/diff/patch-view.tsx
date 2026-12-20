@@ -3,10 +3,10 @@ import { useCallback, useMemo, useRef, type ReactNode } from 'react';
 import type { FileDiffMetadata, FileDiffContentsLoader } from '@pierre/diffs';
 
 import type { LspBinding } from '@/hooks/use-lsp';
-import { type DiffStyle, FileSection, type LineNote } from './file-section';
 
 import { DiffBoundary } from './diff-fallback';
 import { DiffFindBar } from './diff-find-bar';
+import { type DiffStyle, FileSection, type LineNote } from './file-section';
 import { type MediaSource } from './media';
 import { fileAnchor, usePatchFiles } from './patch-stats';
 import { FindProvider, useDiffFind } from './use-diff-find';

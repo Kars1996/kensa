@@ -141,9 +141,7 @@ export function GroupingMenu({
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onExpandAll} className='justify-between'>
               {copy.expandAll}
-              <Kbd tone='soft'>
-                *
-              </Kbd>
+              <Kbd tone='soft'>*</Kbd>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={onCollapseAll}>{copy.collapseAll}</DropdownMenuItem>
           </>

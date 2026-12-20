@@ -11,11 +11,11 @@ import { Private } from '@/components/global/private';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { useApplyTheme } from '@/hooks/use-theme';
-import { fileNameOf } from '@/lib/paths';
-import { mrKeyOf } from '@/lib/keys';
 import { formatWhen } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
 import { commands, type MergeRequestRow } from '@/lib/ipc';
+import { mrKeyOf } from '@/lib/keys';
+import { fileNameOf } from '@/lib/paths';
 import { toUnixSeconds } from '@/lib/people';
 import { inboxQuery, instancesQuery, settingsQuery } from '@/lib/queries';
 
@@ -219,7 +219,11 @@ function TrayPopover() {
             label={copy.snooze}
             onClick={() => void act('tray-snooze-all')}
           />
-          <TrayAction icon={FaBellSlash} label={copy.pause} onClick={() => void act('tray-pause')} />
+          <TrayAction
+            icon={FaBellSlash}
+            label={copy.pause}
+            onClick={() => void act('tray-pause')}
+          />
         </nav>
       </div>
     </main>

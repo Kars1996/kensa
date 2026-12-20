@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 import { useSetting } from '@/hooks/use-setting';
-import { fileNameOf } from '@/lib/paths';
 import { useHost } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
+import { fileNameOf } from '@/lib/paths';
 import { useShellActions } from '@/lib/shell-context';
 import {
   hasShell,

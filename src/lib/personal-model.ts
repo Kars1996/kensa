@@ -1,6 +1,7 @@
+import type { PersonalItem } from '@/lib/bindings.gen';
+
 // Only type imports from the app, so `node --test src/lib/personal-model.test.mjs` can read this file.
 import { issueKey, mrKeyOf } from './keys.ts';
-import type { PersonalItem } from '@/lib/bindings.gen';
 
 /**
  * Personal notes and todos belong to a place. The places that relate to where the user is (a
@@ -38,8 +39,7 @@ export type Place =
   | { kind: 'general' };
 
 export const placeScope = (place: Place): Scope => {
-  if (place.kind === 'request')
-    return { kind: 'request', key: mrKeyOf(place) };
+  if (place.kind === 'request') return { kind: 'request', key: mrKeyOf(place) };
   if (place.kind === 'issue') return { kind: 'issue', key: issueKey(place) };
   if (place.kind === 'branch')
     return {
@@ -71,8 +71,7 @@ export type Facts = {
 
 export const EMPTY_FACTS: Facts = { requests: [], linkedIssues: {}, issueRequests: [] };
 
-const factKey = (fact: Pick<RequestFact, 'instanceId' | 'projectId' | 'iid'>) =>
-  mrKeyOf(fact);
+const factKey = (fact: Pick<RequestFact, 'instanceId' | 'projectId' | 'iid'>) => mrKeyOf(fact);
 
 /**
  * Every place that relates to `place`, this one first. A todo written on an issue shows on the
@@ -105,9 +104,7 @@ export function resolveScopes(place: Place, facts: Facts = EMPTY_FACTS): ScopeRe
   if (place.kind === 'general') return out;
 
   if (place.kind === 'request') {
-    const fact = facts.requests.find(
-      (item) => factKey(item) === mrKeyOf(place)
-    );
+    const fact = facts.requests.find((item) => factKey(item) === mrKeyOf(place));
     if (fact) addRequest(fact);
     return out;
   }
@@ -133,8 +130,7 @@ export function resolveScopes(place: Place, facts: Facts = EMPTY_FACTS): ScopeRe
   for (const ref of facts.issueRequests) {
     const fact = facts.requests.find((item) => factKey(item) === factKey(ref));
     if (fact) requests.push(fact);
-    else
-      add({ kind: 'request', key: mrKeyOf(ref) }, 'linked');
+    else add({ kind: 'request', key: mrKeyOf(ref) }, 'linked');
   }
   for (const fact of facts.requests) {
     if (fact.instanceId !== place.instanceId) continue;

@@ -26,8 +26,8 @@ import {
   rows,
   statesOf
 } from '@/lib/issues-fixtures/data';
-import { clone, offline, partial, wait } from '@/lib/issues-fixtures/util';
 import { requestsOf } from '@/lib/issues-fixtures/requests';
+import { clone, offline, partial, wait } from '@/lib/issues-fixtures/util';
 
 let nextId = 2000;
 
