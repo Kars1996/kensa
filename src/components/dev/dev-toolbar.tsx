@@ -16,9 +16,6 @@ import { cn } from '@/lib/utils';
 
 import { COPY, DEV_DRAWER_HEIGHT, DEV_TOOLBAR_FOOTER_HEIGHT, SHORTCUTS } from '@/constants';
 
-import { NetworkTable } from './network-panel';
-import { LogsTable } from './logs-panel';
-import { SyncPanel } from './sync-panel';
 import {
   CacheChip,
   Chip,
@@ -28,6 +25,9 @@ import {
   OnboardingChip,
   SyncChip
 } from './dev-chips';
+import { LogsTable } from './logs-panel';
+import { NetworkTable } from './network-panel';
+import { SyncPanel } from './sync-panel';
 
 const TABS = ['network', 'sync', 'cache', 'flags', 'logs', 'performance'] as const;
 

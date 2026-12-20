@@ -2,10 +2,10 @@ import { useState } from 'react';
 
 import { createFileRoute } from '@tanstack/react-router';
 
-import { clamp } from '@/lib/utils';
 import { SelectField } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useSetting } from '@/hooks/use-setting';
+import { clamp } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 import type { FileCategory } from '@/constants/flags';

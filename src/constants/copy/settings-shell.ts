@@ -98,8 +98,7 @@ export const SETTINGS_SHELL_COPY = {
     confirmDeleteHint:
       'Deleting moves an issue to the recycle bin, so you can turn the question off.',
     openAs: 'Open Issues as',
-    openAsHint:
-      'The layout the page uses when Kensa starts. Last used keeps the way you left it.',
+    openAsHint: 'The layout the page uses when Kensa starts. Last used keeps the way you left it.',
     openAsOptions: { last: 'Last used', list: 'List', board: 'Board', tree: 'Parent tree' },
     openScope: 'Start with',
     openScopeHint: 'Which issues the page starts from when Kensa starts.',
@@ -148,8 +147,7 @@ export const SETTINGS_SHELL_COPY = {
     monoFontPlaceholder: 'Geist Mono',
     datesGroup: 'Dates and times',
     dateFormat: 'Show dates as',
-    dateFormatHint:
-      'How ages show in lists and on comments. A date inside a sentence changes too.',
+    dateFormatHint: 'How ages show in lists and on comments. A date inside a sentence changes too.',
     dateFormats: { relative: 'Relative (2 d)', absolute: 'Date and time', both: 'Both' },
     timeFormat: 'Clock',
     timeFormatHint: 'The clock for dates and times. Automatic follows your system.',

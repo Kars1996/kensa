@@ -1,5 +1,3 @@
-
-
 const GLSL_PAL = `
 vec3 pal(float x){
   x = clamp(x, 0.0, 1.0);

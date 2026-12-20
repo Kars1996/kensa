@@ -9,14 +9,14 @@ import {
 } from '@tanstack/react-query';
 
 import type { Issue, IssueDetail } from '@/lib/bindings.gen';
-import { issueKey } from '@/lib/keys';
 import { issuesFrom } from '@/lib/issue-cache';
 import { baseFilter } from '@/lib/issues-model';
-import { missingParents } from '@/lib/issues-tree';
-import { queryKeys } from '@/lib/query-keys';
 import { OPTIONS_STALE_MS, api, useIssueFixtures } from '@/lib/issues-queries/core';
 import { isDue, issueListQuery, once } from '@/lib/issues-queries/list';
 import { learnRequests } from '@/lib/issues-queries/requests';
+import { missingParents } from '@/lib/issues-tree';
+import { issueKey } from '@/lib/keys';
+import { queryKeys } from '@/lib/query-keys';
 
 export const issueDetailQuery = (fixtures: boolean, instanceId: number, id: number) =>
   queryOptions({

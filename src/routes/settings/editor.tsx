@@ -348,7 +348,11 @@ function EditorPage() {
               ]}
             />
           </SettingsRow>
-          <SettingsRow settingId='git-push-sound' title={checks.pushSound} hint={checks.pushSoundHint}>
+          <SettingsRow
+            settingId='git-push-sound'
+            title={checks.pushSound}
+            hint={checks.pushSoundHint}
+          >
             <Segmented
               value={pushSound}
               onChange={setPushSound}
@@ -367,7 +371,11 @@ function EditorPage() {
 
       <Section settingId='repo-links' title={copy.repos} hint={copy.reposHint}>
         <SettingsGroup>
-          <SettingsRow settingId='clone-folder' title={copy.cloneFolder} hint={copy.cloneFolderHint}>
+          <SettingsRow
+            settingId='clone-folder'
+            title={copy.cloneFolder}
+            hint={copy.cloneFolderHint}
+          >
             <FolderField
               value={cloneDir}
               onChange={setCloneDir}
@@ -429,7 +437,11 @@ function EditorPage() {
       />
       <Section title={copy.checkout} hint={copy.checkoutHint}>
         <SettingsGroup>
-          <SettingsRow settingId='checkout-method' title={copy.checkoutWith} hint={copy.worktreeHint}>
+          <SettingsRow
+            settingId='checkout-method'
+            title={copy.checkoutWith}
+            hint={copy.worktreeHint}
+          >
             <Segmented
               value={method}
               onChange={setMethod}

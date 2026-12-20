@@ -1,11 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import { fileStats, patchFilesOf } from '@/components/diff/patch-stats';
-import { mrKeyOf } from '@/lib/keys';
 import { askAiJson, loadAi, storeAi } from '@/lib/ai';
 import { prepareDiff, skippedNote } from '@/lib/ai-input';
 import { JsonAnswerError } from '@/lib/ai-json';
 import { GUIDE_SCHEMA, type GuideAnswer } from '@/lib/ai-schemas';
+import { mrKeyOf } from '@/lib/keys';
 import {
   mergeRequestCommitsQuery,
   mergeRequestPatchQuery,

@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { FaArrowUp, FaExchangeAlt } from 'react-icons/fa';
 
-import { Kbd } from '@/components/global/kbd';
 import { Avatar } from '@/components/global/avatar';
+import { Kbd } from '@/components/global/kbd';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';
 import { useProfile } from '@/hooks/use-profile';

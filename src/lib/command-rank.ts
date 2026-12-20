@@ -179,4 +179,3 @@ export function rankItems<T extends Rankable>(
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .map((entry) => entry.item);
 }
-

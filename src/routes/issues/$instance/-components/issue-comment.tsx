@@ -2,8 +2,8 @@ import { useState } from 'react';
 
 import { FaEllipsisH } from 'react-icons/fa';
 
-import { Kbd } from '@/components/global/kbd';
 import { Avatar } from '@/components/global/avatar';
+import { Kbd } from '@/components/global/kbd';
 import { Markdown } from '@/components/global/markdown';
 import { MarkdownEditor } from '@/components/global/markdown-editor';
 import { Button } from '@/components/ui/button';
@@ -23,8 +23,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { IssueComment } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
-import { toUnixSeconds } from '@/lib/people';
 import { useIssueUpload } from '@/lib/issues-queries/mutations';
+import { toUnixSeconds } from '@/lib/people';
 import { keysLabel } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';

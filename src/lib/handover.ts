@@ -1,6 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { mrKeyOf } from '@/lib/keys';
 import { askAi } from '@/lib/ai';
 import { readCached, writeCached } from '@/lib/ai-cache';
 import { trimForAi } from '@/lib/ai-input';
@@ -15,6 +14,7 @@ import {
 } from '@/lib/handover-model';
 import { commands } from '@/lib/ipc';
 import { issueDetailQuery } from '@/lib/issues-queries/detail';
+import { mrKeyOf } from '@/lib/keys';
 import {
   discussionsQuery,
   mergeRequestCommitsQuery,

@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
-import { mrKeyOf } from '@/lib/keys';
 import type { MergeRequestDetail } from '@/lib/ipc';
+import { mrKeyOf } from '@/lib/keys';
 import { chime } from '@/lib/notify';
 import { instancesQuery } from '@/lib/queries';
 import { requestSound } from '@/lib/request-sounds';

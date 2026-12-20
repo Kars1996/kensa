@@ -1,14 +1,14 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import { patchFilesOf } from '@/components/diff/patch-stats';
-import { clamp } from '@/lib/utils';
-import { mrKeyOf } from '@/lib/keys';
 import { askAiJson, loadAi, storeAi } from '@/lib/ai';
 import { prepareDiff, skippedNote } from '@/lib/ai-input';
 import { JsonAnswerError } from '@/lib/ai-json';
 import { REVIEW_SCHEMA, type ReviewAnswer } from '@/lib/ai-schemas';
 import { commands } from '@/lib/ipc';
+import { mrKeyOf } from '@/lib/keys';
 import { mergeRequestPatchQuery, mergeRequestQuery } from '@/lib/queries';
+import { clamp } from '@/lib/utils';
 
 import { AI_TOKENS, COPY } from '@/constants';
 
@@ -240,8 +240,7 @@ export async function reviewPatch({
         confidence = 'likely';
       }
     }
-    if (confidence === 'unverified')
-      line = clamp(claimed, 1, Math.max(body.length, 1));
+    if (confidence === 'unverified') line = clamp(claimed, 1, Math.max(body.length, 1));
     findings.push({
       id: `${headSha.slice(0, 7)}-${index}`,
       file,

@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { AURA, MARK } from './onboarding-intro-shaders';
+
+import { COPY } from '@/constants';
+
+import type { AsciiControl } from './ascii-field';
+import { createPass, fitCanvas, getContext } from './gl';
 import {
   DURATION,
   bell,
@@ -17,11 +21,7 @@ import {
   seg
 } from './onboarding-intro-math';
 import { SPARKS, STREAKS } from './onboarding-intro-particles';
-
-import { COPY } from '@/constants';
-
-import type { AsciiControl } from './ascii-field';
-import { createPass, fitCanvas, getContext } from './gl';
+import { AURA, MARK } from './onboarding-intro-shaders';
 
 /** Whether this window can draw the intro. Without WebGL 2 the welcome screen shows at once. */
 export function canPlayIntro() {

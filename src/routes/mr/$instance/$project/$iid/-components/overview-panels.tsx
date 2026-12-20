@@ -11,8 +11,6 @@ import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useRecordFlagHits } from '@/hooks/use-flag-hits';
 import { useSetting } from '@/hooks/use-setting';
-import { fileNameOf } from '@/lib/paths';
-import { mrKeyOf } from '@/lib/keys';
 import { useAi } from '@/lib/ai';
 import { prepareDiff, skippedNote } from '@/lib/ai-input';
 import {
@@ -24,6 +22,8 @@ import {
 } from '@/lib/flags';
 import { formatWhen } from '@/lib/format';
 import { describeError } from '@/lib/ipc';
+import { mrKeyOf } from '@/lib/keys';
+import { fileNameOf } from '@/lib/paths';
 import {
   mergeRequestCommitsQuery,
   mergeRequestPatchQuery,

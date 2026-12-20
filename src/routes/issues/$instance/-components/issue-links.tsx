@@ -16,12 +16,12 @@ import {
   CommandList
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { mrKeyOf } from '@/lib/keys';
 import type { Issue, LinkedCommit, LinkedRequest, MergeRequestRow } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
 import { pullRequestNumber } from '@/lib/issues-model';
 import { useIssueFixtures, useIssueInstances } from '@/lib/issues-queries/core';
 import { useRequestLinks, useRequestSearch } from '@/lib/issues-queries/requests';
+import { mrKeyOf } from '@/lib/keys';
 import { inboxQuery } from '@/lib/queries';
 
 import { COPY } from '@/constants';

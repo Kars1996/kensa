@@ -1,8 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { listen } from '@tauri-apps/api/event';
 
-import { mrKeyOf } from '@/lib/keys';
 import { commands } from '@/lib/ipc';
+import { mrKeyOf } from '@/lib/keys';
 import { read, write } from '@/lib/notify';
 import { inboxQuery, settingsQuery } from '@/lib/queries';
 import { nextMorning } from '@/lib/snooze';

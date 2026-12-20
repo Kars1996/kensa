@@ -10,12 +10,12 @@ import type {
   IssuePatch,
   NewIssue
 } from '@/lib/bindings.gen';
-import { issueKey } from '@/lib/keys';
 import { describeError } from '@/lib/ipc';
 import { applyChange, type RowChange } from '@/lib/issues-model';
+import { api, useIssueFixtures } from '@/lib/issues-queries/core';
+import { issueKey } from '@/lib/keys';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
-import { api, useIssueFixtures } from '@/lib/issues-queries/core';
 
 import { COPY } from '@/constants';
 

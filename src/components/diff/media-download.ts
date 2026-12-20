@@ -5,9 +5,9 @@ import { save } from '@tauri-apps/plugin-dialog';
 import { revealItemInDir } from '@tauri-apps/plugin-opener';
 
 import { toast } from '@/components/global/toaster';
-import { fileNameOf } from '@/lib/paths';
 import { formatBytes } from '@/lib/format';
 import { describeError } from '@/lib/ipc';
+import { fileNameOf } from '@/lib/paths';
 
 import { COPY } from '@/constants';
 

@@ -14,13 +14,13 @@ import { useSetting } from '@/hooks/use-setting';
 import type { DeletedIssue, Issue } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
 import { describeError } from '@/lib/ipc';
-import { toUnixSeconds } from '@/lib/people';
 import {
   useDeletedActions,
   useDeletedIssues,
   useIssueDeletion
 } from '@/lib/issues-queries/deletion';
 import { childrenOfIssue } from '@/lib/issues-requests';
+import { toUnixSeconds } from '@/lib/people';
 
 import { COPY } from '@/constants';
 

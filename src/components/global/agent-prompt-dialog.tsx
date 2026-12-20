@@ -10,13 +10,13 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog';
-import { useCopied } from '@/hooks/use-copied';
 import { closeAgentPrompt, useAgentPromptState } from '@/hooks/use-agent-prompt';
+import { useCopied } from '@/hooks/use-copied';
 import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
-import { mrKeyOf } from '@/lib/keys';
 import { agentPromptText, collectPromptFacts, type AgentPromptSubject } from '@/lib/agent-prompt';
 import { describeError } from '@/lib/ipc';
+import { mrKeyOf } from '@/lib/keys';
 
 import { WORK_COPY } from '@/constants';
 
@@ -28,12 +28,7 @@ export function AgentPromptDialog() {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && closeAgentPrompt()}>
       <DialogContent className='max-h-[86vh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-[720px]'>
-        {open && subject && (
-          <Body
-            key={mrKeyOf(subject)}
-            subject={subject}
-          />
-        )}
+        {open && subject && <Body key={mrKeyOf(subject)} subject={subject} />}
       </DialogContent>
     </Dialog>
   );

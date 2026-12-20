@@ -4,8 +4,8 @@ import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-quer
 import { useLocation, useRouter } from '@tanstack/react-router';
 
 import { useSetting } from '@/hooks/use-setting';
-import { issueDetailQuery } from '@/lib/issues-queries/detail';
 import { useIssueFixtures } from '@/lib/issues-queries/core';
+import { issueDetailQuery } from '@/lib/issues-queries/detail';
 import { read, write } from '@/lib/notify';
 import { localReposQuery, mergeRequestQuery } from '@/lib/queries';
 import {

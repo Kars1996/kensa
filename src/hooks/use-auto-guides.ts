@@ -2,10 +2,10 @@ import { useEffect, useRef } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { mrKeyOf } from '@/lib/keys';
 import { aiReady } from '@/lib/ai';
 import { loadGuide, makeGuide } from '@/lib/guide';
 import { commands } from '@/lib/ipc';
+import { mrKeyOf } from '@/lib/keys';
 import { read } from '@/lib/notify';
 import { inboxQuery, mergeRequestQuery } from '@/lib/queries';
 

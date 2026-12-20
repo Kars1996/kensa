@@ -7,9 +7,9 @@ import {
   fixtureLinkCommit,
   fixtureUnlinkCommit
 } from '@/lib/issues-fixtures/requests';
+import { useIssueFixtures } from '@/lib/issues-queries/core';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
-import { useIssueFixtures } from '@/lib/issues-queries/core';
 
 import { COPY } from '@/constants';
 

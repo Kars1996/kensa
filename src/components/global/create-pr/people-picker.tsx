@@ -14,8 +14,8 @@ import {
 } from '@/components/ui/command';
 import { useDebounced } from '@/hooks/use-debounced';
 import type { RequestPerson } from '@/lib/bindings.gen';
-import { describeError } from '@/lib/ipc';
 import { initials } from '@/lib/format';
+import { describeError } from '@/lib/ipc';
 import { prPeopleQuery } from '@/lib/pr-queries';
 
 import { PR_COPY } from '@/constants';

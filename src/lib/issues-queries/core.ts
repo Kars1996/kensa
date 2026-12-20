@@ -4,6 +4,13 @@ import { useSetting } from '@/hooks/use-setting';
 import type { Instance, IssueFilter, IssuePatch, NewIssue } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
+import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures/data';
+import {
+  fixtureDelete,
+  fixtureDestroy,
+  fixtureListDeleted,
+  fixtureRestore
+} from '@/lib/issues-fixtures/deletion';
 import {
   fixtureComment,
   fixtureCreate,
@@ -18,17 +25,10 @@ import {
   fixtureUpload
 } from '@/lib/issues-fixtures/issues';
 import {
-  fixtureDelete,
-  fixtureDestroy,
-  fixtureListDeleted,
-  fixtureRestore
-} from '@/lib/issues-fixtures/deletion';
-import {
   fixtureLoadRequests,
   fixtureRequestIssues,
   fixtureSuggestions
 } from '@/lib/issues-fixtures/requests';
-import { FIXTURE_INSTANCE_ID } from '@/lib/issues-fixtures/data';
 import { instancesQuery } from '@/lib/queries';
 
 /** After a background refresh was tried, the same list is not tried again for this long. */

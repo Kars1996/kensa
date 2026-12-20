@@ -6,6 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent
 } from 'react';
 
+import type { IconType } from 'react-icons';
 import {
   FaChevronLeft,
   FaChevronRight,
@@ -15,7 +16,6 @@ import {
   FaThumbtack,
   FaTimes
 } from 'react-icons/fa';
-import type { IconType } from 'react-icons';
 
 import { RowMenu } from '@/components/global/row-menu';
 import { useInboxRows } from '@/hooks/use-focus';
@@ -24,8 +24,8 @@ import { useRefMark } from '@/hooks/use-ref-mark';
 import { useSetting } from '@/hooks/use-setting';
 import { useTabs } from '@/hooks/use-tabs';
 import { mrKeyOf } from '@/lib/keys';
-import { SIDEBAR_PAGES } from '@/lib/sidebar-items';
 import { useShortcuts } from '@/lib/shortcuts';
+import { SIDEBAR_PAGES } from '@/lib/sidebar-items';
 import type { Tab } from '@/lib/tabs-model';
 import { clamp, cn } from '@/lib/utils';
 
@@ -278,8 +278,7 @@ export function TabStrip({ className }: { className?: string }) {
     const onMove = (move: PointerEvent) => {
       const raw = move.clientX - startX;
       // The tab stays inside the strip, so it never slides under the buttons or gets cut off.
-      const dx =
-        box && bounds ? clamp(raw, bounds.left - box.left, bounds.right - box.right) : raw;
+      const dx = box && bounds ? clamp(raw, bounds.left - box.left, bounds.right - box.right) : raw;
       if (!started && Math.abs(raw) < DRAG_THRESHOLD) return;
       started = true;
       setDrag({ key, dx, over: overOf(move.clientX, key) });
