@@ -1,11 +1,11 @@
 {
   "name": "kensa",
-  "version": "0.2.142",
+  "version": "0.2.143",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "vite build && tsc --noEmit",
     "preview": "vite preview",
     "tauri": "tauri",
     "lint": "eslint src",
