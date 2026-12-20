@@ -30,15 +30,12 @@ const MAX_LOCATIONS: usize = 30;
 static PATH_CACHE: Mutex<Option<(Instant, String)>> = Mutex::new(None);
 
 async fn search_path(fresh: bool) -> String {
-    if !fresh {
-        if let Ok(cache) = PATH_CACHE.lock() {
-            if let Some((at, path)) = cache.as_ref() {
-                if at.elapsed() < PATH_TTL {
+    if !fresh
+        && let Ok(cache) = PATH_CACHE.lock()
+            && let Some((at, path)) = cache.as_ref()
+                && at.elapsed() < PATH_TTL {
                     return path.clone();
                 }
-            }
-        }
-    }
     let path = tokio::task::spawn_blocking(|| {
         let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
         let app_data = std::env::var("APPDATA").unwrap_or_default();

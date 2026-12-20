@@ -46,8 +46,9 @@ type Store = Mutex<HashMap<String, (Instant, Vec<IssuePerson>)>>;
 
 static ROSTERS: LazyLock<Store> = LazyLock::new(|| Mutex::new(HashMap::new()));
 static SEARCHES: LazyLock<Store> = LazyLock::new(|| Mutex::new(HashMap::new()));
-static DIRECTORIES: LazyLock<Mutex<HashMap<String, (Instant, Vec<(IssuePerson, String)>)>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+type Directories = Mutex<HashMap<String, (Instant, Vec<(IssuePerson, String)>)>>;
+
+static DIRECTORIES: LazyLock<Directories> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Lower case with the common Latin accents removed, so "Zoë" is found by "zoe" and the other way.
 pub fn fold(text: &str) -> String {
@@ -190,7 +191,7 @@ pub fn graph_person(entry: &Value) -> Option<(IssuePerson, String)> {
     let mail = text("mailAddress");
     let username = if text("principalName").is_empty() { mail.clone() } else { text("principalName") };
     let name = [text("displayName"), username.clone()].into_iter().find(|name| !name.is_empty())?;
-    (!descriptor.is_empty()).then(|| (IssuePerson { id: descriptor, name, username, avatar_url: None }, mail))
+    (!descriptor.is_empty()).then_some((IssuePerson { id: descriptor, name, username, avatar_url: None }, mail))
 }
 
 pub fn graph_from(answer: &Value) -> Vec<(IssuePerson, String)> {

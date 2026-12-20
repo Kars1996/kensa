@@ -115,7 +115,7 @@ pub async fn approve_merge_request(
         return github_pulls::pull_detail(&token, instance_id, project_id, &name, iid, &login).await;
     }
     if let Some(target) = azure_target(&state, instance_id, project_id).await? {
-        let vote = if approve { azure_pulls::Vote::Approved } else { azure_pulls::Vote::NoVote };
+        let vote = if approve { azure_pulls::Vote::Approved } else { azure_pulls::Vote::Reset };
         azure_pulls::vote(&target, iid, vote).await?;
         return azure_pulls::pull_detail(&target, instance_id, iid).await;
     }

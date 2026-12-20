@@ -34,13 +34,12 @@ pub async fn read_message<R: AsyncBufRead + Unpin>(reader: &mut R) -> io::Result
             break;
         }
         // Header names are not case sensitive. Other headers, such as `Content-Type`, do not matter.
-        if let Some((name, value)) = line.split_once(':') {
-            if name.trim().eq_ignore_ascii_case("content-length") {
+        if let Some((name, value)) = line.split_once(':')
+            && name.trim().eq_ignore_ascii_case("content-length") {
                 length = Some(value.trim().parse().map_err(|_| {
                     io::Error::new(io::ErrorKind::InvalidData, "the Content-Length is not a number")
                 })?);
             }
-        }
     }
     let length =
         length.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "a message has no Content-Length"))?;

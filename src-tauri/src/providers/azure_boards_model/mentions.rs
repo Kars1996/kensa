@@ -85,13 +85,12 @@ pub fn branch_work_item_ids(branch: &str) -> Vec<i32> {
         }
         let end = (at..chars.len()).find(|&next| !chars[next].is_ascii_digit()).unwrap_or(chars.len());
         let before_ok = at == 0 || !is_word(at - 1);
-        if before_ok && !is_word(end) && (3..=7).contains(&(end - at)) {
-            if let Ok(id) = chars[at..end].iter().collect::<String>().parse::<i32>()
+        if before_ok && !is_word(end) && (3..=7).contains(&(end - at))
+            && let Ok(id) = chars[at..end].iter().collect::<String>().parse::<i32>()
                 && !ids.contains(&id)
             {
                 ids.push(id);
             }
-        }
         at = end;
     }
     ids

@@ -99,8 +99,10 @@ fn position(value: &Value) -> Option<(u32, u32)> {
     Some((value.get("line")?.as_u64()? as u32, value.get("character")?.as_u64()? as u32))
 }
 
+type Point = (u32, u32);
+
 /// A location, or a link, as `(uri, start, end)`.
-fn one_location(value: &Value) -> Option<(String, (u32, u32), (u32, u32))> {
+fn one_location(value: &Value) -> Option<(String, Point, Point)> {
     // A link names a target range and, inside it, the symbol itself. The symbol is the better place.
     let (uri, range) = match value.get("targetUri") {
         Some(uri) => (

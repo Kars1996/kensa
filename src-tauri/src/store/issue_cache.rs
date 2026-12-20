@@ -86,11 +86,10 @@ pub async fn replace_row(db: &SqlitePool, instance_id: i32, issue: &Issue) -> Ap
         let Ok(mut page) = serde_json::from_str::<IssuePage>(&text) else {
             continue;
         };
-        if replace_in_page(&mut page, issue) {
-            if let Ok(text) = serde_json::to_string(&page) {
+        if replace_in_page(&mut page, issue)
+            && let Ok(text) = serde_json::to_string(&page) {
                 cache::put(db, namespace(instance_id), &key, &text).await?;
             }
-        }
     }
     Ok(())
 }
@@ -113,11 +112,10 @@ pub async fn remove_issue(db: &SqlitePool, instance_id: i32, id: i32) -> AppResu
         let Ok(mut page) = serde_json::from_str::<IssuePage>(&text) else {
             continue;
         };
-        if remove_from_page(&mut page, id) {
-            if let Ok(text) = serde_json::to_string(&page) {
+        if remove_from_page(&mut page, id)
+            && let Ok(text) = serde_json::to_string(&page) {
                 cache::put(db, namespace(instance_id), &key, &text).await?;
             }
-        }
     }
     for (key, text) in cache::rows_with_prefix(db, namespace(instance_id), DETAIL_PREFIX).await? {
         let Ok(mut detail) = serde_json::from_str::<IssueDetail>(&text) else {
@@ -126,11 +124,10 @@ pub async fn remove_issue(db: &SqlitePool, instance_id: i32, id: i32) -> AppResu
         if detail.issue.id == id {
             continue;
         }
-        if detach_from_detail(&mut detail, id) {
-            if let Ok(text) = serde_json::to_string(&detail) {
+        if detach_from_detail(&mut detail, id)
+            && let Ok(text) = serde_json::to_string(&detail) {
                 cache::put(db, namespace(instance_id), &key, &text).await?;
             }
-        }
     }
     cache::delete(db, namespace(instance_id), &detail_key(id)).await
 }

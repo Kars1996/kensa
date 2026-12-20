@@ -134,11 +134,10 @@ async fn closed_state_names(org: &Org, project: Option<&str>) -> Vec<String> {
     let complete = loaded.iter().all(Option::is_some);
     let states: Vec<IssueState> = loaded.into_iter().flatten().flatten().flatten().collect();
     let names = closed_names(&states);
-    if complete && !states.is_empty() {
-        if let Ok(mut cache) = CLOSED.lock() {
+    if complete && !states.is_empty()
+        && let Ok(mut cache) = CLOSED.lock() {
             cache.insert(cache_key, names.clone());
         }
-    }
     names
 }
 
@@ -247,14 +246,13 @@ async fn run_team_wiql(org: &Org, project: &str, team: &str, query: &str) -> App
 async fn sprint_teams(org: &Org, project: Option<&str>) -> Vec<(String, String)> {
     let path = format!("_apis/teams?$mine=true&$top=100&api-version={TEAMS_VERSION}");
     let mut teams = get(org, &path).await.map(|answer| teams_from(&answer, project)).unwrap_or_default();
-    if teams.is_empty() {
-        if let Some(project) = project {
+    if teams.is_empty()
+        && let Some(project) = project {
             let known = project_teams(org, project).await;
             let default_name = format!("{project} Team").to_lowercase();
             let chosen = known.iter().find(|(_, name)| name.to_lowercase() == default_name).or(known.first());
             teams.extend(chosen.map(|(_, name)| (project.to_owned(), name.clone())));
         }
-    }
     teams.truncate(MAX_SPRINT_TEAMS);
     teams
 }
@@ -320,13 +318,11 @@ async fn sprint_ids(org: &Org, filter: &IssueFilter, closed: &[String]) -> AppRe
     let mut ids = union_ids(&lists);
     // Several teams give several recency orders. One query orders the united list, when it is short
     // enough for a query. A failure keeps the turn-by-turn order.
-    if lists.iter().filter(|list| !list.is_empty()).count() > 1 && ids.len() <= ORDER_CAP {
-        if let Ok(ordered) = run_wiql(org, None, &order_ids_wiql(&ids)).await {
-            if ordered.len() == ids.len() {
+    if lists.iter().filter(|list| !list.is_empty()).count() > 1 && ids.len() <= ORDER_CAP
+        && let Ok(ordered) = run_wiql(org, None, &order_ids_wiql(&ids)).await
+            && ordered.len() == ids.len() {
                 ids = ordered;
             }
-        }
-    }
     Ok(ids)
 }
 
@@ -538,12 +534,11 @@ pub async fn update_issue(org: &Org, id: i32, patch: &IssuePatch) -> AppResult<I
         None
     };
     let mut patch = patch.clone();
-    if let Field::Set(person) = &patch.assignee_id {
-        if is_identity_id(person) {
+    if let Field::Set(person) = &patch.assignee_id
+        && is_identity_id(person) {
             let project = project_of(org, id).await?;
             patch.assignee_id = Field::Set(resolved_assignee(org, &project, person).await);
         }
-    }
     let ops = patch_operations(&patch, &org.url, current.as_ref());
     if !ops.is_empty() {
         let path = format!("_apis/wit/workitems/{id}?api-version={API_VERSION}");
@@ -692,14 +687,13 @@ pub async fn create_issue(org: &Org, issue: &NewIssue) -> AppResult<Issue> {
     let item = send_patch(org, Method::POST, &path, &create_operations(&issue, &org.url)).await?;
     let id = item["id"].as_i64();
     let current = item["fields"]["System.State"].as_str().unwrap_or_default().to_owned();
-    if let (Some(state), Some(id)) = (wanted_state, id) {
-        if !state.eq_ignore_ascii_case(&current) {
+    if let (Some(state), Some(id)) = (wanted_state, id)
+        && !state.eq_ignore_ascii_case(&current) {
             let patch = IssuePatch { state: Some(state), ..IssuePatch::default() };
             if update_issue(org, id as i32, &patch).await.is_ok() {
                 return fetched_issue(org, id as i32).await;
             }
         }
-    }
     issues_from_items(org, &[item])
         .await
         .into_iter()
@@ -724,11 +718,10 @@ async fn resolve_kind(org: &Org, project: &str, kind: &str) -> AppResult<String>
     if let Some(found) = kinds.iter().find(|name| name.eq_ignore_ascii_case(kind)) {
         return Ok(found.clone());
     }
-    if kind.is_empty() {
-        if let Some(first) = kinds.first() {
+    if kind.is_empty()
+        && let Some(first) = kinds.first() {
             return Ok(first.clone());
         }
-    }
     Err(AppError::InvalidInput(format!(
         "{project} has no work item type \"{kind}\". It has: {}.",
         kinds.join(", ")

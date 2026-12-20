@@ -1,6 +1,8 @@
 use crate::error::AppError;
 
+#[cfg(windows)]
 const KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+#[cfg(windows)]
 const NAME: &str = "Kensa";
 
 /// The argument the start-up entry passes, so Kensa can tell a start at sign-in from a manual one.

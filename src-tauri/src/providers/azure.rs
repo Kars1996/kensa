@@ -364,7 +364,7 @@ pub async fn all_repos(org_url: &str, token: &str) -> AppResult<Vec<RemoteRepo>>
             ssh_url: repo.ssh_url,
         })
         .collect();
-    repos.sort_by(|a, b| a.full_name.to_lowercase().cmp(&b.full_name.to_lowercase()));
+    repos.sort_by_key(|a| a.full_name.to_lowercase());
     Ok(repos)
 }
 

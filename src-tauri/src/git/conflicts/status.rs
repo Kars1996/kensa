@@ -302,11 +302,10 @@ pub async fn cleanup_stale(data_dir: &Path) {
             .file_name()
             .map(|name| name.to_string_lossy().into_owned())
             .unwrap_or_default();
-        if path.is_dir() && !known.contains(&name) {
-            if std::fs::remove_dir_all(&path).is_err() {
+        if path.is_dir() && !known.contains(&name)
+            && std::fs::remove_dir_all(&path).is_err() {
                 clear_readonly(&path);
                 let _ = std::fs::remove_dir_all(&path);
             }
-        }
     }
 }

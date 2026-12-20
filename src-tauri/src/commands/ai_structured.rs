@@ -52,11 +52,10 @@ pub const TOKEN_CEILING: u32 = 32_000;
 
 fn nullable(mut property: Value) -> Value {
     let Some(map) = property.as_object_mut() else { return property };
-    if let Some(variants) = map.get_mut("enum").and_then(Value::as_array_mut) {
-        if !variants.contains(&Value::Null) {
+    if let Some(variants) = map.get_mut("enum").and_then(Value::as_array_mut)
+        && !variants.contains(&Value::Null) {
             variants.push(Value::Null);
         }
-    }
     match map.get("type").cloned() {
         Some(Value::String(kind)) if kind != "null" => {
             map.insert("type".to_owned(), json!([kind, "null"]));

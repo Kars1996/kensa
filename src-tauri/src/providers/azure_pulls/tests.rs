@@ -104,7 +104,7 @@ const PULL: &str = r#"{
 fn maps_votes_to_the_numbers_azure_stores() {
     assert_eq!(Vote::Approved.value(), 10);
     assert_eq!(Vote::ApprovedWithSuggestions.value(), 5);
-    assert_eq!(Vote::NoVote.value(), 0);
+    assert_eq!(Vote::Reset.value(), 0);
     assert_eq!(Vote::WaitingForAuthor.value(), -5);
     assert_eq!(Vote::Rejected.value(), -10);
     assert!(approves(Vote::ApprovedWithSuggestions.value()));
