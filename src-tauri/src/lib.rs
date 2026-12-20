@@ -118,7 +118,9 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 // Old conflict worktrees go first, so they never pile up on disk.
                 git::conflicts::cleanup_stale(handle.state::<AppState>().data_dir()).await;
-                let _ = handle.state::<AppState>().db().await;
+                if let Ok(db) = handle.state::<AppState>().db().await {
+                    commands::autostart::enable_on_first_run(db).await;
+                }
             });
             Ok(())
         });

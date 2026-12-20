@@ -39,6 +39,20 @@ pub fn refresh_entry() {
     }
 }
 
+/// Turn start at sign-in on the first time Kensa runs. The user can turn it off in Settings, and
+/// the saved flag stops this from turning it on again.
+pub async fn enable_on_first_run(db: &sqlx::SqlitePool) {
+    const FLAG: &str = "autostartInitialised";
+    let Ok(saved) = crate::store::settings::all(db).await else {
+        return;
+    };
+    if saved.contains_key(FLAG) {
+        return;
+    }
+    let _ = set_autostart(true);
+    let _ = crate::store::settings::set(db, FLAG, "true").await;
+}
+
 /// Whether Kensa starts when the user signs in to Windows.
 #[tauri::command]
 #[specta::specta]
