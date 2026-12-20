@@ -3,7 +3,8 @@ name: release
 # Every push to main publishes a release when the version in package.json has no tag yet, so
 # raising the version is what ships an update. Pushing a v* tag by hand, or running the workflow
 # from the Actions tab, also works. The installers, their signatures and latest.json land on the
-# release, and every installed Kensa finds the new version from latest.json.
+# release, and every installed Kensa finds the new version from latest.json. The release notes are
+# the "## Changelog" sections of the pull requests since the last tag. The website shows them too.
 on:
   push:
     branches: [main]
@@ -17,11 +18,17 @@ concurrency:
 jobs:
   prepare:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       publish: ${{ steps.version.outputs.publish }}
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: version
         run: |
           version=$(node -p "require('./package.json').version")
@@ -42,6 +49,17 @@ jobs:
           fi
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
           echo "Release $tag, publish=$publish"
+      - id: notes
+        if: steps.version.outputs.publish == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          {
+            echo "notes<<RELEASE_NOTES_END"
+            node scripts/release-notes.mjs "$TAG"
+            echo "RELEASE_NOTES_END"
+          } >> "$GITHUB_OUTPUT"
 
   publish:
     needs: prepare
@@ -79,7 +97,7 @@ jobs:
         with:
           tagName: ${{ needs.prepare.outputs.tag }}
           releaseName: Kensa ${{ needs.prepare.outputs.tag }}
-          releaseBody: See the commits since the last tag for what changed.
+          releaseBody: ${{ needs.prepare.outputs.notes }}
           releaseDraft: false
           includeUpdaterJson: true
           args: ${{ matrix.args }}
