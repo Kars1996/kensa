@@ -2,4 +2,4 @@
 
 ## Changelog
 
-<!-- Write what users get from this change, in plain words. The release notes and the website changelog copy this section as it is. Paste or drop screenshots here. Leave this section empty for internal changes. -->
+<!-- One plain bullet per change users can see, starting with a verb. No headings, no PR numbers. Put screenshots after the bullets. Leave empty for internal changes. The release notes, the update prompt and the website copy this section. -->
