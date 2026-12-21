@@ -1,3 +1,5 @@
+import { isValidElement, type ReactNode } from 'react';
+
 import { useQuery } from '@tanstack/react-query';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown';
@@ -130,10 +132,27 @@ type Props = {
   projectId: number;
   projectPath: string;
   className?: string;
+  /** Draws fenced code blocks, for example with syntax colours. `language` is the fence tag. */
+  renderCode?: (code: string, language: string) => ReactNode;
 };
 
+/** The text and fence tag of the `<code>` inside a fenced block, when it is one. */
+function fencedCode(children: ReactNode) {
+  if (!isValidElement<{ className?: string; children?: ReactNode }>(children)) return null;
+  const { className, children: code } = children.props;
+  if (typeof code !== 'string') return null;
+  return { code: code.replace(/\n$/, ''), language: className?.replace(/^language-/, '') ?? '' };
+}
+
 /** Read-only markdown with GitHub-style tables and task lists. No raw HTML is rendered. */
-export function Markdown({ source, instanceId, projectId, projectPath, className }: Props) {
+export function Markdown({
+  source,
+  instanceId,
+  projectId,
+  projectPath,
+  className,
+  renderCode
+}: Props) {
   const privacy = usePrivate('body');
   const { data: instances = [] } = useQuery(instancesQuery);
   const instance = instances.find((item) => item.id === instanceId);
@@ -230,9 +249,17 @@ export function Markdown({ source, instanceId, projectId, projectPath, className
         {children}
       </code>
     ),
-    pre: ({ children }) => (
-      <pre className='my-2 overflow-x-auto rounded-lg bg-well p-3 ring-1 ring-line'>{children}</pre>
-    ),
+    pre: ({ children }) => {
+      const fenced = renderCode ? fencedCode(children) : null;
+      if (renderCode && fenced) {
+        return <div className='my-2'>{renderCode(fenced.code, fenced.language)}</div>;
+      }
+      return (
+        <pre className='my-2 overflow-x-auto rounded-lg bg-well p-3 ring-1 ring-line'>
+          {children}
+        </pre>
+      );
+    },
     table: MarkdownTable,
     th: MarkdownTh,
     td: MarkdownTd,
