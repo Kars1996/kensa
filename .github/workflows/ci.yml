@@ -56,6 +56,11 @@ jobs:
     env:
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
+      # The git tests commit and merge, and a runner has no git identity.
+      GIT_AUTHOR_NAME: kensa-ci
+      GIT_AUTHOR_EMAIL: ci@kensa.invalid
+      GIT_COMMITTER_NAME: kensa-ci
+      GIT_COMMITTER_EMAIL: ci@kensa.invalid
     defaults:
       run:
         working-directory: src-tauri
