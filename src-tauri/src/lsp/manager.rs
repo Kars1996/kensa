@@ -105,6 +105,13 @@ impl Session {
                         "textDocument": {
                             "synchronization": { "didSave": false, "dynamicRegistration": false },
                             "hover": { "contentFormat": ["markdown", "plaintext"] },
+                            "signatureHelp": {
+                                "signatureInformation": {
+                                    "documentationFormat": ["markdown", "plaintext"],
+                                    "parameterInformation": { "labelOffsetSupport": true },
+                                    "activeParameterSupport": true
+                                }
+                            },
                             "definition": { "linkSupport": true },
                             "references": {}
                         },
