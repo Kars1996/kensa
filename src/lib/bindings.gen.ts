@@ -277,6 +277,11 @@ export const commands = {
 	/**  What the pickers can offer: projects, kinds, states of each kind, people, labels and sprints. */
 	listIssueOptions: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IssueOptions>("list_issue_options", { instanceId, project }, options),
 	/**
+	 *  Change the kind of many issues, such as every selected Task into an Issue. Each issue is its own
+	 *  edit: the answer lists the issues as they are now and the ones the host refused.
+	 */
+	changeIssueKinds: (instanceId: number, ids: number[], kind: string, options?: InvokeOptions) => __TAURI_INVOKE<KindChangeResult>("change_issue_kinds", { instanceId, ids, kind }, options),
+	/**
 	 *  Delete an issue. It goes to the recycle bin of the host, and `restore_issue` brings it back. With
 	 *  `destroy` it is deleted for good, which the host may refuse. Saved lists and pages lose it.
 	 */
@@ -1214,6 +1219,11 @@ export type IssuePatch = {
 	estimate?: Field<number | null>,
 	/**  Setting moves the issue under another parent. Clearing detaches it. */
 	parentId?: Field<number>,
+	/**
+	 *  The new kind of the issue, such as "Issue" for a "Task". The host may refuse a kind the
+	 *  state of the issue does not fit.
+	 */
+	kind?: string | null,
 };
 
 /**  A person on an issue. The id is the host's own, as text, because some hosts use GUIDs. */
@@ -1242,6 +1252,18 @@ export type JsonReply = {
 	mode: string,
 	/**  A step was asked again: more tokens, another mode, or a corrected answer. */
 	retried: boolean,
+};
+
+/**  One issue whose kind could not be changed, and why. */
+export type KindChangeFailure = {
+	id: number,
+	message: string,
+};
+
+/**  The answer of a bulk kind change: the issues as they are now, and the ones that failed. */
+export type KindChangeResult = {
+	changed: IssueDetail[],
+	failed: KindChangeFailure[],
 };
 
 /**  The states of one kind of issue. */
