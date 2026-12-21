@@ -97,6 +97,14 @@ pub async fn add(
     )
 }
 
+pub async fn remove(db: &SqlitePool, id: i32) -> AppResult<()> {
+    sqlx::query("DELETE FROM local_repos WHERE id = ?")
+        .bind(id)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::key_of;
@@ -114,12 +122,4 @@ mod tests {
     fn different_folders_differ() {
         assert_ne!(key_of("/code/api"), key_of("/code/web"));
     }
-}
-
-pub async fn remove(db: &SqlitePool, id: i32) -> AppResult<()> {
-    sqlx::query("DELETE FROM local_repos WHERE id = ?")
-        .bind(id)
-        .execute(db)
-        .await?;
-    Ok(())
 }

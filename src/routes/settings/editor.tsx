@@ -194,6 +194,7 @@ function EditorPage() {
   const [hookTimeout, setHookTimeout] = useSetting('gitHookTimeoutSecs');
   const [skipHooks, setSkipHooks] = useSetting('gitNoVerifyDefault');
   const [checksPanel, setChecksPanel] = useSetting('gitChecksPanel');
+  const [panelWhen, setPanelWhen] = useSetting('gitPanelWhen');
   const [pushSound, setPushSound] = useSetting('gitPushSound');
   const remove = useMutation({
     mutationFn: (id: number) => commands.removeLocalRepo(id),
@@ -345,6 +346,20 @@ function EditorPage() {
               options={[
                 { value: 'always', label: checks.always },
                 { value: 'failure', label: checks.failure }
+              ]}
+            />
+          </SettingsRow>
+          <SettingsRow
+            settingId='git-panel-when'
+            title={checks.panelWhen}
+            hint={checks.panelWhenHint}
+          >
+            <Segmented
+              value={panelWhen}
+              onChange={setPanelWhen}
+              options={[
+                { value: 'hooks', label: checks.whenHooks },
+                { value: 'always', label: checks.whenAlways }
               ]}
             />
           </SettingsRow>

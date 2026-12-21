@@ -128,7 +128,7 @@ mod tests {
     use super::*;
 
     fn contains(image: &Rgba, color: [u8; 4]) -> bool {
-        image.data.chunks_exact(4).any(|pixel| pixel == color)
+        image.data.as_chunks::<4>().0.contains(&color)
     }
 
     #[test]

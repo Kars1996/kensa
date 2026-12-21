@@ -177,6 +177,11 @@ export const GIT_CHECKS_COPY = {
       panelHint: 'While a commit or push runs. A failure always shows it.',
       always: 'Always',
       failure: 'Only on failure',
+      panelWhen: 'Show the push and pull panel',
+      panelWhenHint:
+        'Only when hooks run shows it for runs with pre-commit or pre-push checks. A failure always shows it.',
+      whenHooks: 'Only when hooks run',
+      whenAlways: 'Always',
       pushSound: 'Play a sound when a push succeeds',
       pushSoundHint:
         'Pushes that run checks can take a minute, so you can look away. It uses the sound chosen under Notifications and stays quiet while paused or in quiet hours.',

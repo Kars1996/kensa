@@ -84,10 +84,10 @@ function TabItem({
       : null;
   return (
     <RowMenu
-      // Tabs share the whole strip evenly, up to a most width. Below a least width the strip scrolls.
+      // A tab takes the width of its title, up to a most width. Below a least width the strip scrolls.
       className={cn(
         'flex',
-        tab.pinned ? 'w-8 shrink-0' : 'max-w-[260px] min-w-[120px] flex-[1_1_180px]'
+        tab.pinned ? 'w-8 shrink-0' : 'max-w-[260px] min-w-[96px] flex-[0_0_auto]'
       )}
       items={() => [
         { label: tab.pinned ? copy.unpin : copy.pin, onSelect: () => pin(tab.key) },
@@ -331,7 +331,7 @@ export function TabStrip({ className }: { className?: string }) {
         role='tablist'
         aria-label={COPY.tabs.strip}
         data-tauri-drag-region
-        className='no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden px-0.5 py-1.5'
+        className='no-scrollbar flex min-w-0 flex-[0_1_auto] items-center gap-1 overflow-x-auto overflow-y-hidden px-0.5 py-1.5'
       >
         {tabs.map((tab) => {
           const known = info.get(tab.key);

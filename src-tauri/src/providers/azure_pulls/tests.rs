@@ -218,7 +218,7 @@ fn maps_threads_to_discussions() {
     let position = discussion.notes[0].position.as_ref().unwrap();
     assert_eq!(position.new_path, "src/a.ts");
     assert_eq!(position.new_line, Some(12));
-    assert!(!threads_resolved(&[thread.clone()]));
+    assert!(!threads_resolved(std::slice::from_ref(&thread)));
     let fixed = AzThread { status: "fixed".to_owned(), ..thread };
     assert!(discussion_of(&fixed).unwrap().resolved);
     assert!(threads_resolved(&[fixed]));
@@ -494,14 +494,12 @@ fn schedules_changed_pulls_first_then_the_oldest_counts() {
 fn round_robin_reaches_every_pull_request() {
     // 40 pulls and 15 per refresh: after three refreshes everyone was counted once.
     let mut counted: Vec<Option<i64>> = vec![None; 40];
-    let mut clock = 1;
-    for _ in 0..3 {
+    for clock in 1..=3 {
         let jobs: Vec<CountJob> =
             counted.iter().map(|at| CountJob { changed: false, counted_at: *at }).collect();
         for index in pick_counts(&jobs, COUNTS_PER_SYNC) {
             counted[index] = Some(clock);
         }
-        clock += 1;
     }
     assert!(counted.iter().all(Option::is_some));
 }
