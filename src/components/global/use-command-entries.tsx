@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 
+import { useLocation } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import {
   FaCog,
@@ -33,6 +34,7 @@ import { openWorkFlow } from '@/hooks/use-work-flow';
 import type { MergeRequestRow } from '@/lib/bindings.gen';
 import { parsePrefix } from '@/lib/command-rank';
 import { hostTitle } from '@/lib/hosts';
+import { requestKindChange } from '@/lib/issue-kind-request';
 import { requestJudgeAll, requestJudgeLast } from '@/lib/judge-bus';
 import { mrKeyOf } from '@/lib/keys';
 import { fileNameOf } from '@/lib/paths';
@@ -106,6 +108,7 @@ export function useCommandEntries({
   workOnRequest: CommandMenuState['workOnRequest'];
   cherryPick: CommandMenuState['cherryPick'];
 }) {
+  const { pathname } = useLocation();
   const copy = COPY.commandMenu.palette;
   const { prefix, rest } = scoped || choiceFor ? { prefix: null, rest: query } : parsePrefix(query);
   const mode = prefix ?? 'all';
@@ -368,6 +371,15 @@ export function useCommandEntries({
         () => openCreateIssue(),
         label('issueCreate')
       );
+      if (pathname === '/issues') {
+        act(
+          'issue-kind',
+          COPY.issues.command.changeKind,
+          <FaRegCircle />,
+          () => setTimeout(requestKindChange, 50),
+          label('issueKind')
+        );
+      }
     }
     if (params.repo && !Number.isNaN(Number(params.repo))) {
       act(

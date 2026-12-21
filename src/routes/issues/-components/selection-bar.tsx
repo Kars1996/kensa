@@ -13,7 +13,7 @@ import { COPY } from '@/constants';
 
 import { IssuePickerContent } from './issue-picker';
 
-const KINDS = ['status', 'assignee', 'priority', 'labels'] as const;
+const KINDS = ['status', 'assignee', 'priority', 'labels', 'kind'] as const;
 
 /** The bar for selected issues: one change for all of them. */
 export function IssueSelectionBar({
