@@ -4,6 +4,8 @@ import { Avatar } from '@/components/global/avatar';
 import { Card } from '@/components/global/card';
 import { Private } from '@/components/global/private';
 import { Button } from '@/components/ui/button';
+import { hostWords } from '@/lib/host-words';
+import { useHost } from '@/lib/hosts';
 import type { ApprovalState } from '@/lib/ipc';
 
 import { COPY } from '@/constants';
@@ -20,6 +22,7 @@ const copy = COPY.mr.approvals;
 
 /** Each approval rule with who can meet it, then who approved, and the button to approve or take it back. */
 export function ApprovalBox({ instanceId, approvals, open, pending, onApprove }: Props) {
+  const host = useHost(instanceId);
   const given = approvals ? approvals.approvalsRequired - approvals.approvalsLeft : 0;
   return (
     <Card
@@ -115,7 +118,7 @@ export function ApprovalBox({ instanceId, approvals, open, pending, onApprove }:
                   {copy.approve}
                 </Button>
               ) : (
-                <p className='text-xs text-foreground-subtle'>{copy.cannot}</p>
+                <p className='text-xs text-foreground-subtle'>{hostWords(copy.cannot, host)}</p>
               )}
             </div>
           )}

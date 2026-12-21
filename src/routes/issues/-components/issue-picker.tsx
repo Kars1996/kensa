@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { useQueries } from '@tanstack/react-query';
 
@@ -11,6 +11,7 @@ import {
   CommandList
 } from '@/components/ui/command';
 import { Popover, PopoverContent } from '@/components/ui/popover';
+import { usePeopleSearch } from '@/hooks/use-people-search';
 import type { Issue, IssueLabel, IssueOptions, IssuePerson } from '@/lib/bindings.gen';
 import { commonKinds } from '@/lib/issues-kind';
 import {
@@ -25,6 +26,7 @@ import { useIssueFixtures } from '@/lib/issues-queries/core';
 import { issueOptionsQuery } from '@/lib/issues-queries/detail';
 import { useIssueKindChange } from '@/lib/issues-queries/kind-change';
 import { useIssueActions } from '@/lib/issues-queries/mutations';
+import { searchedPeople } from '@/lib/people';
 
 import { COPY } from '@/constants';
 
@@ -66,15 +68,19 @@ export function ChoiceList({
   label,
   choices,
   onSelect,
-  loading
+  loading,
+  search
 }: {
   label: string;
   choices: Choice[];
   onSelect: (value: string) => void;
   loading?: boolean;
+  /** Takes over the search box, for a list the host searches. The choices are then already matched. */
+  search?: { value: string; onChange: (value: string) => void };
 }) {
   return (
     <Command
+      shouldFilter={!search}
       // Every word typed has to be in the row, in any order.
       filter={(value, search) =>
         fold(search)
@@ -94,7 +100,11 @@ export function ChoiceList({
         onSelect(hit.value);
       }}
     >
-      <CommandInput placeholder={COPY.issues.pickers.filter(label)} />
+      <CommandInput
+        placeholder={COPY.issues.pickers.filter(label)}
+        value={search?.value}
+        onValueChange={search?.onChange}
+      />
       <CommandList>
         <CommandEmpty>
           {loading ? COPY.issues.pickers.loading : COPY.issues.pickers.none}
@@ -141,7 +151,8 @@ export const priorityChoices = (current?: number): Choice[] =>
 export const personChoices = (
   people: IssuePerson[],
   instanceId: number,
-  current?: string
+  current?: string,
+  keyOf: (person: IssuePerson) => string = (person) => person.id
 ): Choice[] => [
   {
     value: '',
@@ -150,13 +161,57 @@ export const personChoices = (
     checked: current === ''
   },
   ...people.map((person) => ({
-    value: person.id,
+    value: keyOf(person),
     label: person.name,
     search: person.username,
     icon: <PersonAvatar person={person} instanceId={instanceId} />,
-    checked: current === person.id
+    checked: current === keyOf(person)
   }))
 ];
+
+/**
+ * People of an issue's project, found as you type. The project's own list answers at once and the
+ * host is asked too, so someone outside the project's teams can still be assigned.
+ */
+export function PersonList({
+  label,
+  instanceId,
+  project,
+  roster,
+  current,
+  keyOf = (person) => person.id,
+  loading,
+  onSelect
+}: {
+  label: string;
+  instanceId: number;
+  project: string;
+  roster: IssuePerson[];
+  current?: string;
+  keyOf?: (person: IssuePerson) => string;
+  loading?: boolean;
+  onSelect: (value: string, person: IssuePerson | null) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const found = usePeopleSearch(instanceId, project, query);
+  const people = searchedPeople(
+    roster,
+    found.people.map((person) => ({ ...person, avatarUrl: null })),
+    query
+  );
+  const choices = personChoices(people, instanceId, current, keyOf);
+  return (
+    <ChoiceList
+      label={label}
+      loading={loading || found.pending}
+      choices={query.trim() === '' ? choices : choices.slice(1)}
+      search={{ value: query, onChange: setQuery }}
+      onSelect={(value) =>
+        onSelect(value, people.find((person) => keyOf(person) === value) ?? null)
+      }
+    />
+  );
+}
 
 export const labelChoices = (labels: IssueLabel[], has: (name: string) => boolean): Choice[] =>
   labels.map((label) => ({
@@ -266,28 +321,19 @@ export function IssuePickerContent({
     }
     const current = shared(targets, (issue) => (issue.assignee ? byUsername(issue.assignee) : ''));
     return (
-      <ChoiceList
+      <PersonList
         label={COPY.issues.filters.assignee}
+        instanceId={first.instanceId}
+        project={first.project}
+        roster={[...people.values()]}
+        current={current}
+        keyOf={byUsername}
         loading={isPending}
-        choices={[
-          {
-            value: '',
-            label: COPY.issues.pickers.unassigned,
-            icon: <PersonAvatar person={null} instanceId={first.instanceId} />,
-            checked: current === ''
-          },
-          ...[...people].map(([value, person]) => ({
-            value,
-            label: person.name,
-            search: person.username,
-            icon: <PersonAvatar person={person} instanceId={first.instanceId} />,
-            checked: current === value
-          }))
-        ]}
-        onSelect={(value) => {
+        onSelect={(value, picked) => {
           for (const issue of targets) {
             const person =
-              (optionsOf(issue)?.people ?? []).find((item) => byUsername(item) === value) ?? null;
+              (optionsOf(issue)?.people ?? []).find((item) => byUsername(item) === value) ??
+              (issue.instanceId === first.instanceId ? picked : null);
             // A person who is not in this issue's account cannot be assigned there. It is skipped.
             if (value !== '' && !person) continue;
             send({

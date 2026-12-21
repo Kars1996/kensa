@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 
 import { RequestNotes } from '@/components/personal/place-cards';
 import { Button } from '@/components/ui/button';
+import { hostWords } from '@/lib/host-words';
 import { hostOf } from '@/lib/hosts';
 import { instancesQuery, mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
 
@@ -123,7 +124,7 @@ function OverviewPage() {
             disabled={update.isPending || data.state === 'merged'}
             onClick={() => update.mutate({ stateEvent: open ? 'close' : 'reopen' })}
           >
-            {open ? COPY.mr.close : COPY.mr.reopen}
+            {open ? hostWords(COPY.mr.close, host) : COPY.mr.reopen}
           </Button>
         </div>
       </div>

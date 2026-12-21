@@ -49,6 +49,10 @@ async fn upload_for_request(
                 .ok_or_else(|| host.unsupported())?;
             uploads::upload_github_repo(&token, &full_name, &branch, name, payload).await
         }
+        // A request that does not exist yet (the create dialog) has no pull request to attach to.
+        Uploads::Native if host == HostKind::Azure && iid <= 0 => {
+            crate::commands::issues::upload_issue_payload(state, instance_id, name, payload, None).await
+        }
         Uploads::Native if host == HostKind::Azure => {
             let target = azure_target(state, instance_id, project_id)
                 .await?

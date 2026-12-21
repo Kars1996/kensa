@@ -10,7 +10,9 @@ import { useCopied } from '@/hooks/use-copied';
 import { openCreatePr } from '@/hooks/use-create-pr';
 import { useNow } from '@/hooks/use-now';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
+import { useSetting } from '@/hooks/use-setting';
 import type { GitRun, ParsedChecks, RunState } from '@/lib/bindings.gen';
+import { showChecksPanel } from '@/lib/checks-panel-model';
 import {
   cancelRun,
   currentStep,
@@ -85,7 +87,17 @@ function Spinner() {
 /** The drawer at the bottom of the repo page: live output of a commit, push or pull, and what to do when it fails. */
 export function ChecksPanel({ repoId }: { repoId: number }) {
   const { run, open } = useGitRun(repoId);
+  const [when] = useSetting('gitPanelWhen');
+  const { data: hooks } = useQuery(hooksQuery(repoId));
   if (!run) return null;
+  const failed = run.error !== null || (run.result !== null && run.result.outcome !== 'passed');
+  const hooksConfigured =
+    !run.spec.flags.noVerify &&
+    (hooks?.hooks ?? []).some(
+      (hook) => hook.executable && OP_HOOKS[run.spec.op]?.includes(hook.name)
+    );
+  const output = run.result?.output ?? run.lines.map((line) => line.text).join('\n');
+  if (!showChecksPanel({ when, failed, hooksConfigured, output })) return null;
   return <Panel key={run.id} repoId={repoId} run={run} open={open} />;
 }
 

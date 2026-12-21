@@ -26,6 +26,8 @@ import {
   type ItemMark
 } from '@/lib/command-priority';
 import { parsePrefix } from '@/lib/command-rank';
+import { hostWords } from '@/lib/host-words';
+import { useSharedWords } from '@/lib/hosts';
 
 import { COMMAND_COPY, COPY } from '@/constants';
 
@@ -43,6 +45,7 @@ const MARK_KEYS = [
 
 /** The ⌘K menu: jump to a screen, a request, an issue or a repo, find a person, or run an action. */
 export function CommandMenu() {
+  const shared = useSharedWords();
   const {
     commandMenuOpen,
     setCommandMenuOpen,
@@ -178,10 +181,10 @@ export function CommandMenu() {
       onIssue && issueDetail
         ? issueDetail.issue.key
         : current
-          ? COPY.commandMenu.onThis(current.row.iid)
+          ? COPY.commandMenu.onThis(refMark(current.row.instanceId, current.row.iid))
           : '',
     goTo: COPY.commandMenu.goTo,
-    requests: COPY.commandMenu.mergeRequests,
+    requests: hostWords(COPY.commandMenu.mergeRequests, shared),
     issues: COPY.issues.command.group,
     repos: COPY.commandMenu.repositories,
     focus: COPY.focus.all,
@@ -346,7 +349,7 @@ export function CommandMenu() {
                     shown.includes('requests') &&
                     inboxLoading &&
                     inbox.length === 0 && (
-                      <CommandGroup heading={COPY.commandMenu.mergeRequests}>
+                      <CommandGroup heading={hostWords(COPY.commandMenu.mergeRequests, shared)}>
                         <div className='px-2 py-3 text-xs text-foreground-subtle' role='status'>
                           {copy.loading}
                         </div>

@@ -21,6 +21,7 @@ const HELP: &str = "kensa: stacked pull requests with the token Kensa already ke
   kensa stack merge                  Show what merging the stack would do
   kensa stack merge --yes            Merge it from the bottom, restacking the rest after each merge
   kensa pr title <number> <title>    Change the title of a pull request
+  kensa pr body <number> <file>      Replace the description of a pull request with a file
   kensa stack restack <branch> --from <ref>  Move a branch onto the default branch, replaying the commits after <ref>
   kensa pr show <number>             Show a pull request's state, branches and mergeability
 
@@ -253,6 +254,18 @@ async fn retitle(opts: &Opts) -> Result<(), String> {
     Ok(())
 }
 
+async fn rebody(opts: &Opts) -> Result<(), String> {
+    let [number, file] = opts.positional.as_slice() else {
+        return Err("Usage: kensa pr body <number> <file>".to_owned());
+    };
+    let number: u64 = number.parse().map_err(|_| "The number must be a pull request number.")?;
+    let body = std::fs::read_to_string(file).map_err(|error| format!("Could not read {file}: {error}"))?;
+    let context = context(opts).await?;
+    context.api.patch(&format!("/pulls/{number}"), json!({ "body": body })).await?;
+    println!("#{number} has the text of {file} as its description");
+    Ok(())
+}
+
 async fn show(opts: &Opts) -> Result<(), String> {
     let number: u64 = opts.positional.first().and_then(|n| n.parse().ok()).ok_or("Usage: kensa pr show <number>")?;
     let context = context(opts).await?;
@@ -431,6 +444,7 @@ async fn main() {
             ["stack", "restack"] => restack(&parse(&args[2..])?).await,
             ["pr", "show"] => show(&parse(&args[2..])?).await,
             ["pr", "title"] => retitle(&parse(&args[2..])?).await,
+            ["pr", "body"] => rebody(&parse(&args[2..])?).await,
             _ => Err("Unknown command. Run `kensa help`.".to_owned()),
         }
     }

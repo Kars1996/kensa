@@ -21,6 +21,8 @@ import {
   type StatKind
 } from '@/lib/flags';
 import { formatWhen } from '@/lib/format';
+import { hostWords } from '@/lib/host-words';
+import { useHost } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
 import { mrKeyOf } from '@/lib/keys';
 import { fileNameOf } from '@/lib/paths';
@@ -364,6 +366,7 @@ function seconds(total: number) {
 
 /** The pipeline as a row of stages joined by a line, each coloured by the worst job in it. */
 export function PipelinePanel({ instanceId, projectId, iid, headSha }: Ids) {
+  const host = useHost(instanceId);
   const { data: pipeline } = useQuery(mergeRequestPipelineQuery(instanceId, projectId, iid));
   if (!pipeline) return null;
   const stages: Array<{ name: string; jobs: string[] }> = [];
@@ -377,7 +380,7 @@ export function PipelinePanel({ instanceId, projectId, iid, headSha }: Ids) {
     'success';
   const total = pipeline.jobs.reduce((sum, job) => sum + (job.durationSecs ?? 0), 0);
   return (
-    <Card title={copy.pipeline} bodyClassName='px-4 pt-[18px] pb-3.5'>
+    <Card title={hostWords(copy.pipeline, host)} bodyClassName='px-4 pt-[18px] pb-3.5'>
       <div className='flex items-center'>
         {stages.map((stage, index) => {
           const status = worst(stage.jobs);
@@ -434,7 +437,7 @@ export function PipelinePanel({ instanceId, projectId, iid, headSha }: Ids) {
             />
           }
         >
-          {copy.openPipeline}
+          {hostWords(copy.openPipeline, host)}
         </Button>
       </div>
     </Card>

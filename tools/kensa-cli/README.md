@@ -20,6 +20,7 @@ kensa stack status                 Show your open stacks, their checks and confl
 kensa stack open <branch>...       Open a pull request for each branch, each on the one before
 kensa stack merge                  Show what merging the stack would do
 kensa stack merge --yes            Merge it from the bottom, restacking the rest after each merge
+kensa pr body <number> <file>      Replace the description of a pull request with a file
 ```
 
 Run it inside a clone of the repository, or pass `--repo owner/name`.
