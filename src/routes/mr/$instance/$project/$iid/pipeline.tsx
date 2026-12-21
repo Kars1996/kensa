@@ -9,6 +9,7 @@ import { RowMenu } from '@/components/global/row-menu';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
 import { useAi } from '@/lib/ai';
+import { hostWords } from '@/lib/host-words';
 import { hostOf } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { instancesQuery, mergeRequestPipelineQuery } from '@/lib/queries';
@@ -167,7 +168,8 @@ function PipelinePage() {
     staleTime: 60_000
   });
   if (isPending) return <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.loading}</p>;
-  if (!pipeline) return <p className='p-6 text-[13px] text-foreground-subtle'>{copy.none}</p>;
+  if (!pipeline)
+    return <p className='p-6 text-[13px] text-foreground-subtle'>{hostWords(copy.none, host)}</p>;
 
   // Stages keep the order GitLab gives the jobs in.
   const stages: Array<{ name: string; jobs: typeof pipeline.jobs }> = [];
@@ -182,7 +184,7 @@ function PipelinePage() {
         <div className='flex items-center gap-3'>
           <span className={cn('size-2.5 rounded-full', dot(pipeline.status))} />
           <h2 className='text-base font-semibold'>
-            {copy.title} #{pipeline.id}
+            {hostWords(copy.title, host)} #{pipeline.id}
           </h2>
           <span className='text-sm text-foreground-muted'>{pipeline.status}</span>
           <span className='flex-1' />
@@ -201,7 +203,7 @@ function PipelinePage() {
             onClick={() => void openUrl(pipeline.webUrl)}
             className='h-7 rounded-md px-2.5 text-xs text-foreground-muted transition-colors hover:bg-surface-2 hover:text-foreground'
           >
-            {copy.open}
+            {hostWords(copy.open, host)}
           </button>
         </div>
         {findings.length > 0 && (

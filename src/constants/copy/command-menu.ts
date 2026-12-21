@@ -126,9 +126,9 @@ export const COMMAND_MENU_COPY = {
       tabClose: 'Tabs: close the tab',
       tabGo: 'Tabs: go to tab 1 to 9 (9 is the last)'
     },
-    onThis: (iid: number) => `On !${iid}`,
+    onThis: (mark: string) => `On ${mark}`,
     openPipeline: 'Open the pipeline',
-    openWeb: (iid: number) => `Open !${iid} on the web`,
+    openWeb: (mark: string) => `Open ${mark} on the web`,
     move: 'Move',
     run: 'Run',
     close: 'Close',
