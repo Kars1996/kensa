@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { FaHistory } from 'react-icons/fa';
 
 import { PatchView } from '@/components/diff/lazy-patch-view';
+import { LspChip } from '@/components/diff/lsp-chip';
 import {
   fileAnchor,
   fileStats,
@@ -96,11 +97,14 @@ export function CommitPane({ repoId, sha }: Props) {
             unpushed !== undefined && !unpushed.commits.some((item) => item.sha === commit.sha)
           }
         />
-        <p className='mt-2.5 flex items-center gap-3 text-xs text-foreground-muted'>
+        <p className='mt-2.5 flex min-h-6 items-center gap-3 text-xs text-foreground-muted'>
           <span>{COPY.localRepo.fileCount(files.length)}</span>
           <span className='font-mono'>
             <span className='text-positive'>+{totals.added}</span>{' '}
             <span className='text-negative'>−{totals.removed}</span>
+          </span>
+          <span className='ml-auto flex'>
+            <LspChip status={lsp.status} size='sm' />
           </span>
         </p>
         {files.length > 1 && (
