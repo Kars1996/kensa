@@ -212,6 +212,20 @@ pub fn record_http_detail(
     }
 }
 
+pub fn all_http() -> Vec<HttpEntry> {
+    HTTP.get()
+        .and_then(|list| list.lock().ok().map(|list| list.iter().cloned().collect()))
+        .unwrap_or_default()
+}
+
+pub fn clear_http() {
+    if let Some(list) = HTTP.get()
+        && let Ok(mut list) = list.lock()
+    {
+        list.clear();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::preview;
@@ -239,19 +253,5 @@ mod tests {
     #[test]
     fn empty_is_nothing() {
         assert!(preview(b"", "text/plain").is_none());
-    }
-}
-
-pub fn all_http() -> Vec<HttpEntry> {
-    HTTP.get()
-        .and_then(|list| list.lock().ok().map(|list| list.iter().cloned().collect()))
-        .unwrap_or_default()
-}
-
-pub fn clear_http() {
-    if let Some(list) = HTTP.get()
-        && let Ok(mut list) = list.lock()
-    {
-        list.clear();
     }
 }
