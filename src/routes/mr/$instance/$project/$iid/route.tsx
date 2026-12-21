@@ -23,6 +23,7 @@ import { WorkButtons } from '@/components/global/work-buttons';
 import { Input } from '@/components/ui/input';
 import { useCopied } from '@/hooks/use-copied';
 import { useRefMark } from '@/hooks/use-ref-mark';
+import { hostWords } from '@/lib/host-words';
 import { hostOf } from '@/lib/hosts';
 import { markRead } from '@/lib/notify';
 import { instancesQuery, mergeRequestCommitsQuery, mergeRequestQuery } from '@/lib/queries';
@@ -281,7 +282,7 @@ function MergeRequestLayout() {
           activeProps={{ className: 'active' }}
           className={TAB_CLASS}
         >
-          {COPY.mr.tabs.pipeline}
+          {hostWords(COPY.mr.tabs.pipeline, host)}
         </Link>
         {(row?.hasConflicts || onConflicts) && (
           <Link
