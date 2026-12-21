@@ -119,11 +119,9 @@ function ChangesPage() {
     setPanelOpen,
     dragWidth,
     startResize,
-    loadHead,
     loader,
     media,
     lsp,
-    lspUsable,
     reviewedAt,
     sinceReview,
     newCommits
@@ -443,8 +441,7 @@ function ChangesPage() {
               diffStyle={diffStyle}
               loadFiles={loader}
               media={media}
-              lsp={lspUsable ? lsp : undefined}
-              lspRef={loadHead}
+              lsp={lsp}
               notesFor={notesFor}
               renderActions={
                 whole

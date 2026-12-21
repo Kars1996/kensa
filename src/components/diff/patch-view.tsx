@@ -30,8 +30,8 @@ type Props = {
   onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
   bare?: boolean;
   media?: MediaSource;
+  /** Hover cards and go to definition, from `useLsp`. */
   lsp?: LspBinding;
-  lspRef?: string;
 };
 
 /** Render every file of a git patch with @pierre/diffs, each under a slim header. */
@@ -49,8 +49,7 @@ export default function PatchView({
   onLineComment,
   bare,
   media,
-  lsp,
-  lspRef
+  lsp
 }: Props) {
   const files = usePatchFiles(patch);
   const names = useMemo(() => files.map((file) => file.name), [files]);
@@ -91,7 +90,6 @@ export default function PatchView({
               bare={bare}
               media={media}
               lsp={lsp}
-              lspRef={lspRef}
             />
           ))}
         </div>

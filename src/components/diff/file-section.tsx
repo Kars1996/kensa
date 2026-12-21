@@ -62,8 +62,6 @@ type SectionProps = {
   media?: MediaSource;
   /** Language server answers for hover cards and go to definition. */
   lsp?: LspBinding;
-  /** The commit whose files the diff shows. */
-  lspRef?: string;
 };
 
 // Rows are about 22px tall. This stands in for a diff that has not rendered yet.
@@ -108,8 +106,7 @@ export const FileSection = memo(function FileSection({
   onLineComment,
   bare,
   media,
-  lsp,
-  lspRef
+  lsp
 }: SectionProps) {
   const [open, setOpen] = useState(() => !collapsedFor?.(file));
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -197,7 +194,7 @@ export const FileSection = memo(function FileSection({
   const chosen = light ? lightTheme : darkTheme;
   const notes = useMemo(() => notesFor?.(file) ?? [], [notesFor, file]);
   const markedCss = useMemo(() => markedLinesCss(notes), [notes]);
-  const symbols = useSymbolInteraction(lsp, file.name, lspRef ?? '');
+  const symbols = useSymbolInteraction(lsp?.usable ? lsp : undefined, file.name);
   const options = useMemo(
     () => ({
       theme: chosen,
