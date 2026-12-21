@@ -145,6 +145,20 @@ export const EDITOR_ENTRIES: SettingEntry[] = [
     page: 'editor'
   }),
   choice(
+    'gitPanelWhen',
+    [
+      { value: 'hooks', label: COPY.gitChecks.settings.whenHooks },
+      { value: 'always', label: COPY.gitChecks.settings.whenAlways }
+    ],
+    {
+      id: 'git-panel-when',
+      title: COPY.gitChecks.settings.panelWhen,
+      hint: COPY.gitChecks.settings.panelWhenHint,
+      keywords: ['push', 'pull', 'panel', 'drawer', 'hooks', 'checks', 'output', 'pre-commit'],
+      page: 'editor'
+    }
+  ),
+  choice(
     'gitPushSound',
     [
       { value: 'off', label: COPY.gitChecks.settings.soundOff },

@@ -29,6 +29,7 @@ import { useAttention } from '@/hooks/use-attention';
 import { useAutoGuides } from '@/hooks/use-auto-guides';
 import { useInboxSync } from '@/hooks/use-inbox-sync';
 import { useNativeMenuBlock } from '@/hooks/use-native-menu-block';
+import { useNotificationOpen } from '@/hooks/use-notification-open';
 import { useOnboardingWindow } from '@/hooks/use-onboarding-window';
 import { useRememberPage } from '@/hooks/use-remember-page';
 import { useRequestSounds } from '@/hooks/use-request-sounds';
@@ -104,6 +105,7 @@ function Shell() {
   useAttention();
   useAutoUpdate();
   useNativeMenuBlock();
+  useNotificationOpen();
   const onboarding = useLocation({
     select: (location) => location.pathname.startsWith('/onboarding')
   });

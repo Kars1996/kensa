@@ -8,6 +8,7 @@ import {
 import { commands } from '@/lib/ipc';
 import type { MergeRequestRow } from '@/lib/ipc';
 import { mrKeyOf } from '@/lib/keys';
+import { notificationExtra } from '@/lib/notification-target';
 import { settingsQuery } from '@/lib/queries';
 import { DEFAULT_VOICES, playSound, SOUND_DEFAULT_ON, type SoundEvent } from '@/lib/sound';
 
@@ -222,7 +223,8 @@ export async function announce(queryClient: QueryClient, rawEvents: Event[], for
     for (const event of wanted) {
       sendNotification({
         title: TITLES[event.kind],
-        body: `${event.row.title}\n${event.row.projectPath} !${event.row.iid}`
+        body: `${event.row.title}\n${event.row.projectPath} !${event.row.iid}`,
+        extra: notificationExtra(event.row)
       });
     }
   } catch {
