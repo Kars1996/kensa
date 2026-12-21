@@ -6,6 +6,7 @@ import { FaHistory, FaList, FaSitemap, FaTrashAlt } from 'react-icons/fa';
 
 import { FileTreeView } from '@/components/diff/file-tree-view';
 import { PatchView } from '@/components/diff/lazy-patch-view';
+import { LspChip } from '@/components/diff/lsp-chip';
 import {
   fileAnchor,
   fileStats,
@@ -164,6 +165,7 @@ export function BranchPane({ repoId, branch, detached }: Props) {
             >
               {ignoreSpace ? COPY.mr.whitespaceHidden : COPY.mr.whitespace}
             </button>
+            <LspChip status={lsp.status} size='sm' />
           </div>
         )}
         {files.length > 0 &&

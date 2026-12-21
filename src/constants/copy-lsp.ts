@@ -21,7 +21,9 @@ export const LSP_COPY = {
   },
   hint: 'Hover a name to see what it is. Hold Ctrl or Cmd and click to go to its definition.',
   card: {
+    label: 'Symbol details',
     loading: 'Asking the language server',
+    more: (count: number) => `and ${count} more`,
     definition: 'Go to definition',
     references: 'Find references',
     referencesTitle: (count: number) => `${count} ${count === 1 ? 'place' : 'places'}`,
