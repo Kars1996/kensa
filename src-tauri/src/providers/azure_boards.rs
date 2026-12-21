@@ -17,7 +17,8 @@ use crate::providers::azure_links;
 use crate::providers::http;
 use crate::providers::azure_people;
 use crate::providers::azure_boards_model::{
-    LIST_FIELDS, PullRequestLink, assignee_value, attachment_markdown, build_wiql, closed_names,
+    LIST_FIELDS, PullRequestLink, assignee_value, attachment_markdown, build_wiql, category_in, closed_names,
+    done_state, state_operation,
     comment_from, create_operations, deleted_from, delete_path, description_of, events_from,
     is_identity_id, issue_from, iteration_paths_from, me_from_connection, order_ids_wiql, page_of,
     parse_relations, patch_needs_item, patch_operations, person_from, recycle_bin_details_path,
@@ -871,6 +872,25 @@ pub async fn list_options(org: &Org, project: Option<&str>) -> AppResult<IssueOp
     options.labels = labels;
     options.iterations = iterations;
     Ok(options)
+}
+
+/// Move a work item to the done state of its type. A work item that is already finished stays as
+/// it is. Answers whether the state changed.
+pub async fn finish_work_item(org: &Org, id: i32) -> AppResult<bool> {
+    let fields = "System.TeamProject,System.WorkItemType,System.State";
+    let path = format!("_apis/wit/workitems/{id}?fields={fields}&api-version={API_VERSION}");
+    let item = get(org, &path).await?;
+    let field = |name: &str| item["fields"][name].as_str().unwrap_or_default();
+    let states = type_states(org, field("System.TeamProject"), field("System.WorkItemType")).await;
+    if matches!(category_in(&states, field("System.State")), StatusCategory::Done | StatusCategory::Canceled) {
+        return Ok(false);
+    }
+    let Some(done) = done_state(&states) else {
+        return Ok(false);
+    };
+    let patch_path = format!("_apis/wit/workitems/{id}?api-version={API_VERSION}");
+    send_patch(org, Method::PATCH, &patch_path, &[state_operation(done)]).await?;
+    Ok(true)
 }
 
 #[cfg(test)]

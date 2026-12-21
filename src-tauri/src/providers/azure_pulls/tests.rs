@@ -4,6 +4,7 @@ use serde_json::json;
 use crate::providers::azure;
 use crate::providers::model::{CommentPosition, NotePosition, PositionKind, RebaseMode, VoteKind};
 
+use super::after_merge::{branch_delete_body, work_item_ids};
 use super::approvals::{
     approval_state, approves, AzEvaluation, completion_options, find_reviewer,
     MergeStrategy, POLICY_BUILD, POLICY_MIN_REVIEWERS, reviewer_delete, reviewer_put,
@@ -432,13 +433,18 @@ fn picks_the_strategy_the_merge_box_asked_for() {
     assert_eq!(MergeStrategy::RebaseMerge.name(), "rebaseMerge");
     assert_eq!(
         completion_options(MergeStrategy::RebaseMerge, true, None),
-        json!({ "mergeStrategy": "rebaseMerge", "deleteSourceBranch": true })
+        json!({
+            "mergeStrategy": "rebaseMerge",
+            "deleteSourceBranch": true,
+            "transitionWorkItems": true
+        })
     );
     assert_eq!(
         completion_options(MergeStrategy::Squash, false, Some("Fix (#1)\n\nWhy.")),
         json!({
             "mergeStrategy": "squash",
             "deleteSourceBranch": false,
+            "transitionWorkItems": true,
             "mergeCommitMessage": "Fix (#1)\n\nWhy."
         })
     );
@@ -629,4 +635,19 @@ fn a_thread_without_comments_and_a_policy_without_configuration_still_parse() {
 fn a_pull_request_with_no_iterations_has_no_base_commit() {
     let list: List<AzIteration> = serde_json::from_str(r#"{ "value": [] }"#).unwrap();
     assert!(list.value.into_iter().last().is_none());
+}
+
+#[test]
+fn builds_the_branch_delete_and_reads_work_item_ids() {
+    assert_eq!(
+        branch_delete_body("feat/x", "abc123"),
+        json!([{
+            "name": "refs/heads/feat/x",
+            "oldObjectId": "abc123",
+            "newObjectId": "0000000000000000000000000000000000000000"
+        }])
+    );
+    let answer = json!({ "value": [{ "id": "12", "url": "u" }, { "id": "x" }, { "id": "30" }] });
+    assert_eq!(work_item_ids(&answer), vec![12, 30]);
+    assert!(work_item_ids(&json!({})).is_empty());
 }

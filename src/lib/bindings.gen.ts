@@ -59,6 +59,17 @@ export const commands = {
 	/**  Set uncommitted work aside before a branch switch. */
 	stashChanges: (repoId: number, message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("stash_changes", { repoId, message }, options),
 	deleteBranch: (repoId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_branch", { repoId, name }, options),
+	/**
+	 *  The exact command that deletes a remote branch, after the checks that keep the current and the
+	 *  default branch.
+	 */
+	planRemoteBranchDelete: (repoId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<RemoteDeletePlan>("plan_remote_branch_delete", { repoId, name }, options),
+	/**  Delete a branch from its remote. This is a user action. */
+	deleteRemoteBranch: (repoId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_remote_branch", { repoId, name }, options),
+	/**  Local branches whose upstream is gone. */
+	listGoneBranches: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<GoneBranch[]>("list_gone_branches", { repoId }, options),
+	/**  Delete local branches. `force` uses `git branch -D` for branches git refused as unmerged. */
+	deleteLocalBranches: (repoId: number, names: string[], force: boolean, options?: InvokeOptions) => __TAURI_INVOKE<BranchDeleteResult[]>("delete_local_branches", { repoId, names, force }, options),
 	/**  Read new commits from the remote. This is a user action. */
 	fetchRemote: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("fetch_remote", { repoId }, options),
 	getRepoOverview: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<RepoOverview>("get_repo_overview", { repoId }, options),
@@ -636,6 +647,14 @@ export type Branch = {
 	remoteOnly: boolean,
 };
 
+/**  The result of one local delete. `needs_force` is set when git refused an unmerged branch. */
+export type BranchDeleteResult = {
+	name: string,
+	deleted: boolean,
+	needsForce: boolean,
+	error: string | null,
+};
+
 export type BranchDiff = {
 	/**  The commit where the branch left the base. The "before" side of the diff. */
 	mergeBase: string,
@@ -992,6 +1011,13 @@ export type GitRun = {
 	setUpstream: boolean,
 	/**  The page the host offered for opening a pull request, read from the push output. */
 	pullRequestUrl: string | null,
+};
+
+/**  A local branch whose upstream branch is gone from the remote. */
+export type GoneBranch = {
+	name: string,
+	upstream: string,
+	current: boolean,
 };
 
 export type HookInfo = {
@@ -1862,6 +1888,13 @@ export type RefKind =
 export type RefLabel = {
 	name: string,
 	kind: RefKind,
+};
+
+/**  What a delete from the remote will run. The confirm dialog shows `command` as it is. */
+export type RemoteDeletePlan = {
+	remote: string,
+	branch: string,
+	command: string,
 };
 
 /**  A repository on a host that the user could clone. */

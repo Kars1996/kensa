@@ -252,7 +252,11 @@ impl MergeStrategy {
 
 pub(super) fn completion_options(strategy: MergeStrategy, delete_source: bool, message: Option<&str>) -> Value {
     let mut options =
-        json!({ "mergeStrategy": strategy.name(), "deleteSourceBranch": delete_source });
+        json!({
+            "mergeStrategy": strategy.name(),
+            "deleteSourceBranch": delete_source,
+            "transitionWorkItems": true
+        });
     if let Some(message) = message {
         options["mergeCommitMessage"] = message.into();
     }
