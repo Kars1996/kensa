@@ -1440,11 +1440,12 @@ export type LspStatus = {
 
 /**  The file a question is about, and where to look for its server. */
 export type LspTarget = {
-	instanceId: number,
-	projectId: number,
-	/**  The local clone of the request's project, when there is one. */
+	/**  The host and project of a request. Without them the text is read from the local clone. */
+	instanceId: number | null,
+	projectId: number | null,
+	/**  The local clone of the project, when there is one. */
 	repoId: number | null,
-	/**  The commit the diff shows, usually the head of the request. */
+	/**  The commit the diff shows, or `HEAD`, `INDEX` or `WORKTREE` in a local clone. */
 	gitRef: string,
 	/**  The path in the repository, with `/`. */
 	path: string,
