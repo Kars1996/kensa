@@ -10,6 +10,7 @@ import { Checkbox } from '@/components/global/checkbox';
 import { Markdown } from '@/components/global/markdown';
 import { SparkLabel } from '@/components/global/spark-label';
 import { Button } from '@/components/ui/button';
+import { useLsp } from '@/hooks/use-lsp';
 import { useSetting } from '@/hooks/use-setting';
 import { useAi } from '@/lib/ai';
 import { guideKey, makeGuide, type SavedGuide } from '@/lib/guide';
@@ -124,6 +125,12 @@ function GuidePage() {
         : undefined,
     [instanceId, projectId, loaderBase, loaderHead]
   );
+  const lsp = useLsp({
+    source: { kind: 'request', instanceId, projectId, projectPath: detail?.row.projectPath ?? '' },
+    gitRef: loaderHead,
+    group: `guide-${step?.id ?? ''}`,
+    files: stepFiles
+  });
 
   const draft = async (reuse: boolean) => {
     setDrafting(true);
@@ -268,6 +275,7 @@ function GuidePage() {
                   group={`guide-${step.id}`}
                   diffStyle='unified'
                   loadFiles={loader}
+                  lsp={lsp}
                 />
               ) : (
                 <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.loading}</p>

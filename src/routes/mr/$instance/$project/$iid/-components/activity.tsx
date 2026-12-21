@@ -16,6 +16,7 @@ import { PatchView } from '@/components/diff/lazy-patch-view';
 import { Private } from '@/components/global/private';
 import { Segmented } from '@/components/global/segmented';
 import { Button } from '@/components/ui/button';
+import { useLsp } from '@/hooks/use-lsp';
 import { addedLines, codeAround, miniPatch, windowRows } from '@/lib/diff-context';
 import { formatCommentTime, shortenHashes } from '@/lib/format';
 import { commands, type Discussion, type DraftNote, type Note } from '@/lib/ipc';
@@ -101,6 +102,14 @@ function CodeContext({
     () => (rows?.length && path ? miniPatch(path, rows) : undefined),
     [rows, path]
   );
+  const group = `thread-${path}-${newLine}-${wide}`;
+  const files = useMemo(() => (path ? [{ name: path }] : []), [path]);
+  const lsp = useLsp({
+    source: { kind: 'request', instanceId, projectId, projectPath: context.projectPath },
+    gitRef: headSha,
+    group,
+    files
+  });
   if (!mini) return null;
   // A comment on a removed line has no line in the head file to widen around.
   const canWiden = newLine !== null;
@@ -108,7 +117,8 @@ function CodeContext({
     <div className='edge-b'>
       <PatchView
         patch={mini}
-        group={`thread-${path}-${newLine}-${wide}`}
+        group={group}
+        lsp={lsp}
         diffStyle='unified'
         collapsible={false}
         bare
