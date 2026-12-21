@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
 import { FaRedo } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
@@ -13,10 +12,9 @@ import {
   CommandItem,
   CommandList
 } from '@/components/ui/command';
-import { useDebounced } from '@/hooks/use-debounced';
+import { usePeopleSearch } from '@/hooks/use-people-search';
 import type { HostInfo } from '@/lib/hosts';
 import { describeError, type VoteKind } from '@/lib/ipc';
-import { prPeopleQuery } from '@/lib/pr-queries';
 
 import { COPY } from '@/constants';
 
@@ -50,15 +48,16 @@ export function PersonSearch({
   footer
 }: SearchProps) {
   const [query, setQuery] = useState('');
-  const search = useDebounced(query);
   const {
-    data: found = [],
-    isFetching,
-    error
-  } = useQuery(prPeopleQuery(instanceId, projectPath, search));
+    people: found,
+    pending,
+    error,
+    short: needsMore
+  } = usePeopleSearch(instanceId, projectPath, query, {
+    minChars: host.kind === 'github' ? 2 : 0
+  });
   const known = (username: string) =>
     current.find((item) => item.username.toLowerCase() === username.toLowerCase());
-  const needsMore = host.kind === 'github' && query.trim().length < 2;
   const team = teams && /^[\w.-]+\/[\w.-]+$/.test(query.trim()) ? query.trim() : null;
 
   return (
@@ -68,7 +67,7 @@ export function PersonSearch({
         <CommandEmpty>
           {needsMore
             ? copy.searchMinimum
-            : isFetching
+            : pending
               ? COPY.mr.loading
               : error
                 ? describeError(error)

@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
 
-import { useQuery } from '@tanstack/react-query';
 import { FaCheck, FaChevronDown } from 'react-icons/fa';
 
 import { Button } from '@/components/ui/button';
@@ -12,11 +11,10 @@ import {
   CommandItem,
   CommandList
 } from '@/components/ui/command';
-import { useDebounced } from '@/hooks/use-debounced';
+import { usePeopleSearch } from '@/hooks/use-people-search';
 import type { RequestPerson } from '@/lib/bindings.gen';
 import { initials } from '@/lib/format';
 import { describeError } from '@/lib/ipc';
-import { prPeopleQuery } from '@/lib/pr-queries';
 
 import { PR_COPY } from '@/constants';
 
@@ -63,11 +61,8 @@ export function PeoplePicker({
   emptyLabel
 }: PeopleProps) {
   const [query, setQuery] = useState('');
-  const text = useDebounced(query.trim());
-  const found = useQuery({
-    ...prPeopleQuery(instanceId, project, text),
-    enabled: !needsQuery || text.length >= 2
-  });
+  const found = usePeopleSearch(instanceId, project, query, { minChars: needsQuery ? 2 : 0 });
+  const text = found.text;
   const ids = new Set(selected.map((person) => person.id));
   const pick = (person: RequestPerson, close: () => void) => {
     if (!multiple) {
@@ -79,7 +74,7 @@ export function PeoplePicker({
       ids.has(person.id) ? selected.filter((item) => item.id !== person.id) : [...selected, person]
     );
   };
-  const results = found.data ?? [];
+  const results = found.people;
   return (
     <PrPillPicker
       label={label}
@@ -114,9 +109,9 @@ export function PeoplePicker({
           />
           <CommandList className='max-h-64'>
             <CommandEmpty>
-              {needsQuery && text.length < 2
+              {found.short
                 ? PR_COPY.dialog.reviewersHint
-                : found.isFetching || query.trim() !== text
+                : found.pending
                   ? '…'
                   : found.error
                     ? describeError(found.error)
