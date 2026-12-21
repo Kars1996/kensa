@@ -16,18 +16,23 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      web: ${{ github.event_name == 'push' || steps.filter.outputs.web }}
-      core: ${{ github.event_name == 'push' || steps.filter.outputs.core }}
+      web: ${{ github.event_name == 'push' || steps.web.outputs.web }}
+      core: ${{ github.event_name == 'push' || steps.core.outputs.core }}
     steps:
       - uses: actions/checkout@v4
+      # `every` means a file must match all patterns, which is what the exclusion needs.
       - uses: dorny/paths-filter@v3
-        id: filter
+        id: web
         with:
           predicate-quantifier: every
           filters: |
             web:
               - '**'
               - '!src-tauri/**'
+      - uses: dorny/paths-filter@v3
+        id: core
+        with:
+          filters: |
             core:
               - 'src-tauri/**'
               - '.github/workflows/ci.yml'
