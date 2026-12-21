@@ -3,10 +3,10 @@ export const INBOX_COPY = {
     title: 'Review requests',
     refresh: 'Refresh',
     refreshing: 'Refreshing…',
-    notConnectedTitle: 'Connect GitLab to see your reviews',
+    notConnectedTitle: 'Connect a host to see your reviews',
     notConnectedBody:
-      'Connect GitLab or GitHub with a personal access token to see the reviews waiting on you. The token stays in your system keychain.',
-    connect: 'Connect GitLab',
+      'Connect GitLab, GitHub or Azure DevOps with a personal access token to see the reviews waiting on you. The token stays in your system keychain.',
+    connect: 'Connect a host',
     emptyTitle: 'Nothing is waiting on you',
     emptyBody: 'Nothing is waiting on you. New requests appear here within a minute.',
     groups: {
