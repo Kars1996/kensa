@@ -3,18 +3,18 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import { FaExclamationTriangle } from 'react-icons/fa';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 
+import { Markdown } from '@/components/global/markdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { LspBinding } from '@/hooks/use-lsp';
-import type { LspLocation } from '@/lib/bindings.gen';
+import type { LspHover, LspLocation, LspSignatureHelp } from '@/lib/bindings.gen';
 import { describeError } from '@/lib/ipc';
 import { queryKeys } from '@/lib/query-keys';
 import { clamp, cn } from '@/lib/utils';
 
 import { LSP_COPY } from '@/constants';
 
+import { CodeBlock } from './code-block';
 import { splitPath } from './patch-stats';
 
 const CARD_WIDTH = 440;
@@ -25,28 +25,63 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 
 export type SymbolAnchor = { path: string; line: number; character: number; rect: DOMRect };
 
-function Markdown({ children }: { children: string }) {
+function renderCode(code: string, language: string) {
+  return <CodeBlock code={code} language={language} />;
+}
+
+/** Documentation from a server: no host, so links open in the browser and nothing becomes a mention. */
+function Docs({ source }: { source: string }) {
   return (
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      components={{
-        // Documentation links point at files or pages. They stay as text.
-        a: ({ children: label }) => <span className='text-info'>{label}</span>,
-        pre: ({ children: code }) => (
-          <pre className='my-0 overflow-x-auto rounded-lg surface-well px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap'>
-            {code}
-          </pre>
-        ),
-        code: ({ children: code, className }) => (
-          <code className={cn('font-mono text-[12px]', !className && 'rounded bg-surface-3 px-1')}>
-            {code}
-          </code>
-        ),
-        p: ({ children: text }) => <p className='mt-2 leading-5 text-foreground-muted'>{text}</p>
-      }}
-    >
-      {children}
-    </ReactMarkdown>
+    <Markdown
+      source={source}
+      instanceId={0}
+      projectId={0}
+      projectPath=''
+      renderCode={renderCode}
+      className='text-[13px] leading-5'
+    />
+  );
+}
+
+/** The call around the name, with the parameter at the name marked, as an editor shows it. */
+function CallSignature({ help }: { help: LspSignatureHelp }) {
+  const [start, end] = help.parameter ?? [0, 0];
+  return (
+    <div className='mt-3 edge-t pt-2.5'>
+      <p className='mb-1.5 eyebrow'>{LSP_COPY.card.inCall}</p>
+      <p className='rounded-lg surface-well px-3 py-1.5 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap text-foreground-muted'>
+        {help.label.slice(0, start)}
+        {end > start && (
+          <mark className='rounded-[3px] bg-info/20 px-0.5 text-foreground'>
+            {help.label.slice(start, end)}
+          </mark>
+        )}
+        {help.label.slice(Math.max(start, end))}
+      </p>
+      {help.parameterDocumentation && (
+        <div className='mt-2'>
+          <Docs source={help.parameterDocumentation} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HoverBody({ hover, help }: { hover: LspHover; help: LspSignatureHelp | null }) {
+  // The signature help repeats the hover when the name is the function being called.
+  const sameCall = help && hover.signature?.code.trim() === help.label.trim();
+  return (
+    <>
+      {hover.signature && (
+        <CodeBlock code={hover.signature.code} language={hover.signature.language} />
+      )}
+      {hover.documentation && (
+        <div className={cn(hover.signature && 'mt-2.5')}>
+          <Docs source={hover.documentation} />
+        </div>
+      )}
+      {help && !sameCall && <CallSignature help={help} />}
+    </>
   );
 }
 
@@ -152,6 +187,13 @@ export function SymbolCard({ anchor, lsp, onEnter, onLeave, onClose }: CardProps
     staleTime: 60_000,
     retry: false
   });
+  // Many servers have no signature help, or none here. Either way the card goes on without it.
+  const signature = useQuery({
+    queryKey: [...queryKeys.lspSignature(lsp.repoId, lsp.gitRef, path, line, character)],
+    queryFn: () => lsp.signatureHelp(path, line, character),
+    staleTime: 60_000,
+    retry: false
+  });
   const [listing, setListing] = useState(false);
   const references = useQuery({
     queryKey: [...queryKeys.lspReferences(lsp.repoId, lsp.gitRef, path, line, character)],
@@ -205,12 +247,12 @@ export function SymbolCard({ anchor, lsp, onEnter, onLeave, onClose }: CardProps
       onPointerEnter={onEnter}
       onPointerLeave={onLeave}
       className={cn(
-        'surface-popup fixed z-50 flex max-h-[340px] flex-col overflow-hidden rounded-xl text-[13px]',
+        'surface-popup fixed z-50 flex max-h-[min(440px,60vh)] flex-col overflow-hidden rounded-xl text-[13px]',
         above ? 'origin-bottom-left' : 'origin-top-left'
       )}
     >
       <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-3'>
-        {hover.isPending ? (
+        {hover.isPending || signature.isPending ? (
           <CardSkeleton />
         ) : hover.isError ? (
           <CardError error={hover.error} />
@@ -221,7 +263,7 @@ export function SymbolCard({ anchor, lsp, onEnter, onLeave, onClose }: CardProps
               animate={{ opacity: 1 }}
               transition={{ duration: reduce ? 0 : 0.12 }}
             >
-              <Markdown>{hover.data.markdown}</Markdown>
+              <HoverBody hover={hover.data} help={signature.data ?? null} />
             </motion.div>
           )
         )}
