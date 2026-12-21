@@ -18,6 +18,7 @@ import {
 import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
+import { useLsp } from '@/hooks/use-lsp';
 import { useSetting } from '@/hooks/use-setting';
 import { formatWhen } from '@/lib/format';
 import type { BranchStat } from '@/lib/ipc';
@@ -73,13 +74,14 @@ export function BranchPane({ repoId, branch, detached }: Props) {
   );
   const loader = useMemo(() => (source ? fileLoader(repoId, source) : undefined), [repoId, source]);
   const media = useMemo(() => (source ? mediaSource(repoId, source) : undefined), [repoId, source]);
+  const group = `branch:${branch?.tip ?? ''}`;
+  const lsp = useLsp({ source: { kind: 'local', repoId }, gitRef: data?.tip ?? '', group, files });
 
   if (!branch) return <Empty text={detached ? COPY_BRANCHES.detached : COPY_BRANCHES.pick} />;
   if (!branch.base) return <Empty text={COPY_BRANCHES.noBase} />;
   if (!data) return <Empty text={COPY_BRANCHES.loadingDiff} />;
 
   const totals = patchTotals(files);
-  const group = `branch:${branch.tip}`;
   return (
     <>
       <header className='px-5 pt-4 pb-3'>
@@ -224,6 +226,7 @@ export function BranchPane({ repoId, branch, detached }: Props) {
           diffStyle={diffStyle}
           loadFiles={loader}
           media={media}
+          lsp={lsp}
         />
       )}
       {remoteDelete.dialog}

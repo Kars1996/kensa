@@ -1,4 +1,4 @@
-//! Language servers for hover and go to definition in the diff of a request. The commands stay
+//! Language servers for hover and go to definition in diffs. The commands stay
 //! thin. The protocol work lives in `crate::lsp`.
 
 use std::path::{Path, PathBuf};
@@ -12,6 +12,7 @@ use tauri::{AppHandle, Emitter, State};
 
 use super::ai::agent_path;
 use super::inbox::get_merge_request_file;
+use super::local::read_file_version;
 use crate::error::{AppError, AppResult};
 use crate::lsp::install::{extra_dirs, plan_for, with_extra_dirs};
 use crate::lsp::manager::{Key, LspFailure, LspManager, Session};
@@ -53,11 +54,12 @@ async fn search_path(fresh: bool) -> String {
 #[derive(Debug, Clone, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct LspTarget {
-    pub instance_id: i32,
-    pub project_id: i32,
-    /// The local clone of the request's project, when there is one.
+    /// The host and project of a request. Without them the text is read from the local clone.
+    pub instance_id: Option<i32>,
+    pub project_id: Option<i32>,
+    /// The local clone of the project, when there is one.
     pub repo_id: Option<i32>,
-    /// The commit the diff shows, usually the head of the request.
+    /// The commit the diff shows, or `HEAD`, `INDEX` or `WORKTREE` in a local clone.
     pub git_ref: String,
     /// The path in the repository, with `/`.
     pub path: String,
@@ -124,8 +126,16 @@ fn safe_relative(path: &str) -> bool {
     !path.is_empty() && !path.starts_with(['/', '\\']) && !path.split(['/', '\\']).any(|part| part == ".." || part.contains(':'))
 }
 
-/// Whether the clone has the request's commit checked out.
+/// The working tree, the index and `HEAD` are what the clone has checked out, which the server reads.
+fn checked_out(git_ref: &str) -> bool {
+    matches!(git_ref, "WORKTREE" | "INDEX" | "HEAD")
+}
+
+/// Whether the clone has the diff's commit checked out.
 async fn at_commit(root: &Path, git_ref: &str) -> bool {
+    if checked_out(git_ref) {
+        return true;
+    }
     match crate::git::exec::run(root, &["rev-parse", "HEAD"], &[]).await {
         Ok(head) => {
             let head = head.trim();
@@ -217,16 +227,18 @@ async fn ask(
     let Ok(ready) = resolve(state, manager, target, false).await else {
         return Ok(None);
     };
-    // The text at the request's commit. Commands that read it are cached by commit.
-    let Some(text) = get_merge_request_file(
-        state.clone(),
-        target.instance_id,
-        target.project_id,
-        target.git_ref.clone(),
-        target.path.clone(),
-    )
-    .await?
-    else {
+    // The text at the diff's commit. Commands that read it are cached by commit.
+    let text = match (target.instance_id, target.project_id, target.repo_id) {
+        (Some(instance_id), Some(project_id), _) => {
+            get_merge_request_file(state.clone(), instance_id, project_id, target.git_ref.clone(), target.path.clone())
+                .await?
+        }
+        (_, _, Some(repo_id)) => {
+            read_file_version(state.clone(), repo_id, target.git_ref.clone(), target.path.clone()).await?
+        }
+        _ => None,
+    };
+    let Some(text) = text else {
         return Ok(None);
     };
     let uri = path_to_uri(&ready.root.join(&target.path).to_string_lossy());
@@ -544,7 +556,16 @@ pub async fn lsp_stop_all(manager: State<'_, LspManager>) -> AppResult<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::safe_relative;
+    use super::{checked_out, safe_relative};
+
+    #[test]
+    fn local_changes_count_as_checked_out() {
+        assert!(checked_out("WORKTREE"));
+        assert!(checked_out("INDEX"));
+        assert!(checked_out("HEAD"));
+        assert!(!checked_out("4f2a9c1"));
+        assert!(!checked_out(""));
+    }
 
     #[test]
     fn paths_must_stay_inside_the_clone() {

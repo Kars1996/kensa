@@ -72,23 +72,22 @@ function Markdown({ children }: { children: string }) {
 type CardProps = {
   anchor: Anchor;
   lsp: LspBinding;
-  repoKey: string;
   onEnter: () => void;
   onLeave: () => void;
   onClose: () => void;
 };
 
-function SymbolCard({ anchor, lsp, repoKey, onEnter, onLeave, onClose }: CardProps) {
+function SymbolCard({ anchor, lsp, onEnter, onLeave, onClose }: CardProps) {
   const { path, line, character, rect } = anchor;
   const hover = useQuery({
-    queryKey: [...queryKeys.lspHover(null, repoKey, path, line, character)],
+    queryKey: [...queryKeys.lspHover(lsp.repoId, lsp.gitRef, path, line, character)],
     queryFn: () => lsp.hover(path, line, character),
     staleTime: 60_000,
     retry: false
   });
   const [listing, setListing] = useState(false);
   const references = useQuery({
-    queryKey: [...queryKeys.lspReferences(null, repoKey, path, line, character)],
+    queryKey: [...queryKeys.lspReferences(lsp.repoId, lsp.gitRef, path, line, character)],
     queryFn: () => lsp.references(path, line, character),
     enabled: listing,
     staleTime: 60_000,
@@ -202,7 +201,7 @@ function ReferenceList({
  * Hover cards and Ctrl or Cmd click on the names in a diff. It returns the three token handlers
  * for the diff options, and the card to render. Without a binding it does nothing.
  */
-export function useSymbolInteraction(lsp: LspBinding | undefined, path: string, gitRef: string) {
+export function useSymbolInteraction(lsp: LspBinding | undefined, path: string) {
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const enterTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -304,7 +303,6 @@ export function useSymbolInteraction(lsp: LspBinding | undefined, path: string, 
         key={`${anchor.line}:${anchor.character}`}
         anchor={anchor}
         lsp={lsp}
-        repoKey={gitRef}
         onEnter={keepOpen}
         onLeave={scheduleClose}
         onClose={close}

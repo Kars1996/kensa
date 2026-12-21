@@ -18,10 +18,14 @@ import { LSP_COPY } from '@/constants';
 /** A status stays good for this long. A server that was installed meanwhile shows up after it. */
 const STATUS_STALE_MS = 30_000;
 
-/** Everything the diff needs to ask a language server about the files of one request. */
+/** Everything a diff needs to ask a language server about the files it shows. */
 export type LspBinding = {
   /** The status of the chip: the best one across the files shown. */
   status: LspStatus | null;
+  /** Some file of the diff has a server that can answer. */
+  usable: boolean;
+  repoId: number | null;
+  gitRef: string;
   /** Hover and go to definition work on this file. */
   canAsk: (path: string) => Promise<boolean>;
   hover: (path: string, line: number, character: number) => Promise<LspHover | null>;
@@ -34,16 +38,19 @@ export type LspBinding = {
   approximate: boolean;
 };
 
+/** Where the diff comes from: a request on a host, or a local clone. */
+export type LspSource =
+  | { kind: 'request'; instanceId: number; projectId: number; projectPath: string }
+  | { kind: 'local'; repoId: number };
+
 type Options = {
-  instanceId: number;
-  projectId: number;
-  projectPath: string;
-  /** The commit whose files the diff shows. */
+  source: LspSource;
+  /** The commit whose files the diff shows, or `HEAD`, `INDEX` or `WORKTREE` in a local clone. */
   gitRef: string;
   /** The group name that the diff uses in element ids. */
   group: string;
-  /** The paths in the diff, in order. */
-  paths: string[];
+  /** The files in the diff, in order. */
+  files: readonly { name: string }[];
 };
 
 /** Settings the core needs with every question: which servers are off, and the user's own. */
@@ -84,15 +91,23 @@ const RANK: Record<LspStatus['state'], number> = {
   noLanguage: 6
 };
 
-/** Ask language servers about the files of a request, through the local clone of its project. */
-export function useLsp({ instanceId, projectId, projectPath, gitRef, group, paths }: Options) {
+/**
+ * Ask language servers about the files of a diff, through the local clone of its project. Every
+ * view that shows a diff passes the result to `PatchView`.
+ */
+export function useLsp({ source, gitRef, group, files }: Options) {
   const settings = useLspSettings();
-  const { repo } = useConflictRepo(instanceId, projectPath);
-  const repoId = repo?.id ?? null;
+  const request = source.kind === 'request' ? source : null;
+  const projectPath = request?.projectPath ?? '';
+  const { repo } = useConflictRepo(request?.instanceId ?? 0, projectPath);
+  const repoId = source.kind === 'local' ? source.repoId : (repo?.id ?? null);
+  const instanceId = request?.instanceId ?? null;
+  const projectId = request?.projectId ?? null;
   const queryClient = useQueryClient();
   const openInEditor = useOpenInEditor(repoId ?? 0);
+  const paths = useMemo(() => files.map((file) => file.name), [files]);
   const inDiff = useMemo(() => new Set(paths), [paths]);
-  const active = gitRef !== '' && projectPath !== '';
+  const active = gitRef !== '' && (request === null || projectPath !== '');
 
   const targetOf = useCallback(
     (path: string) => ({ instanceId, projectId, repoId, gitRef, path, settings }),
@@ -176,6 +191,9 @@ export function useLsp({ instanceId, projectId, projectPath, gitRef, group, path
   return useMemo<LspBinding>(
     () => ({
       status,
+      usable: status?.state === 'ready' || status?.state === 'approximate',
+      repoId,
+      gitRef,
       canAsk,
       hover,
       references,
@@ -183,7 +201,7 @@ export function useLsp({ instanceId, projectId, projectPath, gitRef, group, path
       open,
       approximate: status?.state === 'approximate'
     }),
-    [status, canAsk, hover, references, goToDefinition, open]
+    [status, repoId, gitRef, canAsk, hover, references, goToDefinition, open]
   );
 }
 

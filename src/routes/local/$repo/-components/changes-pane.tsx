@@ -6,6 +6,7 @@ import { FaMinus, FaPlus } from 'react-icons/fa';
 import { PatchView } from '@/components/diff/lazy-patch-view';
 import { fileAnchor, usePatchFiles } from '@/components/diff/patch-stats';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
+import { useLsp } from '@/hooks/use-lsp';
 import { useSetting } from '@/hooks/use-setting';
 import { changesPatchQuery } from '@/lib/queries';
 
@@ -65,6 +66,14 @@ export function ChangesPane({ repoId, file, source }: Props) {
   const unstagedLoader = useMemo(() => fileLoader(repoId, { kind: 'unstaged' }), [repoId]);
   const stagedMedia = useMemo(() => mediaSource(repoId, { kind: 'staged' }), [repoId]);
   const unstagedMedia = useMemo(() => mediaSource(repoId, { kind: 'unstaged' }), [repoId]);
+  const local = { kind: 'local', repoId } as const;
+  const stagedLsp = useLsp({ source: local, gitRef: 'INDEX', group: 'staged', files: stagedFiles });
+  const unstagedLsp = useLsp({
+    source: local,
+    gitRef: 'WORKTREE',
+    group: 'unstaged',
+    files: unstagedFiles
+  });
 
   // Picking a file in the list scrolls its diff into view.
   useEffect(() => {
@@ -94,6 +103,7 @@ export function ChangesPane({ repoId, file, source }: Props) {
             diffStyle={diffStyle}
             loadFiles={stagedLoader}
             media={stagedMedia}
+            lsp={stagedLsp}
             renderActions={renderUnstage}
           />
         </>
@@ -106,6 +116,7 @@ export function ChangesPane({ repoId, file, source }: Props) {
             diffStyle={diffStyle}
             loadFiles={unstagedLoader}
             media={unstagedMedia}
+            lsp={unstagedLsp}
             renderActions={renderStage}
           />
         </>

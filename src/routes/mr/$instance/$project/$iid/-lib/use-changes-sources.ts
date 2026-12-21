@@ -88,14 +88,16 @@ export function useChangesSources({
   );
 
   const lsp = useLsp({
-    instanceId,
-    projectId,
-    projectPath: detail?.row.projectPath ?? '',
+    source: {
+      kind: 'request',
+      instanceId,
+      projectId,
+      projectPath: detail?.row.projectPath ?? ''
+    },
     gitRef: loadHead,
     group: GROUP,
-    paths: files.map((file) => file.name)
+    files
   });
-  const lspUsable = lsp.status?.state === 'ready' || lsp.status?.state === 'approximate';
 
   // When the user last commented tells which pushes and commits are new to them.
   const me = instances.find((instance) => instance.id === instanceId)?.username;
@@ -142,11 +144,9 @@ export function useChangesSources({
     setPanelOpen,
     dragWidth,
     startResize,
-    loadHead,
     loader,
     media,
     lsp,
-    lspUsable,
     reviewedAt,
     sinceReview,
     newCommits
