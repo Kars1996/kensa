@@ -28,8 +28,8 @@ use crate::providers::model::UploadedFile;
 use crate::util::percent_encode;
 use crate::providers::issues::{
     DeletedIssue, Field, Issue, IssueComment, IssueDetail, IssueFilter, IssueLabel, IssueOptions,
-    IssuePatch, IssuePerson, IssueScope, IssueState, KindStates, LinkedRequest, NewIssue,
-    StatusCategory,
+    IssuePatch, IssuePerson, IssueScope, IssueState, KindChangeResult, KindStates, LinkedRequest,
+    NewIssue, StatusCategory, kind_change_result,
 };
 
 /// Azure answers a batch of at most 200 work items.
@@ -545,6 +545,23 @@ pub async fn update_issue(org: &Org, id: i32, patch: &IssuePatch) -> AppResult<I
         send_patch(org, Method::PATCH, &path, &ops).await?;
     }
     get_issue(org, id).await
+}
+
+/// How many work items change kind at the same time.
+const KIND_CHANGE_PARALLEL: usize = 5;
+
+/// Change the kind of many work items. Each one is its own edit, so one that Azure refuses is
+/// reported and the others still change.
+pub async fn change_kinds(org: &Org, ids: &[i32], kind: &str) -> KindChangeResult {
+    let patch = IssuePatch { kind: Some(kind.to_owned()), ..Default::default() };
+    let mut answers = Vec::with_capacity(ids.len());
+    for chunk in ids.chunks(KIND_CHANGE_PARALLEL) {
+        let done = join_all(chunk.iter().map(|id| update_issue(org, *id, &patch))).await;
+        answers.extend(
+            chunk.iter().copied().zip(done.into_iter().map(|answer| answer.map_err(|error| error.to_string()))),
+        );
+    }
+    kind_change_result(answers)
 }
 
 /// The text Azure takes for an assignee given as an identity id: the sign-in name of the person,

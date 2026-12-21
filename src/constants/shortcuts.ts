@@ -31,6 +31,7 @@ export const SHORTCUTS = {
   issueAssign: { keys: 'a', mac: 'A', other: 'A' },
   issuePriority: { keys: 'p', mac: 'P', other: 'P' },
   issueLabels: { keys: 'l', mac: 'L', other: 'L' },
+  issueKind: { keys: 'y', mac: 'Y', other: 'Y' },
   issueEdit: { keys: 'e', mac: 'E', other: 'E' },
   issueDelete: { keys: 'delete', mac: '⌫', other: 'Del' },
   issueSearch: { keys: '/', mac: '/', other: '/' },

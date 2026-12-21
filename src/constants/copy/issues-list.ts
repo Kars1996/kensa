@@ -161,7 +161,13 @@ export const ISSUES_LIST_COPY = {
   },
   justNow: 'moments',
   you: 'You',
-  bulk: { status: 'Status', assignee: 'Assignee', priority: 'Priority', labels: 'Labels' },
+  bulk: {
+    status: 'Status',
+    assignee: 'Assignee',
+    priority: 'Priority',
+    labels: 'Labels',
+    kind: 'Type'
+  },
   addIn: (group: string) => `New issue in ${group}`,
   expand: (group: string) => `Expand ${group}`,
   collapse: (group: string) => `Collapse ${group}`,

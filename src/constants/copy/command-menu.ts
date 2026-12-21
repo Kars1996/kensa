@@ -101,6 +101,7 @@ export const COMMAND_MENU_COPY = {
       issueAssign: 'Issues: assign',
       issuePriority: 'Issues: set priority',
       issueLabels: 'Issues: set labels',
+      issueKind: 'Issues: change type',
       issueEdit: 'Issues: rename the issue',
       issueSearch: 'Issues: search the list',
       issueFilter: 'Issues: open the filter menu',

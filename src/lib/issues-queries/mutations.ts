@@ -20,7 +20,7 @@ import { useShellActions } from '@/lib/shell-context';
 import { COPY } from '@/constants';
 
 /** Run a change on every copy of one issue the cache holds, in lists and in its own page. */
-function patchCaches(
+export function patchCaches(
   client: QueryClient,
   issue: Pick<Issue, 'instanceId' | 'id'>,
   change: (issue: Issue) => Issue

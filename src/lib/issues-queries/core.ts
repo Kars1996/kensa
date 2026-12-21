@@ -12,6 +12,7 @@ import {
   fixtureRestore
 } from '@/lib/issues-fixtures/deletion';
 import {
+  fixtureChangeKinds,
   fixtureComment,
   fixtureCreate,
   fixtureDeleteComment,
@@ -85,6 +86,8 @@ export function api(fixtures: boolean) {
       upload: (_instanceId: number, fileName: string) => fixtureUpload(fileName),
       create: (_instanceId: number, issue: NewIssue) => fixtureCreate(issue),
       options: () => fixtureOptions(),
+      changeKinds: (_instanceId: number, ids: number[], kind: string) =>
+        fixtureChangeKinds(ids, kind),
       remove: (_instanceId: number, _project: string, id: number, destroy: boolean) =>
         fixtureDelete(id, destroy),
       restore: (_instanceId: number, _project: string, id: number) => fixtureRestore(id),
@@ -110,6 +113,7 @@ export function api(fixtures: boolean) {
       commands.uploadIssueAttachment(instanceId, fileName, data, issueId),
     create: commands.createIssue,
     options: commands.listIssueOptions,
+    changeKinds: commands.changeIssueKinds,
     remove: (instanceId: number, project: string, id: number, destroy: boolean) =>
       commands.deleteIssue(instanceId, project, id, destroy),
     restore: commands.restoreIssue,

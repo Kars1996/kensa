@@ -13,6 +13,7 @@ import {
 import { Popover, PopoverContent } from '@/components/ui/popover';
 import { usePeopleSearch } from '@/hooks/use-people-search';
 import type { Issue, IssueLabel, IssueOptions, IssuePerson } from '@/lib/bindings.gen';
+import { commonKinds } from '@/lib/issues-kind';
 import {
   assigneeChange,
   groupByProject,
@@ -23,6 +24,7 @@ import {
 } from '@/lib/issues-model';
 import { useIssueFixtures } from '@/lib/issues-queries/core';
 import { issueOptionsQuery } from '@/lib/issues-queries/detail';
+import { useIssueKindChange } from '@/lib/issues-queries/kind-change';
 import { useIssueActions } from '@/lib/issues-queries/mutations';
 import { searchedPeople } from '@/lib/people';
 
@@ -32,10 +34,20 @@ import { ParentPicker } from '../$instance/-components/issue-estimate-parent';
 import { PersonAvatar } from './issue-chips';
 import { PriorityIcon, StatusIcon } from './issue-icons';
 
-export type PickerKind = 'status' | 'priority' | 'assignee' | 'labels' | 'iteration' | 'parent';
+export type PickerKind =
+  | 'status'
+  | 'priority'
+  | 'assignee'
+  | 'labels'
+  | 'iteration'
+  | 'kind'
+  | 'parent';
 
 /** The pickers that change a field of the issues they are given. A parent has its own. */
-export type FieldPickerKind = Exclude<PickerKind, 'parent'>;
+export type FieldPickerKind = Exclude<PickerKind, 'parent' | 'kind'>;
+
+/** The pickers of the list, which also has the one that changes the kind of many issues. */
+export type ListPickerKind = FieldPickerKind | 'kind';
 
 type Choice = {
   value: string;
@@ -227,7 +239,7 @@ export function IssuePickerContent({
   targets,
   onClose
 }: {
-  kind: FieldPickerKind;
+  kind: ListPickerKind;
   targets: Issue[];
   onClose: () => void;
 }) {
@@ -239,6 +251,7 @@ export function IssuePickerContent({
     )
   });
   const { update } = useIssueActions();
+  const changeKind = useIssueKindChange();
   const first = targets[0];
   if (!first) return null;
   const optionsOf = (issue: Issue): IssueOptions | undefined => {
@@ -329,6 +342,25 @@ export function IssuePickerContent({
               change: assigneeChange(person)
             });
           }
+          onClose();
+        }}
+      />
+    );
+  }
+
+  if (kind === 'kind') {
+    const current = shared(targets, (issue) => issue.kind);
+    return (
+      <ChoiceList
+        label={COPY.issues.bulk.kind}
+        loading={isPending}
+        choices={commonKinds(loaded.map((result) => result.data)).map((name) => ({
+          value: name,
+          label: name,
+          checked: current === name
+        }))}
+        onSelect={(name) => {
+          changeKind.mutate({ issues: targets, kind: name });
           onClose();
         }}
       />
