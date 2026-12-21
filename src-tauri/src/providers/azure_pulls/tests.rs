@@ -4,6 +4,7 @@ use serde_json::json;
 use crate::providers::azure;
 use crate::providers::model::{CommentPosition, NotePosition, PositionKind, RebaseMode, VoteKind};
 
+use super::after_merge::{branch_delete_body, work_item_ids};
 use super::approvals::{
     approval_state, approves, AzEvaluation, completion_options, find_reviewer,
     MergeStrategy, POLICY_BUILD, POLICY_MIN_REVIEWERS, reviewer_delete, reviewer_put,
@@ -218,7 +219,7 @@ fn maps_threads_to_discussions() {
     let position = discussion.notes[0].position.as_ref().unwrap();
     assert_eq!(position.new_path, "src/a.ts");
     assert_eq!(position.new_line, Some(12));
-    assert!(!threads_resolved(&[thread.clone()]));
+    assert!(!threads_resolved(std::slice::from_ref(&thread)));
     let fixed = AzThread { status: "fixed".to_owned(), ..thread };
     assert!(discussion_of(&fixed).unwrap().resolved);
     assert!(threads_resolved(&[fixed]));
@@ -432,13 +433,18 @@ fn picks_the_strategy_the_merge_box_asked_for() {
     assert_eq!(MergeStrategy::RebaseMerge.name(), "rebaseMerge");
     assert_eq!(
         completion_options(MergeStrategy::RebaseMerge, true, None),
-        json!({ "mergeStrategy": "rebaseMerge", "deleteSourceBranch": true })
+        json!({
+            "mergeStrategy": "rebaseMerge",
+            "deleteSourceBranch": true,
+            "transitionWorkItems": true
+        })
     );
     assert_eq!(
         completion_options(MergeStrategy::Squash, false, Some("Fix (#1)\n\nWhy.")),
         json!({
             "mergeStrategy": "squash",
             "deleteSourceBranch": false,
+            "transitionWorkItems": true,
             "mergeCommitMessage": "Fix (#1)\n\nWhy."
         })
     );
@@ -494,14 +500,12 @@ fn schedules_changed_pulls_first_then_the_oldest_counts() {
 fn round_robin_reaches_every_pull_request() {
     // 40 pulls and 15 per refresh: after three refreshes everyone was counted once.
     let mut counted: Vec<Option<i64>> = vec![None; 40];
-    let mut clock = 1;
-    for _ in 0..3 {
+    for clock in 1..=3 {
         let jobs: Vec<CountJob> =
             counted.iter().map(|at| CountJob { changed: false, counted_at: *at }).collect();
         for index in pick_counts(&jobs, COUNTS_PER_SYNC) {
             counted[index] = Some(clock);
         }
-        clock += 1;
     }
     assert!(counted.iter().all(Option::is_some));
 }
@@ -631,4 +635,19 @@ fn a_thread_without_comments_and_a_policy_without_configuration_still_parse() {
 fn a_pull_request_with_no_iterations_has_no_base_commit() {
     let list: List<AzIteration> = serde_json::from_str(r#"{ "value": [] }"#).unwrap();
     assert!(list.value.into_iter().last().is_none());
+}
+
+#[test]
+fn builds_the_branch_delete_and_reads_work_item_ids() {
+    assert_eq!(
+        branch_delete_body("feat/x", "abc123"),
+        json!([{
+            "name": "refs/heads/feat/x",
+            "oldObjectId": "abc123",
+            "newObjectId": "0000000000000000000000000000000000000000"
+        }])
+    );
+    let answer = json!({ "value": [{ "id": "12", "url": "u" }, { "id": "x" }, { "id": "30" }] });
+    assert_eq!(work_item_ids(&answer), vec![12, 30]);
+    assert!(work_item_ids(&json!({})).is_empty());
 }

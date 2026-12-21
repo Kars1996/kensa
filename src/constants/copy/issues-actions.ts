@@ -126,6 +126,7 @@ export const ISSUES_ACTIONS_COPY = {
     loadDeleted: 'Could not read the recycle bin',
     loadRequests: 'Could not read the pull requests',
     update: 'Could not update the issue',
+    changeKind: 'Could not change the type',
     comment: 'Could not post the comment',
     editComment: 'Could not change the comment',
     deleteComment: 'Could not delete the comment',
@@ -158,7 +159,14 @@ export const ISSUES_ACTIONS_COPY = {
   command: {
     goTo: 'Go to Issues',
     create: 'Create issue',
+    changeKind: 'Change type of the selected issues',
     group: 'Issues'
+  },
+  kindChange: {
+    done: (count: number) =>
+      count === 1 ? 'Changed the type of 1 issue' : `Changed the type of ${count} issues`,
+    partial: (changed: number, failed: number) =>
+      `Changed ${changed}, ${failed} could not be changed`
   },
   hints: { navigate: 'Move', open: 'Open', select: 'Select', back: 'Back' },
   fixtures: {

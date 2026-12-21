@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useSetting } from '@/hooks/use-setting';
+import { hostWords } from '@/lib/host-words';
 import { useHost, type MergeStrategy } from '@/lib/hosts';
 import type { MergeRequestDetail, RebaseMode } from '@/lib/ipc';
 import { mergeRequestCommitsQuery } from '@/lib/queries';
@@ -138,14 +139,14 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
             detail.state === 'merged' ? 'bg-merged' : 'bg-negative'
           )}
         />
-        {detail.state === 'merged' ? copy.merged : copy.closed}
+        {hostWords(detail.state === 'merged' ? copy.merged : copy.closed, host)}
       </p>
     );
   }
 
   const blockers: string[] = [];
-  if (row.hasConflicts) blockers.push(copy.conflicts);
-  else if (!mergeable) blockers.push(describeStatus(detail.mergeStatus));
+  if (row.hasConflicts) blockers.push(hostWords(copy.conflicts, host));
+  else if (!mergeable) blockers.push(hostWords(describeStatus(detail.mergeStatus), host));
   if (!detail.blockingDiscussionsResolved && !row.hasConflicts) {
     blockers.push(copy.blockers.discussions_not_resolved);
   }
@@ -187,7 +188,9 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
       </div>
       {row.hasConflicts && (
         <div className='flex flex-col gap-2'>
-          <p className='field-hint'>{picksStrategy ? copy.openToResolve : copy.conflictHint}</p>
+          <p className='field-hint'>
+            {hostWords(picksStrategy ? copy.openToResolve : copy.conflictHint, host)}
+          </p>
           <div className='flex flex-wrap gap-2'>
             <ResolveConflictsButton row={row} />
             {!picksStrategy && (
@@ -200,7 +203,7 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
               size='sm'
               onClick={() => void openUrl(picksStrategy ? row.webUrl : `${row.webUrl}/conflicts`)}
             >
-              {picksStrategy ? copy.openWeb : copy.resolve}
+              {hostWords(picksStrategy ? copy.openWeb : copy.resolve, host)}
             </Button>
           </div>
         </div>
@@ -258,7 +261,7 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
           <DialogHeader>
             <DialogTitle>{copy.confirmTitle}</DialogTitle>
             <DialogDescription>
-              {copy.confirmBody(row.sourceBranch, row.targetBranch)}
+              {hostWords(copy.confirmBody(row.sourceBranch, row.targetBranch), host)}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -269,7 +272,9 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      {canAuto && <p className='text-xs text-foreground-muted'>{copy.whenPipeline}</p>}
+      {canAuto && (
+        <p className='text-xs text-foreground-muted'>{hostWords(copy.whenPipeline, host)}</p>
+      )}
     </Card>
   );
 }

@@ -63,6 +63,10 @@ pub fn patch_operations(patch: &IssuePatch, org_url: &str, item: Option<&Value>)
     if let Some(description) = &patch.description {
         ops.push(field_op("add", DESCRIPTION, json!(markdown_to_html(description))));
     }
+    // The type goes before the state, so a state of the new type is checked against the new type.
+    if let Some(kind) = &patch.kind {
+        ops.push(field_op("add", "System.WorkItemType", json!(kind)));
+    }
     if let Some(state) = &patch.state {
         ops.push(field_op("add", "System.State", json!(state)));
     }

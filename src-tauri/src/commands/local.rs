@@ -5,6 +5,7 @@ use specta::Type;
 use tauri::State;
 
 use crate::error::{AppError, AppResult};
+use crate::git::branch_cleanup::{self, BranchDeleteResult, GoneBranch, RemoteDeletePlan};
 use crate::git::branch_stats::{self, BranchDiff, BranchStats};
 use crate::git::branches::{self, Branch, Contributor};
 use crate::git::changes::{self, RepoStatus};
@@ -521,6 +522,51 @@ pub async fn delete_branch(
     name: String,
 ) -> AppResult<()> {
     branches::delete(&repo_path(&state, repo_id).await?, &name).await
+}
+
+/// The exact command that deletes a remote branch, after the checks that keep the current and the
+/// default branch.
+#[tauri::command]
+#[specta::specta]
+pub async fn plan_remote_branch_delete(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    name: String,
+) -> AppResult<RemoteDeletePlan> {
+    branch_cleanup::plan_remote_delete(&repo_path(&state, repo_id).await?, &name).await
+}
+
+/// Delete a branch from its remote. This is a user action.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_remote_branch(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    name: String,
+) -> AppResult<()> {
+    branch_cleanup::delete_remote(&repo_path(&state, repo_id).await?, &name).await
+}
+
+/// Local branches whose upstream is gone.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_gone_branches(
+    state: State<'_, AppState>,
+    repo_id: i32,
+) -> AppResult<Vec<GoneBranch>> {
+    branch_cleanup::list_gone(&repo_path(&state, repo_id).await?).await
+}
+
+/// Delete local branches. `force` uses `git branch -D` for branches git refused as unmerged.
+#[tauri::command]
+#[specta::specta]
+pub async fn delete_local_branches(
+    state: State<'_, AppState>,
+    repo_id: i32,
+    names: Vec<String>,
+    force: bool,
+) -> AppResult<Vec<BranchDeleteResult>> {
+    Ok(branch_cleanup::delete_local(&repo_path(&state, repo_id).await?, &names, force).await)
 }
 
 /// Read new commits from the remote. This is a user action.

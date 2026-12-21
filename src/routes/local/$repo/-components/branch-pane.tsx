@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { FaHistory, FaList, FaSitemap } from 'react-icons/fa';
+import { FaHistory, FaList, FaSitemap, FaTrashAlt } from 'react-icons/fa';
 
 import { FileTreeView } from '@/components/diff/file-tree-view';
 import { PatchView } from '@/components/diff/lazy-patch-view';
@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils';
 import { COPY } from '@/constants';
 
 import { fileLoader, mediaSource } from '../-lib/file-loader';
+import { useRemoteDelete } from './remote-delete-dialog';
 
 const COPY_BRANCHES = COPY.localRepo.branches;
 
@@ -47,6 +48,7 @@ export function BranchPane({ repoId, branch, detached }: Props) {
   const [fileView, setFileView] = useSetting('fileListView');
   const [ignoreSpace, setIgnoreSpace] = useSetting('ignoreWhitespace');
   const [query, setQuery] = useState('');
+  const remoteDelete = useRemoteDelete(repoId);
   const base = branch?.base ?? '';
   const { data } = useQuery({
     ...branchDiffQuery(repoId, branch?.fullRef ?? '', base, branch?.tip ?? ''),
@@ -108,6 +110,16 @@ export function BranchPane({ repoId, branch, detached }: Props) {
             <FaHistory size={10} />
             {COPY_BRANCHES.history}
           </Link>
+          {branch.remote && (
+            <button
+              type='button'
+              onClick={() => void remoteDelete.request(branch.name)}
+              className='inline-flex items-center gap-1.5 text-negative transition-colors hover:text-negative/80'
+            >
+              <FaTrashAlt size={10} />
+              {COPY_BRANCHES.deleteFromRemote}
+            </button>
+          )}
         </p>
         {files.length > 0 && (
           <div className='mt-3 flex items-center gap-2'>
@@ -217,6 +229,7 @@ export function BranchPane({ repoId, branch, detached }: Props) {
           lsp={lsp}
         />
       )}
+      {remoteDelete.dialog}
     </>
   );
 }

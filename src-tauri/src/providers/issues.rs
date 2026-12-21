@@ -337,6 +337,40 @@ pub struct IssuePatch {
     pub estimate: Field<f64>,
     /// Setting moves the issue under another parent. Clearing detaches it.
     pub parent_id: Field<i32>,
+    /// The new kind of the issue, such as "Issue" for a "Task". The host may refuse a kind the
+    /// state of the issue does not fit.
+    pub kind: Option<String>,
+}
+
+/// One issue whose kind could not be changed, and why.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct KindChangeFailure {
+    pub id: i32,
+    pub message: String,
+}
+
+/// The answer of a bulk kind change: the issues as they are now, and the ones that failed.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct KindChangeResult {
+    pub changed: Vec<IssueDetail>,
+    pub failed: Vec<KindChangeFailure>,
+}
+
+/// Sort the answers of a bulk kind change into the ones that worked and the ones that did not. One
+/// refusal never hides the others.
+pub fn kind_change_result(
+    answers: Vec<(i32, Result<IssueDetail, String>)>,
+) -> KindChangeResult {
+    let mut result = KindChangeResult { changed: Vec::new(), failed: Vec::new() };
+    for (id, answer) in answers {
+        match answer {
+            Ok(detail) => result.changed.push(detail),
+            Err(message) => result.failed.push(KindChangeFailure { id, message }),
+        }
+    }
+    result
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
@@ -395,6 +429,39 @@ mod tests {
             updated_at: String::new(),
             web_url: String::new(),
         }
+    }
+
+    #[test]
+    fn a_bulk_kind_change_reports_each_failure_and_keeps_the_rest() {
+        let detail = |id: i32| IssueDetail {
+            issue: Issue { id, ..row(1, &[]) },
+            description: String::new(),
+            comments: Vec::new(),
+            events: Vec::new(),
+            requests: Vec::new(),
+            commits: Vec::new(),
+            children: Vec::new(),
+            parent: None,
+            states: Vec::new(),
+            me: IssuePerson {
+                id: String::new(),
+                name: String::new(),
+                username: String::new(),
+                avatar_url: None,
+            },
+            partial: false,
+            fetched_at: 0.0,
+        };
+        let result = kind_change_result(vec![
+            (1, Ok(detail(1))),
+            (2, Err("TF401320: rule error".to_owned())),
+            (3, Ok(detail(3))),
+        ]);
+        assert_eq!(result.changed.iter().map(|d| d.issue.id).collect::<Vec<_>>(), [1, 3]);
+        assert_eq!(
+            result.failed,
+            [KindChangeFailure { id: 2, message: "TF401320: rule error".to_owned() }]
+        );
     }
 
     #[test]

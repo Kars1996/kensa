@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { useLsp } from '@/hooks/use-lsp';
 import { useSetting } from '@/hooks/use-setting';
 import { useAi } from '@/lib/ai';
+import { reducedMotionNow } from '@/lib/display';
 import { guideKey, makeGuide, type SavedGuide } from '@/lib/guide';
 import { describeError } from '@/lib/ipc';
 import { mrKeyOf } from '@/lib/keys';
@@ -99,6 +100,11 @@ function GuidePage() {
       parentSha: commit.parentSha
     }));
   const step = steps[Math.min(selected, Math.max(0, steps.length - 1))];
+  const scrollRef = useRef<HTMLElement>(null);
+  const stepId = step?.id;
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0, behavior: reducedMotionNow() ? 'auto' : 'smooth' });
+  }, [stepId]);
   const reviewed = new Set(reviewedAll[mrKey] ?? []);
   const toggleReviewed = (id: string) => {
     const next = new Set(reviewed);
@@ -209,7 +215,7 @@ function GuidePage() {
           {error && <p className='text-xs leading-4 text-negative'>{error}</p>}
         </div>
       </aside>
-      <section id='diff-scroll' className='min-w-0 flex-1 overflow-y-auto'>
+      <section ref={scrollRef} id='diff-scroll' className='min-w-0 flex-1 overflow-y-auto'>
         {step && (
           <div className='mx-auto flex max-w-[960px] flex-col gap-5 px-6 py-5'>
             <header className='flex items-start gap-4'>

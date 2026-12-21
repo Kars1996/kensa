@@ -90,7 +90,30 @@ export const LOCAL_REPO_COPY = {
       loadingDiff: 'Reading the changes…',
       noChanges: 'This branch adds nothing to its base.',
       filterFiles: 'Filter files…',
-      noFiles: 'No files match.'
+      noFiles: 'No files match.',
+      deleteFromRemote: 'Delete from remote…',
+      remoteDelete: {
+        title: 'Delete this branch from the remote?',
+        body: (name: string) =>
+          `This removes ${name} from the remote for everyone. Commits only on that branch can be lost. Kensa runs this command:`,
+        confirm: 'Delete from remote',
+        cancel: 'Cancel'
+      },
+      cleanUp: {
+        open: 'Clean up branches whose remote is gone',
+        title: 'Clean up local branches',
+        description:
+          'These local branches track a remote branch that no longer exists. Fetch first to update the list. Kensa deletes the ones you tick with git branch -d, which keeps branches that are not merged.',
+        empty: 'No local branch has lost its remote.',
+        current: 'Checked out',
+        selectAll: 'Select all',
+        delete: (count: number) => `Delete ${count} ${count === 1 ? 'branch' : 'branches'}`,
+        close: 'Close',
+        refused: (count: number) =>
+          `Git kept ${count} ${count === 1 ? 'branch' : 'branches'} because ${count === 1 ? 'it is' : 'they are'} not fully merged. The remote branch is gone, so a squash merge can leave this state. Check that the work is safe, then delete with force.`,
+        force: 'Force delete',
+        failed: (name: string, message: string) => `${name}: ${message}`
+      }
     },
     stash: {
       title: 'You have uncommitted changes',

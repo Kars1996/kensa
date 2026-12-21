@@ -5,7 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 
 import { closeCreateIssue, type CreateIssueRequest } from '@/hooks/use-create-issue';
 import { useSetting } from '@/hooks/use-setting';
-import type { Issue } from '@/lib/bindings.gen';
+import type { Issue, IssuePerson } from '@/lib/bindings.gen';
 import { hostOf } from '@/lib/hosts';
 import { issuesFrom } from '@/lib/issue-cache';
 import { suggestKind } from '@/lib/issue-kind';
@@ -80,7 +80,8 @@ export function useCreateIssueForm(props: FormProps) {
   const [pickedState, setPickedState] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [assigneeId, setAssigneeId] = useState<string | null>(null);
+  const [assignee, setAssignee] = useState<IssuePerson | null>(null);
+  const assigneeId = assignee?.id ?? null;
   const [priority, setPriority] = useState(0);
   const [labels, setLabels] = useState<string[]>([]);
   const [iteration, setIteration] = useState<string | null>(null);
@@ -119,7 +120,7 @@ export function useCreateIssueForm(props: FormProps) {
     last.instanceId === instanceId && last.project === chosenProject ? last.kind : '';
   const kind = pickedKind ?? (kinds.includes(lastKind) ? lastKind : (kinds[0] ?? ''));
   const people = known?.people ?? [];
-  const person = people.find((item) => item.id === assigneeId) ?? null;
+  const person = assignee;
 
   // A guess from the words so far. It is only offered, never applied, once the person has chosen.
   const suggestion = useMemo(
@@ -143,7 +144,7 @@ export function useCreateIssueForm(props: FormProps) {
     setProject('');
     setPickedKind(null);
     setPickedState(null);
-    setAssigneeId(null);
+    setAssignee(null);
     setLabels([]);
     setIteration(null);
     setParent(null);
@@ -152,7 +153,7 @@ export function useCreateIssueForm(props: FormProps) {
     setProject(name);
     setPickedKind(null);
     setPickedState(null);
-    setAssigneeId(null);
+    setAssignee(null);
     setLabels([]);
     setIteration(null);
   };
@@ -240,7 +241,7 @@ export function useCreateIssueForm(props: FormProps) {
     description,
     setDescription,
     assigneeId,
-    setAssigneeId,
+    setAssignee,
     priority,
     setPriority,
     labels,

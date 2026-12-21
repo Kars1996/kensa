@@ -18,6 +18,7 @@ use self::discussions::{threads, threads_resolved};
 use self::inbox::row_of;
 use self::model::{AzPull, commit_of, iterations, person, pull, state_of};
 
+mod after_merge;
 mod approvals;
 mod checks;
 mod counts;
@@ -29,6 +30,7 @@ mod write;
 #[cfg(test)]
 mod tests;
 
+pub use after_merge::settle;
 pub use approvals::{
     MergeStrategy, Vote, add_reviewer, complete, remove_reviewer, reset_vote,
     set_auto_complete, set_required, vote,

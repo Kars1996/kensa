@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 
+import { useLocation } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import {
   FaCog,
@@ -32,7 +33,9 @@ import { openHandover } from '@/hooks/use-handover';
 import { openWorkFlow } from '@/hooks/use-work-flow';
 import type { MergeRequestRow } from '@/lib/bindings.gen';
 import { parsePrefix } from '@/lib/command-rank';
-import { hostTitle } from '@/lib/hosts';
+import { hostWords } from '@/lib/host-words';
+import { hostOf, hostTitle, useSharedWords } from '@/lib/hosts';
+import { requestKindChange } from '@/lib/issue-kind-request';
 import { requestJudgeAll, requestJudgeLast } from '@/lib/judge-bus';
 import { mrKeyOf } from '@/lib/keys';
 import { fileNameOf } from '@/lib/paths';
@@ -106,7 +109,9 @@ export function useCommandEntries({
   workOnRequest: CommandMenuState['workOnRequest'];
   cherryPick: CommandMenuState['cherryPick'];
 }) {
+  const { pathname } = useLocation();
   const copy = COPY.commandMenu.palette;
+  const shared = useSharedWords();
   const { prefix, rest } = scoped || choiceFor ? { prefix: null, rest: query } : parsePrefix(query);
   const mode = prefix ?? 'all';
   // Fixed for as long as the menu is open, so the order does not shift under the cursor.
@@ -213,7 +218,7 @@ export function useCommandEntries({
         entries.push({
           id: `help:${item.key}`,
           group: 'help',
-          title: item.label,
+          title: hostWords(item.label, shared),
           icon: <Key>{item.key}</Key>,
           keepOpen: true,
           onSelect: () => changeQuery(item.key === '/' ? '/' : `${item.key} `)
@@ -237,6 +242,7 @@ export function useCommandEntries({
       group: EntryGroup = 'actions'
     ) => entries.push({ id: `action:${id}`, group, title, icon, shortcut, onSelect });
     if (onMergeRequest && current) {
+      const host = hostOf(instances.find((item) => item.id === current.row.instanceId));
       const here = (
         id: string,
         title: string,
@@ -246,7 +252,7 @@ export function useCommandEntries({
       ) => act(`this:${id}`, title, icon, onSelect, key, 'this');
       here(
         'pipeline',
-        COPY.commandMenu.openPipeline,
+        hostWords(COPY.commandMenu.openPipeline, host),
         <FaPlay />,
         () =>
           void navigate({
@@ -312,7 +318,7 @@ export function useCommandEntries({
       }
       here(
         'web',
-        COPY.commandMenu.openWeb(current.row.iid),
+        COPY.commandMenu.openWeb(refMark(current.row.instanceId, current.row.iid)),
         <FaExternalLinkAlt />,
         () => void openUrl(current.row.webUrl),
         label('openWeb')
@@ -368,6 +374,15 @@ export function useCommandEntries({
         () => openCreateIssue(),
         label('issueCreate')
       );
+      if (pathname === '/issues') {
+        act(
+          'issue-kind',
+          COPY.issues.command.changeKind,
+          <FaRegCircle />,
+          () => setTimeout(requestKindChange, 50),
+          label('issueKind')
+        );
+      }
     }
     if (params.repo && !Number.isNaN(Number(params.repo))) {
       act(

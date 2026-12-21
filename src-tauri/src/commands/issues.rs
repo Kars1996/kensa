@@ -16,6 +16,7 @@ use crate::providers::host::HostKind;
 use crate::providers::uploads::Payload;
 use crate::providers::issues::{
     DeletedIssue, Issue, IssueComment, IssueDetail, IssueFilter, IssueOptions, IssuePage, IssuePatch,
+    KindChangeResult,
     IssuePerson, LinkedRequest, NewIssue, mark_open_requests,
 };
 use crate::secrets;
@@ -179,6 +180,27 @@ pub async fn update_issue(
     }
     save_detail(&state, instance_id, &detail).await;
     Ok(detail)
+}
+
+/// Change the kind of many issues, such as every selected Task into an Issue. Each issue is its own
+/// edit: the answer lists the issues as they are now and the ones the host refused.
+#[tauri::command]
+#[specta::specta]
+pub async fn change_issue_kinds(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    ids: Vec<i32>,
+    kind: String,
+) -> AppResult<KindChangeResult> {
+    let org = azure_org(&state, instance_id).await?;
+    let mut result = azure_boards::change_kinds(&org, &ids, &kind).await;
+    for detail in &mut result.changed {
+        if detail.me.id.is_empty() {
+            detail.me = me_of(&state, &org).await?;
+        }
+        save_detail(&state, instance_id, detail).await;
+    }
+    Ok(result)
 }
 
 #[tauri::command]

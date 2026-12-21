@@ -34,7 +34,7 @@ import { KindIcon, PriorityIcon, StatusIcon } from '@/routes/issues/-components/
 import {
   ChoiceList,
   labelChoices,
-  personChoices,
+  PersonList,
   priorityChoices
 } from '@/routes/issues/-components/issue-picker';
 
@@ -137,7 +137,7 @@ function CreateForm(props: FormProps) {
     description,
     setDescription,
     assigneeId,
-    setAssigneeId,
+    setAssignee,
     priority,
     setPriority,
     labels,
@@ -342,11 +342,14 @@ function CreateForm(props: FormProps) {
           }
         >
           {(close) => (
-            <ChoiceList
+            <PersonList
               label={copy.assignee}
-              choices={personChoices(people, instanceId, assigneeId ?? '')}
-              onSelect={(value) => {
-                setAssigneeId(value || null);
+              instanceId={instanceId}
+              project={chosenProject}
+              roster={people}
+              current={assigneeId ?? ''}
+              onSelect={(_, picked) => {
+                setAssignee(picked);
                 close();
               }}
             />

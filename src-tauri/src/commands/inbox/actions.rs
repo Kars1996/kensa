@@ -153,6 +153,7 @@ pub async fn merge_merge_request(
             azure_pulls::set_auto_complete(&target, iid, true, strategy, delete, message).await?;
         } else {
             azure_pulls::complete(&target, iid, &options.sha, strategy, delete, message).await?;
+            azure_pulls::settle(&target, instance_id, iid, delete).await;
         }
         return azure_pulls::pull_detail(&target, instance_id, iid).await;
     }

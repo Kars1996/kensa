@@ -30,7 +30,7 @@ export const MERGE_REQUEST_COPY = {
     },
     guide: {
       allSteps: 'All steps',
-      none: 'This merge request has no commits to step through.',
+      none: 'This request has no commits to step through.',
       fromCommits: 'These steps are the commits, in the order they were made.',
       draftedBy: (model: string) => `Drafted by ${model || 'your model'}`,
       draft: 'Draft steps with AI',
@@ -116,7 +116,7 @@ export const MERGE_REQUEST_COPY = {
     state: 'State',
     branches: (source: string, target: string) => `${source} → ${target}`,
     loading: 'Loading…',
-    loadFailed: 'Could not load this merge request.',
+    loadFailed: 'Could not load this request.',
     loadError: {
       title: 'Could not load this request',
       lead: 'Kensa asked the host for this request and the answer did not work.',
@@ -148,8 +148,8 @@ export const MERGE_REQUEST_COPY = {
       show: 'Show what failed',
       hide: 'Hide'
     },
-    actionFailed: 'GitLab could not finish that',
-    noChanges: 'This merge request has no changes.',
+    actionFailed: 'The host could not finish that',
+    noChanges: 'This request has no changes.',
     markDraft: 'Mark as draft',
     markReady: 'Mark as ready',
     close: 'Close merge request',
@@ -302,7 +302,7 @@ export const MERGE_REQUEST_COPY = {
       from: 'From',
       to: 'To',
       compare: 'Compare',
-      oneVersion: 'This merge request has only one version.',
+      oneVersion: 'This request has only one version.',
       previous: 'Previous commit',
       next: 'Next commit',
       showAll: 'Show all changes',

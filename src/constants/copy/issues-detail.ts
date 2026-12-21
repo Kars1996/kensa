@@ -5,6 +5,7 @@ export const ISSUES_DETAIL_COPY = {
     assignee: 'Assign…',
     priority: 'Set priority…',
     labels: 'Set labels…',
+    kind: 'Change type…',
     edit: 'Rename',
     delete: 'Delete…',
     select: 'Select',

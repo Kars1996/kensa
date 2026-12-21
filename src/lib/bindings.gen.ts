@@ -59,6 +59,17 @@ export const commands = {
 	/**  Set uncommitted work aside before a branch switch. */
 	stashChanges: (repoId: number, message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("stash_changes", { repoId, message }, options),
 	deleteBranch: (repoId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_branch", { repoId, name }, options),
+	/**
+	 *  The exact command that deletes a remote branch, after the checks that keep the current and the
+	 *  default branch.
+	 */
+	planRemoteBranchDelete: (repoId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<RemoteDeletePlan>("plan_remote_branch_delete", { repoId, name }, options),
+	/**  Delete a branch from its remote. This is a user action. */
+	deleteRemoteBranch: (repoId: number, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_remote_branch", { repoId, name }, options),
+	/**  Local branches whose upstream is gone. */
+	listGoneBranches: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<GoneBranch[]>("list_gone_branches", { repoId }, options),
+	/**  Delete local branches. `force` uses `git branch -D` for branches git refused as unmerged. */
+	deleteLocalBranches: (repoId: number, names: string[], force: boolean, options?: InvokeOptions) => __TAURI_INVOKE<BranchDeleteResult[]>("delete_local_branches", { repoId, names, force }, options),
 	/**  Read new commits from the remote. This is a user action. */
 	fetchRemote: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<null>("fetch_remote", { repoId }, options),
 	getRepoOverview: (repoId: number, options?: InvokeOptions) => __TAURI_INVOKE<RepoOverview>("get_repo_overview", { repoId }, options),
@@ -276,6 +287,11 @@ export const commands = {
 	createIssue: (instanceId: number, issue: NewIssue, options?: InvokeOptions) => __TAURI_INVOKE<Issue>("create_issue", { instanceId, issue }, options),
 	/**  What the pickers can offer: projects, kinds, states of each kind, people, labels and sprints. */
 	listIssueOptions: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IssueOptions>("list_issue_options", { instanceId, project }, options),
+	/**
+	 *  Change the kind of many issues, such as every selected Task into an Issue. Each issue is its own
+	 *  edit: the answer lists the issues as they are now and the ones the host refused.
+	 */
+	changeIssueKinds: (instanceId: number, ids: number[], kind: string, options?: InvokeOptions) => __TAURI_INVOKE<KindChangeResult>("change_issue_kinds", { instanceId, ids, kind }, options),
 	/**
 	 *  Delete an issue. It goes to the recycle bin of the host, and `restore_issue` brings it back. With
 	 *  `destroy` it is deleted for good, which the host may refuse. Saved lists and pages lose it.
@@ -629,6 +645,14 @@ export type Branch = {
 	current: boolean,
 	/**  `true` for a branch that exists only on a remote. */
 	remoteOnly: boolean,
+};
+
+/**  The result of one local delete. `needs_force` is set when git refused an unmerged branch. */
+export type BranchDeleteResult = {
+	name: string,
+	deleted: boolean,
+	needsForce: boolean,
+	error: string | null,
 };
 
 export type BranchDiff = {
@@ -989,6 +1013,13 @@ export type GitRun = {
 	pullRequestUrl: string | null,
 };
 
+/**  A local branch whose upstream branch is gone from the remote. */
+export type GoneBranch = {
+	name: string,
+	upstream: string,
+	current: boolean,
+};
+
 export type HookInfo = {
 	/**  The git hook name, such as `pre-commit`. */
 	name: string,
@@ -1214,6 +1245,11 @@ export type IssuePatch = {
 	estimate?: Field<number | null>,
 	/**  Setting moves the issue under another parent. Clearing detaches it. */
 	parentId?: Field<number>,
+	/**
+	 *  The new kind of the issue, such as "Issue" for a "Task". The host may refuse a kind the
+	 *  state of the issue does not fit.
+	 */
+	kind?: string | null,
 };
 
 /**  A person on an issue. The id is the host's own, as text, because some hosts use GUIDs. */
@@ -1242,6 +1278,18 @@ export type JsonReply = {
 	mode: string,
 	/**  A step was asked again: more tokens, another mode, or a corrected answer. */
 	retried: boolean,
+};
+
+/**  One issue whose kind could not be changed, and why. */
+export type KindChangeFailure = {
+	id: number,
+	message: string,
+};
+
+/**  The answer of a bulk kind change: the issues as they are now, and the ones that failed. */
+export type KindChangeResult = {
+	changed: IssueDetail[],
+	failed: KindChangeFailure[],
 };
 
 /**  The states of one kind of issue. */
@@ -1841,6 +1889,13 @@ export type RefKind =
 export type RefLabel = {
 	name: string,
 	kind: RefKind,
+};
+
+/**  What a delete from the remote will run. The confirm dialog shows `command` as it is. */
+export type RemoteDeletePlan = {
+	remote: string,
+	branch: string,
+	command: string,
 };
 
 /**  A repository on a host that the user could clone. */
