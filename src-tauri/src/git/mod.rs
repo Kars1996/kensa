@@ -1,3 +1,4 @@
+pub mod branch_cleanup;
 pub mod branch_stats;
 pub mod branches;
 pub mod changes;
