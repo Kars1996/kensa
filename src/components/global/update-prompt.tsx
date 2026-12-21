@@ -7,6 +7,7 @@ import { LiquidMetalMark } from '@/components/brand/liquid-metal-mark';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { useSetting } from '@/hooks/use-setting';
+import { releaseNoteLines } from '@/lib/release-notes';
 import { checkForUpdates, dismissUpdate, installUpdate, useUpdateState } from '@/lib/updater';
 
 import { COPY } from '@/constants';
@@ -36,10 +37,7 @@ export function UpdatePrompt() {
   const open =
     ['available', 'downloading', 'ready', 'error'].includes(update.phase) && !!update.version;
   const busy = update.phase === 'downloading';
-  const notes = (update.notes ?? '')
-    .split('\n')
-    .map((line) => line.replace(/^[-*]\s*/, '').trim())
-    .filter(Boolean);
+  const notes = releaseNoteLines(update.notes ?? '');
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !busy && dismissUpdate()}>
