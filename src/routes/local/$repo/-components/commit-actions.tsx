@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { PatchView } from '@/components/diff/lazy-patch-view';
+import { usePatchFiles } from '@/components/diff/patch-stats';
 import { Checkbox } from '@/components/global/checkbox';
 import { ConfirmDialog } from '@/components/global/confirm-dialog';
 import type { MenuEntry } from '@/components/global/row-menu';
@@ -17,6 +18,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useLsp } from '@/hooks/use-lsp';
 import { useSetting } from '@/hooks/use-setting';
 import type { ResetMode } from '@/lib/bindings.gen';
 import { commands, describeError, type LogCommit } from '@/lib/ipc';
@@ -454,6 +456,9 @@ function CompareDialog({
     ...comparePatchQuery(repoId, sha),
     enabled: commit !== null
   });
+  const group = `compare-${sha}`;
+  const files = usePatchFiles(patch);
+  const lsp = useLsp({ source: { kind: 'local', repoId }, gitRef: 'HEAD', group, files });
   return (
     <Dialog open={commit !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className='flex h-[80vh] flex-col gap-3 sm:max-w-5xl'>
@@ -468,7 +473,7 @@ function CompareDialog({
           {patch !== undefined && patch.trim() === '' && (
             <p className='p-4 text-[13px] text-foreground-subtle'>{copy.compare.empty}</p>
           )}
-          {patch && <PatchView patch={patch} group={`compare-${sha}`} diffStyle={diffStyle} />}
+          {patch && <PatchView patch={patch} group={group} diffStyle={diffStyle} lsp={lsp} />}
         </div>
       </DialogContent>
     </Dialog>

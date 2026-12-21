@@ -15,6 +15,7 @@ import {
 import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { Private } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
+import { useLsp } from '@/hooks/use-lsp';
 import { useSetting } from '@/hooks/use-setting';
 import { formatWhen } from '@/lib/format';
 import { commitDetailQuery, unpushedQuery } from '@/lib/queries';
@@ -52,6 +53,13 @@ export function CommitPane({ repoId, sha }: Props) {
     () => (sha ? fileLoader(repoId, { kind: 'commit', sha }) : undefined),
     [repoId, sha]
   );
+  const shownSha = data?.commit.sha ?? '';
+  const lsp = useLsp({
+    source: { kind: 'local', repoId },
+    gitRef: shownSha,
+    group: shownSha,
+    files
+  });
 
   if (!sha || !data) {
     return (
@@ -152,6 +160,7 @@ export function CommitPane({ repoId, sha }: Props) {
         diffStyle={diffStyle}
         loadFiles={loader}
         media={media}
+        lsp={lsp}
       />
     </>
   );
