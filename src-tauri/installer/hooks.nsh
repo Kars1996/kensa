@@ -1,5 +1,4 @@
 ; Extra steps for the Windows installer. Tauri runs these macros at the marked points.
-; Silent installs (/S) take the default of each question, which is "no".
 
 ; The first and last pages. Tauri's own finish page already offers a desktop shortcut and a
 ; button to open the app, so these only change the words around them.
@@ -23,9 +22,6 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  MessageBox MB_YESNO|MB_ICONQUESTION "Start Kensa when you sign in to Windows?$\r$\n$\r$\nIt then has your review requests ready before you open it. You can change this later in Settings." /SD IDNO IDNO kensa_skip_autostart
-    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" '"$INSTDIR\${MAINBINARYNAME}.exe" --autostart'
-  kensa_skip_autostart:
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
