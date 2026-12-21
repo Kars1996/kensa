@@ -84,3 +84,16 @@ pub fn category_in(states: &[IssueState], name: &str) -> StatusCategory {
         .find(|state| state.name.eq_ignore_ascii_case(name))
         .map_or_else(|| category_from_name(name), |state| state.category)
 }
+
+/// The state to move a work item to when its work is finished: the first one in a done category.
+pub fn done_state(states: &[IssueState]) -> Option<&str> {
+    states
+        .iter()
+        .find(|state| state.category == StatusCategory::Done)
+        .map(|state| state.name.as_str())
+}
+
+/// The JSON Patch that moves a work item to `state`.
+pub fn state_operation(state: &str) -> Value {
+    serde_json::json!({ "op": "add", "path": "/fields/System.State", "value": state })
+}

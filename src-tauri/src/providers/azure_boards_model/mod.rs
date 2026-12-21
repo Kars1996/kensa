@@ -27,7 +27,7 @@ pub use relations::{
     commit_artifact_url, commit_work_item_ids, parse_relations, pull_request_artifact_url,
     pull_work_item_ids, remove_relation_operation,
 };
-pub use states::{closed_names, states_from};
+pub use states::{category_in, closed_names, done_state, state_operation, states_from};
 pub use wiql::{
     build_wiql, iteration_paths_from, order_ids_wiql, page_of, team_wiql_path,
     teams_from, union_ids, wiql_ids,
