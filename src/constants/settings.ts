@@ -243,6 +243,8 @@ export const SETTING_DEFAULTS = {
   gitHookTimeoutSecs: 600,
   gitNoVerifyDefault: false,
   gitChecksPanel: 'always' as 'always' | 'failure',
+  /** When the drawer appears at all: only for runs with hooks, or for every commit, push and pull. */
+  gitPanelWhen: 'hooks' as 'hooks' | 'always',
   /** A sound when a push finishes: never, only when hooks ran (they take a while), or every time. */
   gitPushSound: 'checks' as 'off' | 'checks' | 'always',
   gitRepoChoices: {} as Record<string, { panel?: 'always' | 'failure'; noVerify?: boolean }>,
