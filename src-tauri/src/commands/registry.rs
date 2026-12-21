@@ -114,6 +114,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::issues::upload_issue_attachment,
         commands::issues::create_issue,
         commands::issues::list_issue_options,
+        commands::issues::change_issue_kinds,
         commands::issues::delete_issue,
         commands::issues::restore_issue,
         commands::issues::destroy_deleted_issue,

@@ -8,6 +8,7 @@ import type {
   IssueOptions,
   IssuePage,
   IssuePatch,
+  KindChangeResult,
   LinkedRequest,
   NewIssue
 } from '@/lib/bindings.gen';
@@ -255,3 +256,27 @@ const summarize = (states: LinkedRequest['state'][]): Issue['requestState'] => {
   if (states.includes('open')) return 'open';
   return states.includes('merged') ? 'merged' : 'closed';
 };
+
+/** Sample kind change. A Bug cannot become anything else, so the failure path can be seen. */
+export function fixtureChangeKinds(ids: number[], kind: string): Promise<KindChangeResult> {
+  const result: KindChangeResult = { changed: [], failed: [] };
+  for (const id of ids) {
+    const row = find(id);
+    if (row.issue.kind === 'Bug') {
+      result.failed.push({
+        id,
+        message: 'The rules of the project do not allow a Bug to change type.'
+      });
+      continue;
+    }
+    row.issue.kind = kind;
+    if (!statesOf(kind).some((state) => state.name === row.issue.state)) {
+      const first = statesOf(kind)[0];
+      row.issue.state = first.name;
+      row.issue.category = first.category;
+    }
+    row.issue.updatedAt = new Date().toISOString();
+    result.changed.push(clone(detailOf(row)));
+  }
+  return wait(result, 300);
+}

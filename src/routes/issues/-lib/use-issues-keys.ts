@@ -1,6 +1,9 @@
+import { useEffect } from 'react';
+
 import { useHotkeys } from 'react-hotkeys-hook';
 
 import { openCreateIssue } from '@/hooks/use-create-issue';
+import { onKindRequest } from '@/lib/issue-kind-request';
 import { issueKey } from '@/lib/keys';
 
 import type { IssuesLayoutState } from './use-issues-layout';
@@ -105,6 +108,8 @@ export function useIssuesKeys({
   useHotkeys(keys('issueAssign'), () => pickFromKey('assignee'), whenIdle);
   useHotkeys(keys('issuePriority'), () => pickFromKey('priority'), whenIdle);
   useHotkeys(keys('issueLabels'), () => pickFromKey('labels'), whenIdle);
+  useHotkeys(keys('issueKind'), () => pickFromKey('kind'), whenIdle);
+  useEffect(() => onKindRequest(() => pickFromKey('kind')), [pickFromKey]);
   useHotkeys(
     keys('issueEdit'),
     () => focusedIssue && setEditingKey(issueKey(focusedIssue)),

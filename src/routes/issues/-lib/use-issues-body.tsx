@@ -154,6 +154,7 @@ export function useIssuesBody({
       { label: copy.row.assignee, shortcut: label('issueAssign'), onSelect: pick('assignee') },
       { label: copy.row.priority, shortcut: label('issuePriority'), onSelect: pick('priority') },
       { label: copy.row.labels, shortcut: label('issueLabels'), onSelect: pick('labels') },
+      { label: copy.row.kind, shortcut: label('issueKind'), onSelect: pick('kind') },
       { label: copy.row.edit, shortcut: label('issueEdit'), onSelect: () => setEditingKey(key) },
       { label: COPY.issues.tree.setParent, onSelect: pick('parent') },
       {

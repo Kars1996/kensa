@@ -496,3 +496,18 @@ fn picks_the_done_state_of_a_type() {
         json!({ "op": "add", "path": "/fields/System.State", "value": "Closed" })
     );
 }
+
+#[test]
+fn a_kind_change_sets_the_work_item_type_before_the_state() {
+    let patch = IssuePatch {
+        kind: Some("Issue".to_owned()),
+        state: Some("Active".to_owned()),
+        ..Default::default()
+    };
+    let ops = patch_operations(&patch, ORG, None);
+    assert_eq!(ops[0], json!({"op": "add", "path": "/fields/System.WorkItemType", "value": "Issue"}));
+    assert_eq!(ops[1]["path"], "/fields/System.State");
+    let only_kind = IssuePatch { kind: Some("Issue".to_owned()), ..Default::default() };
+    assert_eq!(patch_operations(&only_kind, ORG, None).len(), 1);
+    assert!(!patch_needs_item(&only_kind));
+}

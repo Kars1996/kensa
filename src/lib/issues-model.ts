@@ -207,6 +207,7 @@ export type RowChange = Partial<
     | 'iteration'
     | 'estimate'
     | 'parentId'
+    | 'kind'
   >
 >;
 
