@@ -18,7 +18,9 @@ use crate::lsp::install::{extra_dirs, plan_for, with_extra_dirs};
 use crate::lsp::manager::{Key, LspFailure, LspManager, Session};
 use crate::lsp::position::{line_of, path_to_uri};
 use crate::lsp::registry::{LspSettings, ServerDef, all_servers, find_on_path, pick_server};
-use crate::lsp::response::{LspHover, LspLocation, parse_hover, parse_locations};
+use crate::lsp::response::{
+    LspHover, LspLocation, LspSignatureHelp, parse_hover, parse_locations, parse_signature_help,
+};
 use crate::state::AppState;
 use crate::store::local_repos;
 
@@ -282,6 +284,24 @@ pub async fn lsp_hover(
         return Ok(None);
     };
     Ok(parse_hover(&value, line, character, line_of(&text, line).unwrap_or("")))
+}
+
+/// The call a position sits in, with its parameter docs. `None` outside a call.
+#[tauri::command]
+#[specta::specta]
+pub async fn lsp_signature_help(
+    state: State<'_, AppState>,
+    manager: State<'_, LspManager>,
+    target: LspTarget,
+    line: u32,
+    character: u32,
+) -> AppResult<Option<LspSignatureHelp>> {
+    let Some((value, ..)) =
+        ask(&state, &manager, &target, "textDocument/signatureHelp", line, character, json!({})).await?
+    else {
+        return Ok(None);
+    };
+    Ok(parse_signature_help(&value))
 }
 
 /// The text of a file for a preview line: the version the server has, or else the file on disk.

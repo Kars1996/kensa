@@ -223,6 +223,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::personal::personal_repo_origin,
         commands::lsp::lsp_status,
         commands::lsp::lsp_hover,
+        commands::lsp::lsp_signature_help,
         commands::lsp::lsp_definition,
         commands::lsp::lsp_references,
         commands::lsp::lsp_servers,

@@ -7,7 +7,6 @@ import { FaChevronRight } from 'react-icons/fa';
 
 import type { LspBinding } from '@/hooks/use-lsp';
 import { useSetting } from '@/hooks/use-setting';
-import { useResolvedTheme } from '@/hooks/use-theme';
 import { logDiffProblem } from '@/lib/diff-report';
 import { cn } from '@/lib/utils';
 
@@ -20,8 +19,9 @@ import { ImageDiff } from './image-diff';
 import { isDownloadable, isImagePath, isVideoPath, type MediaSource } from './media';
 import { hydrationFits } from './patch-repair';
 import { fileAnchor, fileStats, patchOfFile, splitPath } from './patch-stats';
-import { UNSAFE_CSS, UNSAFE_CSS_LIGHT, UNSAFE_CSS_THEMED, markedLinesCss } from './patch-view-css';
+import { markedLinesCss } from './patch-view-css';
 import { useSymbolInteraction } from './symbol-popover';
+import { useCodeTheme } from './use-code-theme';
 import { useFindPaint } from './use-find-paint';
 import { VideoDiff } from './video-diff';
 
@@ -182,16 +182,12 @@ export const FileSection = memo(function FileSection({
   const { dir, name } = splitPath(file.name);
   const stats = fileStats(file);
   const [wrap] = useSetting('diffWrap');
-  const light = useResolvedTheme() === 'light';
-  const [darkTheme] = useSetting('diffThemeDark');
-  const [lightTheme] = useSetting('diffThemeLight');
-  const [background] = useSetting('diffThemeBackground');
+  const { light, theme: chosen, css: themeCss } = useCodeTheme();
   const [lineNumbers] = useSetting('diffLineNumbers');
   const [indicators] = useSetting('diffIndicators');
   const [highlight] = useSetting('diffHighlight');
   const [fontSize] = useSetting('diffFontSize');
   const [tabSize] = useSetting('diffTabSize');
-  const chosen = light ? lightTheme : darkTheme;
   const notes = useMemo(() => notesFor?.(file) ?? [], [notesFor, file]);
   const markedCss = useMemo(() => markedLinesCss(notes), [notes]);
   const symbols = useSymbolInteraction(lsp?.usable ? lsp : undefined, file.name);
@@ -219,13 +215,8 @@ export const FileSection = memo(function FileSection({
       enableGutterUtility: Boolean(onLineComment),
       onGutterUtilityClick: (range: { start: number; side?: 'additions' | 'deletions' }) =>
         onLineComment?.(file, range.side ?? 'additions', range.start),
-      // Pierre themes and the app background keep the design's colours. A theme's own background brings its own.
       unsafeCSS:
-        (chosen.startsWith('pierre-') || background === 'app'
-          ? light
-            ? UNSAFE_CSS_LIGHT
-            : UNSAFE_CSS
-          : UNSAFE_CSS_THEMED) +
+        themeCss +
         markedCss +
         FIND_CSS +
         `
@@ -238,7 +229,7 @@ export const FileSection = memo(function FileSection({
       wrap,
       light,
       chosen,
-      background,
+      themeCss,
       lineNumbers,
       indicators,
       highlight,

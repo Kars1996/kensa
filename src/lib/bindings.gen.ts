@@ -580,6 +580,8 @@ export const commands = {
 	lspStatus: (target: LspTarget, options?: InvokeOptions) => __TAURI_INVOKE<LspStatus>("lsp_status", { target }, options),
 	/**  The text and type of the symbol at a position. `None` when the server knows nothing there. */
 	lspHover: (target: LspTarget, line: number, character: number, options?: InvokeOptions) => __TAURI_INVOKE<LspHover | null>("lsp_hover", { target, line, character }, options),
+	/**  The call a position sits in, with its parameter docs. `None` outside a call. */
+	lspSignatureHelp: (target: LspTarget, line: number, character: number, options?: InvokeOptions) => __TAURI_INVOKE<LspSignatureHelp | null>("lsp_signature_help", { target, line, character }, options),
 	/**  Where the symbol at a position is defined. Several places can come back. */
 	lspDefinition: (target: LspTarget, line: number, character: number, options?: InvokeOptions) => __TAURI_INVOKE<LspLocation[]>("lsp_definition", { target, line, character }, options),
 	/**  Where the symbol at a position is used, with its definition. */
@@ -1398,10 +1400,19 @@ export type LogScope =
 /**  Only what the checked-out branch can reach. */
 "current";
 
-/**  What the hover card shows. */
+/**  A piece of code and the language to colour it as. */
+export type LspCode = {
+	/**  The fence tag the server gave, for example `rust` or `ts`. Empty when it gave none. */
+	language: string,
+	code: string,
+};
+
+/**  What the hover card shows, split the way an editor shows it: the signature, then the docs. */
 export type LspHover = {
-	/**  Markdown. The type signature is in a fenced code block. */
-	markdown: string,
+	/**  The declaration of the symbol, when the hover starts with a code block. */
+	signature: LspCode | null,
+	/**  The documentation as markdown. It can hold more code blocks. */
+	documentation: string,
 	/**  The symbol the card is about, as UTF-16 columns on the asked line. */
 	start: number,
 	end: number,
@@ -1455,6 +1466,18 @@ export type LspSettings = {
 	enabled?: boolean,
 	disabled?: string[],
 	custom?: CustomServer[],
+};
+
+/**  The call around a position, with the parameter at the cursor marked. */
+export type LspSignatureHelp = {
+	/**  The whole signature, for example `fn add(a: i32, b: i32) -> i32`. */
+	label: string,
+	/**  The active parameter as UTF-16 offsets into `label`, when the server says which. */
+	parameter: [number, number] | null,
+	/**  Markdown about the function. */
+	documentation: string,
+	/**  Markdown about the active parameter. */
+	parameterDocumentation: string,
 };
 
 /**  Whether language intelligence can answer for a file, and if not, why. */

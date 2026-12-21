@@ -8,7 +8,13 @@ import { toast } from '@/components/global/toaster';
 import { useConflictRepo } from '@/hooks/use-conflicts';
 import { useOpenInEditor } from '@/hooks/use-open-in-editor';
 import { useSetting } from '@/hooks/use-setting';
-import type { LspHover, LspLocation, LspSettings, LspStatus } from '@/lib/bindings.gen';
+import type {
+  LspHover,
+  LspLocation,
+  LspSettings,
+  LspSignatureHelp,
+  LspStatus
+} from '@/lib/bindings.gen';
 import { commands, describeError } from '@/lib/ipc';
 import { fileNameOf } from '@/lib/paths';
 import { queryKeys } from '@/lib/query-keys';
@@ -29,6 +35,12 @@ export type LspBinding = {
   /** Hover and go to definition work on this file. */
   canAsk: (path: string) => Promise<boolean>;
   hover: (path: string, line: number, character: number) => Promise<LspHover | null>;
+  /** The call around a position, with its parameter docs. */
+  signatureHelp: (
+    path: string,
+    line: number,
+    character: number
+  ) => Promise<LspSignatureHelp | null>;
   references: (path: string, line: number, character: number) => Promise<LspLocation[]>;
   /** Jump to the definition of the symbol at a position. */
   goToDefinition: (path: string, line: number, character: number) => Promise<void>;
@@ -149,6 +161,11 @@ export function useLsp({ source, gitRef, group, files }: Options) {
       commands.lspHover(targetOf(path), line, character),
     [targetOf]
   );
+  const signatureHelp = useCallback(
+    (path: string, line: number, character: number) =>
+      commands.lspSignatureHelp(targetOf(path), line, character),
+    [targetOf]
+  );
   const references = useCallback(
     (path: string, line: number, character: number) =>
       commands.lspReferences(targetOf(path), line, character),
@@ -196,12 +213,13 @@ export function useLsp({ source, gitRef, group, files }: Options) {
       gitRef,
       canAsk,
       hover,
+      signatureHelp,
       references,
       goToDefinition,
       open,
       approximate: status?.state === 'approximate'
     }),
-    [status, repoId, gitRef, canAsk, hover, references, goToDefinition, open]
+    [status, repoId, gitRef, canAsk, hover, signatureHelp, references, goToDefinition, open]
   );
 }
 

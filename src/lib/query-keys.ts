@@ -74,6 +74,13 @@ export const queryKeys = {
     line: number,
     character: number
   ) => ['lsp', 'hover', repoId, gitRef, path, line, character] as const,
+  lspSignature: (
+    repoId: number | null,
+    gitRef: string,
+    path: string,
+    line: number,
+    character: number
+  ) => ['lsp', 'signature', repoId, gitRef, path, line, character] as const,
   lspReferences: (
     repoId: number | null,
     gitRef: string,

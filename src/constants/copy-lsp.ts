@@ -24,6 +24,7 @@ export const LSP_COPY = {
     label: 'Symbol details',
     loading: 'Asking the language server',
     more: (count: number) => `and ${count} more`,
+    inCall: 'In this call',
     definition: 'Go to definition',
     references: 'Find references',
     referencesTitle: (count: number) => `${count} ${count === 1 ? 'place' : 'places'}`,
