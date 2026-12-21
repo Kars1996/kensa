@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { sharedWords, type HostWords } from '@/lib/host-words';
 import { instancesQuery } from '@/lib/queries';
 
 export type HostKind = 'gitlab' | 'github' | 'azure';
@@ -25,6 +26,8 @@ export type HostInfo = {
   /** What the host calls a request for review, and its short form. */
   request: string;
   requestShort: string;
+  /** What the host calls a run of its automated checks. */
+  pipeline: string;
   /** Written before the number of a request: `!12` on GitLab and Azure, `#12` on GitHub. */
   mark: '!' | '#';
   /** Comments can wait in a pending review and go out together. */
@@ -87,6 +90,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     dot: 'bg-[#FC6D26]',
     request: 'merge request',
     requestShort: 'MR',
+    pipeline: 'pipeline',
     mark: '!',
     draftNotes: true,
     reviewers: true,
@@ -114,6 +118,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     dot: 'bg-foreground',
     request: 'pull request',
     requestShort: 'PR',
+    pipeline: 'workflow',
     mark: '#',
     draftNotes: false,
     reviewers: true,
@@ -141,6 +146,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     dot: 'bg-[#0078D4]',
     request: 'pull request',
     requestShort: 'PR',
+    pipeline: 'pipeline',
     mark: '!',
     draftNotes: false,
     reviewers: true,
@@ -190,4 +196,13 @@ export function hostTitle(instance: (Hosted & { baseUrl: string }) | undefined |
 export function useHost(instanceId: number): HostInfo {
   const { data: instances = [] } = useQuery(instancesQuery);
   return hostOf(instances.find((instance) => instance.id === instanceId));
+}
+
+/** What the connected accounts are called together: their own words if all are one kind, else neutral ones. */
+export function useSharedWords(): HostWords {
+  const { data: instances = [] } = useQuery(instancesQuery);
+  return sharedWords(
+    instances.map((instance) => hostOf(instance).kind),
+    HOSTS
+  );
 }
