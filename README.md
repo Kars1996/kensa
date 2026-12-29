@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="Kensa" width="100%">
+<img src="assets/banner.png" alt="Kensa" width="100%">
 
 **Review requests from GitLab and GitHub in one list, the risky files first, and your own unpushed commits next to them. It runs on your machine and talks to nothing but your hosts.**
 
@@ -81,7 +81,7 @@ npm run format:check    # oxfmt
 cargo clippy            # in src-tauri/
 cargo test              # in src-tauri/
 KENSA_EXPORT_BINDINGS=1 cargo run   # in src-tauri/, regenerates src/lib/bindings.gen.ts
-python scripts/generate-brand.py    # logo, app icons, installer image
+python scripts/generate-brand.py    # mark, tray icons, installer image
 ```
 
 CI runs the checks on every push (`.github/workflows/ci.yml`).

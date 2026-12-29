@@ -1,7 +1,9 @@
 """Draws the Kensa brand images into assets/brand/ from the same maths as the shader.
 
-Run:  python scripts/generate-brand.py
-Then: pnpm tauri icon assets/brand/icon-1024.png
+Run: python scripts/generate-brand.py
+
+The app icon is a finished image, assets/brand/icon-1024.png.
+After you replace it, run: npm run tauri icon assets/brand/icon-1024.png
 """
 
 import os
@@ -132,27 +134,7 @@ still = Image.fromarray(render(512), 'RGBA')
 still.save(os.path.join(OUT, 'mark-still.png'))
 shutil.copy(os.path.join(OUT, 'mark-still.png'), os.path.join(APP_ASSETS, 'mark-still.png'))
 
-# 3. The app icon: the liquid metal glyph on a dark squircle.
-SIZE = 1024
-tile = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
-gradient = np.zeros((SIZE, SIZE, 4), dtype=np.uint8)
-top, bottom = np.array([0x1B, 0x1B, 0x1A]), np.array([0x0E, 0x0E, 0x0D])
-for row in range(SIZE):
-    mix = row / (SIZE - 1)
-    gradient[row, :, :3] = (top + (bottom - top) * mix).astype(np.uint8)
-    gradient[row, :, 3] = 255
-tile = Image.fromarray(gradient, 'RGBA')
-mask = Image.new('L', (SIZE * 4, SIZE * 4), 0)
-radius = int(SIZE * 4 * 0.225)
-ImageDraw.Draw(mask).rounded_rectangle([0, 0, SIZE * 4 - 1, SIZE * 4 - 1], radius=radius, fill=255)
-mask = mask.resize((SIZE, SIZE), Image.LANCZOS)
-tile.putalpha(mask)
-glyph_px = int(SIZE * 0.71)
-glyph = Image.fromarray(render(glyph_px), 'RGBA')
-tile.alpha_composite(glyph, ((SIZE - glyph_px) // 2, (SIZE - glyph_px) // 2))
-tile.save(os.path.join(OUT, 'icon-1024.png'))
-
-# 4. The tray: a black template for macOS, a white icon for Windows.
+# 3. The tray: a black template for macOS, a white icon for Windows.
 flat_glyph(16, (0, 0, 0)).save(os.path.join(OUT, 'tray-template.png'))
 flat_glyph(32, (0, 0, 0)).save(os.path.join(OUT, 'tray-template@2x.png'))
 white = flat_glyph(32, (255, 255, 255))
@@ -161,7 +143,7 @@ for name in ['tray-template.png', 'tray-template@2x.png', 'tray-win.ico']:
     shutil.copy(os.path.join(OUT, name), os.path.join(TRAY, name))
 print('brand assets written to', OUT)
 
-# 5. The Windows installer's side panel, drawn four times larger and shrunk so edges are smooth.
+# 4. The Windows installer's side panel, drawn four times larger and shrunk so edges are smooth.
 from PIL import ImageFont
 
 INSTALLER = os.path.join(ROOT, 'src-tauri', 'installer')
