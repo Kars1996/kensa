@@ -47,8 +47,7 @@ export const VIEWERS_COPY = {
     githubEnable: 'Store uploads in the repository',
     githubDismiss: 'Not now',
     githubBranch: (branch: string) => `Files go to the ${branch} branch under kensa/.`,
-    dropHere: 'Drop to attach',
-    shellOnly: 'Choose a file in the Kensa app.'
+    dropHere: 'Drop to attach'
   },
   lightbox: {
     title: 'Image',

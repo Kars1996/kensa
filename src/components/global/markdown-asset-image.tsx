@@ -1,5 +1,6 @@
 import Image from '@tiptap/extension-image';
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
 
 import { MarkdownImage } from './markdown';
 
@@ -27,5 +28,28 @@ export const AssetImage = Image.extend<ImageOptions & { inline: boolean }>({
   },
   addNodeView() {
     return ReactNodeViewRenderer(ImageView);
+  }
+});
+
+/**
+ * The starter kit for an editor with inline pictures. The stock paragraph takes a picture that is
+ * alone on its line out of the paragraph. The document then refuses it, as an inline picture needs
+ * a paragraph around it.
+ */
+export const InlineImageStarterKit = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) =>
+      extension.name === 'paragraph'
+        ? extension.extend({
+            parseMarkdown(token, helpers) {
+              const tokens = token.tokens ?? [];
+              if (tokens.length === 1 && tokens[0].type === 'image') {
+                return helpers.createNode('paragraph', undefined, helpers.parseInline(tokens));
+              }
+              return this.parent?.(token, helpers) ?? [];
+            }
+          })
+        : extension
+    );
   }
 });

@@ -31,6 +31,7 @@ import {
   fixtureSuggestions
 } from '@/lib/issues-fixtures/requests';
 import { instancesQuery } from '@/lib/queries';
+import { sourceName, uploadAttachment, type UploadSource, type UploadTarget } from '@/lib/uploads';
 
 /** After a background refresh was tried, the same list is not tried again for this long. */
 export const RETRY_GAP_MS = 30_000;
@@ -83,7 +84,7 @@ export function api(fixtures: boolean) {
         fixtureEditComment(id, commentId, body),
       deleteComment: (_instanceId: number, id: number, commentId: string) =>
         fixtureDeleteComment(id, commentId),
-      upload: (_instanceId: number, fileName: string) => fixtureUpload(fileName),
+      upload: (_target: UploadTarget, source: UploadSource) => fixtureUpload(sourceName(source)),
       create: (_instanceId: number, issue: NewIssue) => fixtureCreate(issue),
       options: () => fixtureOptions(),
       changeKinds: (_instanceId: number, ids: number[], kind: string) =>
@@ -109,8 +110,7 @@ export function api(fixtures: boolean) {
     comment: commands.addIssueComment,
     editComment: commands.editIssueComment,
     deleteComment: commands.deleteIssueComment,
-    upload: (instanceId: number, fileName: string, data: string, issueId: number | null) =>
-      commands.uploadIssueAttachment(instanceId, fileName, data, issueId),
+    upload: uploadAttachment,
     create: commands.createIssue,
     options: commands.listIssueOptions,
     changeKinds: commands.changeIssueKinds,

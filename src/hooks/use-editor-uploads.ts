@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 import { useSetting } from '@/hooks/use-setting';
-import { useHost } from '@/lib/hosts';
+import { useHost, type HostInfo } from '@/lib/hosts';
 import { describeError } from '@/lib/ipc';
 import { fileNameOf } from '@/lib/paths';
 import { useShellActions } from '@/lib/shell-context';
@@ -18,8 +18,8 @@ import {
 
 import { COPY } from '@/constants';
 
-/** The upload a legacy editor passes: a name and the bytes as base64. Issue editors use it. */
-export type CustomUpload = (fileName: string, dataBase64: string) => Promise<{ markdown: string }>;
+/** The upload an issue editor passes. It gets the file and the host with its limits. */
+export type CustomUpload = (source: UploadSource, host: HostInfo) => Promise<{ markdown: string }>;
 
 type Options = {
   instanceId: number;
@@ -30,15 +30,6 @@ type Options = {
   /** Gets the markdown of every file that went up, in the order they were chosen. */
   onUploaded: (markdown: string[]) => void;
 };
-
-function toBase64(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error);
-    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-    reader.readAsDataURL(file);
-  });
-}
 
 /**
  * Everything an editor needs to take files: the upload itself, the names still going up, the file
@@ -82,13 +73,10 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
       const results = await Promise.all(
         sources.map(async (source) => {
           try {
-            if (custom) {
-              if (!(source instanceof File)) throw new Error(COPY.uploads.shellOnly);
-              return await custom(source.name || 'file', await toBase64(source));
-            }
             const uploadHost = ownBucket
               ? { ...host, uploads: 'native' as const, uploadLimitMb: null }
               : host;
+            if (custom) return await custom(source, uploadHost);
             return await uploadAttachment(
               { kind: 'request', host: uploadHost, instanceId, projectId, iid: iid ?? 0 },
               source
@@ -120,7 +108,7 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
         setAsking(true);
         return;
       }
-      if (custom || !hasShell()) {
+      if (!hasShell()) {
         fallback();
         return;
       }
@@ -130,18 +118,17 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
         showError(COPY.editor.uploadFailed, describeError(error));
       }
     },
-    [blocked, custom, disabled, showError, upload]
+    [blocked, disabled, showError, upload]
   );
 
   // A file dropped on the window reaches the page as paths. Only the editor under the pointer takes it.
   useEffect(() => {
-    if (custom || !hasShell()) return;
+    if (!hasShell()) return;
+    // The element on top counts, so an editor under an open dialog does not take the file too.
     const inside = (position: { x: number; y: number }) => {
-      const box = rootRef.current?.getBoundingClientRect();
-      if (!box) return false;
-      const x = position.x / window.devicePixelRatio;
-      const y = position.y / window.devicePixelRatio;
-      return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+      const ratio = window.devicePixelRatio;
+      const target = document.elementFromPoint(position.x / ratio, position.y / ratio);
+      return rootRef.current?.contains(target) ?? false;
     };
     let stop: (() => void) | undefined;
     let closed = false;
@@ -169,7 +156,7 @@ export function useEditorUploads({ instanceId, projectId, iid, custom, onUploade
       closed = true;
       stop?.();
     };
-  }, [custom, upload]);
+  }, [upload]);
 
   return {
     host,
