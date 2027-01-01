@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { Avatar } from '@/components/global/avatar';
 import { Card } from '@/components/global/card';
@@ -68,7 +68,7 @@ function Composer({
   issueId: number;
   project: string;
   pending: boolean;
-  onSubmit: (body: string) => void;
+  onSubmit: (body: string) => Promise<unknown>;
 }) {
   const copy = COPY.issues.detail;
   const profile = useProfile();
@@ -76,9 +76,22 @@ function Composer({
   const [body, setBody] = useState('');
   // A new key empties the editor after a send.
   const [version, setVersion] = useState(0);
-  const send = () => {
-    if (!body.trim() || pending) return;
-    onSubmit(body);
+  const [uploading, setUploading] = useState(0);
+  const blocked = pending || uploading > 0 || !body.trim();
+  // What the box holds now, so text typed while a comment goes out is not cleared with it.
+  const latest = useRef(body);
+  useEffect(() => {
+    latest.current = body;
+  });
+  const send = async () => {
+    if (blocked) return;
+    try {
+      await onSubmit(body);
+    } catch {
+      // The failure is already shown. The text stays in the box, so nothing is lost.
+      return;
+    }
+    if (latest.current !== body) return;
     setBody('');
     setVersion((value) => value + 1);
   };
@@ -101,14 +114,15 @@ function Composer({
           size={36}
         />
       }
-      onModEnter={send}
+      onModEnter={() => void send()}
+      onUploading={setUploading}
       actions={
         <Button
           variant='secondary'
           size='sm'
           className='h-8'
-          disabled={pending || !body.trim()}
-          onClick={send}
+          disabled={blocked}
+          onClick={() => void send()}
         >
           {pending ? copy.commenting : copy.commentSend}
           <Kbd tone='soft' className='ml-1'>
@@ -128,7 +142,7 @@ export function IssueActivity({
 }: {
   detail: IssueDetail;
   pending: boolean;
-  onComment: (body: string) => void;
+  onComment: (body: string) => Promise<unknown>;
 }) {
   const copy = COPY.issues.detail;
   const { editComment, deleteComment } = useIssueActions();

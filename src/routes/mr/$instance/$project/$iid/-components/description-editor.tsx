@@ -23,7 +23,7 @@ type Props = {
   createdAt: string;
   commitCount: number | undefined;
   labels: string[];
-  onSave: (description: string) => void;
+  onSave: (description: string) => Promise<unknown>;
 };
 
 /** The description card: who opened it and when, its labels, then the text with an Edit button. */
@@ -42,6 +42,7 @@ export function DescriptionEditor({
 }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  const [uploading, setUploading] = useState(0);
   const copy = COPY.mr;
   const opened = createdAt ? formatAge(Math.floor(Date.parse(createdAt) / 1000)) : '';
 
@@ -91,6 +92,7 @@ export function DescriptionEditor({
               iid={iid}
               projectPath={projectPath}
               placeholder={copy.descriptionPlaceholder}
+              onUploading={setUploading}
               actions={
                 <>
                   <Button
@@ -103,10 +105,11 @@ export function DescriptionEditor({
                   </Button>
                   <Button
                     size='sm'
-                    disabled={saving || draft === value}
+                    disabled={saving || uploading > 0 || draft === value}
                     onClick={() => {
-                      onSave(draft);
                       setEditing(false);
+                      // A refused save opens the editor again with the text.
+                      onSave(draft).catch(() => setEditing(true));
                     }}
                   >
                     {saving ? copy.saving : copy.save}

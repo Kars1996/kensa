@@ -84,6 +84,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
   const refMark = useRefMark();
   const [open, setOpen] = useState(false);
   const [summary, setSummary] = useState('');
+  const [uploading, setUploading] = useState(0);
   // A new key empties the editor once the review is sent.
   const [editorVersion, setEditorVersion] = useState(0);
   const [decision, setDecision] = useState<ReviewDecision>('comment');
@@ -199,6 +200,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
             projectPath={detail.row.projectPath}
             placeholder={copy.summaryPlaceholder}
             onModEnter={() => !empty && !submit.isPending && send()}
+            onUploading={setUploading}
           />
           {drafts.length > 0 && (
             <div className='flex flex-col'>
@@ -295,7 +297,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
             <p className='min-w-0 flex-1 text-[13px] leading-5 text-foreground-muted'>
               {copy.sentAs(host, drafts.length, Boolean(summary.trim()))}
             </p>
-            <Button disabled={submit.isPending || empty} onClick={send}>
+            <Button disabled={submit.isPending || uploading > 0 || empty} onClick={send}>
               {submit.isPending ? copy.submitting : copy.submit}
               <kbd className='ml-1 rounded bg-black/10 px-1 font-sans text-[11px] text-background'>
                 ⌘↵

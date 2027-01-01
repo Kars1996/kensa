@@ -45,6 +45,9 @@ export function useReviewActions(instanceId: number, projectId: number, iid: num
       commands.addDraftNote(instanceId, projectId, iid, body, position ?? null, replyTo ?? null),
     ...options
   });
+  /** What a comment box calls: save in the review or post now. It rejects when the host refuses. */
+  const send = (mode: 'draft' | 'now', input: CommentInput) =>
+    (mode === 'draft' ? draft : comment).mutateAsync(input);
   const removeDraft = useMutation({
     mutationFn: (draftId: number) => commands.deleteDraftNote(instanceId, projectId, iid, draftId),
     ...options
@@ -63,5 +66,5 @@ export function useReviewActions(instanceId: number, projectId: number, iid: num
     ...options
   });
 
-  return { comment, draft, removeDraft, resolve, submit };
+  return { comment, draft, send, removeDraft, resolve, submit };
 }

@@ -323,7 +323,7 @@ function IssuePage() {
                   project={issue.project}
                   saving={update.isPending}
                   onSave={(description) =>
-                    update.mutate({ issue, patch: { description }, change: {} })
+                    update.mutateAsync({ issue, patch: { description }, change: {} })
                   }
                 />
                 {detail.partial && (
@@ -344,7 +344,7 @@ function IssuePage() {
                 <IssueActivity
                   detail={detail}
                   pending={comment.isPending}
-                  onComment={(body) => comment.mutate({ issue, body })}
+                  onComment={(body) => comment.mutateAsync({ issue, body })}
                 />
               </>
             )}

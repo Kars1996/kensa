@@ -58,10 +58,8 @@ export function FileNotes({ context, file, composing, onClose }: Props) {
           pending={actions.comment.isPending || actions.draft.isPending}
           placeholder={COPY.fileComments.placeholder}
           onCancel={onClose}
-          onSubmit={(body, mode) => {
-            const position = filePosition(file, detail);
-            if (mode === 'draft') actions.draft.mutate({ body, position });
-            else actions.comment.mutate({ body, position });
+          onSubmit={async (body, mode) => {
+            await actions.send(mode, { body, position: filePosition(file, detail) });
             onClose();
           }}
         />

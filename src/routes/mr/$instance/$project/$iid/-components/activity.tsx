@@ -303,11 +303,7 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
           placeholder={copy.replyPlaceholder}
           seed={seed}
           labels={{ draft: copy.addToReview, now: copy.reply }}
-          onSubmit={(body, mode) => {
-            const input = { body, replyTo: discussion.id };
-            if (mode === 'draft') actions.draft.mutate(input);
-            else actions.comment.mutate(input);
-          }}
+          onSubmit={(body, mode) => actions.send(mode, { body, replyTo: discussion.id })}
         />
       </footer>
     </article>
@@ -427,10 +423,7 @@ export function Activity({ context }: { context: Context }) {
         iid={context.iid}
         projectPath={context.projectPath}
         pending={actions.comment.isPending || actions.draft.isPending}
-        onSubmit={(body, mode) => {
-          if (mode === 'draft') actions.draft.mutate({ body });
-          else actions.comment.mutate({ body });
-        }}
+        onSubmit={(body, mode) => actions.send(mode, { body })}
       />
     </div>
   );

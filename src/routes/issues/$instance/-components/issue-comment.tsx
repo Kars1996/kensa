@@ -61,6 +61,7 @@ export function CommentCard({
   const upload = useIssueUpload(instanceId, issueId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(comment.body);
+  const [uploading, setUploading] = useState(0);
   const [confirming, setConfirming] = useState(false);
 
   const save = async () => {
@@ -124,12 +125,17 @@ export function CommentCard({
           upload={upload}
           onModEnter={() => void save()}
           onEscape={() => setEditing(false)}
+          onUploading={setUploading}
           actions={
             <>
               <Button variant='ghost' size='sm' onClick={() => setEditing(false)}>
                 {copy.cancel}
               </Button>
-              <Button size='sm' disabled={saving || !draft.trim()} onClick={() => void save()}>
+              <Button
+                size='sm'
+                disabled={saving || uploading > 0 || !draft.trim()}
+                onClick={() => void save()}
+              >
                 {saving ? copy.saving : copy.saveComment}
                 <Kbd tone='inverse' className='ml-1'>
                   {keysLabel('mod+enter')}

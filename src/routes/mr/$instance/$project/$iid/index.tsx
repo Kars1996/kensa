@@ -103,7 +103,7 @@ function OverviewPage() {
           createdAt={data.createdAt}
           commitCount={commits?.length}
           labels={data.labels}
-          onSave={(description) => update.mutate({ description })}
+          onSave={(description) => update.mutateAsync({ description })}
         />
         <RequestNotes {...notesProps} slot='below' />
         <SummaryPanel {...ids} />
