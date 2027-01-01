@@ -7,8 +7,8 @@ use crate::providers::model::{CommentPosition, NotePosition, PositionKind, Rebas
 use super::after_merge::{branch_delete_body, work_item_ids};
 use super::approvals::{
     approval_state, approves, AzEvaluation, completion_options, find_reviewer,
-    MergeStrategy, POLICY_BUILD, POLICY_MIN_REVIEWERS, reviewer_delete, reviewer_put,
-    reviewer_votes, Vote, vote_kind,
+    MergeStrategy, POLICY_BUILD, POLICY_MIN_REVIEWERS, POLICY_REQUIRED_REVIEWERS, reviewer_delete,
+    reviewer_put, reviewer_votes, Vote, vote_kind,
 };
 use super::checks::{evaluation_job, overall_status};
 use super::counts::{
@@ -395,11 +395,10 @@ fn reads_each_vote_as_a_kind() {
 }
 
 #[test]
-fn lists_the_vote_of_each_person_and_leaves_out_teams() {
+fn lists_the_vote_of_each_person() {
     let mut pull = pull_from(PULL);
     pull.reviewers[1].is_required = true;
     let votes = reviewer_votes(&pull.reviewers);
-    assert_eq!(votes.len(), 2);
     assert_eq!(votes[0].vote, VoteKind::ApprovedWithSuggestions);
     assert!(!votes[0].required);
     assert_eq!(votes[1].vote, VoteKind::Waiting);
@@ -584,10 +583,37 @@ fn reads_nulls_where_a_deleted_account_or_a_group_has_none() {
 }
 
 #[test]
-fn a_group_is_not_a_person_in_the_votes() {
+fn teams_come_after_people_in_the_votes() {
     let votes = reviewer_votes(&pull_from(PULL).reviewers);
-    assert_eq!(votes.len(), 2);
-    assert!(votes.iter().all(|entry| entry.person.username != "vstfs:///x"));
+    let teams: Vec<bool> = votes.iter().map(|entry| entry.team).collect();
+    assert_eq!(teams, [false, false, true]);
+}
+
+#[test]
+fn a_member_meets_the_rule_of_a_required_team() {
+    let reviewers: Vec<AzReviewer> = serde_json::from_str(
+        r#"[
+            { "id": "TEAM-1", "displayName": "[Shop]\\Web", "vote": 10, "isContainer": true, "isRequired": true },
+            { "id": "a", "displayName": "Ada", "vote": 10, "votedFor": [{ "id": "team-1", "displayName": "[Shop]\\Web" }] },
+            { "id": "b", "displayName": "Bo", "vote": 10 }
+        ]"#,
+    )
+    .unwrap();
+    let evaluations: Vec<AzEvaluation> = serde_json::from_str(&format!(
+        r#"[{{ "evaluationId": "e1", "status": "queued", "configuration": {{ "isBlocking": true,
+            "type": {{ "id": "{POLICY_REQUIRED_REVIEWERS}" }},
+            "settings": {{ "requiredReviewerIds": ["team-1"], "minimumApproverCount": 2 }} }} }}]"#
+    ))
+    .unwrap();
+    let state = approval_state(&reviewers, &evaluations, ME, true);
+    let rule = &state.rules[0];
+    let names = |people: &[crate::providers::model::Person]| {
+        people.iter().map(|person| person.name.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(names(&rule.eligible), ["Web"]);
+    assert_eq!(names(&rule.approved_by), ["Ada"]);
+    assert_eq!(rule.approvals_required, 2);
+    assert!(!rule.approved);
 }
 
 #[test]

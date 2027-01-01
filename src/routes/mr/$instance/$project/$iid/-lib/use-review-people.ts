@@ -28,7 +28,8 @@ function personOf(who: Pickable): Person {
 function withReviewer(detail: MergeRequestDetail, who: Pickable, required: boolean) {
   if (detail.reviewers.some((item) => same(item, who))) return detail;
   const person = personOf(who);
-  const votes: ReviewerVote[] = [...detail.reviewerVotes, { person, vote: 'none', required }];
+  const added: ReviewerVote = { person, vote: 'none', required, team: false };
+  const votes = [...detail.reviewerVotes, added];
   return { ...detail, reviewers: [...detail.reviewers, person], reviewerVotes: votes };
 }
 

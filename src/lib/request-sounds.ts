@@ -25,7 +25,9 @@ export function requestSound(
 
   if (!mine) return null;
   const others = (detail: MergeRequestDetail, votes: string[]) =>
-    detail.reviewerVotes.filter((v) => votes.includes(v.vote) && v.person.username !== me).length;
+    detail.reviewerVotes.filter(
+      (v) => !v.team && votes.includes(v.vote) && v.person.username !== me
+    ).length;
   const approvedBy = (detail: MergeRequestDetail) =>
     (detail.approvals?.approvedBy ?? []).filter((p) => p.username !== me).length;
 

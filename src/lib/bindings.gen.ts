@@ -184,7 +184,7 @@ export const commands = {
 	 */
 	getAsset: (instanceId: number, projectId: number | null, url: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_asset", { instanceId, projectId, url }, options),
 	/**
-	 *  A video or other large file behind GitLab's login, saved to the cache folder. The page plays
+	 *  A video or other large file behind the host's login, saved to the cache folder. The page plays
 	 *  it from there through the asset protocol, so it can seek without loading all of it into memory.
 	 */
 	getMedia: (instanceId: number, projectId: number | null, url: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_media", { instanceId, projectId, url }, options),
@@ -2045,6 +2045,8 @@ export type ReviewerVote = {
 	vote: VoteKind,
 	/**  A policy asks for this person. */
 	required: boolean,
+	/**  A team. Its vote comes from its members, so nobody can be asked again through it. */
+	team: boolean,
 };
 
 export type RunOutcome = "passed" | "failed" | "cancelled" | "timedOut";

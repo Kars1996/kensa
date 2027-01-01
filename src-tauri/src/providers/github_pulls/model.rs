@@ -182,7 +182,7 @@ pub(super) fn votes_of(reviews: &[GhReview], requested: &[Person]) -> Vec<Review
     latest.retain(|(known, _)| !requested.iter().any(|asked| asked.username == known.username));
     requested
         .iter()
-        .map(|asked| ReviewerVote { person: asked.clone(), vote: VoteKind::None, required: false })
-        .chain(latest.into_iter().map(|(person, vote)| ReviewerVote { person, vote, required: false }))
+        .map(|asked| ReviewerVote { person: asked.clone(), vote: VoteKind::None, required: false, team: false })
+        .chain(latest.into_iter().map(|(person, vote)| ReviewerVote { person, vote, required: false, team: false }))
         .collect()
 }
