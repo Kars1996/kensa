@@ -43,6 +43,16 @@ pub fn percent_encode(value: &str) -> String {
         .collect()
 }
 
+/// Whether an address is on a host, so a token only goes where it belongs. The character after the
+/// base decides: `https://git.example.com.evil.net` is not on `https://git.example.com`.
+pub fn is_on_host(url: &str, base_url: &str) -> bool {
+    let base = base_url.trim_end_matches('/');
+    !base.is_empty()
+        && url
+            .strip_prefix(base)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '?', '#']))
+}
+
 /// The 32-bit FNV-1a hash of some bytes.
 pub fn fnv1a(bytes: impl IntoIterator<Item = u8>) -> u32 {
     let mut hash: u32 = 0x811c_9dc5;
@@ -89,6 +99,17 @@ mod tests {
         assert_eq!(percent_encode("group/sub project"), "group%2Fsub%20project");
         assert_eq!(percent_encode("a-b_c.d~e"), "a-b_c.d~e");
         assert_eq!(percent_encode("é"), "%C3%A9");
+    }
+
+    #[test]
+    fn a_longer_name_is_not_the_same_host() {
+        let base = "https://git.example.com";
+        assert!(is_on_host("https://git.example.com/a/b.png", base));
+        assert!(is_on_host("https://git.example.com/a/b.png", "https://git.example.com/"));
+        assert!(!is_on_host("https://git.example.com.evil.net/a.png", base));
+        assert!(!is_on_host("https://git.example.com@evil.net/a.png", base));
+        assert!(!is_on_host("https://git.example.com:8443/a.png", base));
+        assert!(!is_on_host("https://evil.net", ""));
     }
 
     #[test]

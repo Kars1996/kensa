@@ -198,8 +198,11 @@ export function MarkdownEditor({
         return true;
       },
       handlePaste: (_view, event) => {
-        const pasted = Array.from(event.clipboardData?.files ?? []);
-        if (pasted.length === 0) return false;
+        const clipboard = event.clipboardData;
+        const pasted = Array.from(clipboard?.files ?? []);
+        // Excel and Word put a picture of the text beside the text itself. The text is what counts.
+        const written = clipboard?.getData('text/html') && clipboard.getData('text/plain').trim();
+        if (pasted.length === 0 || written) return false;
         event.preventDefault();
         void uploadRef.current(pasted);
         return true;

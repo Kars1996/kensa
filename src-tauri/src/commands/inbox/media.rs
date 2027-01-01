@@ -3,11 +3,11 @@ use tauri::State;
 
 use crate::error::{AppError, AppResult};
 use crate::providers::host::HostKind;
-use crate::providers::{azure, gitlab};
+use crate::providers::{azure, github, gitlab};
 use crate::secrets;
 use crate::state::AppState;
 use crate::store::{cache, instances};
-use crate::util::data_url;
+use crate::util::{data_url, is_on_host};
 
 use super::api_for;
 use super::detail::merge_request_blob;
@@ -58,24 +58,32 @@ pub async fn save_merge_request_media(
     Ok(size)
 }
 
-/// A picture behind an Azure DevOps sign-in, such as an avatar, as a data URL. `None` when the
-/// host is not Azure or the picture is not inside the organisation.
-async fn azure_image(
-    state: &State<'_, AppState>,
-    instance_id: i32,
-    url: &str,
-) -> AppResult<Option<String>> {
+/// What the host of a file answered.
+enum HostFile {
+    /// Azure DevOps or GitHub. `None` when the host did not give the file.
+    Signed(Option<Vec<u8>>),
+    /// Everything else goes through the GitLab client, which also loads public avatars.
+    Gitlab,
+}
+
+/// A file behind the sign-in of Azure DevOps or GitHub, such as an avatar, a picture or a video.
+async fn signed_file(state: &State<'_, AppState>, instance_id: i32, url: &str) -> AppResult<HostFile> {
     let Some(instance) = instances::find(state.db().await?, instance_id).await? else {
-        return Ok(None);
+        return Ok(HostFile::Signed(None));
     };
-    if HostKind::of(&instance.kind) != HostKind::Azure || !url.starts_with(&instance.base_url) {
-        return Ok(None);
+    let on_host = is_on_host(url, &instance.base_url);
+    match HostKind::of(&instance.kind) {
+        HostKind::Azure if on_host => {
+            let token = secrets::read_token(instance_id)?;
+            Ok(HostFile::Signed(azure::get_bytes(&instance.base_url, &token, url).await.ok()))
+        }
+        HostKind::Azure => Ok(HostFile::Signed(None)),
+        HostKind::Github if on_host => {
+            let token = secrets::read_token(instance_id)?;
+            Ok(HostFile::Signed(github::web_file(&token, url).await))
+        }
+        _ => Ok(HostFile::Gitlab),
     }
-    let token = secrets::read_token(instance_id)?;
-    let Ok(bytes) = azure::get_bytes(&instance.base_url, &token, url).await else {
-        return Ok(None);
-    };
-    Ok(azure::sniff_image(&bytes).map(|mime| data_url(mime, &bytes)))
 }
 
 /// An image behind GitLab's login, as a data URL. Saved after the first load.
@@ -91,9 +99,12 @@ async fn image_data_url(
     if let Some(data_url) = cache::get(db, namespace, &key).await? {
         return Ok(Some(data_url));
     }
-    if let Some(found) = azure_image(state, instance_id, url).await? {
-        cache::put(db, namespace, &key, &found).await?;
-        return Ok(Some(found));
+    if let HostFile::Signed(bytes) = signed_file(state, instance_id, url).await? {
+        let found = bytes.and_then(|bytes| azure::sniff_image(&bytes).map(|mime| data_url(mime, &bytes)));
+        if let Some(found) = &found {
+            cache::put(db, namespace, &key, found).await?;
+        }
+        return Ok(found);
     }
     let api = api_for(state, instance_id).await?;
     // A project upload loads through the API, which accepts the token. Other pictures use the web address.
@@ -138,7 +149,21 @@ fn prune_media(folder: &std::path::Path) {
     }
 }
 
-/// A video or other large file behind GitLab's login, saved to the cache folder. The page plays
+/// The extension to save a file under. Azure keeps the name of a work item file in `?fileName=`.
+/// The text comes from a comment that anyone can write, so only a plain one is used.
+fn media_extension(url: &str) -> &str {
+    let (path, query) = url.split_once('?').unwrap_or((url, ""));
+    let name = query
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("fileName="))
+        .unwrap_or(path);
+    match name.rsplit_once('.') {
+        Some((_, end)) if (1..=5).contains(&end.len()) && end.chars().all(|c| c.is_ascii_alphanumeric()) => end,
+        _ => "bin",
+    }
+}
+
+/// A video or other large file behind the host's login, saved to the cache folder. The page plays
 /// it from there through the asset protocol, so it can seek without loading all of it into memory.
 #[tauri::command]
 #[specta::specta]
@@ -152,9 +177,7 @@ pub async fn get_media(
     use std::hash::{Hash, Hasher};
     use tauri::Manager;
 
-    // The extension comes from text that anyone can write, so it is kept plain.
-    let raw = url.split('?').next().unwrap_or_default().rsplit('.').next().unwrap_or("bin");
-    let extension = if raw.len() <= 5 && raw.chars().all(|c| c.is_ascii_alphanumeric()) { raw } else { "bin" };
+    let extension = media_extension(&url);
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     (instance_id, &url).hash(&mut hasher);
     let folder = app
@@ -166,11 +189,16 @@ pub async fn get_media(
     if file.exists() {
         return Ok(Some(file.to_string_lossy().into_owned()));
     }
-    let api = api_for(&state, instance_id).await?;
-    let (Some(project_id), Some((secret, name))) = (project_id, gitlab::upload_parts(&url)) else {
-        return Ok(None);
+    let bytes = match signed_file(&state, instance_id, &url).await? {
+        HostFile::Signed(bytes) => bytes,
+        HostFile::Gitlab => {
+            let (Some(project_id), Some((secret, name))) = (project_id, gitlab::upload_parts(&url)) else {
+                return Ok(None);
+            };
+            api_for(&state, instance_id).await?.get_upload_raw(project_id, &secret, &name).await
+        }
     };
-    let Some(bytes) = api.get_upload_raw(project_id, &secret, &name).await else {
+    let Some(bytes) = bytes else {
         return Ok(None);
     };
     std::fs::create_dir_all(&folder)?;
@@ -217,4 +245,18 @@ pub async fn save_asset(
         .map_err(|_| AppError::Io("the image is damaged".to_owned()))?;
     std::fs::write(path, bytes)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_extension_in_the_path_or_the_file_name() {
+        assert_eq!(media_extension("https://h/a/clip.mp4"), "mp4");
+        assert_eq!(media_extension("https://h/a/clip.webm?raw=true"), "webm");
+        assert_eq!(media_extension("https://dev.azure.com/o/_apis/wit/attachments/1?fileName=demo.mp4"), "mp4");
+        assert_eq!(media_extension("https://dev.azure.com/o/_apis/wit/attachments/1"), "bin");
+        assert_eq!(media_extension("https://h/a.mp4/../../x"), "bin");
+    }
 }
