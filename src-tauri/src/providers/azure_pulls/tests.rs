@@ -13,11 +13,12 @@ use super::approvals::{
 use super::checks::{evaluation_job, overall_status};
 use super::counts::{
     count_key, count_owner, CountJob, COUNTS_PER_SYNC, decode_count, encode_count, pick_counts,
+    ThreadSummary,
 };
 use super::diff::{AzChange, build_patch, classify, FileChange, FileState};
 use super::discussions::{
-    AzThread, AzThreadContext, comment_count, discussion_of, line_context, newest_author,
-    position_of, threads_resolved,
+    AzThread, AzThreadContext, comment_count, discussion_of, last_activity, line_context,
+    newest_author, position_of, threads_resolved, waits_on_mention,
 };
 use super::inbox::row_of;
 use super::model::{AzIteration, AzPull, AzReviewer, List, state_of};
@@ -513,9 +514,36 @@ fn round_robin_reaches_every_pull_request() {
 fn saves_counts_under_stable_keys() {
     assert_eq!(count_key(7, 42), "threads:7:42");
     assert_eq!(count_owner(3), -1_000_003);
-    assert_eq!(decode_count(&encode_count(5, 1_700_000_000)), Some((5, 1_700_000_000)));
+    let summary = ThreadSummary {
+        comments: 5,
+        mentioned: true,
+        last_activity: "2026-11-21T13:00:00Z".to_owned(),
+    };
+    assert_eq!(decode_count(&encode_count(&summary, 1_700_000_000)), Some((summary, 1_700_000_000)));
     assert_eq!(decode_count("junk"), None);
     assert_eq!(decode_count("1:x"), None);
+}
+
+#[test]
+fn the_last_activity_includes_votes_and_skips_deleted_threads() {
+    assert_eq!(last_activity(&threads_fixture()), Some("2026-11-21T13:00:00Z"));
+    assert_eq!(last_activity(&[]), None);
+}
+
+#[test]
+fn a_mention_waits_until_the_user_answers() {
+    let thread = |status: &str, comments: &str| -> Vec<AzThread> {
+        serde_json::from_str(&format!(r#"[{{ "id": 1, "status": "{status}", "comments": [{comments}] }}]"#))
+            .unwrap()
+    };
+    let asked = r#"{ "id": 1, "author": { "id": "b" }, "content": "@<11111111-1111-1111-1111-111111111111> ok?" }"#;
+    let chat = r#"{ "id": 2, "author": { "id": "b" }, "content": "ping" }"#;
+    let answer = format!(r#"{{ "id": 3, "author": {{ "id": "{ME}" }}, "content": "yes" }}"#);
+    assert!(waits_on_mention(&thread("active", asked), ME));
+    assert!(waits_on_mention(&thread("active", &format!("{asked}, {chat}")), ME));
+    assert!(!waits_on_mention(&thread("active", &format!("{asked}, {answer}")), ME));
+    assert!(!waits_on_mention(&thread("fixed", asked), ME));
+    assert!(!waits_on_mention(&thread("active", chat), ME));
 }
 
 #[test]

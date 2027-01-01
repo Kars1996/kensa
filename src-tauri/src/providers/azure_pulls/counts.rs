@@ -1,11 +1,26 @@
 use crate::error::AppResult;
 
-use super::discussions::{comment_count, threads};
+use super::discussions::{comment_count, last_activity, threads, waits_on_mention};
 use super::Target;
 
-/// The number of comments on a pull request. It reads every thread, so a list asks for few.
-pub async fn count_comments(target: &Target, number: i32) -> AppResult<i32> {
-    Ok(comment_count(&threads(target, number).await?))
+/// What the threads of a pull request say about it, which Azure leaves out of its lists.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ThreadSummary {
+    pub comments: i32,
+    /// Someone mentioned the user and the user has not answered in that thread.
+    pub mentioned: bool,
+    /// When the newest comment, vote or push happened. Empty when there is none.
+    pub last_activity: String,
+}
+
+/// Read every thread of a pull request, so a list asks for few.
+pub async fn summarise_threads(target: &Target, number: i32) -> AppResult<ThreadSummary> {
+    let list = threads(target, number).await?;
+    Ok(ThreadSummary {
+        comments: comment_count(&list),
+        mentioned: waits_on_mention(&list, &target.user_id),
+        last_activity: last_activity(&list).unwrap_or_default().to_owned(),
+    })
 }
 
 /// How many threads a refresh may read to count comments. One request each, so the number is small.
@@ -40,12 +55,17 @@ pub fn count_owner(instance_id: i32) -> i32 {
     -1_000_000 - instance_id
 }
 
-pub fn encode_count(count: i32, counted_at: i64) -> String {
-    format!("{count}:{counted_at}")
+pub fn encode_count(summary: &ThreadSummary, counted_at: i64) -> String {
+    format!("{}:{counted_at}:{}:{}", summary.comments, summary.mentioned, summary.last_activity)
 }
 
-/// The count and the time it was made, from a saved value.
-pub fn decode_count(text: &str) -> Option<(i32, i64)> {
-    let (count, at) = text.split_once(':')?;
-    Some((count.parse().ok()?, at.parse().ok()?))
+/// The summary and the time it was made, from a saved value.
+pub fn decode_count(text: &str) -> Option<(ThreadSummary, i64)> {
+    // The time of the last activity holds colons itself, so it is the rest of the text.
+    let mut parts = text.splitn(4, ':');
+    let comments = parts.next()?.parse().ok()?;
+    let counted_at = parts.next()?.parse().ok()?;
+    let mentioned = parts.next()?.parse().ok()?;
+    let last_activity = parts.next()?.to_owned();
+    Some((ThreadSummary { comments, mentioned, last_activity }, counted_at))
 }

@@ -330,6 +330,29 @@ pub(super) fn comment_count(threads: &[AzThread]) -> i32 {
         .count() as i32
 }
 
+/// The time of the newest entry in any thread. Azure writes a push and a vote as entries too.
+pub(super) fn last_activity(threads: &[AzThread]) -> Option<&str> {
+    threads
+        .iter()
+        .filter(|thread| !thread.is_deleted)
+        .flat_map(|thread| &thread.comments)
+        .map(|comment| comment.published_date.as_str())
+        .filter(|date| !date.is_empty())
+        .max()
+}
+
+/// Whether someone mentioned the user in an open thread and the user has not answered there.
+pub(super) fn waits_on_mention(threads: &[AzThread], me: &str) -> bool {
+    let token = format!("@<{}>", me.to_lowercase());
+    threads.iter().filter(|thread| !thread.is_deleted && !is_resolved(&thread.status)).any(|thread| {
+        let mut talk =
+            thread.comments.iter().rev().filter(|comment| !comment.is_deleted && !is_system(comment));
+        talk.by_ref()
+            .take_while(|comment| !comment.author.id.eq_ignore_ascii_case(me))
+            .any(|comment| comment.content.as_deref().unwrap_or_default().to_lowercase().contains(&token))
+    })
+}
+
 /// Who wrote the newest comment: their id and their name. `None` when there is none.
 pub(super) fn newest_author(threads: &[AzThread]) -> Option<&AzIdentity> {
     threads
