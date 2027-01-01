@@ -767,6 +767,8 @@ export type CommentPosition = {
 	newPath: string,
 	oldLine: number | null,
 	newLine: number | null,
+	/**  The first line of a comment on several lines, on the side of its last line. */
+	startLine: number | null,
 	baseSha: string,
 	startSha: string,
 	headSha: string,

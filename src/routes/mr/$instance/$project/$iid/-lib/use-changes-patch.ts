@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 
+import type { PickedLines } from '@/components/diff/file-section';
 import { fileAnchor, usePatchFiles } from '@/components/diff/patch-stats';
 import { scrollToFile } from '@/components/diff/scroll-to-file';
 import { useSetting } from '@/hooks/use-setting';
@@ -67,15 +68,11 @@ export function useChangesPatch({
   const { data: discussions = [] } = useQuery(discussionsQuery(instanceId, projectId, iid));
   const { data: drafts = [] } = useQuery(draftsQuery(instanceId, projectId, iid));
   const actions = useReviewActions(instanceId, projectId, iid);
-  const [composing, setComposing] = useState<{
-    path: string;
-    side: 'additions' | 'deletions';
-    line: number;
-  } | null>(null);
+  const [composing, setComposing] = useState<(PickedLines & { path: string }) | null>(null);
   // The file whose comment box for the whole file is open.
   const [fileComposing, setFileComposing] = useState<string | null>(null);
   const files = usePatchFiles(patch);
-  // The text of the line being commented on, so the box can offer to suggest a change to it.
+  // The text of the lines being commented on, so the box can offer to suggest a change to them.
   const { data: composeFile } = useQuery({
     queryKey: ['mr-file', instanceId, projectId, headSha, composing?.path],
     queryFn: () =>
@@ -84,7 +81,10 @@ export function useChangesPatch({
   });
   const composeLine =
     composing && composing.side === 'additions' && composeFile != null
-      ? (composeFile.split(/\r?\n/)[composing.line - 1] ?? null)
+      ? composeFile
+          .split(/\r?\n/)
+          .slice((composing.start ?? composing.line) - 1, composing.line)
+          .join('\n')
       : null;
   // A link from the pipeline page asks for one file. Wait for the files, then scroll to it.
   useEffect(() => {

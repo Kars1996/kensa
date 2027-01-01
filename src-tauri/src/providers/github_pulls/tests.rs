@@ -51,6 +51,7 @@ fn position(kind: PositionKind) -> CommentPosition {
         new_path: "src/new.rs".to_owned(),
         old_line: None,
         new_line: Some(9),
+        start_line: None,
         base_sha: String::new(),
         start_sha: String::new(),
         head_sha: "abc123".to_owned(),
@@ -63,6 +64,14 @@ fn a_line_comment_has_a_line_and_a_side() {
     assert_eq!(payload["line"], 9);
     assert_eq!(payload["side"], "RIGHT");
     assert!(payload.get("subject_type").is_none());
+}
+
+#[test]
+fn a_comment_on_several_lines_has_a_start() {
+    let range = CommentPosition { start_line: Some(6), ..position(PositionKind::Line) };
+    let payload = review_comment_payload("hi", &range).unwrap();
+    assert_eq!((&payload["start_line"], &payload["line"]), (&6.into(), &9.into()));
+    assert_eq!(payload["start_side"], "RIGHT");
 }
 
 #[test]

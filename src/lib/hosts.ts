@@ -64,6 +64,11 @@ export type HostInfo = {
   /** A comment can sit on a whole file, not only on a line. */
   fileComments: boolean;
   /**
+   * A new comment can cover several lines, and a suggestion in it replaces all of them. GitLab
+   * writes the lines into the suggestion block instead.
+   */
+  commentRanges: boolean;
+  /**
    * How the host takes a file for a comment or a description. `native` has an API for it. `repo`
    * has none, so Kensa commits the file to the repository when the user allows it. `none` takes no
    * files. The Rust side has the same answer in `HostKind::uploads`.
@@ -107,6 +112,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     issues: false,
     issueMark: null,
     fileComments: true,
+    commentRanges: false,
     uploads: 'native',
     uploadLimitMb: null,
     create: { labels: true, assignee: true, mergeOptions: true, workItems: false }
@@ -135,6 +141,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     issues: false,
     issueMark: null,
     fileComments: true,
+    commentRanges: true,
     uploads: 'repo',
     uploadLimitMb: 25,
     create: { labels: true, assignee: true, mergeOptions: false, workItems: false }
@@ -163,6 +170,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     issues: true,
     issueMark: '#',
     fileComments: true,
+    commentRanges: true,
     uploads: 'native',
     // The limit of work item attachments. Pull request attachments state none, so this is a guard.
     uploadLimitMb: 130,

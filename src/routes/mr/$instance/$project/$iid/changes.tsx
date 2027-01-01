@@ -12,6 +12,7 @@ import { FlagBanner } from '@/components/global/flag-banner';
 import { RowMenu } from '@/components/global/row-menu';
 import { Segmented } from '@/components/global/segmented';
 import { categoryOf } from '@/lib/flags';
+import { useHost } from '@/lib/hosts';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
@@ -67,6 +68,7 @@ function ChangesPage() {
     files,
     composeLine
   } = useChangesPatch({ instanceId, projectId, iid, targetFile });
+  const host = useHost(instanceId);
   const {
     mrKey,
     isViewed,
@@ -471,7 +473,13 @@ function ChangesPage() {
               }
               onLineComment={
                 whole
-                  ? (file, side, line) => setComposing({ path: file.name, side, line })
+                  ? (file, { side, line, start }) =>
+                      setComposing({
+                        path: file.name,
+                        side,
+                        line,
+                        start: host.commentRanges ? start : undefined
+                      })
                   : undefined
               }
             />

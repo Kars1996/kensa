@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { hydratePartialDiff } from '@pierre/diffs';
-import type { FileDiffMetadata, FileDiffContentsLoader } from '@pierre/diffs';
+import type { FileDiffMetadata, FileDiffContentsLoader, SelectedLineRange } from '@pierre/diffs';
 import { FileDiff } from '@pierre/diffs/react';
 import { FaChevronRight } from 'react-icons/fa';
 
@@ -38,6 +38,16 @@ export type LineNote = {
   markLines?: boolean;
 };
 
+/** The lines a user picked with the + button: one line, or a drag over several on one side. */
+export type PickedLines = { side: 'additions' | 'deletions'; line: number; start?: number };
+
+/** A drag can go up or down, and can cross to the other side. Then only the last line counts. */
+function linesOf({ start, side, end, endSide }: SelectedLineRange): PickedLines {
+  const last = endSide ?? side ?? 'additions';
+  if (start === end || (side ?? last) !== last) return { side: last, line: end };
+  return { side: last, line: Math.max(start, end), start: Math.min(start, end) };
+}
+
 type LineMeta = { content: ReactNode };
 
 type SectionProps = {
@@ -55,7 +65,7 @@ type SectionProps = {
   collapsedFor?: (file: FileDiffMetadata) => boolean;
   label?: string;
   notesFor?: (file: FileDiffMetadata) => LineNote[];
-  onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
+  onLineComment?: (file: FileDiffMetadata, lines: PickedLines) => void;
   /** No file header, for a few lines of code inside another card. */
   bare?: boolean;
   /** Loads, plays and saves the pictures, videos and files of the diff. */
@@ -213,8 +223,7 @@ export const FileSection = memo(function FileSection({
           }
         : {}),
       enableGutterUtility: Boolean(onLineComment),
-      onGutterUtilityClick: (range: { start: number; side?: 'additions' | 'deletions' }) =>
-        onLineComment?.(file, range.side ?? 'additions', range.start),
+      onGutterUtilityClick: (range: SelectedLineRange) => onLineComment?.(file, linesOf(range)),
       unsafeCSS:
         themeCss +
         markedCss +

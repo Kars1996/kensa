@@ -66,7 +66,7 @@ export function useChangesNotes({
     ) => {
       const key = `${side}:${line}`;
       const bucket = buckets.get(key) ?? { side, lineNumber: line, content: null, items: [] };
-      // Threads mark their lines. The comment box and pending comments do not.
+      // Threads mark their lines, and so does a comment box on several. Pending comments do not.
       if (range) {
         bucket.markLines = true;
         if (range.start !== undefined) {
@@ -121,6 +121,7 @@ export function useChangesNotes({
               newPath: file.name,
               oldLine: composing.side === 'deletions' ? composing.line : null,
               newLine: composing.side === 'additions' ? composing.line : null,
+              startLine: composing.start ?? null,
               baseSha: detail.baseSha,
               startSha: detail.startSha,
               headSha: detail.headSha
@@ -128,7 +129,8 @@ export function useChangesNotes({
             await actions.send(mode, { body, position });
             setComposing(null);
           }}
-        />
+        />,
+        composing.start === undefined ? undefined : { start: composing.start }
       );
     }
     return [...buckets.values()].map(({ items, ...note }) => ({

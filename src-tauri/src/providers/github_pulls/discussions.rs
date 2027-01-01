@@ -162,13 +162,18 @@ pub(super) fn review_comment_payload(body: &str, position: &CommentPosition) -> 
         (None, Some(line)) => (line, "LEFT"),
         _ => return Err(AppError::InvalidInput("Pick a line to comment on.".to_owned())),
     };
-    Ok(serde_json::json!({
+    let mut payload = serde_json::json!({
         "body": body,
         "commit_id": position.head_sha,
         "path": position.new_path,
         "line": line,
         "side": side,
-    }))
+    });
+    if let Some(start) = position.start_line.filter(|start| *start < line) {
+        payload["start_line"] = start.into();
+        payload["start_side"] = side.into();
+    }
+    Ok(payload)
 }
 
 /// Send a review. `event` is COMMENT, APPROVE or REQUEST_CHANGES.

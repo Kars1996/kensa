@@ -17,7 +17,7 @@ use super::counts::{
 };
 use super::diff::{AzChange, build_patch, classify, FileChange, FileState};
 use super::discussions::{
-    AzThread, AzThreadContext, comment_count, discussion_of, last_activity, line_context,
+    AzThread, AzThreadContext, comment_count, discussion_of, end_offset, last_activity, line_context,
     newest_author, position_of, threads_resolved, waits_on_mention,
 };
 use super::inbox::row_of;
@@ -247,15 +247,28 @@ fn builds_the_context_of_a_line_comment() {
         new_path: "src/a.ts".to_owned(),
         old_line: None,
         new_line: Some(7),
+        start_line: Some(5),
         base_sha: String::new(),
         start_sha: String::new(),
         head_sha: String::new(),
     };
-    let context = line_context(&position).unwrap();
+    let context = line_context(&position, 21).unwrap();
     assert_eq!(context["filePath"], "/src/a.ts");
-    assert_eq!(context["rightFileStart"]["line"], 7);
-    let old_side = CommentPosition { new_line: None, old_line: Some(3), ..position };
-    assert_eq!(line_context(&old_side).unwrap()["leftFileEnd"]["line"], 3);
+    assert_eq!(context["rightFileStart"], json!({ "line": 5, "offset": 1 }));
+    assert_eq!(context["rightFileEnd"], json!({ "line": 7, "offset": 21 }));
+    // What Kensa writes reads back as the same lines.
+    let back = position_in(&context.to_string());
+    assert_eq!((back.new_line, back.start_line), (Some(7), Some(5)));
+    let old_side = CommentPosition { new_line: None, old_line: Some(3), start_line: None, ..position };
+    let context = line_context(&old_side, 1).unwrap();
+    assert_eq!((&context["leftFileStart"]["line"], &context["leftFileEnd"]["line"]), (&json!(3), &json!(3)));
+}
+
+#[test]
+fn a_line_ends_after_its_last_character() {
+    assert_eq!(end_offset("one\r\nfour\n", 1), 4);
+    assert_eq!(end_offset("one\r\nfour\n", 2), 5);
+    assert_eq!(end_offset("one", 9), 1);
 }
 
 #[test]
@@ -266,11 +279,12 @@ fn builds_the_context_of_a_file_comment() {
         new_path: "src/a.ts".to_owned(),
         old_line: None,
         new_line: Some(7),
+        start_line: None,
         base_sha: String::new(),
         start_sha: String::new(),
         head_sha: String::new(),
     };
-    let context = line_context(&position).unwrap();
+    let context = line_context(&position, 1).unwrap();
     assert_eq!(context["filePath"], "/src/a.ts");
     assert!(context.get("rightFileStart").is_none() && context.get("leftFileStart").is_none());
 }

@@ -3,6 +3,8 @@ export const REVIEW_COPY = {
     fileDraft: 'file',
     thread: 'Thread',
     resolvedThread: 'Resolved thread',
+    lines: (last: number, first?: number | null) =>
+      first ? `Lines ${first} to ${last}` : `Line ${last}`,
     suggestion: {
       title: 'Suggested change',
       apply: 'Apply suggestion',

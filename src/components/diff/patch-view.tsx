@@ -6,7 +6,7 @@ import type { LspBinding } from '@/hooks/use-lsp';
 
 import { DiffBoundary } from './diff-fallback';
 import { DiffFindBar } from './diff-find-bar';
-import { type DiffStyle, FileSection, type LineNote } from './file-section';
+import { type DiffStyle, FileSection, type LineNote, type PickedLines } from './file-section';
 import { type MediaSource } from './media';
 import { fileAnchor, usePatchFiles } from './patch-stats';
 import { FindProvider, useDiffFind } from './use-diff-find';
@@ -26,8 +26,8 @@ type Props = {
   label?: string;
   /** Threads and comment boxes to draw under lines of each file. */
   notesFor?: (file: FileDiffMetadata) => LineNote[];
-  /** Called when the user presses the + on a line. Setting it turns the + on. */
-  onLineComment?: (file: FileDiffMetadata, side: 'additions' | 'deletions', line: number) => void;
+  /** Called when the user presses the + on a line or drags it over several. Setting it turns the + on. */
+  onLineComment?: (file: FileDiffMetadata, lines: PickedLines) => void;
   bare?: boolean;
   media?: MediaSource;
   /** Hover cards and go to definition, from `useLsp`. */

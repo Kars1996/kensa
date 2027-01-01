@@ -241,7 +241,11 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
             <span className='min-w-0 flex-1 truncate font-mono text-xs'>
               {line ? path : COPY.fileComments.on(path)}
             </span>
-            {line && <span className='text-xs text-foreground-subtle'>Line {line}</span>}
+            {line && (
+              <span className='shrink-0 text-xs text-foreground-subtle'>
+                {copy.lines(line, first?.position?.startLine)}
+              </span>
+            )}
           </>
         ) : (
           <span className='min-w-0 flex-1 text-xs text-foreground-subtle'>
