@@ -106,6 +106,8 @@ pub struct ReviewerVote {
     pub vote: VoteKind,
     /// A policy asks for this person.
     pub required: bool,
+    /// A team. Its vote comes from its members, so nobody can be asked again through it.
+    pub team: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]

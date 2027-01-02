@@ -47,12 +47,26 @@ pub(super) struct AzReviewer {
     pub(super) who: AzIdentity,
     #[serde(default, deserialize_with = "nullable")]
     pub(super) vote: i32,
-    /// A team or group. Its members vote for it, so it is not a person in the list.
+    /// A team or group. Its members vote for it.
     #[serde(default, deserialize_with = "nullable")]
     pub(super) is_container: bool,
     /// A policy asks for this reviewer.
     #[serde(default, deserialize_with = "nullable")]
     pub(super) is_required: bool,
+    /// The teams and groups this person's vote also counts for.
+    #[serde(default, deserialize_with = "nullable")]
+    pub(super) voted_for: Vec<AzIdentity>,
+}
+
+/// A reviewer as the page shows it. Azure names a team `[Project]\Team`, and the page shows `Team`.
+pub(super) fn reviewer_person(reviewer: &AzReviewer) -> Person {
+    let mut found = person(&reviewer.who);
+    if reviewer.is_container
+        && let Some((_, name)) = found.name.rsplit_once('\\')
+    {
+        found.name = name.to_owned();
+    }
+    found
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

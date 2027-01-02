@@ -1,6 +1,10 @@
+use futures_util::StreamExt;
+use serde::Deserialize;
+
 use crate::error::{AppError, AppResult};
 use crate::providers::azure;
 use crate::providers::azure_pull_search::{filter_rows, PullQuery};
+use crate::providers::lenient::nullable;
 use crate::providers::model::MergeRequestRow;
 
 use super::model::{AzPull, branch, List, person, project_of};
@@ -98,17 +102,39 @@ async fn both_lists(
     )
 }
 
-/// Open pull requests where the user is a reviewer or the author. A pull request in both lists
-/// counts as the user's own.
+/// How many of the user's teams the inbox asks about. Each one costs a request.
+const MAX_TEAMS: usize = 20;
+
+#[derive(Deserialize)]
+struct AzTeam {
+    #[serde(default, deserialize_with = "nullable")]
+    id: String,
+}
+
+/// Open pull requests that ask one of the user's teams to review. A token that may not read teams,
+/// or a team that fails, only leaves those requests out.
+async fn team_pulls(org_url: &str, token: &str) -> Vec<AzPull> {
+    let path = format!("_apis/teams?$mine=true&$top={MAX_TEAMS}&api-version=7.1-preview.3");
+    let teams = azure::get::<List<AzTeam>>(org_url, token, &path).await.map(|list| list.value);
+    let searches = teams.unwrap_or_default().into_iter().filter(|team| !team.id.is_empty()).map(|team| async move {
+        let filter = format!("searchCriteria.reviewerId={}", azure::segment(&team.id));
+        list_pulls(org_url, token, "active", &filter, 100).await.unwrap_or_default()
+    });
+    futures_util::stream::iter(searches).buffered(5).concat().await
+}
+
+/// Open pull requests where the user is the author, a reviewer, or in a team that reviews. A pull
+/// request in more than one list counts as the user's own first.
 pub async fn inbox(
     org_url: &str,
     token: &str,
     instance_id: i32,
     me: &str,
 ) -> AppResult<Vec<MergeRequestRow>> {
-    let (reviewing, mine) = both_lists(org_url, token, "active", me, 300).await;
+    let ((reviewing, mine), teams) =
+        tokio::join!(both_lists(org_url, token, "active", me, 300), team_pulls(org_url, token));
     let mut rows: Vec<MergeRequestRow> = Vec::new();
-    for (list, reason) in [(mine?, "mine"), (reviewing?, "review")] {
+    for (list, reason) in [(mine?, "mine"), (reviewing?, "review"), (teams, "review")] {
         for pull in list {
             let row = row_of(org_url, instance_id, &pull, reason, me);
             if !rows.iter().any(|known| known.project_id == row.project_id && known.iid == row.iid) {

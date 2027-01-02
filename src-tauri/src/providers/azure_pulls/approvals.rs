@@ -10,7 +10,7 @@ use crate::providers::model::{
     ApprovalRule, ApprovalState, Person, RebaseMode, ReviewerVote, VoteKind,
 };
 
-use super::model::{AzReviewer, List, person, pull};
+use super::model::{AzReviewer, List, person, pull, reviewer_person};
 use super::Target;
 
 pub(super) const POLICY_MIN_REVIEWERS: &str = "fa4e907d-c16b-4a4c-9dfa-4906e5d171dd";
@@ -99,15 +99,17 @@ pub(super) fn vote_kind(vote: i32) -> VoteKind {
     }
 }
 
-/// What each person reviewing decided. Teams and groups are left out, as their members vote.
+/// What each reviewer decided, people first. A team carries the vote its members gave for it.
 pub(super) fn reviewer_votes(reviewers: &[AzReviewer]) -> Vec<ReviewerVote> {
-    reviewers
-        .iter()
-        .filter(|item| !item.is_container)
+    let (teams, people): (Vec<_>, Vec<_>) = reviewers.iter().partition(|item| item.is_container);
+    people
+        .into_iter()
+        .chain(teams)
         .map(|item| ReviewerVote {
-            person: person(&item.who),
+            person: reviewer_person(item),
             vote: vote_kind(item.vote),
             required: item.is_required,
+            team: item.is_container,
         })
         .collect()
 }
@@ -138,7 +140,7 @@ pub(super) fn approval_state(
                 POLICY_MIN_REVIEWERS | POLICY_REQUIRED_REVIEWERS
             )
         })
-        .map(|item| rule_of(item, &people))
+        .map(|item| rule_of(item, reviewers))
         .collect();
     ApprovalState {
         approved: !approved_by.is_empty() && left == 0 && !blocked,
@@ -153,7 +155,7 @@ pub(super) fn approval_state(
     }
 }
 
-fn rule_of(evaluation: &AzEvaluation, people: &[&AzReviewer]) -> ApprovalRule {
+fn rule_of(evaluation: &AzEvaluation, reviewers: &[AzReviewer]) -> ApprovalRule {
     let policy = &evaluation.configuration;
     let required_ids: Vec<String> = policy
         .settings
@@ -161,10 +163,19 @@ fn rule_of(evaluation: &AzEvaluation, people: &[&AzReviewer]) -> ApprovalRule {
         .and_then(Value::as_array)
         .map(|ids| ids.iter().filter_map(Value::as_str).map(str::to_lowercase).collect())
         .unwrap_or_default();
-    let named = |item: &&&AzReviewer| {
-        required_ids.is_empty() || required_ids.contains(&item.who.id.to_lowercase())
-    };
+    let required = |id: &str| required_ids.contains(&id.to_lowercase());
     let minimum = policy.kind.id == POLICY_MIN_REVIEWERS;
+    let eligible = reviewers.iter().filter(|item| {
+        if required_ids.is_empty() { !item.is_container } else { required(&item.who.id) }
+    });
+    // A person meets the rule by being named in it, or by voting for a team that is.
+    let approved_by = reviewers.iter().filter(|item| {
+        !item.is_container
+            && approves(item.vote)
+            && (required_ids.is_empty()
+                || required(&item.who.id)
+                || item.voted_for.iter().any(|team| required(&team.id)))
+    });
     ApprovalRule {
         name: if minimum {
             "Minimum number of reviewers".to_owned()
@@ -172,18 +183,14 @@ fn rule_of(evaluation: &AzEvaluation, people: &[&AzReviewer]) -> ApprovalRule {
             "Required reviewers".to_owned()
         },
         kind: if minimum { "any_approver" } else { "regular" }.to_owned(),
-        approvals_required: if minimum {
-            setting_i32(policy, "minimumApproverCount")
+        // A policy that names one team can ask for more than one approval from it.
+        approvals_required: if minimum || required_ids.len() == 1 {
+            setting_i32(policy, "minimumApproverCount").max(1)
         } else {
             required_ids.len().max(1) as i32
         },
-        approved_by: people
-            .iter()
-            .filter(|item| approves(item.vote))
-            .filter(named)
-            .map(|item| person(&item.who))
-            .collect(),
-        eligible: people.iter().filter(named).map(|item| person(&item.who)).collect(),
+        approved_by: approved_by.map(|item| person(&item.who)).collect(),
+        eligible: eligible.map(reviewer_person).collect(),
         approved: evaluation.status == "approved",
     }
 }

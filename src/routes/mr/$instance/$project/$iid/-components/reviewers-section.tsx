@@ -87,7 +87,8 @@ function reviewerEntries(detail: MergeRequestDetail) {
   return detail.reviewers.map((person) => ({
     person,
     vote: (approved.has(person.username) ? 'approved' : 'none') as VoteKind,
-    required: false
+    required: false,
+    team: false
   }));
 }
 
@@ -128,7 +129,7 @@ export function ReviewersSection({ detail, host, instanceId, projectId, iid }: P
       }
     >
       <ul className='flex flex-col gap-1'>
-        {entries.map(({ person, vote, required }) => {
+        {entries.map(({ person, vote, required, team }) => {
           // GitHub can only take back a request that is still open. A review that was given stays.
           const removable = isOpen && !(host.kind === 'github' && vote !== 'none');
           return (
@@ -160,7 +161,7 @@ export function ReviewersSection({ detail, host, instanceId, projectId, iid }: P
                 </button>
               )}
               <span className='flex-1' />
-              {isOpen && vote !== 'none' && (
+              {isOpen && !team && vote !== 'none' && (
                 <button
                   type='button'
                   aria-label={copy.askAgain}

@@ -126,17 +126,23 @@ function base(instanceId: number, iid: number, path: string, web: string): Merge
   };
 }
 
-const vote = (who: Person, kind: ReviewerVote['vote'], required = false): ReviewerVote => ({
-  person: who,
-  vote: kind,
-  required
-});
+const vote = (
+  who: Person,
+  kind: ReviewerVote['vote'],
+  required = false,
+  team = false
+): ReviewerVote => ({ person: who, vote: kind, required, team });
 
 const requests = new Map<string, MergeRequestDetail>();
 const key = (instanceId: number, iid: number) => `${instanceId}:${iid}`;
 
 function seed() {
-  const azureVotes = [vote(ADA, 'approved', true), vote(GRACE, 'none')];
+  const webTeam = person(9, 'Web team', 'vstfs:///Classification/TeamProject/shop-web');
+  const azureVotes = [
+    vote(ADA, 'approved', true),
+    vote(GRACE, 'none'),
+    vote(webTeam, 'none', true, true)
+  ];
   requests.set(key(AZURE, 311), {
     ...base(AZURE, 311, 'Shop/web', 'https://dev.azure.com/example/Shop/_git/web/pullrequest/311'),
     labels: ['api'],
@@ -149,7 +155,24 @@ function seed() {
       approvedBy: [ADA],
       userHasApproved: false,
       userCanApprove: true,
-      rules: []
+      rules: [
+        {
+          name: 'Minimum number of reviewers',
+          kind: 'any_approver',
+          approvalsRequired: 2,
+          approvedBy: [ADA],
+          eligible: [ADA, GRACE],
+          approved: false
+        },
+        {
+          name: 'Required reviewers',
+          kind: 'regular',
+          approvalsRequired: 1,
+          approvedBy: [],
+          eligible: [webTeam],
+          approved: false
+        }
+      ]
     }
   });
   const githubVotes = [vote(GRACE, 'none'), vote(person(5, 'ada', 'ada'), 'approved')];
