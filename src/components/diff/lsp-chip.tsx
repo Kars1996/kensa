@@ -83,7 +83,7 @@ export function LspChip({ status, size = 'md' }: Props) {
             )}
           >
             <FaCode size={size === 'md' ? 11 : 10} />
-            {labelOf(status)}
+            <span className='@max-xl/toolbar:sr-only'>{labelOf(status)}</span>
             <span aria-hidden className={cn('size-1.5 rounded-full', dotOf(status))} />
           </Link>
         </motion.span>

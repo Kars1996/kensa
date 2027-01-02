@@ -3,7 +3,7 @@ export const MERGE_REQUEST_COPY = {
     review: {
       title: 'AI review',
       intro:
-        'Reads the diff, looks at a few related parts of the code when it needs to, and lists what looks wrong. It can be mistaken, so every finding is checked against the file and marked by how far it can be trusted.',
+        'Reads the diff and related code, then lists what looks wrong. Each finding is marked by how far it can be trusted.',
       run: 'Review with AI',
       again: 'Review again',
       reading: 'Reading the change…',
@@ -317,12 +317,9 @@ export const MERGE_REQUEST_COPY = {
       codeOwners: (name: string) => `Code owners · ${name}`,
       ofTotal: (done: number, total: number) => `${done} of ${total}`,
       title: 'Approvals',
-      approve: 'Approve',
-      unapprove: 'Remove approval',
       none: 'This host has no approval rules for this project.',
       progress: (done: number, needed: number) => `${done} of ${needed} approvals`,
       approved: 'Approved',
-      cannot: 'You cannot approve this merge request.',
       approvedBy: 'Approved by',
       reviewers: 'Reviewers',
       required: 'Required',

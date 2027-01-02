@@ -48,7 +48,7 @@ function OverviewPage() {
   const { data: commits } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
   const { data: instances = [] } = useQuery(instancesQuery);
   const workItems = useWorkItemsAvailable(instanceId);
-  const { update, approve, merge, rebase } = useMergeRequestActions(instanceId, projectId, iid);
+  const { update, merge, rebase } = useMergeRequestActions(instanceId, projectId, iid);
 
   if (isError && !data) {
     return (
@@ -83,7 +83,7 @@ function OverviewPage() {
     });
 
   return (
-    <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_340px] gap-8 overflow-y-auto px-6 py-5'>
+    <div className='grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_340px] gap-8 overflow-y-auto px-6 py-5 @max-4xl:grid-cols-[minmax(0,1fr)_280px] @max-4xl:gap-6'>
       <div className='flex min-w-0 flex-col gap-5'>
         <LoadWarnings
           warnings={data.warnings}
@@ -106,11 +106,11 @@ function OverviewPage() {
           onSave={(description) => update.mutateAsync({ description })}
         />
         <RequestNotes {...notesProps} slot='below' />
-        <SummaryPanel {...ids} />
-        <ReviewPanel {...ids} />
+        <div className='flex flex-wrap gap-x-2 gap-y-5 empty:hidden'>
+          <SummaryPanel {...ids} />
+          <ReviewPanel {...ids} />
+        </div>
         <FlaggedPanel {...ids} />
-        <WhatChangedPanel {...ids} />
-        <CommitsPanel {...ids} branch={data.row.sourceBranch} />
         <Activity context={{ instanceId, projectId, projectPath: data.row.projectPath, iid }} />
         <div className='flex gap-2'>
           {open && (
@@ -127,6 +127,8 @@ function OverviewPage() {
             {open ? hostWords(COPY.mr.close, host) : COPY.mr.reopen}
           </Button>
         </div>
+        <WhatChangedPanel {...ids} />
+        <CommitsPanel {...ids} branch={data.row.sourceBranch} />
       </div>
       <aside className='flex flex-col gap-5'>
         <RequestNotes {...notesProps} slot='side' />
@@ -148,13 +150,7 @@ function OverviewPage() {
             })
           }
         />
-        <ApprovalBox
-          instanceId={instanceId}
-          approvals={data.approvals}
-          open={open}
-          pending={approve.isPending}
-          onApprove={(value) => approve.mutate(value)}
-        />
+        <ApprovalBox instanceId={instanceId} approvals={data.approvals} />
         {workItems && <WorkItemsPanel instanceId={instanceId} projectId={projectId} iid={iid} />}
         <DetailsCard>
           {host.reviewers && <ReviewersSection {...ids} detail={data} host={host} />}

@@ -17,7 +17,7 @@ import {
   FaRegCopy
 } from 'react-icons/fa';
 
-import { Private } from '@/components/global/private';
+import { Private, usePrivateText } from '@/components/global/private';
 import { RowMenu } from '@/components/global/row-menu';
 import { WorkButtons } from '@/components/global/work-buttons';
 import { Input } from '@/components/ui/input';
@@ -71,7 +71,7 @@ function MergeRequestRouteError({ error, reset }: ErrorComponentProps) {
 
 // The same tab pill as the design's merge request header.
 const TAB_CLASS = cn(
-  'inline-flex h-[30px] items-center gap-[7px] rounded-[9px] px-3 text-[13.5px] font-medium text-foreground-muted transition-colors',
+  'inline-flex h-[30px] items-center gap-[7px] rounded-[9px] px-3 text-[13.5px] font-medium text-foreground-muted transition-colors @max-4xl:px-2',
   'hover:bg-white/4 hover:text-foreground',
   '[&.active]:bg-secondary [&.active]:text-foreground [&.active]:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-white)_6%,transparent)]'
 );
@@ -81,7 +81,11 @@ const ICON_BUTTON =
 
 function Count({ value }: { value: number | null | undefined }) {
   if (value === null || value === undefined) return null;
-  return <span className='text-xs font-normal text-foreground-subtle tabular-nums'>{value}</span>;
+  return (
+    <span className='text-xs font-normal text-foreground-subtle tabular-nums @max-4xl:hidden'>
+      {value}
+    </span>
+  );
 }
 
 function MergeRequestLayout() {
@@ -91,9 +95,6 @@ function MergeRequestLayout() {
   useEffect(() => {
     markRead(queryClient, [`${params.instance}:${params.project}:${params.iid}`]);
   }, [queryClient, params.instance, params.project, params.iid]);
-  const onChanges = useRouterState({
-    select: (state) => state.location.pathname.endsWith('/changes')
-  });
   const onConflicts = useRouterState({
     select: (state) => state.location.pathname.endsWith('/conflicts')
   });
@@ -104,6 +105,7 @@ function MergeRequestLayout() {
   useAutoOpenConflicts(params, data?.row.hasConflicts === true && data.state === 'opened');
   const { data: instances = [] } = useQuery(instancesQuery);
   const refMark = useRefMark();
+  const privateText = usePrivateText();
   const { data: commits } = useQuery(mergeRequestCommitsQuery(instanceId, projectId, iid));
   const row = data?.row;
   useGuideOnOpen(instanceId, projectId, iid, data?.headSha ?? '');
@@ -125,19 +127,20 @@ function MergeRequestLayout() {
   const projectName = group ?? '';
   const namespace = rest.reverse().join(' / ');
   return (
-    <div className='flex min-h-0 flex-1 flex-col'>
+    <div className='@container flex min-h-0 flex-1 flex-col'>
       <header className='flex h-[52px] shrink-0 items-center gap-2.5 px-5 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
-        <span className='inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-[7px] bg-[#1F1F1D] px-2 text-xs text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)]'>
+        <span className='inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-[7px] bg-[#1F1F1D] px-2 text-xs text-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,.08)] @max-4xl:hidden'>
           <span className={cn('size-1.5 rounded-full', host.dot)} />
           {host.label}
         </span>
         <Link
           to='/inbox'
           data-tip={COPY.mr.back}
-          className='shrink-0 text-[13px] text-foreground-subtle transition-colors hover:text-foreground'
+          className='min-w-10 shrink-[9999] truncate text-[13px] text-foreground-subtle transition-colors hover:text-foreground'
         >
           <Private kind='path'>
-            {namespace ? `${namespace} / ${projectName}` : projectName || '…'}
+            {namespace && <span className='@max-5xl:hidden'>{namespace} / </span>}
+            {projectName || '…'}
           </Private>
         </Link>
         <FaChevronRight size={9} className='shrink-0 text-foreground-subtle' />
@@ -186,12 +189,14 @@ function MergeRequestLayout() {
           )}
         </RowMenu>
         {data && (
-          <PatchTotals
-            instanceId={instanceId}
-            projectId={projectId}
-            iid={iid}
-            headSha={data.headSha}
-          />
+          <span className='contents @max-5xl:hidden'>
+            <PatchTotals
+              instanceId={instanceId}
+              projectId={projectId}
+              iid={iid}
+              headSha={data.headSha}
+            />
+          </span>
         )}
         <span className='flex-1' />
         {row && (
@@ -199,11 +204,18 @@ function MergeRequestLayout() {
             <span className='shrink-0 font-mono text-[12.5px] text-foreground-muted'>
               {refMark(instanceId, row.iid)}
             </span>
-            <span className='inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-[7px] bg-[#1C1C1A] px-2 font-mono text-xs text-[#C9C7C1] shadow-[inset_0_0_0_1px_rgba(255,255,255,.07)]'>
-              <FaCodeBranch size={10} />
-              <Private kind='branch'>{row.sourceBranch}</Private>
+            <span
+              data-tip={`${privateText('branch', row.sourceBranch)} → ${privateText('branch', row.targetBranch)}`}
+              className='inline-flex h-[26px] min-w-28 shrink-[9999] items-center gap-1.5 rounded-[7px] bg-[#1C1C1A] px-2 font-mono text-xs text-[#C9C7C1] shadow-[inset_0_0_0_1px_rgba(255,255,255,.07)]'
+            >
+              <FaCodeBranch size={10} className='shrink-0' />
+              <span className='truncate'>
+                <Private kind='branch'>{row.sourceBranch}</Private>
+              </span>
               <span className='text-foreground-subtle'>→</span>
-              <Private kind='branch'>{row.targetBranch}</Private>
+              <span className='max-w-[50%] shrink-0 truncate'>
+                <Private kind='branch'>{row.targetBranch}</Private>
+              </span>
             </span>
             <WorkButtons
               target={{
@@ -306,7 +318,7 @@ function MergeRequestLayout() {
         {row && (
           <div className='flex items-center gap-2'>
             <RequestReviewButton instanceId={instanceId} projectId={projectId} iid={iid} />
-            {!onChanges && <SubmitReview instanceId={instanceId} projectId={projectId} iid={iid} />}
+            <SubmitReview instanceId={instanceId} projectId={projectId} iid={iid} />
           </div>
         )}
       </nav>

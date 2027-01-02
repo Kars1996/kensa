@@ -17,6 +17,7 @@ import { instancesQuery, mergeRequestPatchQuery, mergeRequestQuery } from '@/lib
 import { COPY } from '@/constants';
 
 import { useReviewActions } from '../-lib/use-review-actions';
+import { AiStart } from './ai-start';
 
 const copy = COPY.mr.review;
 
@@ -114,57 +115,47 @@ export function ReviewPanel(ids: Ids) {
     }
   };
   const shown = current?.findings.filter((finding) => !dismissed.has(finding.id)) ?? [];
+  if (!current) {
+    return (
+      <AiStart
+        label={status ?? copy.run}
+        hint={copy.intro}
+        disabled={status !== null || !patch || !!tooBig}
+        problem={error ?? tooBig}
+        onStart={() => void run()}
+      />
+    );
+  }
   return (
     <Card
+      className='basis-full'
       title={copy.title}
-      meta={current ? copy.count(shown.length) : undefined}
-      action={current ? <SparkLabel>{copy.writtenBy(ai.model)}</SparkLabel> : undefined}
+      meta={copy.count(shown.length)}
+      action={<SparkLabel>{copy.writtenBy(ai.model)}</SparkLabel>}
     >
-      {!current ? (
-        <div className='flex flex-col gap-2 px-4 py-3'>
-          <p className='text-[13.5px] leading-5 text-foreground-muted'>{copy.intro}</p>
-          <div className='flex items-center gap-3'>
-            <Button
-              variant='secondary'
-              size='sm'
-              disabled={status !== null || !patch || !!tooBig}
-              onClick={() => void run()}
-            >
-              {status ?? copy.run}
-            </Button>
-            {(error ?? tooBig) && (
-              <span className='text-xs text-foreground-subtle'>{error ?? tooBig}</span>
-            )}
-          </div>
-        </div>
+      {shown.length === 0 ? (
+        <p className='px-4 py-3 text-[13.5px] text-foreground-muted'>{copy.nothing}</p>
       ) : (
-        <>
-          {shown.length === 0 ? (
-            <p className='px-4 py-3 text-[13.5px] text-foreground-muted'>{copy.nothing}</p>
-          ) : (
-            <ul className='divide-y divide-white/6'>
-              {shown.map((finding) => (
-                <FindingRow
-                  key={finding.id}
-                  finding={finding}
-                  ids={ids}
-                  onDismiss={() => setDismissed((old) => new Set(old).add(finding.id))}
-                />
-              ))}
-            </ul>
-          )}
-          <div className='flex items-center gap-3 border-t border-white/6 px-4 py-2.5 text-xs text-foreground-subtle'>
-            <span className='flex-1'>
-              {current.looked.length > 0 ? copy.looked(current.looked.length) : copy.diffOnly}
-              {' · '}
-              {copy.caution}
-            </span>
-            <Button variant='ghost' size='sm' disabled={status !== null} onClick={() => void run()}>
-              {status ?? copy.again}
-            </Button>
-          </div>
-        </>
+        <ul className='divide-y divide-white/6'>
+          {shown.map((finding) => (
+            <FindingRow
+              key={finding.id}
+              finding={finding}
+              ids={ids}
+              onDismiss={() => setDismissed((old) => new Set(old).add(finding.id))}
+            />
+          ))}
+        </ul>
       )}
+      <div className='flex items-center gap-3 border-t border-white/6 px-4 py-2.5 text-xs text-foreground-subtle'>
+        <span className='flex-1'>
+          {current.looked.length > 0 ? copy.looked(current.looked.length) : copy.diffOnly}{' '}
+          {copy.caution}
+        </span>
+        <Button variant='ghost' size='sm' disabled={status !== null} onClick={() => void run()}>
+          {status ?? copy.again}
+        </Button>
+      </div>
     </Card>
   );
 }

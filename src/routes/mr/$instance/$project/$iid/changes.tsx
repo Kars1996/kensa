@@ -20,7 +20,6 @@ import { COPY } from '@/constants';
 import { FileFilterMenu } from './-components/file-filter';
 import { FileNotes } from './-components/file-notes';
 import { ScopeBar } from './-components/scope-bar';
-import { SubmitReview } from './-components/submit-review';
 import { GROUP } from './-lib/group';
 import { useChangesFiles } from './-lib/use-changes-files';
 import { useChangesNotes } from './-lib/use-changes-notes';
@@ -381,8 +380,8 @@ function ChangesPage() {
           )}
         </aside>
         <div className='flex min-w-0 flex-1 flex-col'>
-          <div className='flex h-11 shrink-0 items-center gap-3 px-4 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
-            <span className='min-w-0 truncate text-[13px] text-foreground-muted'>
+          <div className='@container/toolbar flex h-11 shrink-0 items-center gap-3 px-4 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--color-white)_6%,transparent)]'>
+            <span className='min-w-0 truncate text-[13px] text-foreground-muted @max-xl/toolbar:hidden'>
               {COPY.mr.toolbarSummary(listFiles.length, reviewLines)}
             </span>
             <span className='flex-1' />
@@ -400,7 +399,7 @@ function ChangesPage() {
               onClick={() => setIgnoreSpace(!ignoreSpace)}
               data-tip={`${COPY.mr.whitespaceHint} (${shortcutLabel('toggleWhitespace')})`}
               className={cn(
-                'inline-flex h-[30px] items-center rounded-lg px-3 text-[12.5px] font-medium ring-1 transition-colors',
+                'inline-flex h-[30px] shrink-0 items-center rounded-lg px-3 text-[12.5px] font-medium whitespace-nowrap ring-1 transition-colors',
                 ignoreSpace
                   ? 'bg-info/14 text-[#9CC3FA] ring-info/30'
                   : 'text-foreground-muted ring-white/8 hover:text-foreground'
@@ -409,8 +408,6 @@ function ChangesPage() {
               {ignoreSpace ? COPY.mr.whitespaceHidden : COPY.mr.whitespace}
             </button>
             <LspChip status={lsp.status} />
-            <span className='h-5 w-px bg-white/8' />
-            <SubmitReview instanceId={instanceId} projectId={projectId} iid={iid} />
           </div>
           <section
             id='diff-scroll'

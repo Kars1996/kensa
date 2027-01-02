@@ -65,12 +65,14 @@ export function DescriptionEditor({
         )
       }
     >
-      <div className='flex items-center gap-2.5'>
+      <div className='flex flex-wrap items-center gap-x-2.5 gap-y-1.5'>
         <Avatar name={author.name} instanceId={instanceId} src={author.avatarUrl} size={26} />
-        <span className='font-medium'>
+        <span className='font-medium whitespace-nowrap'>
           <Private kind='name'>{author.name}</Private>
         </span>
-        <span className='text-xs text-foreground-muted'>{copy.openedAgo(opened, commitCount)}</span>
+        <span className='text-xs whitespace-nowrap text-foreground-muted'>
+          {copy.openedAgo(opened, commitCount)}
+        </span>
         <span className='flex-1' />
         {labels.map((label) => (
           <span

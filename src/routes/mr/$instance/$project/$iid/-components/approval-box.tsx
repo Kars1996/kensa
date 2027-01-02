@@ -1,11 +1,8 @@
-import { FaCheck, FaRegUser, FaShieldAlt } from 'react-icons/fa';
+import { FaRegUser, FaShieldAlt } from 'react-icons/fa';
 
 import { Avatar } from '@/components/global/avatar';
 import { Card } from '@/components/global/card';
 import { Private } from '@/components/global/private';
-import { Button } from '@/components/ui/button';
-import { hostWords } from '@/lib/host-words';
-import { useHost } from '@/lib/hosts';
 import type { ApprovalState } from '@/lib/ipc';
 
 import { COPY } from '@/constants';
@@ -13,16 +10,12 @@ import { COPY } from '@/constants';
 type Props = {
   instanceId: number;
   approvals: ApprovalState | null;
-  open: boolean;
-  pending: boolean;
-  onApprove: (approve: boolean) => void;
 };
 
 const copy = COPY.mr.approvals;
 
-/** Each approval rule with who can meet it, then who approved, and the button to approve or take it back. */
-export function ApprovalBox({ instanceId, approvals, open, pending, onApprove }: Props) {
-  const host = useHost(instanceId);
+/** Each approval rule with who can meet it, then who approved. The header has the button. */
+export function ApprovalBox({ instanceId, approvals }: Props) {
   const given = approvals ? approvals.approvalsRequired - approvals.approvalsLeft : 0;
   return (
     <Card
@@ -100,27 +93,6 @@ export function ApprovalBox({ instanceId, approvals, open, pending, onApprove }:
                 </li>
               ))}
             </ul>
-          )}
-          {open && (
-            <div className='py-3'>
-              {approvals.userHasApproved ? (
-                <Button
-                  variant='secondary'
-                  size='sm'
-                  disabled={pending}
-                  onClick={() => onApprove(false)}
-                >
-                  {copy.unapprove}
-                </Button>
-              ) : approvals.userCanApprove ? (
-                <Button size='sm' disabled={pending} onClick={() => onApprove(true)}>
-                  <FaCheck size={10} />
-                  {copy.approve}
-                </Button>
-              ) : (
-                <p className='text-xs text-foreground-subtle'>{hostWords(copy.cannot, host)}</p>
-              )}
-            </div>
           )}
         </>
       )}

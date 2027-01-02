@@ -42,8 +42,8 @@ export function RequestReviewButton({ instanceId, projectId, iid }: Props) {
         }
       >
         <FaUserPlus size={12} />
-        {COPY.mr.people.requestReview}
-        <kbd className='kbd-chip'>{label('requestReview')}</kbd>
+        <span className='@max-5xl:sr-only'>{COPY.mr.people.requestReview}</span>
+        <kbd className='kbd-chip @max-5xl:hidden'>{label('requestReview')}</kbd>
       </PopoverTrigger>
       <PopoverContent align='end' className='w-80 p-0'>
         <ReviewerPicker

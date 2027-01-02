@@ -51,10 +51,10 @@ function AutoMerge({ instanceId, projectId, iid }: Props) {
       data-tip={detail.autoMerge || canTurnOn ? copy.autoMergeHint : copy.autoMergeUnavailable}
       className={cn(
         'inline-flex h-8 items-center gap-2.5 rounded-[10px] px-3 text-[13px] text-foreground-muted ring-1 ring-line',
-        !detail.autoMerge && !canTurnOn && 'opacity-60'
+        !detail.autoMerge && !canTurnOn && 'opacity-60 @max-4xl:hidden'
       )}
     >
-      {copy.autoMerge}
+      <span className='@max-4xl:sr-only'>{copy.autoMerge}</span>
       <Toggle
         checked={detail.autoMerge}
         label={copy.autoMerge}
@@ -175,11 +175,15 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
         <PopoverTrigger
           className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), 'h-8 gap-2')}
         >
-          <FaRegCommentAlt size={12} />
+          <FaRegCommentAlt size={12} className='@max-4xl:hidden' />
           {copy.submitReview}
           {drafts.length > 0 && (
-            <span className='rounded-full bg-info/18 px-2 text-[11.5px] leading-[18px] text-[#9CC3FA] tabular-nums'>
-              {copy.pendingCount(drafts.length)}
+            <span
+              aria-label={copy.pendingCount(drafts.length)}
+              className='rounded-full bg-info/18 px-2 text-[11.5px] leading-[18px] text-[#9CC3FA] tabular-nums'
+            >
+              <span className='@max-4xl:hidden'>{copy.pendingCount(drafts.length)}</span>
+              <span className='hidden @max-4xl:inline'>{drafts.length}</span>
             </span>
           )}
         </PopoverTrigger>
@@ -329,7 +333,7 @@ export function SubmitReview({ instanceId, projectId, iid }: Props) {
           >
             <FaCheck size={10} />
             {copy.approveNow}
-            <kbd className='ml-0.5 rounded bg-black/10 px-1 font-sans text-[11px] text-background'>
+            <kbd className='ml-0.5 rounded bg-black/10 px-1 font-sans text-[11px] text-background @max-5xl:hidden'>
               {shortcutLabelFor('approve')}
             </kbd>
           </Button>

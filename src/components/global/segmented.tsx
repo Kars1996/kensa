@@ -52,7 +52,7 @@ export function Segmented<T extends string>({
             whileTap={option.disabled ? undefined : { scaleX: 0.94, scaleY: 0.9 }}
             transition={{ type: 'spring', stiffness: 500, damping: 28 }}
             className={cn(
-              'relative inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium transition-colors disabled:opacity-40',
+              'relative inline-flex h-[26px] items-center gap-1.5 rounded-[7px] px-3 text-[12.5px] font-medium whitespace-nowrap transition-colors disabled:opacity-40',
               chosen ? 'text-foreground' : 'text-foreground-muted hover:text-foreground'
             )}
           >
