@@ -24,7 +24,7 @@ export function FindingBody({ finding }: { finding: Finding }) {
       <div className='flex flex-wrap items-center gap-2'>
         <span
           className={cn(
-            'rounded px-1.5 py-0.5 text-[11px] font-medium uppercase',
+            'rounded px-1.5 py-0.5 text-[11px] font-medium',
             SEVERITY_TONE[finding.severity]
           )}
         >

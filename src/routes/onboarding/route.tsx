@@ -17,11 +17,11 @@ export const Route = createFileRoute('/onboarding')({ component: OnboardingLayou
 const STEPS = ['connect', 'repos', 'preferences', 'alerts', 'flags'] as const;
 
 const LABELS = [
-  COPY.onboarding.connect.eyebrow,
-  COPY.onboarding.repos.eyebrow,
-  COPY.onboarding.preferences.eyebrow,
-  COPY.onboarding.alerts.eyebrow,
-  COPY.onboarding.flags.eyebrow
+  COPY.onboarding.connect.step,
+  COPY.onboarding.repos.step,
+  COPY.onboarding.preferences.step,
+  COPY.onboarding.alerts.step,
+  COPY.onboarding.flags.step
 ];
 
 /** Five segments of 44 by 3, finished ones solid and the current one in the brand gradient, with the step named under them. */

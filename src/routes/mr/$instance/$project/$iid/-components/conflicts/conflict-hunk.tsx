@@ -55,9 +55,7 @@ function Side({
         tone === 'base' && 'bg-surface-1 ring-line-subtle'
       )}
     >
-      <div className='px-3 py-1.5 text-[11px] font-medium tracking-[0.06em] text-foreground-muted uppercase'>
-        {title}
-      </div>
+      <div className='px-3 py-1.5 text-xs font-medium text-foreground-muted'>{title}</div>
       <pre className='overflow-x-auto px-3 pb-2 font-mono text-[12.5px] leading-5'>
         {lines.length === 0 ? (
           <span className='text-foreground-subtle'>{copy.empty}</span>
