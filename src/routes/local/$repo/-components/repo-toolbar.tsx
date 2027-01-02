@@ -138,15 +138,15 @@ function BranchPicker({ repoId }: { repoId: number }) {
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
-          className='flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors outline-none hover:bg-surface-2 aria-expanded:bg-surface-3'
+          className='flex h-8 min-w-24 items-center gap-2 rounded-lg px-2.5 text-[13px] transition-colors outline-none hover:bg-surface-2 aria-expanded:bg-surface-3'
           aria-label={COPY.localRepo.toolbar.currentBranch}
         >
-          <FaCodeBranch size={12} className='text-foreground-subtle' />
+          <FaCodeBranch size={12} className='shrink-0 text-foreground-subtle' />
           <span className='max-w-[220px] truncate font-medium'>
             <Private kind='branch'>{label}</Private>
           </span>
           <BranchTodoBadge repoId={repoId} />
-          <FaChevronDown size={9} className='text-foreground-subtle' />
+          <FaChevronDown size={9} className='shrink-0 text-foreground-subtle' />
         </PopoverTrigger>
         <PopoverContent align='start' className='w-80 p-0'>
           <Command>
@@ -350,11 +350,14 @@ export function RepoToolbar({ repoId }: { repoId: number }) {
   });
 
   return (
-    <header className='flex h-11 shrink-0 items-center gap-2 px-3 edge-b'>
-      <h1 className='max-w-[200px] truncate text-[13px] font-semibold' data-tip={repo?.path}>
+    <header className='@container flex h-11 shrink-0 items-center gap-2 px-3 edge-b'>
+      <h1
+        className='max-w-[200px] truncate text-[13px] font-semibold @max-4xl:hidden'
+        data-tip={repo?.path}
+      >
         {repo?.name}
       </h1>
-      <span className='text-foreground-subtle'>/</span>
+      <span className='text-foreground-subtle @max-4xl:hidden'>/</span>
       <BranchPicker repoId={repoId} />
       <LinkedChips repoId={repoId} />
       <span className='flex-1' />

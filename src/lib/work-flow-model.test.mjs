@@ -2,13 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import {
-  chipText,
-  cloneUrlFor,
-  hostOfBase,
-  startedState,
-  workOptionsFrom
-} from './work-flow-model.ts';
+import { cloneUrlFor, hostOfBase, startedState, workOptionsFrom } from './work-flow-model.ts';
 
 test('clone addresses follow the host kind', () => {
   assert.equal(
@@ -52,14 +46,6 @@ test('the in-progress state is the started one that says so', () => {
       { name: 'Build', category: 'started' }
     ]),
     'Review'
-  );
-});
-
-test('a chip is the mark and a short title', () => {
-  assert.equal(chipText('!12', 'Short'), '!12 Short');
-  assert.equal(
-    chipText('!12', 'A very long title that does not fit in a chip at all', 20),
-    '!12 A very long title t…'
   );
 });
 

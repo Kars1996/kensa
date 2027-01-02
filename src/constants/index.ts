@@ -17,7 +17,7 @@ export const SIDEBAR_COLLAPSE_AT = 150;
 export const WIN_TITLE_BAR_HEIGHT = 40;
 export const DEV_TOOLBAR_FOOTER_HEIGHT = 32;
 export const DEV_DRAWER_HEIGHT = 300;
-export const REPO_LIST_MIN_WIDTH = 240;
+export const REPO_LIST_MIN_WIDTH = 280;
 export const REPO_LIST_MAX_WIDTH = 640;
 // The local cache keeps itself under this size. The core enforces it. The UI shows it.
 export const CACHE_CAP_BYTES = 512 * 1024 * 1024;

@@ -8,12 +8,13 @@ import { statusQuery } from '@/lib/queries';
 import { cn } from '@/lib/utils';
 
 import { COPY, REPO_LIST_MAX_WIDTH, REPO_LIST_MIN_WIDTH } from '@/constants';
+import { SETTING_DEFAULTS } from '@/constants/settings';
 
 import { ChecksPanel } from './checks-panel';
 
 const TAB_CLASS = cn(
-  'inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium text-foreground-muted transition-colors',
-  'hover:text-foreground',
+  'inline-flex h-7 flex-auto items-center justify-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-foreground-muted transition-colors',
+  'hover:text-foreground @max-[18rem]:px-1.5',
   '[&.active]:bg-secondary [&.active]:text-foreground [&.active]:ring-1 ring-line-subtle'
 );
 
@@ -30,7 +31,11 @@ function Tabs({ repoId }: { repoId: number }) {
         className={TAB_CLASS}
       >
         {COPY.localRepo.tabs.changes}
-        {count > 0 && <span className='text-xs text-foreground-subtle tabular-nums'>{count}</span>}
+        {count > 0 && (
+          <span className='text-xs text-foreground-subtle tabular-nums @max-[18rem]:hidden'>
+            {count}
+          </span>
+        )}
       </Link>
       <Link
         to='/local/$repo/history'
@@ -67,7 +72,8 @@ type Props = { repoId: number; list: ReactNode; children: ReactNode };
  * The divider drags. It writes a CSS variable while moving, so React does not render per move.
  */
 export function RepoSplit({ repoId, list, children }: Props) {
-  const [savedWidth, saveWidth] = useSetting('repoListWidth');
+  const [storedWidth, saveWidth] = useSetting('repoListWidth');
+  const savedWidth = Math.max(REPO_LIST_MIN_WIDTH, storedWidth);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const startDrag = (event: PointerEvent<HTMLDivElement>) => {
@@ -107,7 +113,7 @@ export function RepoSplit({ repoId, list, children }: Props) {
       style={{ '--list-width': `${savedWidth}px` } as CSSProperties}
     >
       <aside className='relative flex w-(--list-width) shrink-0 flex-col'>
-        <div className='p-2.5 pb-1'>
+        <div className='@container p-2.5'>
           <Tabs repoId={repoId} />
         </div>
         {list}
@@ -117,8 +123,9 @@ export function RepoSplit({ repoId, list, children }: Props) {
           aria-label={COPY.localRepo.resizeList}
           onPointerDown={startDrag}
           onDoubleClick={() => {
-            rootRef.current?.style.setProperty('--list-width', '320px');
-            saveWidth(320);
+            const width = SETTING_DEFAULTS.repoListWidth;
+            rootRef.current?.style.setProperty('--list-width', `${width}px`);
+            saveWidth(width);
           }}
           className='group/handle absolute inset-y-0 -right-1 z-20 w-2 cursor-col-resize touch-none'
         >

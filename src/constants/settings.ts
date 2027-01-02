@@ -117,7 +117,7 @@ export const SETTING_DEFAULTS = {
   /** The ids of the settings changed last, newest first. The command menu lists them. */
   settingsRecent: [] as string[],
   localReposOpen: true,
-  repoListWidth: 320,
+  repoListWidth: 340,
   diffStyle: 'unified' as 'unified' | 'split',
   /** How tall the rows of the commit history are. */
   historyDensity: 'compact' as 'compact' | 'comfortable',
