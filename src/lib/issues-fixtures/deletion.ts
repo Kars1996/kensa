@@ -5,6 +5,7 @@ import {
   type Fixture,
   ME,
   PROJECTS,
+  fieldsFor,
   rows,
   textsFor
 } from '@/lib/issues-fixtures/data';
@@ -91,6 +92,8 @@ export function fixtureRestore(id: number) {
     },
     description: '',
     texts: textsFor(entry.meta.kind),
+    fields: fieldsFor(entry.meta.kind),
+    links: [],
     comments: [],
     events: []
   };

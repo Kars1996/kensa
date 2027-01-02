@@ -22,6 +22,7 @@ import {
   PEOPLE,
   PROJECTS,
   STATES_BY_KIND,
+  fieldsFor,
   find,
   inScope,
   rows,
@@ -95,6 +96,21 @@ function detailOf(row: Fixture): IssueDetail {
     },
     description: row.description,
     texts: row.texts,
+    fields: row.fields,
+    related: row.links.flatMap((link) => {
+      const other = all.find((item) => item.issue.id === link.id);
+      return other ? [{ kind: link.kind, issue: other.issue }] : [];
+    }),
+    attachments:
+      row.issue.id % 4 === 0
+        ? [
+            {
+              name: 'redirect-trace.har',
+              webUrl: 'https://dev.azure.com/example/_apis/wit/attachments/1',
+              size: 184_320
+            }
+          ]
+        : [],
     comments: row.comments,
     events: row.events,
     requests: requestsOf(row),
@@ -145,6 +161,15 @@ export function fixtureUpdate(id: number, patch: IssuePatch) {
   if (patch.description != null) row.description = patch.description;
   for (const text of row.texts) {
     text.body = patch.texts?.find((item) => item.field === text.field)?.body ?? text.body;
+  }
+  for (const field of row.fields) {
+    const change = patch.fields?.find((item) => item.field === field.field);
+    if (change) field.value = change.value;
+  }
+  const { link, unlink } = patch;
+  if (link) row.links.push(link);
+  if (unlink) {
+    row.links = row.links.filter((item) => item.kind !== unlink.kind || item.id !== unlink.id);
   }
   if (patch.state) {
     const state = statesOf(issue.kind).find((item) => item.name === patch.state);
@@ -247,6 +272,8 @@ export function fixtureCreate(issue: NewIssue) {
     issue: created,
     description: bug ? '' : issue.description,
     texts: textsFor(issue.kind, bug ? issue.description : ''),
+    fields: fieldsFor(issue.kind),
+    links: [],
     comments: [],
     events: []
   });

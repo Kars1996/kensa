@@ -19,7 +19,7 @@ mod tests;
 pub use delete::{
     delete_path, deleted_from, recycle_bin_details_path, recycle_bin_path, restore_body,
 };
-pub use fields::{DESCRIPTION, FieldDef, description_field, fields_from, text_of, texts_of};
+pub use fields::{DESCRIPTION, FieldDef, description_field, fields_from, plain_fields_of, text_of, texts_of};
 pub use history::{comment_from, events_from, is_markdown_comment};
 pub use mentions::suggestion_candidates;
 pub use patch::{create_operations, patch_needs_item, patch_operations};

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import type { Issue, IssuePatch } from '@/lib/bindings.gen';
+import type { Issue, IssueField, IssuePatch } from '@/lib/bindings.gen';
 import { formatAgo } from '@/lib/format';
 import { type RowChange } from '@/lib/issues-model';
 import { toUnixSeconds } from '@/lib/people';
@@ -14,18 +14,9 @@ import { LabelPill, PersonAvatar } from '../../-components/issue-chips';
 import { PriorityIcon, StatusIcon } from '../../-components/issue-icons';
 import { IssuePickerContent, type FieldPickerKind } from '../../-components/issue-picker';
 import { EstimateValue, ParentValue } from './issue-estimate-parent';
-
-const VALUE =
-  'flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1 text-left text-[13px] transition-colors outline-none hover:bg-white/6 focus-visible:ring-2 focus-visible:ring-ring/60 data-popup-open:bg-white/8 motion-reduce:transition-none';
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className='flex min-h-8 items-start gap-1'>
-      <span className='w-[72px] shrink-0 pt-1.5 pl-2 text-xs text-foreground-subtle'>{label}</span>
-      {children}
-    </div>
-  );
-}
+import { IssueFields } from './issue-fields';
+import { PropertyRow as Row } from './property-row';
+import { VALUE } from './value-box';
 
 function PickerRow({
   kind,
@@ -57,7 +48,7 @@ function PickerRow({
         <PopoverTrigger
           aria-label={label}
           data-tip={id ? keyLabel(id) : undefined}
-          className={cn(VALUE)}
+          className={VALUE}
         >
           {children}
         </PopoverTrigger>
@@ -72,6 +63,7 @@ function PickerRow({
 type Props = {
   issue: Issue;
   parent: Issue | null;
+  fields: IssueField[];
   open: FieldPickerKind | null;
   onOpen: (kind: FieldPickerKind | null) => void;
   /** An edit made from the sidebar: the patch for the host and how the row looks meanwhile. */
@@ -81,7 +73,7 @@ type Props = {
 };
 
 /** The properties down the right side. Each value is a button that opens its picker. */
-export function IssueProperties({ issue, parent, open, onOpen, onPatch, children }: Props) {
+export function IssueProperties({ issue, parent, fields, open, onOpen, onPatch, children }: Props) {
   const copy = COPY.issues.detail;
   const set = (kind: FieldPickerKind) => (next: boolean) => onOpen(next ? kind : null);
   const created = toUnixSeconds(issue.createdAt);
@@ -163,6 +155,10 @@ export function IssueProperties({ issue, parent, open, onOpen, onPatch, children
       <Row label={copy.parent}>
         <ParentValue issue={issue} parent={parent} onPatch={onPatch} />
       </Row>
+      <IssueFields
+        fields={fields}
+        onSave={({ field, kind }, value) => onPatch({ fields: [{ field, kind, value }] }, {})}
+      />
       <div className='my-2 h-px bg-white/6' />
       <Row label={copy.created}>
         <span className='flex min-h-8 items-center px-2 text-[13px] text-foreground-muted'>

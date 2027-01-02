@@ -1,13 +1,14 @@
 use serde_json::{json, Value};
 
 use crate::providers::issues::{
-    Field, IssueFilter, IssuePatch, IssuePerson, IssueScope, IssueState, NewIssue,
+    Field, IssueFilter, IssueLink, IssueLinkKind, IssuePatch, IssuePerson, IssueScope, IssueState, NewIssue,
     RequestState, ReviewerTally, StatusCategory,
 };
 
 use super::fields::{DESCRIPTION, text_of};
 use super::patch::{create_operations, patch_needs_item, patch_operations};
 use super::people::{assignee_value, is_identity_id, person_from};
+use super::relations::parse_relations;
 use super::states::{
     category_from_azure, category_from_name, category_in, closed_names, priority_from_azure,
     done_state, state_operation, states_from,
@@ -357,6 +358,26 @@ fn moves_and_detaches_a_parent() {
     let clear = IssuePatch { parent_id: Field::Clear, ..Default::default() };
     assert_eq!(patch_operations(&clear, ORG, Some(&item)), [json!({"op": "remove", "path": "/relations/1"})]);
     assert!(patch_operations(&clear, ORG, Some(&json!({}))).is_empty());
+}
+
+#[test]
+fn links_and_unlinks_another_work_item() {
+    let item = json!({"relations": [
+        {"rel": "System.LinkTypes.Dependency-Reverse", "url": "https://dev.azure.com/o/_apis/wit/workItems/7"},
+        {"rel": "AttachedFile", "url": "https://x/a", "attributes": {"name": "a b.log", "resourceSize": 12}}
+    ]});
+    let relations = parse_relations(&item);
+    let blocker = IssueLink { kind: IssueLinkKind::Predecessor, id: 7 };
+    assert_eq!(relations.links, [blocker]);
+    assert_eq!(relations.attachments[0].web_url, "https://x/a?fileName=a%20b.log");
+    let link = |link| IssuePatch { link: Some(link), ..Default::default() };
+    assert!(patch_needs_item(&link(blocker)));
+    assert!(patch_operations(&link(blocker), ORG, Some(&item)).is_empty());
+    let related = IssueLink { kind: IssueLinkKind::Related, id: 9 };
+    let ops = patch_operations(&link(related), ORG, Some(&item));
+    assert_eq!(ops[0]["value"]["rel"], "System.LinkTypes.Related");
+    let unlink = IssuePatch { unlink: Some(blocker), ..Default::default() };
+    assert_eq!(patch_operations(&unlink, ORG, Some(&item)), [json!({"op": "remove", "path": "/relations/0"})]);
 }
 
 #[test]

@@ -19,7 +19,8 @@ use crate::providers::azure_people;
 use crate::providers::azure_boards_model::{
     LIST_FIELDS, PullRequestLink, assignee_value, attachment_markdown, build_wiql, category_in, closed_names,
     done_state, state_operation,
-    DESCRIPTION, FieldDef, description_field, fields_from, is_markdown_comment, text_of, texts_of,
+    DESCRIPTION, FieldDef, description_field, fields_from, is_markdown_comment, plain_fields_of,
+    text_of, texts_of,
     comment_from, create_operations, deleted_from, delete_path, events_from,
     is_identity_id, issue_from, iteration_paths_from, me_from_connection, order_ids_wiql, page_of,
     parse_relations, patch_needs_item, patch_operations, person_from, recycle_bin_details_path,
@@ -31,7 +32,7 @@ use crate::util::percent_encode;
 use crate::providers::issues::{
     DeletedIssue, Field, Issue, IssueComment, IssueDetail, IssueFilter, IssueLabel, IssueOptions,
     IssuePatch, IssuePerson, IssueScope, IssueState, KindChangeResult, KindStates, LinkedRequest,
-    NewIssue, StatusCategory, kind_change_result,
+    NewIssue, RelatedIssue, StatusCategory, kind_change_result,
 };
 
 /// Azure answers a batch of at most 200 work items.
@@ -125,7 +126,7 @@ async fn type_fields(org: &Org, project: &str, kind: &str) -> Vec<FieldDef> {
         return found;
     }
     let path = format!(
-        "{}/_apis/wit/workitemtypes/{}/fields?api-version={API_VERSION}",
+        "{}/_apis/wit/workitemtypes/{}/fields?$expand=all&api-version={API_VERSION}",
         percent_encode(project),
         percent_encode(kind)
     );
@@ -463,7 +464,12 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
         .ok_or_else(|| AppError::NotFound(format!("work item {id}")))?;
     issue.child_count = u32::try_from(relations.children.len()).ok();
     let parent_id = relations.parent.or(issue.parent_id);
-    let related_ids: Vec<i32> = parent_id.into_iter().chain(relations.children.iter().copied()).collect();
+    let mut related_ids: Vec<i32> = parent_id.into_iter().chain(relations.children.iter().copied()).collect();
+    for link in &relations.links {
+        if !related_ids.contains(&link.id) {
+            related_ids.push(link.id);
+        }
+    }
     let (comments, events, (related, related_ok), requests, commits, me, fields) = tokio::join!(
         comments_of(org, &project, id),
         history_of(org, id),
@@ -473,8 +479,17 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
         current_user(org),
         type_fields(org, &project, &kind),
     );
-    let (parents, children): (Vec<Issue>, Vec<Issue>) =
+    let linked = relations
+        .links
+        .iter()
+        .filter_map(|link| {
+            let issue = related.iter().find(|row| row.id == link.id)?.clone();
+            Some(RelatedIssue { kind: link.kind, issue })
+        })
+        .collect();
+    let (parents, others): (Vec<Issue>, Vec<Issue>) =
         related.into_iter().partition(|row| Some(row.id) == parent_id);
+    let children = others.into_iter().filter(|row| relations.children.contains(&row.id)).collect();
     // A pull request that cannot be read is left out of the list, so a short list is a partial one.
     let unique_requests = relations.pull_requests.iter().map(|link| link.id).collect::<HashSet<_>>().len();
     // The page read each request, so its row knows the state a list could only guess.
@@ -483,6 +498,9 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
     Ok(IssueDetail {
         description: text_of(&item, DESCRIPTION),
         texts: texts_of(&item, &fields),
+        fields: plain_fields_of(&item, &fields),
+        related: linked,
+        attachments: relations.attachments,
         comments: comments?,
         events: events?,
         partial: !related_ok || requests.len() < unique_requests,

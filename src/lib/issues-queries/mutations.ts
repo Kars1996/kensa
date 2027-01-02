@@ -38,15 +38,25 @@ export function patchCaches(
           ...old,
           issue: same(old.issue) ? change(old.issue) : old.issue,
           children: old.children.map((row) => (same(row) ? change(row) : row)),
+          related: old.related.map((link) =>
+            same(link.issue) ? { ...link, issue: change(link.issue) } : link
+          ),
           parent: old.parent && same(old.parent) ? change(old.parent) : old.parent
         }
       : old
   );
 }
 
-/** An issue page with the long texts of an edit already in it. */
-const withTexts = (detail: IssueDetail, patch: IssuePatch): IssueDetail => ({
+/** An issue page with the parts of an edit that are not on the row already in it. */
+const withEdit = (detail: IssueDetail, patch: IssuePatch): IssueDetail => ({
   ...detail,
+  fields: detail.fields.map((field) => {
+    const change = patch.fields?.find((item) => item.field === field.field);
+    return change ? { ...field, value: change.value } : field;
+  }),
+  related: detail.related.filter(
+    (link) => link.kind !== patch.unlink?.kind || link.issue.id !== patch.unlink.id
+  ),
   description: patch.description ?? detail.description,
   texts: detail.texts.map((text) => ({
     ...text,
@@ -75,12 +85,12 @@ export function useIssueActions() {
       await client.cancelQueries({ queryKey: queryKeys.issues });
       patchCaches(client, issue, (row) => applyChange(row, change));
       client.setQueriesData<IssueDetail>({ queryKey: [...queryKeys.issues, 'detail'] }, (old) =>
-        old && issueKey(old.issue) === issueKey(issue) ? withTexts(old, patch) : old
+        old && issueKey(old.issue) === issueKey(issue) ? withEdit(old, patch) : old
       );
     },
     onError: (error, { issue }) => {
       patchCaches(client, issue, () => issue);
-      // The long texts are not on the row, so the page asks again for the saved text.
+      // Texts, fields and links are not on the row, so the page asks again for what is saved.
       void client.invalidateQueries({ queryKey: [...queryKeys.issues, 'detail'] });
       showError(COPY.issues.errors.update, describeError(error));
     },

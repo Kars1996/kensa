@@ -44,8 +44,9 @@ import { SyncSlot } from '../-components/issue-list-status';
 import { Breadcrumb } from '../-components/issue-parents';
 import type { FieldPickerKind } from '../-components/issue-picker';
 import { IssueActivity } from './-components/issue-activity';
-import { LinkedCommits, LinkedRequests, SubIssues } from './-components/issue-links';
+import { Attachments, LinkedCommits, LinkedRequests, SubIssues } from './-components/issue-links';
 import { IssueProperties } from './-components/issue-properties';
+import { RelatedIssues } from './-components/issue-related';
 import { IssueTexts } from './-components/issue-texts';
 
 export const Route = createFileRoute('/issues/$instance/$id')({ component: IssuePage });
@@ -334,8 +335,14 @@ function IssuePage() {
                   </p>
                 )}
                 <SubIssues>{detail.children}</SubIssues>
+                <RelatedIssues
+                  issue={issue}
+                  related={detail.related}
+                  onPatch={(patch) => update.mutate({ issue, patch, change: {} })}
+                />
                 <LinkedRequests issue={issue} requests={detail.requests} />
                 <LinkedCommits commits={detail.commits} />
+                <Attachments files={detail.attachments} />
                 <IssueActivity
                   detail={detail}
                   pending={comment.isPending}
@@ -349,6 +356,7 @@ function IssuePage() {
           <IssueProperties
             issue={issue}
             parent={detail.parent}
+            fields={detail.fields}
             open={picker}
             onOpen={setPicker}
             onPatch={(patch, change) => update.mutate({ issue, patch, change })}

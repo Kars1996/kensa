@@ -45,6 +45,12 @@ export function joinedText(detail: Pick<IssueDetail, 'description' | 'texts'>, n
   return parts.map((part) => `## ${part.name}\n\n${part.body.trim()}`).join('\n\n');
 }
 
+/** A typed number, with a comma or a point, or `null` when it is none. */
+export function numberFrom(text: string): number | null {
+  const number = Number(text.trim().replace(',', '.'));
+  return text.trim() !== '' && Number.isFinite(number) ? number : null;
+}
+
 /** How a click on a row or card changes the selection: one more or fewer, or everything up to it. */
 export type SelectMode = 'toggle' | 'range';
 

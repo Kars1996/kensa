@@ -1139,6 +1139,14 @@ export type Issue = {
 	webUrl: string,
 };
 
+/**  A file attached to an issue. */
+export type IssueAttachment = {
+	name: string,
+	webUrl: string,
+	/**  In bytes, when the host says it. */
+	size: number | null,
+};
+
 /**
  *  What changed in one step of an issue's history. Each kind carries its own typed values, so the
  *  timeline can say "changed priority from Medium to High" without parsing text.
@@ -1165,6 +1173,9 @@ export type IssueDetail = {
 	/**  Markdown. */
 	description: string,
 	texts: IssueText[],
+	fields: IssueField[],
+	related: RelatedIssue[],
+	attachments: IssueAttachment[],
 	comments: IssueComment[],
 	events: IssueEvent[],
 	requests: LinkedRequest[],
@@ -1190,6 +1201,30 @@ export type IssueEvent = {
 	actor: IssuePerson,
 	at: string,
 	change: IssueChange,
+};
+
+/**  A plain field of an issue that has no place of its own in the model, such as remaining work. */
+export type IssueField = {
+	/**  The host's own name for the field, which an edit sends back. */
+	field: string,
+	name: string,
+	kind: IssueFieldKind,
+	/**  A number, a date in ISO form or `true` as text. */
+	value: string | null,
+	/**  The values the host takes. Empty when it takes any. */
+	options: string[],
+};
+
+/**  What a plain field of an issue holds. */
+export type IssueFieldKind = "text" | "number" | "date" | 
+/**  True or false. */
+"flag";
+
+/**  The new value of one plain field. `None` clears it. */
+export type IssueFieldPatch = {
+	field: string,
+	kind: IssueFieldKind,
+	value: string | null,
 };
 
 /**
@@ -1225,6 +1260,23 @@ export type IssueLabel = {
 	color: string | null,
 };
 
+/**  A link to another issue, other than parent and child. */
+export type IssueLink = {
+	kind: IssueLinkKind,
+	id: number,
+};
+
+/**  How another issue relates to this one. */
+export type IssueLinkKind = "related" | 
+/**  The other issue comes first. */
+"predecessor" | 
+/**  The other issue comes after this one. */
+"successor" | 
+/**  The other issue is a copy of this one. */
+"duplicate" | 
+/**  This issue is a copy of the other. */
+"duplicateOf";
+
 /**  What a picker can offer for a project: who can be assigned, which states and kinds exist. */
 export type IssueOptions = {
 	projects: string[],
@@ -1259,6 +1311,9 @@ export type IssuePatch = {
 	/**  Markdown. */
 	description?: string | null,
 	texts?: IssueTextPatch[],
+	fields?: IssueFieldPatch[],
+	link?: IssueLink | null,
+	unlink?: IssueLink | null,
 	state?: string | null,
 	assigneeId?: Field<string>,
 	priority?: Field<number>,
@@ -1956,6 +2011,11 @@ export type RefKind =
 export type RefLabel = {
 	name: string,
 	kind: RefKind,
+};
+
+export type RelatedIssue = {
+	kind: IssueLinkKind,
+	issue: Issue,
 };
 
 /**  What a delete from the remote will run. The confirm dialog shows `command` as it is. */
