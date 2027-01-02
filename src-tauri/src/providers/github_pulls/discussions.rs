@@ -99,6 +99,7 @@ pub async fn discussions(token: &str, full_name: &str, number: i32) -> AppResult
             notes: list.into_iter().map(note_of).collect(),
             resolvable: false,
             resolved: false,
+            status: None,
         })
         .collect();
     for comment in plain.unwrap_or_default() {
@@ -107,6 +108,7 @@ pub async fn discussions(token: &str, full_name: &str, number: i32) -> AppResult
             notes: vec![note_of(comment)],
             resolvable: false,
             resolved: false,
+            status: None,
         });
     }
     let at = |discussion: &Discussion| {

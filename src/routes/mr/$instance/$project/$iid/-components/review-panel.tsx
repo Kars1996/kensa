@@ -58,7 +58,6 @@ function FindingRow({
       startSha: detail.startSha,
       headSha: detail.headSha
     };
-    // GitLab keeps it in the pending review. GitHub has no pending comments here, so it goes out.
     (host.draftNotes ? draft : comment).mutate(
       { body, position },
       { onSuccess: () => setSent(true) }

@@ -149,6 +149,7 @@ pub async fn discussions(api: &Api, project_id: i32, iid: i32) -> AppResult<Vec<
                 notes,
                 resolvable,
                 resolved,
+                status: None,
             }
         })
         .collect())

@@ -45,7 +45,7 @@ pub use diff::{
 };
 pub use discussions::{
     delete_comment, discussions, edit_comment, latest_commenter, likes, post_comment,
-    post_diff_comment, resolve_thread, set_like,
+    post_diff_comment, set_like, set_thread_status,
 };
 pub use inbox::{inbox, past, pull_by_number, search_pulls};
 pub use write::{commit_file, set_labels, split_draft_title, update_pull};

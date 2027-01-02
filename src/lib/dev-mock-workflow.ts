@@ -64,6 +64,7 @@ const thread = (id: string, line: number, body: string, replies: string[] = []):
   id,
   resolvable: true,
   resolved: false,
+  status: 'active',
   notes: [body, ...replies].map((text, index) => ({
     id: Number(id) * 10 + index,
     remoteId: `${id}${index}`,

@@ -218,8 +218,8 @@ impl From<RawNotePosition> for NotePosition {
     }
 }
 
-/// What a new comment is attached to: one line of the diff, or the whole file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Type)]
+/// What a new comment is attached to: lines of the diff, or the whole file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum PositionKind {
     Line,
@@ -228,7 +228,7 @@ pub enum PositionKind {
 
 /// A position plus the commits it was made against, to send when creating a comment. For a `File`
 /// comment the line fields are ignored.
-#[derive(Debug, Clone, Deserialize, Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CommentPosition {
     pub kind: PositionKind,
@@ -241,6 +241,19 @@ pub struct CommentPosition {
     pub base_sha: String,
     pub start_sha: String,
     pub head_sha: String,
+}
+
+impl From<CommentPosition> for NotePosition {
+    fn from(position: CommentPosition) -> Self {
+        let on_lines = position.kind == PositionKind::Line;
+        Self {
+            old_path: position.old_path,
+            new_path: position.new_path,
+            old_line: position.old_line.filter(|_| on_lines),
+            new_line: position.new_line.filter(|_| on_lines),
+            start_line: position.start_line.filter(|_| on_lines),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Type)]
@@ -270,9 +283,23 @@ pub struct Discussion {
     pub notes: Vec<Note>,
     pub resolvable: bool,
     pub resolved: bool,
+    /// The host's own word for where the thread stands. `None` where it only knows resolved or not.
+    pub status: Option<ThreadStatus>,
 }
 
-/// A comment saved on GitLab but not sent to anyone until the review is submitted.
+/// The statuses of a thread in Azure DevOps. `Active` and `Pending` are open.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ThreadStatus {
+    Active,
+    Pending,
+    Fixed,
+    WontFix,
+    Closed,
+    ByDesign,
+}
+
+/// A comment of a pending review. Nobody sees it until the review is submitted.
 #[derive(Debug, Clone, Serialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DraftNote {

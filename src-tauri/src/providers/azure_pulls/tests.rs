@@ -2,7 +2,9 @@ use reqwest::Method;
 use serde_json::json;
 
 use crate::providers::azure;
-use crate::providers::model::{CommentPosition, NotePosition, PositionKind, RebaseMode, VoteKind};
+use crate::providers::model::{
+    CommentPosition, NotePosition, PositionKind, RebaseMode, ThreadStatus, VoteKind,
+};
 
 use super::after_merge::{branch_delete_body, work_item_ids};
 use super::approvals::{
@@ -221,9 +223,15 @@ fn maps_threads_to_discussions() {
     assert_eq!(position.new_path, "src/a.ts");
     assert_eq!(position.new_line, Some(12));
     assert!(!threads_resolved(std::slice::from_ref(&thread)));
-    let fixed = AzThread { status: "fixed".to_owned(), ..thread };
-    assert!(discussion_of(&fixed).unwrap().resolved);
-    assert!(threads_resolved(&[fixed]));
+    let pending = AzThread { status: "pending".to_owned(), ..thread.clone() };
+    assert!(!discussion_of(&pending).unwrap().resolved);
+    let unknown = AzThread { status: "unknown".to_owned(), ..thread.clone() };
+    assert_eq!(discussion_of(&unknown).unwrap().status, None);
+    let wont_fix = AzThread { status: "wontFix".to_owned(), ..thread };
+    let discussion = discussion_of(&wont_fix).unwrap();
+    assert!(discussion.resolved);
+    assert_eq!(discussion.status, Some(ThreadStatus::WontFix));
+    assert!(threads_resolved(&[wont_fix]));
 }
 
 #[test]

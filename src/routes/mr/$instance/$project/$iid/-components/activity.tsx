@@ -45,6 +45,7 @@ import {
   useThreadJudge
 } from './judge-thread';
 import { NoteView } from './note-view';
+import { ThreadStatusMenu } from './thread-status-menu';
 
 export type Context = { instanceId: number; projectId: number; projectPath: string; iid: number };
 
@@ -253,6 +254,13 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
           </span>
         )}
         {(judgeable || judge.result) && <JudgeControl judge={judge} />}
+        {discussion.status && (
+          <ThreadStatusMenu
+            status={discussion.status}
+            disabled={actions.setStatus.isPending}
+            onChange={(status) => actions.setStatus.mutate({ discussionId: discussion.id, status })}
+          />
+        )}
         {discussion.resolvable && (
           <Button
             variant='ghost'

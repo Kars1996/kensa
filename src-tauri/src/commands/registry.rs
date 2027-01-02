@@ -82,6 +82,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::inbox::discussions::post_comment,
         commands::inbox::discussions::post_diff_comment,
         commands::inbox::discussions::resolve_thread,
+        commands::inbox::discussions::set_thread_status,
         commands::inbox::discussions::get_draft_notes,
         commands::inbox::discussions::add_draft_note,
         commands::inbox::discussions::delete_draft_note,

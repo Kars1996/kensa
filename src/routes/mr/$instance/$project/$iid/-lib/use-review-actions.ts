@@ -1,6 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { commands, describeError, type CommentPosition, type ReviewDecision } from '@/lib/ipc';
+import {
+  commands,
+  describeError,
+  type CommentPosition,
+  type ReviewDecision,
+  type ThreadStatus
+} from '@/lib/ipc';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
 
@@ -57,6 +63,11 @@ export function useReviewActions(instanceId: number, projectId: number, iid: num
       commands.resolveThread(instanceId, projectId, iid, discussionId, resolved),
     ...options
   });
+  const setStatus = useMutation({
+    mutationFn: ({ discussionId, status }: { discussionId: string; status: ThreadStatus }) =>
+      commands.setThreadStatus(instanceId, projectId, iid, discussionId, status),
+    ...options
+  });
   const submit = useMutation({
     mutationFn: ({ summary, decision }: { summary: string; decision: ReviewDecision }) =>
       commands.submitReview(instanceId, projectId, iid, summary, decision),
@@ -66,5 +77,5 @@ export function useReviewActions(instanceId: number, projectId: number, iid: num
     ...options
   });
 
-  return { comment, draft, send, removeDraft, resolve, submit };
+  return { comment, draft, send, removeDraft, resolve, setStatus, submit };
 }

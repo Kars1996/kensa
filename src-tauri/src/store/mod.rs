@@ -1,5 +1,6 @@
 pub mod cache;
 pub mod db;
+pub mod draft_comments;
 pub mod instances;
 pub mod issue_cache;
 pub mod local_repos;

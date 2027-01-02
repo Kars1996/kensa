@@ -30,7 +30,7 @@ export type HostInfo = {
   pipeline: string;
   /** Written before the number of a request: `!12` on GitLab and Azure, `#12` on GitHub. */
   mark: '!' | '#';
-  /** Comments can wait in a pending review and go out together. */
+  /** Comments can wait in a pending review. Azure DevOps has none, so Kensa keeps them here. */
   draftNotes: boolean;
   /** People can be asked for a review, and taken off again. */
   reviewers: boolean;
@@ -151,7 +151,7 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     requestShort: 'PR',
     pipeline: 'pipeline',
     mark: '!',
-    draftNotes: false,
+    draftNotes: true,
     reviewers: true,
     assignees: false,
     labels: true,
