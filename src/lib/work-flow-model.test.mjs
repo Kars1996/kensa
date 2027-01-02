@@ -2,12 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import {
-  cloneUrlFor,
-  hostOfBase,
-  startedState,
-  workOptionsFrom
-} from './work-flow-model.ts';
+import { cloneUrlFor, hostOfBase, startedState, workOptionsFrom } from './work-flow-model.ts';
 
 test('clone addresses follow the host kind', () => {
   assert.equal(
