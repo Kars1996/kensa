@@ -176,6 +176,7 @@ mod tests {
     fn filter(scope: IssueScope) -> IssueFilter {
         IssueFilter {
             scope,
+            saved_query: None,
             query: None,
             project: None,
             include_closed: false,

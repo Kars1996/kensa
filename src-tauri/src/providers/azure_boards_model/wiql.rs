@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::providers::issues::{DEFAULT_PAGE, IssueFilter, IssueScope, MAX_PAGE};
+use crate::providers::issues::{DEFAULT_PAGE, IssueFilter, IssueScope, MAX_PAGE, SavedQuery};
 use crate::util::percent_encode;
 
 fn quote(text: &str) -> String {
@@ -56,14 +56,10 @@ fn narrowing_clauses(filter: &IssueFilter) -> Vec<String> {
 
 /// The WIQL for a list. `sprint_paths` is only read by the `sprint` scope: `None` asks for
 /// `@CurrentIteration`, which Azure answers only when the query runs at team level. `Some` lists
-/// iteration paths found from the user's teams, and the query needs no team. `closed_states` are the state names left out when closed issues
-/// are off.
+/// iteration paths found from the user's teams, and the query needs no team. `closed_states` are
+/// the state names left out when closed issues are off.
 pub fn build_wiql(filter: &IssueFilter, closed_states: &[String], sprint_paths: Option<&[String]>) -> String {
-    let mut clauses: Vec<String> = Vec::new();
-    if let Some(project) = filter.project.as_deref().filter(|project| !project.is_empty()) {
-        clauses.push(format!("[System.TeamProject] = {}", quote(project)));
-    }
-    clauses.push(match filter.scope {
+    let source = match filter.scope {
         IssueScope::Assigned => "[System.AssignedTo] = @Me".to_owned(),
         IssueScope::Created => "[System.CreatedBy] = @Me".to_owned(),
         IssueScope::Sprint => match sprint_paths {
@@ -76,7 +72,25 @@ pub fn build_wiql(filter: &IssueFilter, closed_states: &[String], sprint_paths: 
         },
         IssueScope::Recent => "[System.ChangedDate] >= @Today - 14".to_owned(),
         IssueScope::All => "[System.Id] > 0".to_owned(),
-    });
+    };
+    narrowed_wiql(source, filter, closed_states)
+}
+
+/// The WIQL that keeps the ids of a saved query which pass the filters of a list.
+pub fn narrow_ids_wiql(filter: &IssueFilter, closed_states: &[String], ids: &[i32]) -> String {
+    narrowed_wiql(ids_clause(ids), filter, closed_states)
+}
+
+fn ids_clause(ids: &[i32]) -> String {
+    format!("[System.Id] IN ({})", ids.iter().map(i32::to_string).collect::<Vec<_>>().join(", "))
+}
+
+fn narrowed_wiql(source: String, filter: &IssueFilter, closed_states: &[String]) -> String {
+    let mut clauses: Vec<String> = Vec::new();
+    if let Some(project) = filter.project.as_deref().filter(|project| !project.is_empty()) {
+        clauses.push(format!("[System.TeamProject] = {}", quote(project)));
+    }
+    clauses.push(source);
     if !filter.include_closed && !closed_states.is_empty() {
         clauses.push(format!("[System.State] NOT IN ({})", quote_list(closed_states)));
     }
@@ -99,14 +113,48 @@ pub fn page_of(ids: &[i32], offset: u32, limit: u32) -> &[i32] {
     &ids[start..end]
 }
 
-/// The ids in a WIQL answer.
+/// The ids in a WIQL answer, each once. A flat query lists work items. A saved query over links
+/// lists pairs, and the work item of a row is the target of its pair.
 pub fn wiql_ids(answer: &Value) -> Vec<i32> {
-    answer["workItems"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|item| item["id"].as_i64().and_then(|id| i32::try_from(id).ok()))
+    let flat = answer["workItems"].as_array().into_iter().flatten().map(|item| &item["id"]);
+    let linked = answer["workItemRelations"].as_array().into_iter().flatten().map(|pair| &pair["target"]["id"]);
+    let mut seen = std::collections::HashSet::new();
+    flat.chain(linked)
+        .filter_map(|id| i32::try_from(id.as_i64()?).ok())
+        .filter(|id| seen.insert(*id))
         .collect()
+}
+
+/// The saved queries in an answer, and the ids of the folders whose content it leaves out. Azure
+/// answers only a few levels of folders at a time.
+pub fn saved_queries_from(project: &str, items: &[Value]) -> (Vec<SavedQuery>, Vec<String>) {
+    let mut queries = Vec::new();
+    let mut unread = Vec::new();
+    for item in items {
+        let Some(id) = item["id"].as_str() else {
+            continue;
+        };
+        if item["isFolder"].as_bool().unwrap_or(false) {
+            match item["children"].as_array() {
+                Some(children) => {
+                    let (found, more) = saved_queries_from(project, children);
+                    queries.extend(found);
+                    unread.extend(more);
+                }
+                None if item["hasChildren"].as_bool().unwrap_or(false) => unread.push(id.to_owned()),
+                None => {}
+            }
+            continue;
+        }
+        let path = item["path"].as_str().unwrap_or_default();
+        queries.push(SavedQuery {
+            id: id.to_owned(),
+            name: item["name"].as_str().unwrap_or_default().to_owned(),
+            project: project.to_owned(),
+            folder: path.rsplit_once('/').map_or("", |(folder, _)| folder).to_owned(),
+        });
+    }
+    (queries, unread)
 }
 
 /// Where a WIQL query runs for one team. `@CurrentIteration` is only known at this level.
@@ -156,8 +204,7 @@ pub fn union_ids(lists: &[Vec<i32>]) -> Vec<i32> {
 
 /// The query that puts known ids in recency order. It uses no macro, so it needs no team.
 pub fn order_ids_wiql(ids: &[i32]) -> String {
-    let list = ids.iter().map(i32::to_string).collect::<Vec<_>>().join(", ");
-    format!("SELECT [System.Id] FROM WorkItems WHERE [System.Id] IN ({list}) ORDER BY [System.ChangedDate] DESC")
+    format!("SELECT [System.Id] FROM WorkItems WHERE {} ORDER BY [System.ChangedDate] DESC", ids_clause(ids))
 }
 
 /// The iteration paths in a `teamsettings/iterations` answer.

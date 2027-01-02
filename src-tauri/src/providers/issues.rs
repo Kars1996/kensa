@@ -369,12 +369,33 @@ pub const MAX_PAGE: u32 = 400;
 /// The rows of a page when the caller asks for none.
 pub const DEFAULT_PAGE: u32 = 200;
 
+/// A query someone saved on the host.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedQuery {
+    pub id: String,
+    pub name: String,
+    pub project: String,
+    /// The folder it is in, such as "Shared Queries/Team A".
+    pub folder: String,
+}
+
+/// The saved query a list shows in place of a scope.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedQueryRef {
+    pub id: String,
+    pub project: String,
+}
+
 /// Which issues a list shows. Every filter that is set narrows the list on the host, so a list that
 /// is longer than one page is still filtered as a whole. An empty list means no filter.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IssueFilter {
     pub scope: IssueScope,
+    /// Takes the place of `scope`.
+    pub saved_query: Option<SavedQueryRef>,
     /// Words to search in the title.
     pub query: Option<String>,
     pub project: Option<String>,

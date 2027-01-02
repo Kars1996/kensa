@@ -14,8 +14,8 @@ use super::states::{
     done_state, state_operation, states_from,
 };
 use super::wiql::{
-    build_wiql, iteration_paths_from, order_ids_wiql, page_of, team_wiql_path, teams_from,
-    union_ids, wiql_ids,
+    build_wiql, iteration_paths_from, narrow_ids_wiql, order_ids_wiql, page_of, saved_queries_from,
+    team_wiql_path, teams_from, union_ids, wiql_ids,
 };
 use super::work_items::{
     estimate_field, issue_from, request_state_of,
@@ -25,6 +25,7 @@ use super::work_items::{
 fn filter(scope: IssueScope) -> IssueFilter {
     IssueFilter {
         scope,
+        saved_query: None,
         query: None,
         project: None,
         include_closed: true,
@@ -263,6 +264,31 @@ fn reads_ids_from_a_wiql_answer() {
     let answer = json!({"workItems": [{"id": 5, "url": "x"}, {"id": 9, "url": "y"}]});
     assert_eq!(wiql_ids(&answer), [5, 9]);
     assert!(wiql_ids(&json!({})).is_empty());
+    let tree = json!({"queryType": "tree", "workItemRelations": [
+        {"rel": null, "source": null, "target": {"id": 4}},
+        {"rel": "System.LinkTypes.Hierarchy-Forward", "source": {"id": 4}, "target": {"id": 6}},
+        {"rel": "System.LinkTypes.Hierarchy-Forward", "source": {"id": 5}, "target": {"id": 6}}
+    ]});
+    assert_eq!(wiql_ids(&tree), [4, 6]);
+    let open = IssueFilter { include_closed: false, ..filter(IssueScope::Assigned) };
+    let narrowed = narrow_ids_wiql(&open, &["Done".to_owned()], &[4, 6]);
+    assert!(narrowed.contains("WHERE [System.Id] IN (4, 6) AND [System.State] NOT IN ('Done')"));
+}
+
+#[test]
+fn lists_saved_queries_and_the_folders_still_to_read() {
+    let items = json!([
+        {"id": "a", "name": "Shared Queries", "path": "Shared Queries", "isFolder": true, "hasChildren": true,
+         "children": [
+            {"id": "b", "name": "Bugs", "path": "Shared Queries/Bugs"},
+            {"id": "c", "name": "Team", "path": "Shared Queries/Team", "isFolder": true, "hasChildren": true},
+            {"id": "d", "name": "Empty", "path": "Shared Queries/Empty", "isFolder": true}
+         ]}
+    ]);
+    let (queries, unread) = saved_queries_from("P", items.as_array().unwrap());
+    assert_eq!(queries.len(), 1);
+    assert_eq!((queries[0].name.as_str(), queries[0].folder.as_str()), ("Bugs", "Shared Queries"));
+    assert_eq!(unread, ["c"]);
 }
 
 const ORG: &str = "https://dev.azure.com/o";

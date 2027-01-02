@@ -289,6 +289,8 @@ export const commands = {
 	createIssue: (instanceId: number, issue: NewIssue, options?: InvokeOptions) => __TAURI_INVOKE<Issue>("create_issue", { instanceId, issue }, options),
 	/**  What the pickers can offer: projects, kinds, states of each kind, people, labels and sprints. */
 	listIssueOptions: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IssueOptions>("list_issue_options", { instanceId, project }, options),
+	/**  The queries saved on the host, of one project or of the first projects of the account. */
+	listSavedQueries: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<SavedQuery[]>("list_saved_queries", { instanceId, project }, options),
 	/**
 	 *  Change the kind of many issues, such as every selected Task into an Issue. Each issue is its own
 	 *  edit: the answer lists the issues as they are now and the ones the host refused.
@@ -1233,6 +1235,8 @@ export type IssueFieldPatch = {
  */
 export type IssueFilter = {
 	scope: IssueScope,
+	/**  Takes the place of `scope`. */
+	savedQuery: SavedQueryRef | null,
 	/**  Words to search in the title. */
 	query: string | null,
 	project: string | null,
@@ -2170,6 +2174,21 @@ export type S3Config = {
 	/**  Put the bucket in the path (`host/bucket/key`) and not in the host name (`bucket.host/key`). */
 	pathStyle?: boolean,
 	accessKeyId?: string,
+};
+
+/**  A query someone saved on the host. */
+export type SavedQuery = {
+	id: string,
+	name: string,
+	project: string,
+	/**  The folder it is in, such as "Shared Queries/Team A". */
+	folder: string,
+};
+
+/**  The saved query a list shows in place of a scope. */
+export type SavedQueryRef = {
+	id: string,
+	project: string,
 };
 
 export type Segment = { type: "text"; lines: string[] } | { type: "conflict"; id: number; source: string[]; target: string[]; base: string[] | null; sourceLabel: string; targetLabel: string; startLine: number };

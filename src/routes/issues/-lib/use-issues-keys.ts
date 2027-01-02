@@ -14,7 +14,7 @@ export function useIssuesKeys({
   keys,
   setLayout,
   creating,
-  showDeleted,
+  dialogOpen,
   peeking,
   setPeeking,
   setFilterOpen,
@@ -44,7 +44,7 @@ export function useIssuesKeys({
   keys: IssuesState['keys'];
   setLayout: IssuesState['setLayout'];
   creating: IssuesState['creating'];
-  showDeleted: IssuesState['showDeleted'];
+  dialogOpen: boolean;
   peeking: IssuesState['peeking'];
   setPeeking: IssuesState['setPeeking'];
   setFilterOpen: IssuesState['setFilterOpen'];
@@ -71,8 +71,7 @@ export function useIssuesKeys({
   stepTree: IssuesSelectionState['stepTree'];
   pickFromKey: IssuesSelectionState['pickFromKey'];
 }) {
-  const idle =
-    picker === null && editingKey === null && !creating && !deletion.open && !showDeleted;
+  const idle = picker === null && editingKey === null && !creating && !deletion.open && !dialogOpen;
   const whenIdle = { enabled: idle, preventDefault: true };
   useHotkeys(`${keys('issueNext')},down`, () => move(1), whenIdle);
   useHotkeys(`${keys('issuePrev')},up`, () => move(-1), whenIdle);

@@ -31,8 +31,8 @@ pub use relations::{
 };
 pub use states::{category_in, closed_names, done_state, state_operation, states_from};
 pub use wiql::{
-    build_wiql, iteration_paths_from, order_ids_wiql, page_of, team_wiql_path,
-    teams_from, union_ids, wiql_ids,
+    build_wiql, iteration_paths_from, narrow_ids_wiql, order_ids_wiql, page_of, saved_queries_from,
+    team_wiql_path, teams_from, union_ids, wiql_ids,
 };
 pub use work_items::{
     LIST_FIELDS, attachment_markdown, issue_from, request_state_of, reviewer_tally,

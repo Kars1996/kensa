@@ -17,7 +17,7 @@ use crate::providers::uploads::Payload;
 use crate::providers::issues::{
     DeletedIssue, Issue, IssueComment, IssueDetail, IssueFilter, IssueOptions, IssuePage, IssuePatch,
     KindChangeResult,
-    IssuePerson, LinkedRequest, NewIssue, mark_open_requests,
+    IssuePerson, LinkedRequest, NewIssue, SavedQuery, mark_open_requests,
 };
 use crate::secrets;
 use crate::state::AppState;
@@ -319,6 +319,18 @@ pub async fn list_issue_options(
 ) -> AppResult<IssueOptions> {
     let org = azure_org(&state, instance_id).await?;
     azure_boards::list_options(&org, project.as_deref()).await
+}
+
+/// The queries saved on the host, of one project or of the first projects of the account.
+#[tauri::command]
+#[specta::specta]
+pub async fn list_saved_queries(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project: Option<String>,
+) -> AppResult<Vec<SavedQuery>> {
+    let org = azure_org(&state, instance_id).await?;
+    azure_boards::list_saved_queries(&org, project.as_deref()).await
 }
 
 /// Delete an issue. It goes to the recycle bin of the host, and `restore_issue` brings it back. With

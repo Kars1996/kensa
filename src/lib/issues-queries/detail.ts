@@ -38,6 +38,26 @@ export function useIssueOptions(instanceId: number, project: string | null, enab
   return useQuery({ ...issueOptionsQuery(fixtures, instanceId, project), enabled });
 }
 
+/** The queries saved on each of these accounts, together, each with the account it is on. */
+export function useSavedQueries(instanceIds: number[], project: string | null, enabled: boolean) {
+  const fixtures = useIssueFixtures();
+  return useQueries({
+    queries: instanceIds.map((instanceId) => ({
+      queryKey: queryKeys.savedQueries(fixtures, instanceId, project),
+      queryFn: () => api(fixtures).savedQueries(instanceId, project),
+      staleTime: OPTIONS_STALE_MS,
+      enabled
+    })),
+    combine: (results) => ({
+      queries: results.flatMap((result, index) =>
+        (result.data ?? []).map((query) => ({ ...query, instanceId: instanceIds[index] }))
+      ),
+      pending: results.some((result) => result.isPending),
+      error: results.find((result) => result.error)?.error ?? null
+    })
+  });
+}
+
 /**
  * One issue. The saved copy shows first, and an old one is read again in the background. `refresh`
  * reads it now. A failed read keeps the saved copy and says so.

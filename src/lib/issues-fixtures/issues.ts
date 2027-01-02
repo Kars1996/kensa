@@ -10,7 +10,8 @@ import type {
   IssuePatch,
   KindChangeResult,
   LinkedRequest,
-  NewIssue
+  NewIssue,
+  SavedQuery
 } from '@/lib/bindings.gen';
 import {
   FIXTURE_INSTANCE_ID,
@@ -40,10 +41,19 @@ const SAMPLE_PAGE = 24;
 /** When the sample list was last "read from the host". The first answer is a few minutes old. */
 let savedAt = Date.now() - 4 * 60_000;
 
+const SAVED_QUERIES: Array<SavedQuery & { kind: string }> = [
+  { id: 'q-1', name: 'All bugs', kind: 'Bug', folder: 'Shared Queries' },
+  { id: 'q-2', name: 'Stories for refinement', kind: 'User Story', folder: 'Shared Queries/Team' },
+  { id: 'q-3', name: 'Tasks I watch', kind: 'Task', folder: 'My Queries' }
+].map((query) => ({ ...query, project: PROJECTS[0] }));
+
+export const fixtureSavedQueries = (): Promise<SavedQuery[]> => wait(clone(SAVED_QUERIES), 200);
+
 function matches(issue: Issue, filter: IssueFilter) {
   const query = filter.query?.trim().toLowerCase() ?? '';
+  const saved = SAVED_QUERIES.find((item) => item.id === filter.savedQuery?.id);
   return (
-    inScope(issue, filter.scope) &&
+    (saved ? issue.kind === saved.kind : inScope(issue, filter.scope)) &&
     (filter.includeClosed || !['done', 'canceled'].includes(issue.category)) &&
     (!filter.project || issue.project === filter.project) &&
     (filter.states.length === 0 || filter.states.includes(issue.state)) &&

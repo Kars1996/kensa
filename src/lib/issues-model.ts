@@ -7,6 +7,7 @@ import type {
   IssuePerson,
   IssueScope,
   IssueState,
+  SavedQueryRef,
   StatusCategory
 } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
@@ -102,9 +103,17 @@ export function childProgress(issues: Issue[]): Map<string, { done: number; tota
   return byParent;
 }
 
-/** The list a screen starts from: a scope and whether finished issues count, with no narrowing. */
-export const baseFilter = (scope: IssueScope, includeClosed: boolean): IssueFilter => ({
+/**
+ * The list a screen starts from: a scope and whether finished issues count, with no narrowing. A
+ * saved query takes the place of both.
+ */
+export const baseFilter = (
+  scope: IssueScope,
+  includeClosed: boolean,
+  savedQuery: SavedQueryRef | null = null
+): IssueFilter => ({
   scope,
+  savedQuery: savedQuery && { id: savedQuery.id, project: savedQuery.project },
   query: null,
   project: null,
   includeClosed,

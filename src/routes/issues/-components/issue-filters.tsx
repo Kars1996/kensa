@@ -160,6 +160,7 @@ export function ViewsMenu({
   onApply,
   onSave,
   onDelete,
+  onShowQueries,
   onShowDeleted
 }: {
   view: IssuesView;
@@ -167,6 +168,7 @@ export function ViewsMenu({
   onApply: (view: IssuesView) => void;
   onSave: (name: string) => void;
   onDelete: (id: string) => void;
+  onShowQueries: () => void;
   onShowDeleted: () => void;
 }) {
   const copy = COPY.issues.views;
@@ -220,6 +222,8 @@ export function ViewsMenu({
               </button>
             </DropdownMenuItem>
           ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={onShowQueries}>{COPY.issues.queries.open}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setNaming(true)}>{copy.save}</DropdownMenuItem>
           <DropdownMenuItem onClick={() => onApply(DEFAULT_ISSUES_VIEW)}>
