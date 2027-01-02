@@ -57,12 +57,6 @@ export function startedState(states: StateLike[]): string | null {
   return (named ?? started[0]).name;
 }
 
-/** A person for the chip of a linked request: the request mark and a short title. */
-export function chipText(mark: string, title: string, max = 28): string {
-  const short = title.length > max ? `${title.slice(0, max - 1).trimEnd()}…` : title;
-  return `${mark} ${short}`.trim();
-}
-
 /** The settings the core needs, from the saved ones. */
 export function workOptionsFrom(
   settings: { checkoutMethod: string; worktreeFolder: string; workDirty: string },

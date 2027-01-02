@@ -6,14 +6,13 @@ import { useRefMark } from '@/hooks/use-ref-mark';
 import { commands } from '@/lib/ipc';
 import { mentionedWorkItems } from '@/lib/issues-model';
 import { statusQuery } from '@/lib/queries';
-import { chipText } from '@/lib/work-flow-model';
 import { branchWorkItemIds } from '@/lib/work-items';
 
 import { WORK_COPY } from '@/constants';
 
 const copy = WORK_COPY.linked;
 const CHIP =
-  'inline-flex h-6 max-w-[220px] items-center gap-1.5 rounded-full bg-surface-2 px-2.5 text-[11.5px] text-foreground-muted ring-1 ring-line transition-colors hover:bg-surface-3 hover:text-foreground';
+  'inline-flex h-6 max-w-[220px] min-w-14 items-center gap-1.5 rounded-full bg-surface-2 px-2.5 text-[11.5px] text-foreground-muted ring-1 ring-line transition-colors hover:bg-surface-3 hover:text-foreground';
 /** Work items shown beside the branch. A branch rarely names more. */
 const MAX_ITEMS = 3;
 
@@ -47,8 +46,11 @@ export function LinkedChips({ repoId }: { repoId: number }) {
   const items = place ? ids : [];
   if (requests.length === 0 && items.length === 0) return null;
   return (
-    <div className='flex min-w-0 items-center gap-1.5' aria-label={copy.label}>
-      <span className='shrink-0 text-xs text-foreground-subtle'>{copy.label}</span>
+    <div
+      className='flex min-w-0 shrink-[9999] items-center gap-1.5 overflow-hidden p-px @max-4xl:shrink-0'
+      aria-label={copy.label}
+    >
+      <span className='shrink-0 text-xs text-foreground-subtle @max-4xl:hidden'>{copy.label}</span>
       {requests.map((request) => (
         <button
           key={`${request.instanceId}:${request.iid}`}
@@ -68,7 +70,8 @@ export function LinkedChips({ repoId }: { repoId: number }) {
         >
           <FaCodeBranch size={9} className='shrink-0' />
           <span className='truncate'>
-            {chipText(refMark(request.instanceId, request.iid), request.title)}
+            {refMark(request.instanceId, request.iid)}
+            <span className='@max-4xl:hidden'> {request.title}</span>
           </span>
         </button>
       ))}
