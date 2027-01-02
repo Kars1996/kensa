@@ -126,8 +126,6 @@ export const PERSONAL_COPY = {
     description:
       'Your own notes and todo list on requests, issues and branches. They stay on this computer.',
     nav: 'Notes and todos',
-    onShort: 'Notes card on',
-    offShort: 'Notes card off',
     showGroup: 'Where it shows',
     showRequests: 'On requests',
     showRequestsHint: 'The notes card on a pull or merge request page.',

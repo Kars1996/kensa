@@ -22,7 +22,7 @@ import { COPY, LSP_COPY, PERSONAL_COPY, S3_COPY } from '@/constants';
 import type { SettingsPageInfo } from './types';
 
 const nav = COPY.settings.nav;
-const pages = COPY.settings.overview.pages;
+const pages = COPY.settings.pages;
 
 export const SETTINGS_PAGES: SettingsPageInfo[] = [
   {

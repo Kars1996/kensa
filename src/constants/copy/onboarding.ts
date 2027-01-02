@@ -11,7 +11,7 @@ export const ONBOARDING_COPY = {
       start: 'Get started'
     },
     connect: {
-      eyebrow: '1 of 5 · Connect',
+      step: 'Connect',
       title: 'Connect a host',
       subtitle:
         'Kensa talks to your host directly from this computer. There is no Kensa server in between. Connect one now and add more later.',
@@ -42,7 +42,7 @@ export const ONBOARDING_COPY = {
       neverExpires: 'does not expire'
     },
     repos: {
-      eyebrow: '2 of 5 · Repositories',
+      step: 'Repositories',
       title: 'Find your local clones',
       subtitle:
         'Point Kensa at the folders where you keep code. It matches each clone to its project, so you can open a review in your clone and see your unpushed commits.',
@@ -56,7 +56,7 @@ export const ONBOARDING_COPY = {
       add: (count: number) => `Add ${count} ${count === 1 ? 'repository' : 'repositories'}`
     },
     preferences: {
-      eyebrow: '3 of 5 · Preferences',
+      step: 'Preferences',
       title: 'Make it yours',
       subtitle: 'You can change any of this later in Settings.',
       theme: 'Theme',
@@ -65,7 +65,7 @@ export const ONBOARDING_COPY = {
       editorHint: 'Used by Open in editor. It must be on your PATH.'
     },
     alerts: {
-      eyebrow: '4 of 5 · Alerts and AI',
+      step: 'Alerts and AI',
       title: 'Alerts and AI',
       subtitle: 'Both are optional. Every switch here is also in Settings.',
       notify: 'Tell me about',
@@ -78,7 +78,7 @@ export const ONBOARDING_COPY = {
       skip: 'Skip intro'
     },
     flags: {
-      eyebrow: '5 of 5 · Flags',
+      step: 'Flags',
       title: 'Choose what gets flagged',
       subtitle:
         'Flags put the files that need a careful read at the top of a review: auth code, migrations, CI changes. Turn off any that do not matter to you.',

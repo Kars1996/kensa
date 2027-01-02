@@ -25,6 +25,8 @@ import { cn } from '@/lib/utils';
 
 import { COPY, WORK_COPY } from '@/constants';
 
+import { useReportColumns } from './mr-table-columns';
+
 /** What a table needs to show and change the selection of its rows. */
 export type RowSelection = {
   isSelected: (row: MergeRequestRow) => boolean;
@@ -32,8 +34,10 @@ export type RowSelection = {
   onSelect: (row: MergeRequestRow, event: ClickModifiers, force?: boolean) => boolean;
 };
 
+// The space between columns is part of each column, so a closed one leaves no gap.
 const TABLE_COLUMNS =
-  'grid grid-cols-[36px_170px_minmax(0,1fr)_84px_104px_36px_56px_56px_70px_24px] gap-3';
+  'grid grid-cols-(--table-columns) transition-[grid-template-columns] duration-200 ease-out motion-reduce:transition-none';
+const CELL = 'flex min-w-0 items-center overflow-hidden whitespace-nowrap';
 
 /** `true` once the element has been on screen. Detail requests wait for it, so a long table stays cheap. */
 const CI_STYLE: Record<string, string> = {
@@ -45,26 +49,14 @@ const CI_STYLE: Record<string, string> = {
   manual: 'bg-foreground-subtle text-black'
 };
 
-function CiDot({ status }: { status: string | null }) {
-  if (!status) return <span className='text-center text-xs text-foreground-subtle'>—</span>;
+function CiDot({ status }: { status: string }) {
   const style = CI_STYLE[status] ?? 'bg-foreground-subtle text-black';
   return (
-    <span
-      data-tip={status}
-      className={cn('grid size-4 place-items-center justify-self-center rounded-full', style)}
-    >
+    <span data-tip={status} className={cn('grid size-4 place-items-center rounded-full', style)}>
       {status === 'success' && <FaCheck size={8} />}
       {status === 'failed' && <FaTimes size={8} />}
     </span>
   );
-}
-
-/** How many files tripped a flag rule. Nothing shows until the patch has been read. */
-function FlagsCell({ flagged }: { flagged: number | null }) {
-  if (flagged === null) return <span className='text-xs text-foreground-subtle'>—</span>;
-  if (flagged === 0)
-    return <span className='text-xs text-foreground-subtle'>{COPY.inbox.noFlags}</span>;
-  return <span className='text-xs text-warning'>{COPY.inbox.flaggedFiles(flagged)}</span>;
 }
 
 /** S, M or L from the number of files, then the lines when the host gave them. */
@@ -77,7 +69,7 @@ function SizeCell({
   added: number | null;
   removed: number | null;
 }) {
-  if (files === null) return <span className='text-xs text-foreground-subtle'>—</span>;
+  if (files === null) return null;
   const lines = added !== null && removed !== null ? added + removed : null;
   const size =
     lines !== null
@@ -130,7 +122,7 @@ function TableRow({
   const { ref, seen } = useSeen();
   const { data: instances = [] } = useQuery(instancesQuery);
   const host = hostOf(instances.find((item) => item.id === row.instanceId));
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     ...mergeRequestQuery(row.instanceId, row.projectId, row.iid),
     enabled: seen
   });
@@ -138,7 +130,7 @@ function TableRow({
   // The patch is read once per head commit and kept, so each row costs one request the first
   // time it scrolls into view, and the review page reuses it.
   const headSha = data?.headSha ?? row.headSha ?? '';
-  const { data: patch } = useQuery({
+  const { data: patch, isLoading: patchLoading } = useQuery({
     ...mergeRequestPatchQuery(row.instanceId, row.projectId, row.iid, headSha),
     enabled: seen && headSha !== ''
   });
@@ -155,6 +147,13 @@ function TableRow({
         .size
     };
   }, [patch, flagRules, categories]);
+  const needed = approvals?.approvalsRequired ?? 0;
+  useReportColumns(mrKeyOf(row), seen, {
+    loading: isLoading || patchLoading,
+    flags: (summary?.flagged ?? 0) > 0,
+    ci: Boolean(data?.pipelineStatus),
+    approvals: needed > 0
+  });
   return (
     <RowMenu
       items={() => [
@@ -229,14 +228,14 @@ function TableRow({
             <span className={cn('size-1.5 rounded-full', host.dot)} />
             {host.short}
           </span>
-          <span className='truncate font-mono text-[12.5px] text-foreground-subtle'>
+          <span className='truncate pr-3 font-mono text-[12.5px] text-foreground-subtle'>
             <Private kind='path'>{fileNameOf(row.projectPath, '')}</Private>{' '}
             <span className='text-foreground-muted'>
               {host.mark}
               {row.iid}
             </span>
           </span>
-          <span className='flex min-w-0 items-center gap-2'>
+          <span className='flex min-w-0 items-center gap-2 pr-3'>
             <span className='truncate text-sm'>
               <Private kind='title'>{row.title}</Private>
             </span>
@@ -248,17 +247,25 @@ function TableRow({
             )}
             {badges}
           </span>
-          <FlagsCell flagged={summary?.flagged ?? null} />
-          <SizeCell
-            files={summary?.files ?? data?.filesChanged ?? null}
-            added={summary?.added ?? data?.linesAdded ?? null}
-            removed={summary?.removed ?? data?.linesRemoved ?? null}
-          />
-          <CiDot status={data?.pipelineStatus ?? null} />
-          <span className='text-[12.5px] text-foreground-muted tabular-nums'>
-            {approvals
-              ? `${approvals.approvalsRequired - approvals.approvalsLeft}/${approvals.approvalsRequired}`
-              : '—'}
+          <span className={CELL}>
+            {summary && summary.flagged > 0 && (
+              <span className='text-xs text-warning'>
+                {COPY.inbox.flaggedFiles(summary.flagged)}
+              </span>
+            )}
+          </span>
+          <span className={CELL}>
+            <SizeCell
+              files={summary?.files ?? data?.filesChanged ?? null}
+              added={summary?.added ?? data?.linesAdded ?? null}
+              removed={summary?.removed ?? data?.linesRemoved ?? null}
+            />
+          </span>
+          <span className={CELL}>
+            {data?.pipelineStatus && <CiDot status={data.pipelineStatus} />}
+          </span>
+          <span className={cn(CELL, 'text-[12.5px] text-foreground-muted tabular-nums')}>
+            {approvals && needed > 0 && `${needed - approvals.approvalsLeft}/${needed}`}
           </span>
           <span className='inline-flex items-center gap-[5px] text-[12.5px] text-foreground-muted'>
             {row.comments > 0 && (
@@ -270,7 +277,7 @@ function TableRow({
           </span>
           <span
             className={cn(
-              'text-right text-xs text-foreground-subtle tabular-nums',
+              'pr-3 text-right text-xs text-foreground-subtle tabular-nums',
               snooze && 'group-hover/row:invisible'
             )}
           >
@@ -374,14 +381,14 @@ export function TableHeader() {
   return (
     <div className={cn(TABLE_COLUMNS, 'px-[34px] pt-3.5 pb-1.5 eyebrow')}>
       <span />
-      <span>{columns.repository}</span>
-      <span>{columns.title}</span>
-      <span>{columns.flags}</span>
-      <span>{columns.size}</span>
-      <span className='text-center'>{columns.ci}</span>
-      <span>{columns.approvals}</span>
+      <span className={CELL}>{columns.repository}</span>
+      <span className={CELL}>{columns.title}</span>
+      <span className={CELL}>{columns.flags}</span>
+      <span className={CELL}>{columns.size}</span>
+      <span className={CELL}>{columns.ci}</span>
+      <span className={CELL}>{columns.approvals}</span>
       <span />
-      <span className='text-right'>{columns.waiting}</span>
+      <span className={cn(CELL, 'justify-end pr-3')}>{columns.waiting}</span>
       <span />
     </div>
   );

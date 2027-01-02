@@ -30,7 +30,6 @@ import { COPY } from '@/constants';
 import { LocalRepos } from './local-repos';
 import { SidebarItem } from './sidebar-item';
 import { ResizeHandle } from './sidebar-resize-handle';
-import { SyncStatus } from './sidebar-sync-status';
 import { SidebarTopRowMac } from './title-bar-mac';
 
 /** The user's name and picture at the foot of the sidebar. It opens the profile settings. */
@@ -134,13 +133,6 @@ export function Sidebar() {
         </SidebarContent>
         <SidebarFooter className='p-2'>
           <ProfileChip />
-          <RowMenu
-            items={() => [
-              { label: COPY.sidebar.customize.open, onSelect: () => setCustomizing(true) }
-            ]}
-          >
-            <SyncStatus />
-          </RowMenu>
         </SidebarFooter>
         <ResizeHandle />
         <CustomizeSidebarDialog open={customizing} onOpenChange={setCustomizing} />

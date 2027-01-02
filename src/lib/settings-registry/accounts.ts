@@ -30,7 +30,7 @@ export const ACCOUNT_ENTRIES: SettingEntry[] = [
     {
       id: 'privacy-mode',
       title: COPY.settings.privacyTitle,
-      hint: COPY.settings.overview.pages.privacy,
+      hint: COPY.settings.pages.privacy,
       keywords: [
         'privacy',
         'private',

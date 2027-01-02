@@ -38,9 +38,7 @@ function chipLabel(search: FilterSearch, field: FilterField) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className='flex flex-col gap-1'>
-      <span className='text-[11px] font-medium tracking-[0.06em] text-foreground-subtle uppercase'>
-        {label}
-      </span>
+      <span className='eyebrow'>{label}</span>
       {children}
     </label>
   );

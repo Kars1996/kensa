@@ -67,9 +67,7 @@ export function LocalReviewCard({ repoId, branch, base, tip, patch }: Props) {
   return (
     <section className='border-t border-line-subtle px-3.5 py-3'>
       <div className='mb-2 flex items-center gap-2'>
-        <h3 className='text-xs font-medium tracking-wide text-foreground-subtle uppercase'>
-          {copy.title}
-        </h3>
+        <h3 className='eyebrow'>{copy.title}</h3>
         <span className='flex-1' />
         {current && <SparkLabel>{copy.writtenBy(ai.model)}</SparkLabel>}
       </div>

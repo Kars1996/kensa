@@ -26,7 +26,6 @@ function Heading({ children }: { children: string }) {
 
 /** The settings navigation: every page the registry lists, under its group heading. */
 function SettingsNav() {
-  const nav = COPY.settings.nav;
   const pages = useSettingsPages();
   const { openSettingsSearch } = useShellActions();
   const { label } = useShortcuts();
@@ -42,14 +41,6 @@ function SettingsNav() {
         className='mb-1 flex h-8 items-center rounded-lg px-2.5 text-[13px] text-foreground-muted transition-colors hover:bg-surface-1 hover:text-foreground'
       >
         ← {COPY.settings.back}
-      </Link>
-      <Link
-        to='/settings'
-        activeOptions={{ exact: true }}
-        activeProps={{ className: 'active' }}
-        className={NAV_ITEM}
-      >
-        {nav.overview}
       </Link>
       {groups.map((group) => (
         <div key={group} className='flex flex-col'>

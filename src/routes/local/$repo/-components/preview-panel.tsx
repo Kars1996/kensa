@@ -22,9 +22,7 @@ type Props = { repoId: number; branch: BranchStat | undefined; detached: boolean
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className='border-t border-line-subtle px-3.5 py-3'>
-      <h3 className='mb-2 text-xs font-medium tracking-wide text-foreground-subtle uppercase'>
-        {title}
-      </h3>
+      <h3 className='mb-2 eyebrow'>{title}</h3>
       {children}
     </section>
   );
