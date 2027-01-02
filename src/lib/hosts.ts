@@ -48,8 +48,6 @@ export type HostInfo = {
   extraVotes: boolean;
   /** The reactions the host offers on a comment: any emoji, eight emoji, or one like. */
   reactions: 'gitlab' | 'github' | 'like' | 'none';
-  /** A comment can hold a suggestion block that the author applies with one click. */
-  suggestions: boolean;
   /** The ways a merge can join the branch, in the order the merge box lists them. */
   mergeStrategies: MergeStrategy[];
   /** The repository list is saved and can be grouped by owner. */
@@ -63,6 +61,11 @@ export type HostInfo = {
   issueMark: '#' | null;
   /** A comment can sit on a whole file, not only on a line. */
   fileComments: boolean;
+  /**
+   * A new comment can cover several lines, and a suggestion in it replaces all of them. GitLab
+   * writes the lines into the suggestion block instead.
+   */
+  commentRanges: boolean;
   /**
    * How the host takes a file for a comment or a description. `native` has an API for it. `repo`
    * has none, so Kensa commits the file to the repository when the user allows it. `none` takes no
@@ -101,12 +104,12 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     jobControls: true,
     extraVotes: false,
     reactions: 'gitlab',
-    suggestions: true,
     mergeStrategies: ['merge', 'squash'],
     repoOwners: false,
     issues: false,
     issueMark: null,
     fileComments: true,
+    commentRanges: false,
     uploads: 'native',
     uploadLimitMb: null,
     create: { labels: true, assignee: true, mergeOptions: true, workItems: false }
@@ -129,12 +132,12 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     jobControls: false,
     extraVotes: false,
     reactions: 'github',
-    suggestions: true,
     mergeStrategies: ['merge', 'squash'],
     repoOwners: true,
     issues: false,
     issueMark: null,
     fileComments: true,
+    commentRanges: true,
     uploads: 'repo',
     uploadLimitMb: 25,
     create: { labels: true, assignee: true, mergeOptions: false, workItems: false }
@@ -157,12 +160,12 @@ export const HOSTS: Record<HostKind, HostInfo> = {
     jobControls: false,
     extraVotes: true,
     reactions: 'like',
-    suggestions: false,
     mergeStrategies: ['merge', 'squash', 'rebase', 'rebaseMerge'],
     repoOwners: false,
     issues: true,
     issueMark: '#',
     fileComments: true,
+    commentRanges: true,
     uploads: 'native',
     // The limit of work item attachments. Pull request attachments state none, so this is a guard.
     uploadLimitMb: 130,

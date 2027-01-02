@@ -110,7 +110,7 @@ export function CommentComposer({
       onUploading={setUploading}
       onEscape={onCancel}
       tools={
-        lineText == null || !host.suggestions
+        lineText == null
           ? undefined
           : (insert) => (
               <button

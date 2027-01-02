@@ -37,6 +37,38 @@ pub async fn update_pull(
         .map(|_| ())
 }
 
+/// The push that changes one file of a branch. Azure refuses it when the branch is no longer at
+/// `head`, so a newer push is never overwritten.
+pub(super) fn file_push(branch: &str, head: &str, path: &str, content: &str, message: &str) -> Value {
+    json!({
+        "refUpdates": [{ "name": format!("refs/heads/{branch}"), "oldObjectId": head }],
+        "commits": [{
+            "comment": message,
+            "changes": [{
+                "changeType": "edit",
+                "item": { "path": format!("/{}", path.trim_start_matches('/')) },
+                "newContent": { "content": content, "contentType": "rawtext" },
+            }],
+        }],
+    })
+}
+
+/// Commit one changed file to a branch.
+pub async fn commit_file(
+    target: &Target,
+    branch: &str,
+    head: &str,
+    path: &str,
+    content: &str,
+    message: &str,
+) -> AppResult<()> {
+    let push = file_push(branch, head, path, content, message);
+    target
+        .write(Method::POST, &format!("{}/pushes", target.repo_path()), Some(&push))
+        .await
+        .map(|_| ())
+}
+
 /// The title Kensa sends with the draft prefix its pages use, as a draft mark and a plain title.
 /// Azure keeps drafts in a field, not in the title.
 pub fn split_draft_title(title: &str) -> (&str, bool) {

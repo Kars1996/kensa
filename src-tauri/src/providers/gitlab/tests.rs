@@ -78,6 +78,7 @@ fn position(kind: PositionKind) -> CommentPosition {
         new_path: "src/b.ts".to_owned(),
         old_line: None,
         new_line: Some(4),
+        start_line: None,
         base_sha: "b".to_owned(),
         start_sha: "s".to_owned(),
         head_sha: "h".to_owned(),

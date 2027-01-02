@@ -236,6 +236,8 @@ pub struct CommentPosition {
     pub new_path: String,
     pub old_line: Option<i32>,
     pub new_line: Option<i32>,
+    /// The first line of a comment on several lines, on the side of its last line.
+    pub start_line: Option<i32>,
     pub base_sha: String,
     pub start_sha: String,
     pub head_sha: String,

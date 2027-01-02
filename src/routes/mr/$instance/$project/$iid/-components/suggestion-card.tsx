@@ -3,6 +3,7 @@ import { FaCheck } from 'react-icons/fa';
 
 import { Markdown } from '@/components/global/markdown';
 import { Button } from '@/components/ui/button';
+import { useHost } from '@/lib/hosts';
 import { commands, describeError, type Note } from '@/lib/ipc';
 import { mergeRequestQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
@@ -19,13 +20,13 @@ const copy = COPY.review.suggestion;
 type CardProps = {
   note: Note;
   context: Context;
-  above: number;
-  below: number;
+  around: { above: number; below: number } | null;
   lines: string[];
 };
 
 /** One suggested change: the lines it replaces in red, the new lines in green, and a button to apply it. */
-function SuggestionCard({ note, context, above, below, lines }: CardProps) {
+function SuggestionCard({ note, context, around, lines }: CardProps) {
+  const host = useHost(context.instanceId);
   const queryClient = useQueryClient();
   const { showError } = useShellActions();
   const { data: detail } = useQuery(
@@ -33,8 +34,9 @@ function SuggestionCard({ note, context, above, below, lines }: CardProps) {
   );
   const path = note.position?.newPath || note.position?.oldPath || '';
   const anchor = note.position?.newLine ?? null;
-  const first = anchor === null ? null : anchor - above;
-  const last = anchor === null ? null : anchor + below;
+  const start = (host.commentRanges && note.position?.startLine) || anchor;
+  const first = around && anchor !== null ? anchor - around.above : start;
+  const last = around && anchor !== null ? anchor + around.below : anchor;
   const headSha = detail?.headSha ?? '';
   const { data: text } = useQuery({
     queryKey: ['mr-file', context.instanceId, context.projectId, headSha, path],
@@ -56,6 +58,7 @@ function SuggestionCard({ note, context, above, below, lines }: CardProps) {
         context.instanceId,
         context.projectId,
         detail.row.sourceBranch,
+        headSha,
         path,
         content,
         copy.message(path)
@@ -142,8 +145,7 @@ export function NoteBody({
             key={index}
             note={note}
             context={context}
-            above={segment.above}
-            below={segment.below}
+            around={segment.around}
             lines={segment.lines}
           />
         )

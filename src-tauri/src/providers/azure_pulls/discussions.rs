@@ -9,7 +9,7 @@ use crate::providers::model::{
     CommentPosition, Discussion, Note, NotePosition, Person, PositionKind,
 };
 
-use super::diff::iteration_changes;
+use super::diff::{file_text, iteration_changes};
 use super::model::{AzIdentity, iterations, List, person};
 use super::Target;
 
@@ -208,9 +208,15 @@ pub async fn post_comment(
     target.write(Method::POST, &path, Some(&payload)).await.map(|_| ())
 }
 
-/// The context of a thread on a line, in the form Azure reads. The line sits on the new side
-/// unless only an old line was given.
-pub(super) fn line_context(position: &CommentPosition) -> AppResult<Value> {
+/// The offset just after the last character of a line. Azure counts offsets from 1, in UTF-16 units.
+pub(super) fn end_offset(text: &str, line: i32) -> i32 {
+    let index = usize::try_from(line - 1).unwrap_or_default();
+    text.lines().nth(index).map_or(1, |line| line.encode_utf16().count() as i32 + 1)
+}
+
+/// The context of a thread on one or more lines, in the form Azure reads. The lines sit on the new
+/// side unless only an old line was given. `end` is the offset where the last line ends.
+pub(super) fn line_context(position: &CommentPosition, end: i32) -> AppResult<Value> {
     if position.kind == PositionKind::File {
         // A thread on a whole file has the path and no range.
         let path = if position.new_path.is_empty() { &position.old_path } else { &position.new_path };
@@ -221,11 +227,24 @@ pub(super) fn line_context(position: &CommentPosition) -> AppResult<Value> {
         (None, Some(line)) => ("left", line, &position.old_path),
         _ => return Err(AppError::InvalidInput("Pick a line to comment on.".to_owned())),
     };
-    let point = json!({ "line": line, "offset": 1 });
+    let first = position.start_line.filter(|start| *start < line).unwrap_or(line);
     let mut context = json!({ "filePath": format!("/{}", path.trim_start_matches('/')) });
-    context[format!("{side}FileStart")] = point.clone();
-    context[format!("{side}FileEnd")] = point;
+    context[format!("{side}FileStart")] = json!({ "line": first, "offset": 1 });
+    context[format!("{side}FileEnd")] = json!({ "line": line, "offset": end });
     Ok(context)
+}
+
+/// Where the last line of a comment ends. Azure applies a suggestion to the exact range of the
+/// thread, so the range has to cover the whole line.
+async fn range_end(target: &Target, position: &CommentPosition) -> i32 {
+    let (sha, path, line) = match (position.new_line, position.old_line) {
+        (Some(line), _) => (&position.head_sha, &position.new_path, line),
+        (None, Some(line)) => (&position.base_sha, &position.old_path, line),
+        _ => return 1,
+    };
+    let text = file_text(target, sha, path).await.ok().flatten();
+    // Without the text, any offset past the first keeps the last line in the range.
+    text.map_or(2, |text| end_offset(&text, line))
 }
 
 /// The id Azure tracks a file by across pushes, so the comment stays on the file in every
@@ -249,14 +268,14 @@ async fn tracking_context(target: &Target, number: i32, path: &str) -> Option<Va
     }))
 }
 
-/// A comment on a line of the diff.
+/// A comment on one or more lines of the diff, or on a whole file.
 pub async fn post_diff_comment(
     target: &Target,
     number: i32,
     body: &str,
     position: &CommentPosition,
 ) -> AppResult<()> {
-    let context = line_context(position)?;
+    let context = line_context(position, range_end(target, position).await)?;
     let path = context["filePath"].as_str().unwrap_or_default().to_owned();
     let tracking = tracking_context(target, number, &path).await;
     let mut payload = json!({

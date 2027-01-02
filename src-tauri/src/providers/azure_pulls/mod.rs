@@ -48,7 +48,7 @@ pub use discussions::{
     post_diff_comment, resolve_thread, set_like,
 };
 pub use inbox::{inbox, past, pull_by_number, search_pulls};
-pub use write::{set_labels, split_draft_title, update_pull};
+pub use write::{commit_file, set_labels, split_draft_title, update_pull};
 
 /// Everything a call about one repository needs: the organisation, the token, who the user is, and
 /// the project and repository names. Both names can hold spaces, so every path encodes them.

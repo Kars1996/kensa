@@ -53,6 +53,7 @@ function FindingRow({
       newPath: finding.file,
       oldLine: null,
       newLine: finding.line,
+      startLine: null,
       baseSha: detail.baseSha,
       startSha: detail.startSha,
       headSha: detail.headSha

@@ -59,6 +59,7 @@ export function filePosition(
     newPath: file.name,
     oldLine: null,
     newLine: null,
+    startLine: null,
     baseSha: detail.baseSha,
     startSha: detail.startSha,
     headSha: detail.headSha
