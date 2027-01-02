@@ -280,7 +280,8 @@ export function usePrForm(props: FormProps) {
   const sameBranch = source === target;
   const missingBranch = source === '';
   const blocked = !pushed || sameBranch || missingBranch;
-  const ready = title.trim() !== '' && !blocked;
+  const [uploading, setUploading] = useState(0);
+  const ready = title.trim() !== '' && !blocked && uploading === 0;
 
   const create = useMutation({
     mutationFn: () =>
@@ -429,6 +430,7 @@ export function usePrForm(props: FormProps) {
     create,
     openExisting,
     submit,
+    setUploading,
     onKey
   };
 }

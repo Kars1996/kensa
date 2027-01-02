@@ -159,6 +159,7 @@ function EditBox({ note, discussionId, context, onClose }: Props & { onClose: ()
   const queryClient = useQueryClient();
   const { showError } = useShellActions();
   const [text, setText] = useState(note.body);
+  const [uploading, setUploading] = useState(0);
   const save = useMutation({
     mutationFn: () =>
       commands.editNote(
@@ -186,12 +187,17 @@ function EditBox({ note, discussionId, context, onClose }: Props & { onClose: ()
         projectId={context.projectId}
         iid={context.iid}
         projectPath={context.projectPath}
+        onUploading={setUploading}
       />
       <div className='flex justify-end gap-2'>
         <Button variant='ghost' size='sm' onClick={onClose}>
           {COPY.mr.cancel}
         </Button>
-        <Button size='sm' disabled={save.isPending || !text.trim()} onClick={() => save.mutate()}>
+        <Button
+          size='sm'
+          disabled={save.isPending || uploading > 0 || !text.trim()}
+          onClick={() => save.mutate()}
+        >
           {save.isPending ? COPY.mr.saving : COPY.mr.save}
         </Button>
       </div>

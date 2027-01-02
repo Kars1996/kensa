@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { FaArrowUp, FaExchangeAlt } from 'react-icons/fa';
@@ -26,8 +26,8 @@ type Props = {
   onCancel?: () => void;
   /** The line a diff comment is on, so the box can offer to suggest a change to it. */
   lineText?: string | null;
-  /** `draft` joins the pending review. `now` posts at once. */
-  onSubmit: (body: string, mode: 'draft' | 'now') => void;
+  /** `draft` joins the pending review. `now` posts at once. The text stays when it rejects. */
+  onSubmit: (body: string, mode: 'draft' | 'now') => Promise<unknown>;
   /** Texts for the two buttons. */
   labels?: { draft: string; now: string };
   /** Put text in the box, such as a drafted reply. A new `nonce` puts it in again. */
@@ -61,14 +61,27 @@ export function CommentComposer({
     setBody(seed.text);
     setVersion((value) => value + 1);
   }
+  const [uploading, setUploading] = useState(0);
+  // What the box holds now, so text typed while a comment goes out is not cleared with it.
+  const latest = useRef(body);
+  useEffect(() => {
+    latest.current = body;
+  });
   const profile = useProfile();
   const { data: instances = [] } = useQuery(instancesQuery);
   // GitHub has no pending review in the API Kensa uses, so there is only Comment now.
   const host = hostOf(instances.find((item) => item.id === instanceId));
   const copy = COPY.review;
-  const send = (mode: 'draft' | 'now') => {
-    if (!body.trim()) return;
-    onSubmit(body, mode);
+  const blocked = pending || uploading > 0 || !body.trim();
+  const send = async (mode: 'draft' | 'now') => {
+    if (blocked) return;
+    try {
+      await onSubmit(body, mode);
+    } catch {
+      // The failure is already shown. The text stays in the box, so nothing is lost.
+      return;
+    }
+    if (latest.current !== body) return;
     setBody('');
     setInitial('');
     setVersion((value) => value + 1);
@@ -93,7 +106,8 @@ export function CommentComposer({
       projectPath={projectPath}
       placeholder={placeholder ?? (reply ? copy.replyPlaceholder : copy.placeholder)}
       // Enter posts, Shift+Enter starts a new line, Escape closes a reply.
-      onSubmit={() => !pending && send('now')}
+      onSubmit={() => void send('now')}
+      onUploading={setUploading}
       onEscape={onCancel}
       tools={
         lineText == null || !host.suggestions
@@ -117,8 +131,8 @@ export function CommentComposer({
             type='button'
             aria-label={labels?.now ?? copy.reply}
             data-tip={labels?.now ?? copy.reply}
-            disabled={pending || !body.trim()}
-            onClick={() => send('now')}
+            disabled={blocked}
+            onClick={() => void send('now')}
             className='grid size-9 place-items-center rounded-xl bg-white/8 text-foreground transition-colors hover:bg-white/14 disabled:opacity-40'
           >
             <FaArrowUp size={13} />
@@ -140,8 +154,8 @@ export function CommentComposer({
                 variant='ghost'
                 size='sm'
                 className='h-8 text-foreground-muted'
-                disabled={pending || !body.trim()}
-                onClick={() => send('draft')}
+                disabled={blocked}
+                onClick={() => void send('draft')}
               >
                 {labels?.draft ?? copy.addToReview}
               </Button>
@@ -150,8 +164,8 @@ export function CommentComposer({
               variant='secondary'
               size='sm'
               className='h-8'
-              disabled={pending || !body.trim()}
-              onClick={() => send('now')}
+              disabled={blocked}
+              onClick={() => void send('now')}
             >
               {labels?.now ?? copy.commentNow}
               <Kbd tone='soft' className='ml-1'>

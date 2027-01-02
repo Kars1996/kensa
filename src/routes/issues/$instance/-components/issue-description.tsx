@@ -17,7 +17,7 @@ type Props = {
   issueId: number;
   project: string;
   saving: boolean;
-  onSave: (description: string) => void;
+  onSave: (description: string) => Promise<unknown>;
 };
 
 /**
@@ -29,6 +29,7 @@ export function IssueDescription({ value, instanceId, issueId, project, saving, 
   const upload = useIssueUpload(instanceId, issueId);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
+  const [uploading, setUploading] = useState(0);
 
   const start = () => {
     setDraft(value);
@@ -36,7 +37,8 @@ export function IssueDescription({ value, instanceId, issueId, project, saving, 
   };
   const finish = (keep: boolean) => {
     setEditing(false);
-    if (keep && draft !== value) onSave(draft);
+    // A refused save opens the editor again with the text.
+    if (keep && draft !== value) onSave(draft).catch(() => setEditing(true));
   };
 
   return (
@@ -54,8 +56,13 @@ export function IssueDescription({ value, instanceId, issueId, project, saving, 
       {editing ? (
         <div
           onBlur={(event) => {
-            // Moving between the editor and its own toolbar is not leaving it.
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) finish(true);
+            // Moving between the editor and its own toolbar is not leaving it. Nor is a file dialog
+            // or another window: the element then stays the active one of the page.
+            const box = event.currentTarget;
+            const stays =
+              box.contains(event.relatedTarget as Node | null) ||
+              box.contains(document.activeElement);
+            if (!stays && uploading === 0) finish(true);
           }}
         >
           <MarkdownEditor
@@ -68,12 +75,17 @@ export function IssueDescription({ value, instanceId, issueId, project, saving, 
             placeholder={copy.addDescription}
             onModEnter={() => finish(true)}
             onEscape={() => finish(false)}
+            onUploading={setUploading}
             actions={
               <>
                 <Button variant='ghost' size='sm' onClick={() => finish(false)}>
                   {copy.cancel}
                 </Button>
-                <Button size='sm' disabled={saving || draft === value} onClick={() => finish(true)}>
+                <Button
+                  size='sm'
+                  disabled={saving || uploading > 0 || draft === value}
+                  onClick={() => finish(true)}
+                >
                   {copy.save}
                   <Kbd tone='inverse' className='ml-1'>
                     {keysLabel('mod+enter')}

@@ -153,6 +153,7 @@ function PrForm(props: FormProps) {
     create,
     openExisting,
     submit,
+    setUploading,
     onKey
   } = usePrForm(props);
 
@@ -347,6 +348,7 @@ function PrForm(props: FormProps) {
           projectPath={ctx.projectPath}
           placeholder={copy.descriptionPlaceholder}
           onModEnter={submit}
+          onUploading={setUploading}
           className='max-h-64 min-h-32 overflow-y-auto'
         />
       </div>

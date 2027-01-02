@@ -114,7 +114,7 @@ export function useChangesNotes({
           pending={actions.comment.isPending || actions.draft.isPending}
           lineText={composeLine}
           onCancel={() => setComposing(null)}
-          onSubmit={(body, mode) => {
+          onSubmit={async (body, mode) => {
             const position = {
               kind: 'line' as const,
               oldPath: file.prevName ?? file.name,
@@ -125,8 +125,7 @@ export function useChangesNotes({
               startSha: detail.startSha,
               headSha: detail.headSha
             };
-            if (mode === 'draft') actions.draft.mutate({ body, position });
-            else actions.comment.mutate({ body, position });
+            await actions.send(mode, { body, position });
             setComposing(null);
           }}
         />

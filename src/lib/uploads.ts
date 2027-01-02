@@ -9,7 +9,7 @@ import { uploadName, type UploadNaming } from '@/lib/upload-names';
 import { COPY } from '@/constants';
 
 /** Where an upload belongs: a request (merge or pull request) or an issue. */
-type UploadTarget =
+export type UploadTarget =
   | { kind: 'request'; host: HostInfo; instanceId: number; projectId: number; iid: number }
   | { kind: 'issue'; host: HostInfo; instanceId: number; issueId: number | null };
 

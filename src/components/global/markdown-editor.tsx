@@ -5,7 +5,6 @@ import Placeholder from '@tiptap/extension-placeholder';
 import { TableKit } from '@tiptap/extension-table';
 import { Markdown as MarkdownExtension } from '@tiptap/markdown';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
 import { FaAt, FaCode, FaPaperclip } from 'react-icons/fa';
 
 import { MarkdownTableTools } from '@/components/global/markdown-table-tools';
@@ -23,7 +22,7 @@ import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
-import { AssetImage } from './markdown-asset-image';
+import { AssetImage, InlineImageStarterKit } from './markdown-asset-image';
 import { Toolbar } from './markdown-toolbar';
 
 type Props = {
@@ -111,15 +110,9 @@ export function MarkdownEditor({
   }));
   const editorRef = useRef<Editor | null>(null);
   // The editor is made once, so it reads the latest handler through a ref.
-  const submitRef = useRef(onSubmit);
+  const submitRef = useRef<(() => void) | undefined>(undefined);
   const escapeRef = useRef(onEscape);
-  const modEnterRef = useRef(onModEnter);
-  useEffect(() => {
-    hostRef.current = hostKind;
-    submitRef.current = onSubmit;
-    escapeRef.current = onEscape;
-    modEnterRef.current = onModEnter;
-  });
+  const modEnterRef = useRef<(() => void) | undefined>(undefined);
 
   const files = useEditorUploads({
     instanceId,
@@ -143,14 +136,20 @@ export function MarkdownEditor({
   });
   // The editor is made once, so it reads the latest upload through a ref.
   const uploadRef = useRef(files.upload);
+  const { rootRef, pending, dragging } = files;
+  const uploading = pending.length > 0;
   useEffect(() => {
     uploadRef.current = files.upload;
+    hostRef.current = hostKind;
+    escapeRef.current = onEscape;
+    // A file that is still going up is not in the text yet, so the keys wait for it.
+    submitRef.current = onSubmit && (() => !uploading && onSubmit());
+    modEnterRef.current = onModEnter && (() => !uploading && onModEnter());
   });
-  const { rootRef, pending, dragging } = files;
 
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      InlineImageStarterKit,
       MarkdownExtension,
       // Cells hold inline text only, so a table round-trips as GFM. Tab and Shift+Tab move between cells.
       TableKit.configure({ table: { resizable: false } }),
@@ -256,10 +255,9 @@ export function MarkdownEditor({
   useEffect(() => {
     onAttachReady?.(() => onAttachRef.current());
   }, [onAttachReady]);
-  const pendingCount = files.pending.length;
   useEffect(() => {
-    onUploading?.(pendingCount);
-  }, [onUploading, pendingCount]);
+    onUploading?.(pending.length);
+  }, [onUploading, pending.length]);
   const attach = (
     <button
       type='button'
@@ -290,7 +288,7 @@ export function MarkdownEditor({
 
   if (variant === 'bare') {
     return (
-      <div className={className}>
+      <div ref={rootRef} className={cn(dropRing, className)}>
         <EditorContent editor={editor} className='kensa-editor kensa-editor-bare' />
         {editor && (
           <MarkdownTableTools editor={editor} onImage={onAttach} imageOff={files.disabled} />
