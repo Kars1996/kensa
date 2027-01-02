@@ -2,6 +2,7 @@ use reqwest::Method;
 use serde_json::json;
 
 use crate::providers::azure;
+use crate::providers::gitlab::BuildJob;
 use crate::providers::model::{
     CommentPosition, NotePosition, PositionKind, RebaseMode, ThreadStatus, VoteKind,
 };
@@ -12,7 +13,7 @@ use super::approvals::{
     MergeStrategy, POLICY_BUILD, POLICY_MIN_REVIEWERS, POLICY_REQUIRED_REVIEWERS, reviewer_delete,
     reviewer_put, reviewer_votes, Vote, vote_kind,
 };
-use super::checks::{evaluation_job, overall_status};
+use super::checks::{AzTimeline, build_jobs, evaluation_job, overall_status, without_time};
 use super::counts::{
     count_key, count_owner, CountJob, COUNTS_PER_SYNC, decode_count, encode_count, pick_counts,
     ThreadSummary,
@@ -199,7 +200,34 @@ fn a_running_build_policy_is_a_running_job() {
     assert_eq!(job.status, "running");
     assert_eq!(job.web_url, "https://dev.azure.com/contoso/Shop%20Front/_build/results?buildId=99");
     assert_eq!(pipeline_status(&evaluations).as_deref(), Some("running"));
-    assert_eq!(overall_status(&[job]), "running");
+    assert_eq!(overall_status(std::slice::from_ref(&job)), "running");
+
+    let timeline: AzTimeline = serde_json::from_str(
+        r#"{ "records": [
+            { "id": "j2", "parentId": "p2", "type": "Job", "name": "Publish", "state": "pending", "order": 1, "log": null },
+            { "id": "p2", "parentId": "s2", "type": "Phase", "name": "Publish", "state": "pending", "order": 1 },
+            { "id": "s2", "parentId": null, "type": "Stage", "name": "Release", "state": "pending", "order": 2 },
+            { "id": "j1", "parentId": "s1", "type": "Job", "name": "Tests", "state": "completed", "result": "failed", "order": 4,
+              "startTime": "2026-11-20T10:00:00.5Z", "finishTime": "2026-11-20T10:01:30Z", "log": { "id": 12 } },
+            { "id": "s1", "type": "Stage", "name": "Verify", "state": "completed", "result": "failed", "order": 1 },
+            { "id": "t1", "parentId": "j1", "type": "Task", "name": "npm test", "state": "completed", "result": "failed", "log": { "id": 9 } }
+        ] }"#,
+    )
+    .unwrap();
+    let jobs = build_jobs(&job, &timeline);
+    let shown: Vec<_> = jobs.iter().map(|job| (job.name.as_str(), job.status.as_str())).collect();
+    assert_eq!(shown, [("Verify: Tests", "failed"), ("Release: Publish", "pending")]);
+    assert_eq!((jobs[0].stage.as_str(), jobs[0].duration_secs), ("CI", Some(90.0)));
+    assert_eq!(
+        jobs[0].build,
+        Some(BuildJob { check_id: "e2".to_owned(), build_id: Some(99), log_id: Some(12) })
+    );
+}
+
+#[test]
+fn a_log_line_loses_its_time_and_nothing_else() {
+    assert_eq!(without_time("2026-11-20T10:00:00.1234567Z ##[section]Starting"), "##[section]Starting");
+    assert_eq!(without_time("npm test"), "npm test");
 }
 
 #[test]

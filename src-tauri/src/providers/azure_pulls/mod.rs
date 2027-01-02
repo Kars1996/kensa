@@ -35,7 +35,7 @@ pub use approvals::{
     MergeStrategy, Vote, add_reviewer, complete, remove_reviewer, reset_vote,
     set_auto_complete, set_required, vote,
 };
-pub use checks::pull_checks;
+pub use checks::{build_log, pull_checks, run_check};
 pub use counts::{
     COUNTS_PER_SYNC, CountJob, ThreadSummary, count_key, count_owner, decode_count, encode_count,
     pick_counts, summarise_threads,

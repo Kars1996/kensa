@@ -17,6 +17,20 @@ pub struct PipelineJob {
     pub status: String,
     pub duration_secs: Option<f64>,
     pub web_url: String,
+    /// Set for a job of an Azure DevOps build.
+    pub build: Option<BuildJob>,
+}
+
+/// What Azure DevOps needs to read the log of a job and to run its build again.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildJob {
+    /// The policy check that queued the build.
+    pub check_id: String,
+    /// `None` when the check has not started a build yet.
+    pub build_id: Option<i32>,
+    /// `None` when the job has written no log yet.
+    pub log_id: Option<i32>,
 }
 
 /// The latest pipeline of a merge request with its jobs.
@@ -27,6 +41,8 @@ pub struct PipelineInfo {
     pub status: String,
     pub web_url: String,
     pub jobs: Vec<PipelineJob>,
+    /// The token may not read builds, so their jobs and logs are missing.
+    pub builds_locked: bool,
 }
 
 #[derive(Deserialize)]
@@ -82,8 +98,10 @@ pub async fn merge_request_pipeline(
                 status: job.status,
                 duration_secs: job.duration,
                 web_url: job.web_url,
+                build: None,
             })
             .collect(),
+        builds_locked: false,
     }))
 }
 
@@ -178,13 +196,17 @@ pub async fn retry_job(api: &Api, project_id: i32, job_id: i32, manual: bool) ->
         .await
 }
 
-/// The log of a job as plain text. Colour codes are removed and only the last part is kept.
+/// The log of a job as plain text.
 pub async fn job_log(api: &Api, project_id: i32, job_id: i32) -> AppResult<String> {
-    const KEEP_BYTES: usize = 200 * 1024;
     let (bytes, _) = api
         .request(Method::GET, &format!("projects/{project_id}/jobs/{job_id}/trace"), None)
         .await?;
-    let text = String::from_utf8_lossy(&bytes);
+    Ok(plain_log(&String::from_utf8_lossy(&bytes)))
+}
+
+/// A job log without colour codes, cut to its last part.
+pub(crate) fn plain_log(text: &str) -> String {
+    const KEEP_BYTES: usize = 200 * 1024;
     let mut clean = String::with_capacity(text.len());
     let mut chars = text.chars();
     while let Some(c) = chars.next() {
@@ -204,7 +226,7 @@ pub async fn job_log(api: &Api, project_id: i32, job_id: i32) -> AppResult<Strin
         while !clean.is_char_boundary(start) {
             start += 1;
         }
-        return Ok(format!("…\n{}", &clean[start..]));
+        return format!("…\n{}", &clean[start..]);
     }
-    Ok(clean)
+    clean
 }

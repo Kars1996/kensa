@@ -28,7 +28,7 @@ export const SETTINGS_CONNECTIONS_COPY = {
         'The name in dev.azure.com/your-organisation. Pasting the address works too.',
       token: 'Personal access token',
       tokenHint:
-        'Create one under User settings, Personal access tokens. It needs Code (read and write), Pull Request Threads (read and write) and Work Items (read and write).'
+        'Create one under User settings, Personal access tokens. It needs Code (read and write), Pull Request Threads (read and write), Work Items (read and write) and Build (read).'
     },
     empty: 'No hosts connected. Add GitLab, GitHub or Azure DevOps to start.',
     connected: 'Connected',

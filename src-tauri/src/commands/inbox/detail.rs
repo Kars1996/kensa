@@ -140,6 +140,37 @@ pub async fn get_job_log(
     gitlab::job_log(&api, project_id, job_id).await
 }
 
+/// The log of one job of an Azure DevOps build, as plain text.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_build_log(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    build_id: i32,
+    log_id: i32,
+) -> AppResult<String> {
+    let Some(target) = azure_target(&state, instance_id, project_id).await? else {
+        return Err(host_of(&state, instance_id).await?.unsupported());
+    };
+    azure_pulls::build_log(&target, build_id, log_id).await
+}
+
+/// Queue the build of an Azure DevOps check again. This is a user action.
+#[tauri::command]
+#[specta::specta]
+pub async fn run_check(
+    state: State<'_, AppState>,
+    instance_id: i32,
+    project_id: i32,
+    check_id: String,
+) -> AppResult<()> {
+    let Some(target) = azure_target(&state, instance_id, project_id).await? else {
+        return Err(host_of(&state, instance_id).await?.unsupported());
+    };
+    azure_pulls::run_check(&target, &check_id).await
+}
+
 /// The commits of a merge request, the first one made first.
 #[tauri::command]
 #[specta::specta]

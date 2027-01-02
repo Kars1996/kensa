@@ -44,6 +44,7 @@ export type {
   ReviewerVote,
   VoteKind,
   PipelineInfo,
+  PipelineJob,
   RangeKind,
   RefLabel,
   RemoteRepo,

@@ -29,9 +29,10 @@ pub use merge_requests::{
     approve, cancel_auto_merge, commit_file, merge, merge_request, rebase, update_merge_request,
 };
 pub use pipelines::{
-    Finding, PipelineInfo, PipelineJob, job_log, merge_request_pipeline, pipeline_findings,
+    BuildJob, Finding, PipelineInfo, PipelineJob, job_log, merge_request_pipeline, pipeline_findings,
     retry_job, retry_pipeline,
 };
+pub(crate) use pipelines::plain_log;
 pub use repository::{
     MrCommit, MrVersion, commit_patch, merge_request_commits, merge_request_patch,
     merge_request_versions, range_patch, repository_file, repository_file_bytes,

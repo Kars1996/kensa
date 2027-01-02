@@ -487,6 +487,10 @@ export const commands = {
 	retryJob: (instanceId: number, projectId: number, jobId: number, manual: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("retry_job", { instanceId, projectId, jobId, manual }, options),
 	/**  The log of a job, as plain text. */
 	getJobLog: (instanceId: number, projectId: number, jobId: number, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_job_log", { instanceId, projectId, jobId }, options),
+	/**  The log of one job of an Azure DevOps build, as plain text. */
+	getBuildLog: (instanceId: number, projectId: number, buildId: number, logId: number, options?: InvokeOptions) => __TAURI_INVOKE<string>("get_build_log", { instanceId, projectId, buildId, logId }, options),
+	/**  Queue the build of an Azure DevOps check again. This is a user action. */
+	runCheck: (instanceId: number, projectId: number, checkId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("run_check", { instanceId, projectId, checkId }, options),
 	/**  Commit what is staged. Hooks run and stream. A failed hook leaves no commit behind. */
 	commitChanges: (repoId: number, opId: string, request: CommitRequest, options?: InvokeOptions) => __TAURI_INVOKE<GitRun>("commit_changes", { repoId, opId, request }, options),
 	/**
@@ -707,6 +711,16 @@ export type BranchStats = {
 	defaultBase: string | null,
 	/**  `true` when HEAD points at a commit and not at a branch. */
 	detached: boolean,
+};
+
+/**  What Azure DevOps needs to read the log of a job and to run its build again. */
+export type BuildJob = {
+	/**  The policy check that queued the build. */
+	checkId: string,
+	/**  `None` when the check has not started a build yet. */
+	buildId: number | null,
+	/**  `None` when the job has written no log yet. */
+	logId: number | null,
 };
 
 export type CacheBreakdown = {
@@ -1821,6 +1835,8 @@ export type PipelineInfo = {
 	status: string,
 	webUrl: string,
 	jobs: PipelineJob[],
+	/**  The token may not read builds, so their jobs and logs are missing. */
+	buildsLocked: boolean,
 };
 
 /**  One job of a pipeline. */
@@ -1831,6 +1847,8 @@ export type PipelineJob = {
 	status: string,
 	durationSecs: number | null,
 	webUrl: string,
+	/**  Set for a job of an Azure DevOps build. */
+	build: BuildJob | null,
 };
 
 /**  What a new comment is attached to: lines of the diff, or the whole file. */
