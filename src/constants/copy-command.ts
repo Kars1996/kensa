@@ -24,11 +24,6 @@ export const COMMAND_COPY = {
     lower: 'Lowered',
     hide: 'Hidden'
   } satisfies Record<ItemMark, string>,
-  /** Short verbs for the keys in the menu footer. */
-  keys: { pin: 'pin', boost: 'raise', lower: 'lower', hide: 'hide' } satisfies Record<
-    ItemMark,
-    string
-  >,
   marked: (mark: ItemMark | null, title: string) =>
     mark === null
       ? `${title}: back to normal`

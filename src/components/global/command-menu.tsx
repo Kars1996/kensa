@@ -36,13 +36,6 @@ import { Key, ShortcutSheet } from './shortcut-sheet';
 import { useCommandEntries } from './use-command-entries';
 import { useCommandMenuState } from './use-command-menu-state';
 
-const MARK_KEYS = [
-  ['pin', 'commandPin'],
-  ['boost', 'commandBoost'],
-  ['lower', 'commandLower'],
-  ['hide', 'commandHide']
-] as const;
-
 /** The ⌘K menu: jump to a screen, a request, an issue or a repo, find a person, or run an action. */
 export function CommandMenu() {
   const shared = useSharedWords();
@@ -314,17 +307,19 @@ export function CommandMenu() {
               <p className='mt-1 text-xs text-foreground-subtle'>{copy.noResultsTip}</p>
             </CommandEmpty>
           )}
-          <CommandSettings
-            query={query}
-            scope={scope}
-            choiceFor={choiceFor}
-            onChoiceFor={(entry) => {
-              setChoiceFor(entry);
-              setQuery('');
-            }}
-            onClose={closeMenu}
-            announce={announce}
-          />
+          {prefix !== '?' && (
+            <CommandSettings
+              query={query}
+              scope={scope}
+              choiceFor={choiceFor}
+              onChoiceFor={(entry) => {
+                setChoiceFor(entry);
+                setQuery('');
+              }}
+              onClose={closeMenu}
+              announce={announce}
+            />
+          )}
           {!choiceFor && !scoped && (
             <>
               {recentEntries.length > 0 && (
@@ -370,43 +365,15 @@ export function CommandMenu() {
             {preview}
           </div>
         )}
-        <div className='flex flex-col gap-1.5 border-t border-line px-4 py-2 text-xs text-foreground-subtle'>
-          <div className='flex flex-wrap items-center gap-x-4 gap-y-1'>
-            <span className='whitespace-nowrap'>
-              <Key>↑</Key>
-              <Key>↓</Key> {COPY.commandMenu.move}
-            </span>
-            <span className='whitespace-nowrap'>
-              <Key>↵</Key> {COPY.commandMenu.run}
-            </span>
-            <span className='whitespace-nowrap'>
-              <Key>Tab</Key> {copy.groups}
-            </span>
-            <span className='whitespace-nowrap'>
-              <Key>Esc</Key>{' '}
-              {choiceFor || (scoped && scopeOrigin === 'typed')
-                ? COPY.commandMenu.settings.stepBack
-                : COPY.commandMenu.close}
-            </span>
-            {!scoped && !choiceFor && (
-              <span className='ml-auto flex flex-wrap items-center gap-x-3 gap-y-1'>
-                {MARK_KEYS.map(([mark, id]) => (
-                  <span key={mark} className='whitespace-nowrap'>
-                    <Key>{label(id)}</Key>
-                    {COMMAND_COPY.keys[mark]}
-                  </span>
-                ))}
-              </span>
-            )}
-          </div>
-          <span className='leading-snug' role='status' aria-live='polite'>
-            {status ||
-              (scoped
-                ? COPY.commandMenu.settings.scopeFooter
-                : query === ''
-                  ? COPY.commandMenu.settings.scopeTip
-                  : COPY.commandMenu.shortcutsHint)}
+        <div className='flex h-9 shrink-0 items-center gap-4 border-t border-line px-4 text-xs text-foreground-subtle'>
+          <span className='min-w-0 flex-1 truncate' role='status' aria-live='polite'>
+            {status || (!scoped && !choiceFor && prefix !== '?' && COPY.commandMenu.helpHint)}
           </span>
+          {(choiceFor || (scoped && scopeOrigin === 'typed')) && (
+            <span className='whitespace-nowrap'>
+              <Key>Esc</Key> {COPY.commandMenu.settings.stepBack}
+            </span>
+          )}
         </div>
       </CommandDialog>
       <ShortcutSheet open={sheetOpen} onOpenChange={setSheetOpen} />
