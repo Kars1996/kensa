@@ -3,6 +3,8 @@ import type {
   MergeRequestRow,
   MrCommit,
   MrVersion,
+  PipelineInfo,
+  PipelineJob,
   WorkResult
 } from '@/lib/bindings.gen';
 import { NOT_HANDLED } from '@/lib/dev-mock-checks';
@@ -80,6 +82,16 @@ const thread = (id: string, line: number, body: string, replies: string[] = []):
     position: position(line),
     role: null
   }))
+});
+
+const buildJob = (id: number, name: string, status: string, durationSecs: number): PipelineJob => ({
+  id,
+  name,
+  stage: 'CI',
+  status,
+  durationSecs,
+  webUrl: 'https://ci.example.com/5',
+  build: { checkId: 'ci', buildId: 99, logId: id }
 });
 
 const THREADS: Discussion[] = [
@@ -316,11 +328,36 @@ export function workflowFixtures(command: string, args: Record<string, unknown>)
         id: 5,
         status: 'failed',
         webUrl: 'https://ci.example.com/5',
+        buildsLocked: false,
         jobs: [
-          { id: 1, name: 'unit', stage: 'test', status: 'failed', durationSecs: 31, webUrl: '' },
-          { id: 2, name: 'lint', stage: 'test', status: 'success', durationSecs: 12, webUrl: '' }
+          buildJob(1, 'Tests', 'failed', 31),
+          buildJob(2, 'Lint', 'success', 12),
+          {
+            id: 3,
+            name: 'Load test',
+            stage: 'Build validation',
+            status: 'pending',
+            durationSecs: null,
+            webUrl: '',
+            build: { checkId: 'load', buildId: null, logId: null }
+          },
+          {
+            id: 4,
+            name: 'Required reviewers',
+            stage: 'Reviewers',
+            status: 'success',
+            durationSecs: null,
+            webUrl: '',
+            build: null
+          }
         ]
-      };
+      } satisfies PipelineInfo;
+    case 'get_build_log':
+      return args.logId === 1
+        ? '##[section]Starting: npm test\n✖ limit() gives pro tokens 1000 calls\n  expected 1000, got 100\n##[error]Process completed with exit code 1.'
+        : '##[section]Starting: npm run lint\nNo problems found.';
+    case 'run_check':
+      return null;
     default:
       return NOT_HANDLED;
   }

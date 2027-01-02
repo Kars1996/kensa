@@ -240,7 +240,12 @@ export const MERGE_REQUEST_COPY = {
       start: 'Start',
       loadingLog: 'Loading the log…',
       logFailed: 'Could not read the log.',
-      emptyLog: 'This job has no log yet.'
+      emptyLog: 'This job has no log yet.',
+      runBuild: 'Run build',
+      runAgain: 'Run again',
+      runFailed: 'Could not start the build',
+      buildsLocked:
+        'To see jobs and logs here, give your Azure DevOps token the Build (read) scope.'
     },
     fileView: { flat: 'Flat list', tree: 'Folder tree' },
     filesTitle: 'Files',

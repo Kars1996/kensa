@@ -351,6 +351,7 @@ pub async fn pull_checks(
             status: status_of(run),
             duration_secs: seconds(run),
             web_url: run.html_url.clone().unwrap_or_default(),
+            build: None,
         })
         .collect();
     let status = if jobs.iter().any(|job| job.status == "failed") {
@@ -365,6 +366,7 @@ pub async fn pull_checks(
         status: status.to_owned(),
         web_url: format!("{}/checks", pull.html_url),
         jobs,
+        builds_locked: false,
     }))
 }
 

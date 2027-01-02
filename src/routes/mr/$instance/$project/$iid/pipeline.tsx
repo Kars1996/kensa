@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { useAi } from '@/lib/ai';
 import { hostWords } from '@/lib/host-words';
 import { hostOf } from '@/lib/hosts';
-import { commands, describeError } from '@/lib/ipc';
+import { commands, describeError, type PipelineJob } from '@/lib/ipc';
 import { instancesQuery, mergeRequestPipelineQuery } from '@/lib/queries';
 import { queryKeys } from '@/lib/query-keys';
 import { useShellActions } from '@/lib/shell-context';
@@ -52,23 +52,25 @@ Say in at most five sentences of plain text what most likely broke, naming the f
 function JobLog({
   instanceId,
   projectId,
-  jobId,
-  jobName,
-  failed
+  job
 }: {
   instanceId: number;
   projectId: number;
-  jobId: number;
-  jobName: string;
-  failed: boolean;
+  job: PipelineJob;
 }) {
   const ai = useAi();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const explainKey = `job:${instanceId}:${projectId}:${jobId}`;
+  const failed = job.status === 'failed';
+  const explainKey = `job:${instanceId}:${projectId}:${job.id}`;
+  const { buildId = null, logId = null } = job.build ?? {};
   const { data, isPending, isError } = useQuery({
-    queryKey: ['job-log', instanceId, projectId, jobId],
-    queryFn: () => commands.getJobLog(instanceId, projectId, jobId),
+    queryKey: ['job-log', instanceId, projectId, job.id, logId],
+    queryFn: () => {
+      if (!job.build) return commands.getJobLog(instanceId, projectId, job.id);
+      if (buildId === null || logId === null) return '';
+      return commands.getBuildLog(instanceId, projectId, buildId, logId);
+    },
     staleTime: 10_000
   });
   const explained = ai.cached(explainKey);
@@ -80,7 +82,7 @@ function JobLog({
       const tail = (data ?? '').slice(-8000);
       ai.remember(
         explainKey,
-        await ai.complete(JOB_SYSTEM, `Job: ${jobName}\n\nLog end:\n${tail}`, AI_TOKENS.jobs)
+        await ai.complete(JOB_SYSTEM, `Job: ${job.name}\n\nLog end:\n${tail}`, AI_TOKENS.jobs)
       );
     } catch (failure) {
       setProblem(describeError(failure));
@@ -127,6 +129,40 @@ function JobLog({
   );
 }
 
+/** The button that queues each Azure DevOps build of a stage again, once it is not running. */
+function RunBuild({
+  jobs,
+  disabled,
+  onRun
+}: {
+  jobs: PipelineJob[];
+  disabled: boolean;
+  onRun: (checkId: string) => void;
+}) {
+  const checks = new Map<string, PipelineJob>();
+  for (const job of jobs) if (job.build) checks.set(job.build.checkId, job);
+  return [...checks].map(([checkId, job]) => {
+    const started = job.build?.buildId != null;
+    const busy = jobs.some(
+      (item) =>
+        item.build?.checkId === checkId && (item.status === 'running' || item.status === 'pending')
+    );
+    if (started && busy) return null;
+    const label = started ? copy.runAgain : copy.runBuild;
+    return (
+      <button
+        key={checkId}
+        type='button'
+        disabled={disabled}
+        onClick={() => onRun(checkId)}
+        className='h-6 rounded-md px-2 text-xs text-foreground-muted transition-colors hover:bg-surface-3 hover:text-foreground'
+      >
+        {checks.size > 1 ? `${label}: ${job.name}` : label}
+      </button>
+    );
+  });
+}
+
 /** The latest pipeline: its status, then the jobs grouped by stage. */
 function PipelinePage() {
   const params = Route.useParams();
@@ -135,7 +171,6 @@ function PipelinePage() {
   const [openJob, setOpenJob] = useState<number | null>(null);
   const { data: instances = [] } = useQuery(instancesQuery);
   const host = hostOf(instances.find((item) => item.id === Number(params.instance)));
-  const github = !host.jobControls;
   const instanceId = Number(params.instance);
   const projectId = Number(params.project);
   const refresh = () =>
@@ -153,6 +188,11 @@ function PipelinePage() {
     onSuccess: refresh,
     onError: (error) => showError(copy.retryFailed, describeError(error))
   });
+  const runCheck = useMutation({
+    mutationFn: (checkId: string) => commands.runCheck(instanceId, projectId, checkId),
+    onSuccess: refresh,
+    onError: (error) => showError(copy.runFailed, describeError(error))
+  });
   const { data: pipeline, isPending } = useQuery(
     mergeRequestPipelineQuery(Number(params.instance), Number(params.project), Number(params.iid))
   );
@@ -164,7 +204,7 @@ function PipelinePage() {
         Number(params.project),
         pipeline?.id ?? 0
       ),
-    enabled: Boolean(pipeline) && !github,
+    enabled: Boolean(pipeline) && host.jobControls,
     staleTime: 60_000
   });
   if (isPending) return <p className='p-6 text-[13px] text-foreground-subtle'>{COPY.mr.loading}</p>;
@@ -178,6 +218,8 @@ function PipelinePage() {
     if (stage) stage.jobs.push(job);
     else stages.push({ name: job.stage, jobs: [job] });
   }
+  const hasLog = (job: PipelineJob) =>
+    host.jobControls || (job.build?.buildId && !pipeline.buildsLocked);
   return (
     <div className='min-h-0 flex-1 overflow-y-auto px-6 py-4'>
       <div className='mx-auto flex max-w-[860px] flex-col gap-5'>
@@ -188,7 +230,7 @@ function PipelinePage() {
           </h2>
           <span className='text-sm text-foreground-muted'>{pipeline.status}</span>
           <span className='flex-1' />
-          {!github && pipeline.jobs.some((job) => job.status === 'failed') && (
+          {host.jobControls && pipeline.jobs.some((job) => job.status === 'failed') && (
             <Button
               variant='secondary'
               size='sm'
@@ -257,19 +299,33 @@ function PipelinePage() {
             </ul>
           </section>
         )}
+        {pipeline.buildsLocked && (
+          <p className='text-[13px] text-foreground-muted'>{copy.buildsLocked}</p>
+        )}
         {stages.map((stage) => (
           <section key={stage.name}>
-            <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>{stage.name}</h3>
+            <div className='mb-1.5 flex h-6 items-center'>
+              <h3 className='flex-1 text-xs font-medium text-foreground-subtle'>{stage.name}</h3>
+              <RunBuild
+                jobs={stage.jobs}
+                disabled={runCheck.isPending}
+                onRun={(checkId) => runCheck.mutate(checkId)}
+              />
+            </div>
             <ul className='overflow-hidden rounded-xl bg-well ring-1 ring-line'>
               {stage.jobs.map((job) => (
                 <RowMenu
                   key={job.id}
                   items={() => [
-                    { label: COPY.menus.openJob, onSelect: () => void openUrl(job.webUrl) },
-                    {
-                      label: COPY.menus.copyLink,
-                      onSelect: () => void navigator.clipboard.writeText(job.webUrl)
-                    },
+                    ...(job.webUrl
+                      ? [
+                          { label: COPY.menus.openJob, onSelect: () => void openUrl(job.webUrl) },
+                          {
+                            label: COPY.menus.copyLink,
+                            onSelect: () => void navigator.clipboard.writeText(job.webUrl)
+                          }
+                        ]
+                      : []),
                     {
                       label: COPY.menus.copyName,
                       onSelect: () => void navigator.clipboard.writeText(job.name)
@@ -280,12 +336,13 @@ function PipelinePage() {
                     <div className='flex items-center transition-colors hover:bg-surface-1'>
                       <button
                         type='button'
+                        disabled={!hasLog(job) && !job.webUrl}
                         onClick={() =>
-                          github
-                            ? void openUrl(job.webUrl)
-                            : setOpenJob(openJob === job.id ? null : job.id)
+                          hasLog(job)
+                            ? setOpenJob(openJob === job.id ? null : job.id)
+                            : void openUrl(job.webUrl)
                         }
-                        aria-expanded={openJob === job.id}
+                        aria-expanded={hasLog(job) ? openJob === job.id : undefined}
                         className='flex h-9 min-w-0 flex-1 items-center gap-3 px-3 text-left'
                       >
                         <span className={cn('size-2 rounded-full', dot(job.status))} />
@@ -295,7 +352,7 @@ function PipelinePage() {
                           {seconds(job.durationSecs)}
                         </span>
                       </button>
-                      {!github &&
+                      {host.jobControls &&
                         ['failed', 'canceled', 'success', 'manual'].includes(job.status) && (
                           <button
                             type='button'
@@ -310,13 +367,7 @@ function PipelinePage() {
                         )}
                     </div>
                     {openJob === job.id && (
-                      <JobLog
-                        instanceId={instanceId}
-                        projectId={projectId}
-                        jobId={job.id}
-                        jobName={job.name}
-                        failed={job.status === 'failed'}
-                      />
+                      <JobLog instanceId={instanceId} projectId={projectId} job={job} />
                     )}
                   </li>
                 </RowMenu>

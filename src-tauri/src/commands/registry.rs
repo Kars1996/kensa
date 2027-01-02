@@ -185,6 +185,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
         commands::inbox::detail::retry_pipeline,
         commands::inbox::detail::retry_job,
         commands::inbox::detail::get_job_log,
+        commands::inbox::detail::get_build_log,
+        commands::inbox::detail::run_check,
         commands::git_ops::commit_changes,
         commands::git_ops::push_branch,
         commands::git_ops::pull_branch,
