@@ -1,6 +1,5 @@
 use serde_json::Value;
 
-use crate::providers::azure_markup::html_to_markdown;
 use crate::providers::issues::{
     Issue, IssueLabel, IssueState, RequestState, ReviewerTally, summarize_states,
 };
@@ -30,8 +29,6 @@ pub const LIST_FIELDS: &[&str] = &[
     "System.TeamProject",
     "System.CommentCount",
 ];
-
-pub(super) const DESCRIPTION: &str = "System.Description";
 
 pub fn web_url(org_url: &str, project: &str, id: i32) -> String {
     format!("{org_url}/{}/_workitems/edit/{id}", percent_encode(project))
@@ -162,11 +159,6 @@ pub fn reviewer_tally(pull: &Value) -> ReviewerTally {
 /// requests there are in all.
 pub fn state_of_requests(known: &[RequestState], total: usize) -> RequestState {
     summarize_states(known, total.saturating_sub(known.len()))
-}
-
-/// The description of a work item as Markdown.
-pub fn description_of(item: &Value) -> String {
-    html_to_markdown(item["fields"][DESCRIPTION].as_str().unwrap_or_default())
 }
 
 /// The address Azure uses for a work item in a relation.

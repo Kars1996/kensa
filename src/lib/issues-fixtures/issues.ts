@@ -25,7 +25,8 @@ import {
   find,
   inScope,
   rows,
-  statesOf
+  statesOf,
+  textsFor
 } from '@/lib/issues-fixtures/data';
 import { requestsOf } from '@/lib/issues-fixtures/requests';
 import { clone, offline, partial, wait } from '@/lib/issues-fixtures/util';
@@ -93,6 +94,7 @@ function detailOf(row: Fixture): IssueDetail {
       requestState: summarize(requestsOf(row).map((item) => item.state))
     },
     description: row.description,
+    texts: row.texts,
     comments: row.comments,
     events: row.events,
     requests: requestsOf(row),
@@ -141,6 +143,9 @@ export function fixtureUpdate(id: number, patch: IssuePatch) {
   const issue = row.issue;
   if (patch.title) issue.title = patch.title;
   if (patch.description != null) row.description = patch.description;
+  for (const text of row.texts) {
+    text.body = patch.texts?.find((item) => item.field === text.field)?.body ?? text.body;
+  }
   if (patch.state) {
     const state = statesOf(issue.kind).find((item) => item.name === patch.state);
     if (state) {
@@ -237,7 +242,14 @@ export function fixtureCreate(issue: NewIssue) {
     updatedAt: new Date().toISOString(),
     webUrl: `https://dev.azure.com/example/${issue.project}/_workitems/edit/${id}`
   };
-  rows().unshift({ issue: created, description: issue.description, comments: [], events: [] });
+  const bug = issue.kind === 'Bug';
+  rows().unshift({
+    issue: created,
+    description: bug ? '' : issue.description,
+    texts: textsFor(issue.kind, bug ? issue.description : ''),
+    comments: [],
+    events: []
+  });
   return wait(clone(created), 260);
 }
 

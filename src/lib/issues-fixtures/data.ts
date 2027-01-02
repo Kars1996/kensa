@@ -6,6 +6,7 @@ import type {
   IssueLabel,
   IssuePerson,
   IssueState,
+  IssueText,
   KindStates
 } from '@/lib/bindings.gen';
 
@@ -201,9 +202,32 @@ const pickState = (random: () => number): IssueState => {
 export type Fixture = {
   issue: Issue;
   description: string;
+  texts: IssueText[];
   comments: IssueComment[];
   events: IssueEvent[];
 };
+
+/** The long texts each kind has in the Agile process. */
+export function textsFor(kind: string, reproSteps = ''): IssueText[] {
+  const criteria = {
+    field: 'Microsoft.VSTS.Common.AcceptanceCriteria',
+    name: 'Acceptance Criteria',
+    body: '',
+    leads: false
+  };
+  if (kind === 'User Story') return [criteria];
+  if (kind !== 'Bug') return [];
+  return [
+    {
+      field: 'Microsoft.VSTS.TCM.ReproSteps',
+      name: 'Repro Steps',
+      body: reproSteps,
+      leads: true
+    },
+    criteria,
+    { field: 'Microsoft.VSTS.TCM.SystemInfo', name: 'System Info', body: '', leads: false }
+  ];
+}
 
 let store: Fixture[] | null = null;
 
@@ -301,8 +325,15 @@ function build(): Fixture[] {
         change: { field: 'state', from: 'Active', to: issue.state }
       }
     ];
-    const description = `## Summary\n\n${title}.\n\n### Steps\n\n1. Open the app\n2. Do the thing\n3. Watch it fail\n\n### Expected\n\nIt works. See \`config.ts\` for the relevant switch.\n`;
-    return { issue, description, comments, events };
+    const steps = `1. Open the app\n2. Do the thing\n3. Watch it fail\n\n**Expected:** it works. See \`config.ts\` for the relevant switch.\n`;
+    const bug = kind === 'Bug';
+    return {
+      issue,
+      description: bug ? '' : `${title}.\n\nSee \`config.ts\` for the relevant switch.\n`,
+      texts: textsFor(kind, bug ? steps : ''),
+      comments,
+      events
+    };
   });
 }
 

@@ -1,5 +1,6 @@
 import type {
   Issue,
+  IssueDetail,
   IssueFilter,
   IssueLabel,
   IssueOptions,
@@ -21,6 +22,28 @@ const CATEGORY_ORDER: StatusCategory[] = ['started', 'todo', 'backlog', 'done', 
 export const CLOSED_CATEGORIES: StatusCategory[] = ['done', 'canceled'];
 
 export const PRIORITIES = [1, 2, 3, 4, 0] as const;
+
+/** `null` is the description, which every issue has. The others go by the host's own field name. */
+export type IssueTextPart = { field: string | null; name: string; body: string };
+
+/** The long texts of an issue in the order its host shows them: a bug starts with repro steps. */
+export function textParts(
+  { description, texts }: Pick<IssueDetail, 'description' | 'texts'>,
+  descriptionName: string
+): IssueTextPart[] {
+  return [
+    ...texts.filter((text) => text.leads),
+    { field: null, name: descriptionName, body: description },
+    ...texts.filter((text) => !text.leads)
+  ];
+}
+
+/** The same texts as one piece of Markdown, each under its name when there are several. */
+export function joinedText(detail: Pick<IssueDetail, 'description' | 'texts'>, name: string) {
+  const parts = textParts(detail, name).filter((part) => part.body.trim());
+  if (parts.length === 1) return parts[0].body;
+  return parts.map((part) => `## ${part.name}\n\n${part.body.trim()}`).join('\n\n');
+}
 
 /** How a click on a row or card changes the selection: one more or fewer, or everything up to it. */
 export type SelectMode = 'toggle' | 'range';

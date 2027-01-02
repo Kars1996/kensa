@@ -209,12 +209,35 @@ pub struct LinkedCommit {
     pub web_url: String,
 }
 
+/// A long text an issue has beside its description, such as the repro steps of a bug.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueText {
+    /// The host's own name for the field, which an edit sends back.
+    pub field: String,
+    pub name: String,
+    /// Markdown.
+    pub body: String,
+    /// The host's own page starts with this text, before the description.
+    pub leads: bool,
+}
+
+/// The new body of one long text.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueTextPatch {
+    pub field: String,
+    /// Markdown.
+    pub body: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IssueDetail {
     pub issue: Issue,
     /// Markdown.
     pub description: String,
+    pub texts: Vec<IssueText>,
     pub comments: Vec<IssueComment>,
     pub events: Vec<IssueEvent>,
     pub requests: Vec<LinkedRequest>,
@@ -327,6 +350,7 @@ pub struct IssuePatch {
     pub title: Option<String>,
     /// Markdown.
     pub description: Option<String>,
+    pub texts: Vec<IssueTextPatch>,
     pub state: Option<String>,
     pub assignee_id: Field<String>,
     pub priority: Field<u8>,
@@ -436,6 +460,7 @@ mod tests {
         let detail = |id: i32| IssueDetail {
             issue: Issue { id, ..row(1, &[]) },
             description: String::new(),
+            texts: Vec::new(),
             comments: Vec::new(),
             events: Vec::new(),
             requests: Vec::new(),

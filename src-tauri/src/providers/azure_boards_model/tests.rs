@@ -5,6 +5,7 @@ use crate::providers::issues::{
     RequestState, ReviewerTally, StatusCategory,
 };
 
+use super::fields::{DESCRIPTION, text_of};
 use super::patch::{create_operations, patch_needs_item, patch_operations};
 use super::people::{assignee_value, is_identity_id, person_from};
 use super::states::{
@@ -16,7 +17,7 @@ use super::wiql::{
     union_ids, wiql_ids,
 };
 use super::work_items::{
-    description_of, estimate_field, issue_from, request_state_of,
+    estimate_field, issue_from, request_state_of,
     reviewer_tally, state_of_requests,
 };
 
@@ -115,7 +116,7 @@ fn maps_a_work_item_to_an_issue() {
     let assignee = issue.assignee.unwrap();
     assert_eq!(assignee.id, "d291b0c4-a05c-4ea6-8df1-4b41d5f39eff");
     assert_eq!(assignee.avatar_url, None);
-    assert_eq!(description_of(&work_item()), "Cannot **sign in**");
+    assert_eq!(text_of(&work_item(), DESCRIPTION), "Cannot **sign in**");
 }
 
 #[test]
@@ -372,7 +373,7 @@ fn builds_create_operations() {
         iteration: None,
         parent_id: None,
     };
-    let ops = create_operations(&issue, ORG);
+    let ops = create_operations(&issue, ORG, DESCRIPTION);
     assert_eq!(ops.len(), 2);
     assert_eq!(ops[1]["path"], "/fields/System.Tags");
 }
@@ -391,13 +392,13 @@ fn create_sets_state_sprint_and_parent_without_a_second_call() {
         iteration: Some("P\\Sprint 2".to_owned()),
         parent_id: Some(12),
     };
-    let ops = create_operations(&issue, ORG);
+    let ops = create_operations(&issue, ORG, DESCRIPTION);
     assert_eq!(ops[1], json!({"op": "add", "path": "/fields/System.State", "value": "Active"}));
     assert_eq!(ops[2]["path"], "/fields/System.IterationPath");
     assert_eq!(ops[3]["path"], "/relations/-");
     assert_eq!(ops[3]["value"]["url"], "https://dev.azure.com/o/_apis/wit/workItems/12");
     let blank = NewIssue { state: Some(String::new()), iteration: Some(String::new()), parent_id: None, ..issue };
-    assert_eq!(create_operations(&blank, ORG).len(), 1);
+    assert_eq!(create_operations(&blank, ORG, DESCRIPTION).len(), 1);
 }
 
 fn pull_link(id: i32) -> Value {

@@ -11,7 +11,14 @@ import { keysLabel } from '@/lib/shortcuts';
 import { COPY } from '@/constants';
 
 type Props = {
+  title: string;
   value: string;
+  /** Said in place of an empty text. */
+  empty: string;
+  /** Start with the editor open, for a text that is being added. */
+  startOpen?: boolean;
+  /** The editor closed with nothing in it. */
+  onEmpty?: () => void;
   instanceId: number;
   /** The issue the description belongs to, so an attached file is attached to it too. */
   issueId: number;
@@ -21,13 +28,24 @@ type Props = {
 };
 
 /**
- * The description. It saves when the box loses focus and with ⌘↵, and Escape puts the old text
- * back. A click on the text starts editing, as the host's own page does.
+ * The description or another long text. It saves when the box loses focus and with ⌘↵, and Escape
+ * puts the old text back. A click on the text starts editing, as the host's own page does.
  */
-export function IssueDescription({ value, instanceId, issueId, project, saving, onSave }: Props) {
+export function IssueDescription({
+  title,
+  value,
+  empty,
+  startOpen = false,
+  onEmpty,
+  instanceId,
+  issueId,
+  project,
+  saving,
+  onSave
+}: Props) {
   const copy = COPY.issues.detail;
   const upload = useIssueUpload(instanceId, issueId);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startOpen);
   const [draft, setDraft] = useState(value);
   const [uploading, setUploading] = useState(0);
 
@@ -37,6 +55,7 @@ export function IssueDescription({ value, instanceId, issueId, project, saving, 
   };
   const finish = (keep: boolean) => {
     setEditing(false);
+    if (!(keep ? draft : value).trim()) onEmpty?.();
     // A refused save opens the editor again with the text.
     if (keep && draft !== value) onSave(draft).catch(() => setEditing(true));
   };
@@ -44,7 +63,7 @@ export function IssueDescription({ value, instanceId, issueId, project, saving, 
   return (
     <Card
       variant='plain'
-      title={copy.description}
+      title={title}
       action={
         !editing && (
           <Button variant='ghost' size='sm' onClick={start}>
@@ -72,7 +91,7 @@ export function IssueDescription({ value, instanceId, issueId, project, saving, 
             projectId={0}
             projectPath={project}
             upload={upload}
-            placeholder={copy.addDescription}
+            placeholder={title}
             onModEnter={() => finish(true)}
             onEscape={() => finish(false)}
             onUploading={setUploading}
@@ -110,7 +129,7 @@ export function IssueDescription({ value, instanceId, issueId, project, saving, 
           onClick={start}
           className='text-left text-[13.5px] text-foreground-subtle transition-colors hover:text-foreground-muted'
         >
-          {copy.noDescription}
+          {empty}
         </button>
       )}
     </Card>

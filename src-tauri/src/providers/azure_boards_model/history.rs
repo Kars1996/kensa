@@ -104,12 +104,16 @@ pub fn events_from(updates: &Value) -> Vec<IssueEvent> {
         .collect()
 }
 
-/// A comment. Azure says in `format` whether the text is Markdown or HTML, and old comments have
-/// no format, which means HTML.
+/// Azure says in `format` whether the text of a comment is Markdown or HTML. Old comments have no
+/// format, which means HTML.
+pub fn is_markdown_comment(comment: &Value) -> bool {
+    comment["format"].as_str().is_some_and(|format| format.eq_ignore_ascii_case("markdown"))
+}
+
 pub fn comment_from(comment: &Value) -> Option<IssueComment> {
     let id = comment["id"].as_i64().or_else(|| comment["commentId"].as_i64())?;
     let text = comment["text"].as_str().unwrap_or_default();
-    let body = if comment["format"].as_str() == Some("markdown") {
+    let body = if is_markdown_comment(comment) {
         text.trim().to_owned()
     } else {
         html_to_markdown(text)

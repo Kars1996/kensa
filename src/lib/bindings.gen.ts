@@ -1164,6 +1164,7 @@ export type IssueDetail = {
 	issue: Issue,
 	/**  Markdown. */
 	description: string,
+	texts: IssueText[],
 	comments: IssueComment[],
 	events: IssueEvent[],
 	requests: LinkedRequest[],
@@ -1257,6 +1258,7 @@ export type IssuePatch = {
 	title?: string | null,
 	/**  Markdown. */
 	description?: string | null,
+	texts?: IssueTextPatch[],
 	state?: string | null,
 	assigneeId?: Field<string>,
 	priority?: Field<number>,
@@ -1290,6 +1292,24 @@ export type IssueScope = "assigned" | "created" | "sprint" | "recent" | "all";
 export type IssueState = {
 	name: string,
 	category: StatusCategory,
+};
+
+/**  A long text an issue has beside its description, such as the repro steps of a bug. */
+export type IssueText = {
+	/**  The host's own name for the field, which an edit sends back. */
+	field: string,
+	name: string,
+	/**  Markdown. */
+	body: string,
+	/**  The host's own page starts with this text, before the description. */
+	leads: boolean,
+};
+
+/**  The new body of one long text. */
+export type IssueTextPatch = {
+	field: string,
+	/**  Markdown. */
+	body: string,
 };
 
 /**  An answer that should be JSON, and how it was asked for. */
