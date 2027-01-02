@@ -22,7 +22,7 @@ use super::discussions::{
 };
 use super::inbox::row_of;
 use super::model::{AzIteration, AzPull, AzReviewer, List, state_of};
-use super::write::{label_delete, label_diff, label_post, split_draft_title};
+use super::write::{file_push, label_delete, label_diff, label_post, split_draft_title};
 use super::{merge_state, pipeline_status, Target};
 
 fn position_in(context: &str) -> NotePosition {
@@ -262,6 +262,14 @@ fn builds_the_context_of_a_line_comment() {
     let old_side = CommentPosition { new_line: None, old_line: Some(3), start_line: None, ..position };
     let context = line_context(&old_side, 1).unwrap();
     assert_eq!((&context["leftFileStart"]["line"], &context["leftFileEnd"]["line"]), (&json!(3), &json!(3)));
+}
+
+#[test]
+fn a_suggestion_is_pushed_on_top_of_the_commit_it_was_built_from() {
+    let push = file_push("feat/a", "abc", "src/a.ts", "new text", "Apply suggestion");
+    assert_eq!(push["refUpdates"][0], json!({ "name": "refs/heads/feat/a", "oldObjectId": "abc" }));
+    assert_eq!(push["commits"][0]["changes"][0]["item"]["path"], "/src/a.ts");
+    assert_eq!(push["commits"][0]["changes"][0]["newContent"]["content"], "new text");
 }
 
 #[test]

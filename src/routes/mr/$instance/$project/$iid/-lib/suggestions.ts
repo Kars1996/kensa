@@ -1,6 +1,11 @@
 type NoteSegment =
   | { type: 'text'; text: string }
-  | { type: 'suggestion'; above: number; below: number; lines: string[] };
+  | {
+      type: 'suggestion';
+      /** The lines around the comment to replace too. `null` when the block names none. */
+      around: { above: number; below: number } | null;
+      lines: string[];
+    };
 
 // ```suggestion, or ```suggestion:-2+1 to also replace two lines above and one below.
 const FENCE = /```suggestion(?::-(\d+)\+(\d+))?[^\n]*\n([\s\S]*?)\n?```/g;
@@ -14,8 +19,7 @@ export function splitSuggestions(body: string): NoteSegment[] {
     if (start > last) segments.push({ type: 'text', text: body.slice(last, start) });
     segments.push({
       type: 'suggestion',
-      above: Number(match[1] ?? 0),
-      below: Number(match[2] ?? 0),
+      around: match[1] ? { above: Number(match[1]), below: Number(match[2]) } : null,
       lines: (match[3] ?? '').split('\n')
     });
     last = start + match[0].length;

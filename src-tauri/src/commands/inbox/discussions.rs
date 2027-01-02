@@ -75,11 +75,7 @@ pub async fn post_diff_comment(
     body: String,
     position: CommentPosition,
 ) -> AppResult<()> {
-    // A suggestion block only means something on a host that can apply it.
     let host = host_of(&state, instance_id).await?;
-    if !host.suggestions() && body.contains("```suggestion") {
-        return Err(host.unsupported());
-    }
     if position.kind == PositionKind::File && !host.file_comments() {
         return Err(host.unsupported());
     }

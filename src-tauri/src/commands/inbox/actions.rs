@@ -163,7 +163,7 @@ pub async fn merge_merge_request(
 }
 
 /// Apply a suggestion: commit the changed file to the merge request's branch. The text is built in
-/// the UI from the file at the head commit, so GitLab and GitHub are given the same thing.
+/// the UI from the file at the head commit, `head_sha`, so every host is given the same thing.
 #[tauri::command]
 #[specta::specta]
 #[allow(clippy::too_many_arguments)]
@@ -172,12 +172,16 @@ pub async fn apply_suggestion(
     instance_id: i32,
     project_id: i32,
     branch: String,
+    head_sha: String,
     path: String,
     content: String,
     message: String,
 ) -> AppResult<()> {
     if let Some((token, _, name)) = github_target(&state, instance_id, project_id).await? {
         return github_pulls::commit_file(&token, &name, &branch, &path, &content, &message).await;
+    }
+    if let Some(target) = azure_target(&state, instance_id, project_id).await? {
+        return azure_pulls::commit_file(&target, &branch, &head_sha, &path, &content, &message).await;
     }
     let api = api_for(&state, instance_id).await?;
     gitlab::commit_file(&api, project_id, &branch, &path, &content, &message).await
