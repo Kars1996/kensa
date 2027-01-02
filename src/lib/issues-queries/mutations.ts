@@ -44,6 +44,16 @@ export function patchCaches(
   );
 }
 
+/** An issue page with the long texts of an edit already in it. */
+const withTexts = (detail: IssueDetail, patch: IssuePatch): IssueDetail => ({
+  ...detail,
+  description: patch.description ?? detail.description,
+  texts: detail.texts.map((text) => ({
+    ...text,
+    body: patch.texts?.find((item) => item.field === text.field)?.body ?? text.body
+  }))
+});
+
 type UpdateVariables = { issue: Issue; patch: IssuePatch; change: RowChange };
 
 /**
@@ -64,16 +74,13 @@ export function useIssueActions() {
     onMutate: async ({ issue, patch, change }) => {
       await client.cancelQueries({ queryKey: queryKeys.issues });
       patchCaches(client, issue, (row) => applyChange(row, change));
-      if (patch.description !== undefined && patch.description !== null) {
-        const description = patch.description;
-        client.setQueriesData<IssueDetail>({ queryKey: [...queryKeys.issues, 'detail'] }, (old) =>
-          old && issueKey(old.issue) === issueKey(issue) ? { ...old, description } : old
-        );
-      }
+      client.setQueriesData<IssueDetail>({ queryKey: [...queryKeys.issues, 'detail'] }, (old) =>
+        old && issueKey(old.issue) === issueKey(issue) ? withTexts(old, patch) : old
+      );
     },
     onError: (error, { issue }) => {
       patchCaches(client, issue, () => issue);
-      // The description is not on the row, so the page asks again for the saved text.
+      // The long texts are not on the row, so the page asks again for the saved text.
       void client.invalidateQueries({ queryKey: [...queryKeys.issues, 'detail'] });
       showError(COPY.issues.errors.update, describeError(error));
     },

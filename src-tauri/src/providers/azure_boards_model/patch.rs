@@ -1,10 +1,10 @@
 use serde_json::{json, Value};
 
-use crate::providers::azure_markup::markdown_to_html;
 use crate::providers::issues::{Field, IssuePatch, NewIssue};
 
+use super::fields::{DESCRIPTION, text_operations};
 use super::relations::{parse_relations, remove_relation_operation};
-use super::work_items::{DESCRIPTION, estimate_field, work_item_url};
+use super::work_items::{estimate_field, work_item_url};
 
 fn field_op(op: &str, field: &str, value: Value) -> Value {
     json!({ "op": op, "path": format!("/fields/{field}"), "value": value })
@@ -15,9 +15,14 @@ fn tags_text(labels: &[String]) -> String {
 }
 
 /// Whether an edit has to read the work item first: a parent change needs the relation to replace,
-/// an estimate needs the field this process uses, and a cleared sprint needs the project root.
+/// an estimate needs the field this process uses, a cleared sprint needs the project root, and a
+/// long text needs the format it is kept in.
 pub fn patch_needs_item(patch: &IssuePatch) -> bool {
-    patch.estimate != Field::Keep || patch.parent_id != Field::Keep || patch.iteration == Field::Clear
+    patch.description.is_some()
+        || !patch.texts.is_empty()
+        || patch.estimate != Field::Keep
+        || patch.parent_id != Field::Keep
+        || patch.iteration == Field::Clear
 }
 
 /// Where the parent relation sits in the relations of a work item.
@@ -52,8 +57,7 @@ fn remove_field_op(field: &str) -> Value {
     json!({ "op": "remove", "path": format!("/fields/{field}") })
 }
 
-/// The operations of an edit. Only fields that are set are sent. HTML is written for the
-/// description, see `azure_markup`. `item` is the work item as it is now, with relations, and is
+/// The operations of an edit. Only fields that are set are sent. `item` is the work item as it is now, with relations, and is
 /// needed when `patch_needs_item` says so.
 pub fn patch_operations(patch: &IssuePatch, org_url: &str, item: Option<&Value>) -> Vec<Value> {
     let mut ops = Vec::new();
@@ -61,7 +65,10 @@ pub fn patch_operations(patch: &IssuePatch, org_url: &str, item: Option<&Value>)
         ops.push(field_op("add", "System.Title", json!(title)));
     }
     if let Some(description) = &patch.description {
-        ops.push(field_op("add", DESCRIPTION, json!(markdown_to_html(description))));
+        ops.extend(text_operations(item, DESCRIPTION, description));
+    }
+    for text in &patch.texts {
+        ops.extend(text_operations(item, &text.field, &text.body));
     }
     // The type goes before the state, so a state of the new type is checked against the new type.
     if let Some(kind) = &patch.kind {
@@ -110,11 +117,12 @@ pub fn patch_operations(patch: &IssuePatch, org_url: &str, item: Option<&Value>)
     ops
 }
 
-/// The operations that create a work item. Empty optional fields are left out.
-pub fn create_operations(issue: &NewIssue, org_url: &str) -> Vec<Value> {
+/// The operations that create a work item. Empty optional fields are left out. `description_field`
+/// is where the type keeps its description.
+pub fn create_operations(issue: &NewIssue, org_url: &str, description_field: &str) -> Vec<Value> {
     let mut ops = vec![field_op("add", "System.Title", json!(issue.title))];
     if !issue.description.trim().is_empty() {
-        ops.push(field_op("add", DESCRIPTION, json!(markdown_to_html(&issue.description))));
+        ops.extend(text_operations(None, description_field, &issue.description));
     }
     if let Some(assignee) = issue.assignee_id.as_deref().filter(|id| !id.is_empty()) {
         ops.push(field_op("add", "System.AssignedTo", json!(assignee)));

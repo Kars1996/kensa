@@ -13,6 +13,7 @@ import {
   type HandoverWords
 } from '@/lib/handover-model';
 import { commands } from '@/lib/ipc';
+import { joinedText } from '@/lib/issues-model';
 import { issueDetailQuery } from '@/lib/issues-queries/detail';
 import { mrKeyOf } from '@/lib/keys';
 import {
@@ -24,7 +25,7 @@ import {
 } from '@/lib/queries';
 import { findRepos } from '@/lib/work-flow';
 
-import { WORK_COPY } from '@/constants';
+import { COPY, WORK_COPY } from '@/constants';
 
 const copy = WORK_COPY.note;
 
@@ -240,7 +241,7 @@ async function issueFacts(
     kind: 'issue',
     title: detail.issue.title,
     mark: detail.issue.key,
-    description: detail.description,
+    description: joinedText(detail, COPY.issues.detail.description),
     state: detail.issue.state,
     issue: {
       key: detail.issue.key,

@@ -5,7 +5,8 @@ import {
   type Fixture,
   ME,
   PROJECTS,
-  rows
+  rows,
+  textsFor
 } from '@/lib/issues-fixtures/data';
 import { fail } from '@/lib/issues-fixtures/issues';
 import { clone, failDelete, wait } from '@/lib/issues-fixtures/util';
@@ -89,6 +90,7 @@ export function fixtureRestore(id: number) {
       requestState: 'none' as const
     },
     description: '',
+    texts: textsFor(entry.meta.kind),
     comments: [],
     events: []
   };

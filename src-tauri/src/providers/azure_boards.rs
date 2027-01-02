@@ -19,7 +19,8 @@ use crate::providers::azure_people;
 use crate::providers::azure_boards_model::{
     LIST_FIELDS, PullRequestLink, assignee_value, attachment_markdown, build_wiql, category_in, closed_names,
     done_state, state_operation,
-    comment_from, create_operations, deleted_from, delete_path, description_of, events_from,
+    DESCRIPTION, FieldDef, description_field, fields_from, is_markdown_comment, text_of, texts_of,
+    comment_from, create_operations, deleted_from, delete_path, events_from,
     is_identity_id, issue_from, iteration_paths_from, me_from_connection, order_ids_wiql, page_of,
     parse_relations, patch_needs_item, patch_operations, person_from, recycle_bin_details_path,
     recycle_bin_path, request_state_of, restore_body, reviewer_tally, states_from, team_wiql_path,
@@ -99,6 +100,44 @@ async fn type_states(org: &Org, project: &str, kind: &str) -> Vec<IssueState> {
         cache.insert(cache_key, states.clone());
     }
     states
+}
+
+/// The fields of each work item type and of each organisation, kept like the states are. The first
+/// key is the one of `states_key` and the second the address of the organisation.
+static FIELDS: LazyLock<Mutex<HashMap<String, Vec<FieldDef>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static ORG_FIELDS: LazyLock<Mutex<HashMap<String, Value>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+
+async fn org_fields(org: &Org) -> Option<Value> {
+    if let Some(found) = ORG_FIELDS.lock().ok().and_then(|cache| cache.get(&org.url).cloned()) {
+        return Some(found);
+    }
+    let answer = get(org, &format!("_apis/wit/fields?api-version={API_VERSION}")).await.ok()?;
+    if let Ok(mut cache) = ORG_FIELDS.lock() {
+        cache.insert(org.url.clone(), answer.clone());
+    }
+    Some(answer)
+}
+
+/// The fields one type has. When they cannot be read the answer is empty and is not kept.
+async fn type_fields(org: &Org, project: &str, kind: &str) -> Vec<FieldDef> {
+    let cache_key = states_key(&org.url, project, kind);
+    if let Some(found) = FIELDS.lock().ok().and_then(|cache| cache.get(&cache_key).cloned()) {
+        return found;
+    }
+    let path = format!(
+        "{}/_apis/wit/workitemtypes/{}/fields?api-version={API_VERSION}",
+        percent_encode(project),
+        percent_encode(kind)
+    );
+    let (of_type, of_org) = tokio::join!(get(org, &path), org_fields(org));
+    let (Ok(of_type), Some(of_org)) = (of_type, of_org) else {
+        return Vec::new();
+    };
+    let fields = fields_from(&of_type, &of_org);
+    if let Ok(mut cache) = FIELDS.lock() {
+        cache.insert(cache_key, fields.clone());
+    }
+    fields
 }
 
 /// The finished state names of each project, kept for the life of the app like the states are.
@@ -425,13 +464,14 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
     issue.child_count = u32::try_from(relations.children.len()).ok();
     let parent_id = relations.parent.or(issue.parent_id);
     let related_ids: Vec<i32> = parent_id.into_iter().chain(relations.children.iter().copied()).collect();
-    let (comments, events, (related, related_ok), requests, commits, me) = tokio::join!(
+    let (comments, events, (related, related_ok), requests, commits, me, fields) = tokio::join!(
         comments_of(org, &project, id),
         history_of(org, id),
         rows_checked(org, &related_ids),
         linked_requests(org, &relations.pull_requests),
         azure_links::linked_commits(org, &relations.commits),
         current_user(org),
+        type_fields(org, &project, &kind),
     );
     let (parents, children): (Vec<Issue>, Vec<Issue>) =
         related.into_iter().partition(|row| Some(row.id) == parent_id);
@@ -441,7 +481,8 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
     let known: Vec<_> = requests.iter().map(|request| request.state).collect();
     issue.request_state = crate::providers::azure_boards_model::state_of_requests(&known, unique_requests);
     Ok(IssueDetail {
-        description: description_of(&item),
+        description: text_of(&item, DESCRIPTION),
+        texts: texts_of(&item, &fields),
         comments: comments?,
         events: events?,
         partial: !related_ok || requests.len() < unique_requests,
@@ -598,7 +639,8 @@ fn unreadable_comment() -> AppError {
     AppError::Network("Azure DevOps sent a comment Kensa could not read.".to_owned())
 }
 
-/// Change the text of a comment. Azure lets only its author do this.
+/// Change the text of a comment. Azure lets only its author do this. A comment that is kept as
+/// Markdown stays Markdown, so it is read first.
 pub async fn edit_comment(org: &Org, id: i32, comment_id: &str, body: &str) -> AppResult<IssueComment> {
     let project = project_of(org, id).await?;
     let path = format!(
@@ -606,8 +648,13 @@ pub async fn edit_comment(org: &Org, id: i32, comment_id: &str, body: &str) -> A
         percent_encode(&project),
         percent_encode(comment_id)
     );
-    let html = crate::providers::azure_markup::markdown_to_html(body);
-    let answer = send(org, Method::PATCH, &path, &json!({ "text": html })).await?;
+    let current = get(org, &path).await?;
+    let answer = if is_markdown_comment(&current) {
+        send(org, Method::PATCH, &format!("{path}&format=markdown"), &json!({ "text": body })).await?
+    } else {
+        let html = crate::providers::azure_markup::markdown_to_html(body);
+        send(org, Method::PATCH, &path, &json!({ "text": html })).await?
+    };
     comment_from(&answer).ok_or_else(unreadable_comment)
 }
 
@@ -702,7 +749,9 @@ pub async fn create_issue(org: &Org, issue: &NewIssue) -> AppResult<Issue> {
     // A new item starts in the first state of its type. Asking for another one in the same call is
     // refused by many processes, so it is set afterwards and a refusal only leaves the default.
     let wanted_state = issue.state.take().filter(|state| !state.is_empty());
-    let item = send_patch(org, Method::POST, &path, &create_operations(&issue, &org.url)).await?;
+    let fields = type_fields(org, &issue.project, &kind).await;
+    let ops = create_operations(&issue, &org.url, description_field(&fields));
+    let item = send_patch(org, Method::POST, &path, &ops).await?;
     let id = item["id"].as_i64();
     let current = item["fields"]["System.State"].as_str().unwrap_or_default().to_owned();
     if let (Some(state), Some(id)) = (wanted_state, id)

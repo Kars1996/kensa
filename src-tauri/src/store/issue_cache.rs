@@ -305,6 +305,7 @@ mod tests {
         let detail = IssueDetail {
             issue: issue(1, "One"),
             description: String::new(),
+            texts: Vec::new(),
             comments: Vec::new(),
             events: Vec::new(),
             requests: Vec::new(),

@@ -44,9 +44,9 @@ import { SyncSlot } from '../-components/issue-list-status';
 import { Breadcrumb } from '../-components/issue-parents';
 import type { FieldPickerKind } from '../-components/issue-picker';
 import { IssueActivity } from './-components/issue-activity';
-import { IssueDescription } from './-components/issue-description';
 import { LinkedCommits, LinkedRequests, SubIssues } from './-components/issue-links';
 import { IssueProperties } from './-components/issue-properties';
+import { IssueTexts } from './-components/issue-texts';
 
 export const Route = createFileRoute('/issues/$instance/$id')({ component: IssuePage });
 
@@ -316,15 +316,10 @@ function IssuePage() {
                     {issue.title}
                   </h1>
                 )}
-                <IssueDescription
-                  value={detail.description}
-                  instanceId={issue.instanceId}
-                  issueId={issue.id}
-                  project={issue.project}
+                <IssueTexts
+                  detail={detail}
                   saving={update.isPending}
-                  onSave={(description) =>
-                    update.mutateAsync({ issue, patch: { description }, change: {} })
-                  }
+                  onSave={(patch) => update.mutateAsync({ issue, patch, change: {} })}
                 />
                 {detail.partial && (
                   <p role='status' className='text-[12.5px] text-foreground-subtle'>

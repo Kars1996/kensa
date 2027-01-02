@@ -74,7 +74,7 @@ export const ISSUES_DETAIL_COPY = {
     titleHint: 'Double-click to rename',
     description: 'Description',
     noDescription: 'No description yet. Add one to give the issue some context.',
-    addDescription: 'Add a description',
+    addText: (name: string) => `Add ${name.toLowerCase()}`,
     edit: 'Edit',
     save: 'Save',
     saving: 'Saving…',

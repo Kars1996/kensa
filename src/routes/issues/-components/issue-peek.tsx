@@ -9,6 +9,7 @@ import { IssuePeekTodos } from '@/components/personal/place-cards';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Issue } from '@/lib/bindings.gen';
+import { textParts } from '@/lib/issues-model';
 import { useIssueDetail } from '@/lib/issues-queries/detail';
 import { keysLabel } from '@/lib/shortcuts';
 
@@ -69,6 +70,8 @@ export function IssuePeek({
       .sort((a, b) => b.at.localeCompare(a.at))
       .slice(0, LATEST);
   }, [data]);
+
+  const texts = data ? textParts(data, copy.description).filter((part) => part.body.trim()) : [];
 
   return (
     <motion.aside
@@ -172,28 +175,34 @@ export function IssuePeek({
           title={issue.title}
           requests={data?.requests}
         />
-        <section aria-label={copy.description}>
-          <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>{copy.description}</h3>
-          {data ? (
-            data.description.trim() ? (
-              <Markdown
-                source={data.description}
-                instanceId={issue.instanceId}
-                projectId={0}
-                projectPath={issue.project}
-              />
-            ) : (
+        {texts.map((text) => (
+          <section key={text.name} aria-label={text.name}>
+            <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>{text.name}</h3>
+            <Markdown
+              source={text.body}
+              instanceId={issue.instanceId}
+              projectId={0}
+              projectPath={issue.project}
+            />
+          </section>
+        ))}
+        {texts.length === 0 && (
+          <section aria-label={copy.description}>
+            <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>
+              {copy.description}
+            </h3>
+            {data ? (
               <p className='text-[13px] text-foreground-subtle'>{copy.noDescription}</p>
-            )
-          ) : error ? (
-            <p className='text-[13px] text-foreground-subtle'>{copy.failed}</p>
-          ) : (
-            <div aria-busy={isPending} className='flex flex-col gap-2'>
-              <Skeleton className='h-3 w-full bg-white/6' />
-              <Skeleton className='h-3 w-4/5 bg-white/6' />
-            </div>
-          )}
-        </section>
+            ) : error ? (
+              <p className='text-[13px] text-foreground-subtle'>{copy.failed}</p>
+            ) : (
+              <div aria-busy={isPending} className='flex flex-col gap-2'>
+                <Skeleton className='h-3 w-full bg-white/6' />
+                <Skeleton className='h-3 w-4/5 bg-white/6' />
+              </div>
+            )}
+          </section>
+        )}
         <section aria-label={copy.activity}>
           <h3 className='mb-1.5 text-xs font-medium text-foreground-subtle'>{copy.activity}</h3>
           {latest.length === 0 ? (
