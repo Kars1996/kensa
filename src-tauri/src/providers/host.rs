@@ -38,9 +38,10 @@ impl HostKind {
         }
     }
 
-    /// Comments can wait in a pending review and go out together. GitLab only.
+    /// Comments can wait in a pending review and go out together. GitLab keeps them itself. Azure
+    /// DevOps has no such thing, so Kensa keeps them on this machine.
     pub fn draft_notes(self) -> bool {
-        self == Self::Gitlab
+        self != Self::Github
     }
 
     /// Reviewers can be asked for and taken off a request. Every host has this.

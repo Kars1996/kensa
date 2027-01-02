@@ -49,6 +49,7 @@ export type {
   RemoteRepo,
   ReviewDecision,
   RepoStatus,
+  ThreadStatus,
   Unpushed
 } from './bindings.gen';
 

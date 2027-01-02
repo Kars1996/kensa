@@ -42,7 +42,7 @@ function AutoMerge({ instanceId, projectId, iid }: Props) {
     onError: (error) => showError(copy.autoMergeFailed, describeError(error))
   });
   const host = hostOf(instances.find((item) => item.id === instanceId));
-  if (!detail || !host.draftNotes || detail.state !== 'opened') return null;
+  if (!detail || host.kind !== 'gitlab' || detail.state !== 'opened') return null;
   const waiting = detail.pipelineStatus === 'running' || detail.pipelineStatus === 'pending';
   const canTurnOn = waiting && !detail.row.hasConflicts;
   const busy = merge.isPending || off.isPending;

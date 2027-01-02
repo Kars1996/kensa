@@ -6,7 +6,7 @@ use crate::error::{AppError, AppResult};
 use crate::providers::azure;
 use crate::providers::lenient::nullable;
 use crate::providers::model::{
-    CommentPosition, Discussion, Note, NotePosition, Person, PositionKind,
+    CommentPosition, Discussion, Note, NotePosition, Person, PositionKind, ThreadStatus,
 };
 
 use super::diff::{file_text, iteration_changes};
@@ -67,9 +67,14 @@ pub(super) async fn threads(target: &Target, number: i32) -> AppResult<Vec<AzThr
     Ok(list.value)
 }
 
+/// The status of a thread, or `None` for `unknown`, which Azure gives its own lines.
+fn status_of(status: &str) -> Option<ThreadStatus> {
+    serde_json::from_value(status.into()).ok()
+}
+
 /// Whether a thread was marked done. `active` and `pending` are still open.
 fn is_resolved(status: &str) -> bool {
-    matches!(status, "fixed" | "closed" | "wontFix" | "byDesign")
+    status_of(status).is_some_and(|status| !matches!(status, ThreadStatus::Active | ThreadStatus::Pending))
 }
 
 fn is_system(comment: &AzComment) -> bool {
@@ -150,6 +155,7 @@ pub(super) fn discussion_of(thread: &AzThread) -> Option<Discussion> {
             .collect(),
         resolvable,
         resolved,
+        status: status_of(&thread.status).filter(|_| resolvable),
     })
 }
 
@@ -292,17 +298,17 @@ pub async fn post_diff_comment(
         .map(|_| ())
 }
 
-/// Mark a thread done, or open it again.
-pub async fn resolve_thread(
+/// Say where a thread stands: open, or done for one of Azure's reasons.
+pub async fn set_thread_status(
     target: &Target,
     number: i32,
     thread_id: &str,
-    resolved: bool,
+    status: ThreadStatus,
 ) -> AppResult<()> {
     let id: i32 = thread_id
         .parse()
         .map_err(|_| AppError::InvalidInput("That thread id is not valid.".to_owned()))?;
-    let payload = json!({ "status": if resolved { "fixed" } else { "active" } });
+    let payload = json!({ "status": status });
     target
         .write(Method::PATCH, &format!("{}/threads/{id}", target.pull_path(number)), Some(&payload))
         .await

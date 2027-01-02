@@ -239,6 +239,7 @@ function activity(): Discussion[] {
     id: String(id),
     resolvable: true,
     resolved,
+    status: null,
     notes: notes.map((item) => ({ ...item, resolved }))
   });
   return [
@@ -246,6 +247,7 @@ function activity(): Discussion[] {
       id: '10',
       resolvable: false,
       resolved: false,
+      status: null,
       notes: [note(10, 'added 2 commits', '2026-10-01T10:00:00Z', true)]
     },
     thread(11, false, [
@@ -257,6 +259,7 @@ function activity(): Discussion[] {
       id: '12',
       resolvable: false,
       resolved: false,
+      status: null,
       notes: [note(12, 'added the label ~api', '2026-10-01T14:00:00Z', true)]
     },
     thread(16, true, [

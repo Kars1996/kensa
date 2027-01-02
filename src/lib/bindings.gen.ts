@@ -204,6 +204,8 @@ export const commands = {
 	/**  Start a thread on a line of the diff and post it now. */
 	postDiffComment: (instanceId: number, projectId: number, iid: number, body: string, position: CommentPosition, options?: InvokeOptions) => __TAURI_INVOKE<null>("post_diff_comment", { instanceId, projectId, iid, body, position }, options),
 	resolveThread: (instanceId: number, projectId: number, iid: number, discussionId: string, resolved: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("resolve_thread", { instanceId, projectId, iid, discussionId, resolved }, options),
+	/**  Give a thread one of the statuses of Azure DevOps. */
+	setThreadStatus: (instanceId: number, projectId: number, iid: number, discussionId: string, status: ThreadStatus, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_thread_status", { instanceId, projectId, iid, discussionId, status }, options),
 	getDraftNotes: (instanceId: number, projectId: number, iid: number, options?: InvokeOptions) => __TAURI_INVOKE<DraftNote[]>("get_draft_notes", { instanceId, projectId, iid }, options),
 	/**  Save a comment in the pending review. */
 	addDraftNote: (instanceId: number, projectId: number, iid: number, body: string, position: CommentPosition | null, replyTo: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("add_draft_note", { instanceId, projectId, iid, body, position, replyTo }, options),
@@ -924,9 +926,11 @@ export type Discussion = {
 	notes: Note[],
 	resolvable: boolean,
 	resolved: boolean,
+	/**  The host's own word for where the thread stands. `None` where it only knows resolved or not. */
+	status: ThreadStatus | null,
 };
 
-/**  A comment saved on GitLab but not sent to anyone until the review is submitted. */
+/**  A comment of a pending review. Nobody sees it until the review is submitted. */
 export type DraftNote = {
 	id: number,
 	body: string,
@@ -1829,7 +1833,7 @@ export type PipelineJob = {
 	webUrl: string,
 };
 
-/**  What a new comment is attached to: one line of the diff, or the whole file. */
+/**  What a new comment is attached to: lines of the diff, or the whole file. */
 export type PositionKind = "line" | "file";
 
 /**
@@ -2090,6 +2094,9 @@ export type Strategy =
 "merge" | 
 /**  Replay the source commits on the target. Conflicts arrive commit by commit. */
 "rebase";
+
+/**  The statuses of a thread in Azure DevOps. `Active` and `Pending` are open. */
+export type ThreadStatus = "active" | "pending" | "fixed" | "wontFix" | "closed" | "byDesign";
 
 export type Unpushed = {
 	/**  `None` when HEAD is detached. */

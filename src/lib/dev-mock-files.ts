@@ -1,4 +1,10 @@
-import type { CommentPosition, Discussion, Note } from '@/lib/bindings.gen';
+import type {
+  CommentPosition,
+  Discussion,
+  DraftNote,
+  Note,
+  ThreadStatus
+} from '@/lib/bindings.gen';
 import { NOT_HANDLED } from '@/lib/dev-mock-checks';
 
 /**
@@ -48,6 +54,7 @@ const FILE_THREAD: Discussion = {
   id: '41',
   resolvable: true,
   resolved: false,
+  status: 'pending',
   notes: [
     note(41, 'Can we move this page under the API docs?', {
       oldPath: 'docs/limits.md',
@@ -59,31 +66,104 @@ const FILE_THREAD: Discussion = {
   ]
 };
 
-const threads: Discussion[] = [FILE_THREAD];
+/** A suggested change on two lines, as Azure DevOps keeps it: the thread has the range. */
+const SUGGESTION_THREAD: Discussion = {
+  id: '40',
+  resolvable: true,
+  resolved: false,
+  status: 'active',
+  notes: [
+    note(
+      40,
+      'Name the multiplier:\n\n```suggestion\n  const base = 100;\n  const proFactor = 10;\n  return token.startsWith("pro_") ? base * proFactor : base;\n```',
+      {
+        oldPath: 'src/limit.ts',
+        newPath: 'src/limit.ts',
+        oldLine: null,
+        newLine: 3,
+        startLine: 2
+      }
+    )
+  ]
+};
+
+const threads: Discussion[] = [FILE_THREAD, SUGGESTION_THREAD];
+let drafts: Array<DraftNote & { sent: CommentPosition | null }> = [];
+let nextId = 42;
+
+const placeOf = (position: CommentPosition): Note['position'] => ({
+  oldPath: position.oldPath,
+  newPath: position.newPath,
+  oldLine: position.kind === 'file' ? null : position.oldLine,
+  newLine: position.kind === 'file' ? null : position.newLine,
+  startLine: position.kind === 'file' ? null : position.startLine
+});
+
+function post(body: string, position: CommentPosition | null) {
+  const id = nextId++;
+  threads.push({
+    id: String(id),
+    resolvable: true,
+    resolved: false,
+    status: 'active',
+    notes: [note(id, body, position && placeOf(position))]
+  });
+}
+
+function setStatus(id: unknown, status: ThreadStatus) {
+  const thread = threads.find((item) => item.id === id);
+  if (!thread) return;
+  thread.status = status;
+  thread.resolved = status !== 'active' && status !== 'pending';
+}
 
 export function fileCommentFixtures(command: string, args: Record<string, unknown>): unknown {
-  if (command === 'get_merge_request_patch') return PATCH;
-  if (command === 'get_discussions') return threads;
-  if (command === 'get_draft_notes') return [];
-  if (command === 'get_merge_request_file') return 'export function limit() {}\n';
-  if (command === 'post_diff_comment') {
-    const position = args.position as CommentPosition;
-    const next = threads.length + 41;
-    threads.push({
-      id: String(next),
-      resolvable: true,
-      resolved: false,
-      notes: [
-        note(next, String(args.body), {
-          oldPath: position.oldPath,
-          newPath: position.newPath,
-          oldLine: position.kind === 'file' ? null : position.oldLine,
-          newLine: position.kind === 'file' ? null : position.newLine,
-          startLine: null
-        })
-      ]
-    });
-    return null;
+  const position = (args.position ?? null) as CommentPosition | null;
+  switch (command) {
+    case 'get_merge_request_patch':
+      return PATCH;
+    case 'get_discussions':
+      return structuredClone(threads);
+    case 'get_draft_notes':
+      return structuredClone(drafts);
+    case 'get_merge_request_file':
+      return (
+        PATCH.split('diff --git')
+          .find((part) => part.includes(`b/${String(args.path)}`))
+          ?.split('\n')
+          .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
+          .map((line) => line.slice(1))
+          .join('\n') ?? null
+      );
+    case 'post_diff_comment':
+      post(String(args.body), position);
+      return null;
+    case 'add_draft_note':
+      drafts.push({
+        id: nextId++,
+        body: String(args.body),
+        position: position && placeOf(position),
+        replyTo: (args.replyTo ?? null) as string | null,
+        sent: position
+      });
+      return null;
+    case 'delete_draft_note':
+      drafts = drafts.filter((draft) => draft.id !== args.draftId);
+      return null;
+    case 'submit_review':
+      for (const draft of drafts) post(draft.body, draft.sent);
+      drafts = [];
+      // The request itself comes from the review fixtures, which the page then reads again.
+      return NOT_HANDLED;
+    case 'resolve_thread':
+      setStatus(args.discussionId, args.resolved ? 'fixed' : 'active');
+      return null;
+    case 'set_thread_status':
+      setStatus(args.discussionId, args.status as ThreadStatus);
+      return null;
+    case 'apply_suggestion':
+      return null;
+    default:
+      return NOT_HANDLED;
   }
-  return NOT_HANDLED;
 }

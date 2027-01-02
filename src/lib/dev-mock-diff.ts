@@ -205,7 +205,7 @@ export function diffFixtures(command: string, args: Record<string, unknown>): un
   if (command === 'get_merge_request_patch') return PATCH;
   if (command === 'get_merge_request_file') {
     const file = FILES[String(args.path)];
-    if (!file) return null;
+    if (!file) return NOT_HANDLED;
     // The old side of biome.json cannot be read.
     if (args.path === 'biome.json' && args.gitRef === BASE) return null;
     return args.gitRef === BASE ? file.old : file.new;

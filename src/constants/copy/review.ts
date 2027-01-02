@@ -70,6 +70,15 @@ export const REVIEW_COPY = {
     deleteDraft: 'Discard this comment',
     resolve: 'Resolve',
     unresolve: 'Reopen thread',
+    changeStatus: 'Change the status of this thread',
+    threadStatus: {
+      active: 'Active',
+      pending: 'Pending',
+      fixed: 'Resolved',
+      wontFix: "Won't fix",
+      closed: 'Closed',
+      byDesign: 'By design'
+    },
     failed: 'The host could not finish that',
     submitReview: 'Submit review',
     submitTitle: 'Submit your review',

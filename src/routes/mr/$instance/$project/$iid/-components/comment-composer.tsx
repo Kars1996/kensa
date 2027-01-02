@@ -69,7 +69,6 @@ export function CommentComposer({
   });
   const profile = useProfile();
   const { data: instances = [] } = useQuery(instancesQuery);
-  // GitHub has no pending review in the API Kensa uses, so there is only Comment now.
   const host = hostOf(instances.find((item) => item.id === instanceId));
   const copy = COPY.review;
   const blocked = pending || uploading > 0 || !body.trim();
