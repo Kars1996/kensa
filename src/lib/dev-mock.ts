@@ -65,7 +65,7 @@ const REQUEST: MergeRequestDetail = {
   reviewers: [],
   assignees: [],
   headSha: 'abc1234',
-  mergeStatus: 'can_be_merged',
+  mergeStatus: 'mergeable',
   baseSha: 'def5678',
   startSha: 'def5678',
   createdAt: '2026-10-01T09:00:00Z',

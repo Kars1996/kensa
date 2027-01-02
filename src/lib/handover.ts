@@ -187,7 +187,7 @@ async function requestFacts(
     state: detail.state,
     draft: detail.row.draft,
     hasConflicts: detail.row.hasConflicts,
-    mergeable: detail.mergeStatus === 'can_be_merged',
+    mergeable: detail.mergeStatus === 'mergeable',
     commits: commits?.map((commit) => ({ shortSha: commit.shortSha, title: commit.title })),
     files: {
       count: detail.filesChanged ?? 0,
