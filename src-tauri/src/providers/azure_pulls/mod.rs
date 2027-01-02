@@ -37,8 +37,8 @@ pub use approvals::{
 };
 pub use checks::pull_checks;
 pub use counts::{
-    COUNTS_PER_SYNC, CountJob, count_comments, count_key, count_owner, decode_count, encode_count,
-    pick_counts,
+    COUNTS_PER_SYNC, CountJob, ThreadSummary, count_key, count_owner, decode_count, encode_count,
+    pick_counts, summarise_threads,
 };
 pub use diff::{
     commit_patch, file_bytes, file_text, pull_commits, pull_patch, pull_versions, range_patch,

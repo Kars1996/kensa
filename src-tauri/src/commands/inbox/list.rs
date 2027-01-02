@@ -28,10 +28,19 @@ pub struct InboxRefresh {
     pub errors: Vec<String>,
 }
 
-/// Azure has no comment count in a list. This gives each row the last count Kensa saved, and reads
-/// the threads of a few pull requests again: the ones with a new head commit first, then the
-/// ones counted longest ago. A row never counted has `-1`, so the first count is not news.
-async fn with_comment_counts(
+fn apply_summary(row: &mut MergeRequestRow, summary: &azure_pulls::ThreadSummary) {
+    row.comments = summary.comments;
+    row.mentioned = summary.mentioned;
+    if summary.last_activity > row.updated_at {
+        row.updated_at.clone_from(&summary.last_activity);
+    }
+}
+
+/// An Azure list has no comment count, no mentions and no time of the last activity. This gives
+/// each row what Kensa saved last, and reads the threads of a few pull requests again: the ones
+/// with a new head commit first, then the ones read longest ago. A row never read has a count of
+/// `-1`, so the first count is not news.
+async fn with_thread_summaries(
     db: &sqlx::SqlitePool,
     org_url: &str,
     token: &str,
@@ -51,7 +60,10 @@ async fn with_comment_counts(
             .ok()
             .flatten()
             .and_then(|text| azure_pulls::decode_count(&text));
-        row.comments = saved.map_or(-1, |(count, _)| count);
+        match &saved {
+            Some((summary, _)) => apply_summary(row, summary),
+            None => row.comments = -1,
+        }
         let old = before
             .iter()
             .find(|item| item.project_id == row.project_id && item.iid == row.iid);
@@ -77,22 +89,23 @@ async fn with_comment_counts(
             ))
         })
         .collect();
-    let counted: Vec<(usize, Option<i32>)> = futures_util::stream::iter(work)
+    let found: Vec<(usize, Option<azure_pulls::ThreadSummary>)> = futures_util::stream::iter(work)
         .map(|(index, target)| {
             let iid = rows[index].iid;
-            async move { (index, azure_pulls::count_comments(&target, iid).await.ok()) }
+            async move { (index, azure_pulls::summarise_threads(&target, iid).await.ok()) }
         })
         .buffer_unordered(5)
         .collect()
         .await;
     let at = now_secs();
-    for (index, count) in counted {
-        let Some(count) = count else { continue };
+    for (index, summary) in found {
+        let Some(summary) = summary else { continue };
         let row = &mut rows[index];
-        row.comments = count;
-        let value = azure_pulls::encode_count(count, at);
+        apply_summary(row, &summary);
+        let value = azure_pulls::encode_count(&summary, at);
         let _ = cache::put(db, owner, &azure_pulls::count_key(row.project_id, row.iid), &value).await;
     }
+    rows.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
     rows
 }
 
@@ -168,7 +181,7 @@ pub async fn refresh_inbox(state: State<'_, AppState>) -> AppResult<InboxRefresh
                     .into_iter()
                     .filter(|row| row.instance_id == instance.id)
                     .collect();
-                Ok(with_comment_counts(db, &instance.base_url, &token, &me, rows, &before).await)
+                Ok(with_thread_summaries(db, &instance.base_url, &token, &me, rows, &before).await)
             } else if instance.kind == "github" {
                 let token = secrets::read_token(instance.id)?;
                 github::inbox(&token, instance.id, &instance.username).await

@@ -10,7 +10,8 @@ use crate::providers::model::MergeRequestRow;
 use super::model::{AzPull, branch, List, person, project_of};
 use super::pull_web_url;
 
-/// An Azure pull request has no "updated" time. The list shows when it was made, or closed.
+/// An Azure pull request has no "updated" time. The row gets when it was made, or closed. The inbox
+/// then moves it to the last activity in its threads.
 pub(super) fn row_of(
     org_url: &str,
     instance_id: i32,
@@ -35,7 +36,7 @@ pub(super) fn row_of(
         target_branch: branch(&pull.target_ref_name),
         draft: pull.is_draft,
         has_conflicts: pull.merge_status.as_deref() == Some("conflicts"),
-        // Counting comments needs a request per pull request, which is too much for a list.
+        // Comments and mentions need a request per pull request, which is too much for a list.
         comments: 0,
         web_url: pull_web_url(
             org_url,
