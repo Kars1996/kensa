@@ -26,8 +26,6 @@ type MentionOptions = {
   host: () => MentionHost | null;
   /** Called as the typed word changes, and with null when it ends. */
   onState: (state: MentionState | null) => void;
-  /** Called for a key while the popup is open. True means it was used. */
-  onKey: (event: KeyboardEvent) => boolean;
 };
 
 const key = new PluginKey('kensa-mention');
@@ -125,17 +123,15 @@ export function createMention(options: MentionOptions) {
           }),
           props: {
             handleKeyDown: (view, event) => {
-              if (event.key === 'Escape') {
-                const { $from } = view.state.selection;
-                const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '￼');
-                const asked = mentionQuery(before);
-                if (asked) {
-                  dismissedAt = $from.start() + asked.from;
-                  options.onState(null);
-                }
-                return options.onKey(event);
-              }
-              return options.onKey(event);
+              if (event.key !== 'Escape') return false;
+              const { $from } = view.state.selection;
+              const before = $from.parent.textBetween(0, $from.parentOffset, undefined, '￼');
+              const asked = mentionQuery(before);
+              if (!asked || $from.start() + asked.from === dismissedAt) return false;
+              dismissedAt = $from.start() + asked.from;
+              options.onState(null);
+              event.stopPropagation();
+              return true;
             }
           }
         })

@@ -101,12 +101,17 @@ export function MarkdownEditor({
   const hostKind = instance ? hostOf(instance).kind : null;
   const hostRef = useRef(hostKind);
   const [mention, setMention] = useState<MentionState | null>(null);
+  const mentionRef = useRef(mention);
   const mentionKeys = useRef<(event: KeyboardEvent) => boolean>(() => false);
   // What the mention extension calls into. It is made once, with the editor.
   const [mentionBridge] = useState(() => ({
     host: () => hostRef.current,
-    onState: setMention,
-    onKey: (event: KeyboardEvent) => mentionKeys.current(event)
+    // A render updates the editor, and the editor then reports the same word again. Keeping the old
+    // state for it stops that from going round for ever.
+    onState: (next: MentionState | null) =>
+      setMention((old) =>
+        old?.query === next?.query && old?.from === next?.from && old?.to === next?.to ? old : next
+      )
   }));
   const editorRef = useRef<Editor | null>(null);
   // The editor is made once, so it reads the latest handler through a ref.
@@ -141,6 +146,7 @@ export function MarkdownEditor({
   useEffect(() => {
     uploadRef.current = files.upload;
     hostRef.current = hostKind;
+    mentionRef.current = mention;
     escapeRef.current = onEscape;
     // A file that is still going up is not in the text yet, so the keys wait for it.
     submitRef.current = onSubmit && (() => !uploading && onSubmit());
@@ -164,6 +170,9 @@ export function MarkdownEditor({
     onUpdate: ({ editor: updated }) => onChange(updated.getMarkdown()),
     editorProps: {
       handleKeyDown: (_view, event) => {
+        // The open `@` list comes first, so Enter picks a person and does not send the text.
+        if (mentionKeys.current(event)) return true;
+        if (event.key === 'Escape' && mentionRef.current) return false;
         if (event.key === 'Escape' && escapeRef.current) {
           escapeRef.current();
           return true;
