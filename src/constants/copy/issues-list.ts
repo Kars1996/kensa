@@ -141,6 +141,14 @@ export const ISSUES_LIST_COPY = {
     delete: 'Delete view',
     reset: 'Reset filters'
   },
+  queries: {
+    open: 'Open an Azure DevOps query…',
+    title: 'Azure DevOps queries',
+    search: 'Search queries',
+    loading: 'Loading…',
+    none: 'No query matches',
+    close: 'Close query'
+  },
   count: (shown: number, total: number) =>
     shown === total ? String(total) : `${shown} of ${total}`,
   // The host's total can be longer than what is loaded. Loading more is a click, not a surprise.

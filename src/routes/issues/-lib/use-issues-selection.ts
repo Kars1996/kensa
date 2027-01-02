@@ -92,7 +92,7 @@ export function useIssuesSelection({
     setQuery('');
     setView({ ...DEFAULT_ISSUES_VIEW, scope: view.scope, showClosed: view.showClosed });
   };
-  const filtered = viewIsFiltered(view) || query.trim() !== '';
+  const filtered = viewIsFiltered(view) || view.savedQuery !== null || query.trim() !== '';
 
   const open = (issue: Issue) =>
     void navigate({

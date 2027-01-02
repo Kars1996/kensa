@@ -2,8 +2,10 @@ import type {
   Issue,
   IssueComment,
   IssueEvent,
+  IssueField,
   IssueFilter,
   IssueLabel,
+  IssueLink,
   IssuePerson,
   IssueState,
   IssueText,
@@ -203,6 +205,8 @@ export type Fixture = {
   issue: Issue;
   description: string;
   texts: IssueText[];
+  fields: IssueField[];
+  links: IssueLink[];
   comments: IssueComment[];
   events: IssueEvent[];
 };
@@ -226,6 +230,44 @@ export function textsFor(kind: string, reproSteps = ''): IssueText[] {
     },
     criteria,
     { field: 'Microsoft.VSTS.TCM.SystemInfo', name: 'System Info', body: '', leads: false }
+  ];
+}
+
+/** The plain fields each kind has, one of each sort. */
+export function fieldsFor(kind: string, remaining: string | null = null): IssueField[] {
+  const scheduling = 'Microsoft.VSTS.Scheduling';
+  const blocked: IssueField = {
+    field: 'Custom.Blocked',
+    name: 'Blocked',
+    kind: 'flag',
+    value: null,
+    options: []
+  };
+  const due: IssueField = {
+    field: `${scheduling}.DueDate`,
+    name: 'Due Date',
+    kind: 'date',
+    value: null,
+    options: []
+  };
+  if (kind !== 'Bug' && kind !== 'Task') return [due, blocked];
+  return [
+    {
+      field: `${scheduling}.RemainingWork`,
+      name: 'Remaining Work',
+      kind: 'number',
+      value: remaining,
+      options: []
+    },
+    {
+      field: 'Microsoft.VSTS.Common.Severity',
+      name: 'Severity',
+      kind: 'text',
+      value: kind === 'Bug' ? '2 - High' : null,
+      options: ['1 - Critical', '2 - High', '3 - Medium', '4 - Low']
+    },
+    due,
+    blocked
   ];
 }
 
@@ -331,6 +373,8 @@ function build(): Fixture[] {
       issue,
       description: bug ? '' : `${title}.\n\nSee \`config.ts\` for the relevant switch.\n`,
       texts: textsFor(kind, bug ? steps : ''),
+      fields: fieldsFor(kind, '4'),
+      links: id === 1200 ? [{ kind: 'predecessor', id: 1242 }] : [],
       comments,
       events
     };

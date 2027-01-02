@@ -289,6 +289,8 @@ export const commands = {
 	createIssue: (instanceId: number, issue: NewIssue, options?: InvokeOptions) => __TAURI_INVOKE<Issue>("create_issue", { instanceId, issue }, options),
 	/**  What the pickers can offer: projects, kinds, states of each kind, people, labels and sprints. */
 	listIssueOptions: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<IssueOptions>("list_issue_options", { instanceId, project }, options),
+	/**  The queries saved on the host, of one project or of the first projects of the account. */
+	listSavedQueries: (instanceId: number, project: string | null, options?: InvokeOptions) => __TAURI_INVOKE<SavedQuery[]>("list_saved_queries", { instanceId, project }, options),
 	/**
 	 *  Change the kind of many issues, such as every selected Task into an Issue. Each issue is its own
 	 *  edit: the answer lists the issues as they are now and the ones the host refused.
@@ -1139,6 +1141,14 @@ export type Issue = {
 	webUrl: string,
 };
 
+/**  A file attached to an issue. */
+export type IssueAttachment = {
+	name: string,
+	webUrl: string,
+	/**  In bytes, when the host says it. */
+	size: number | null,
+};
+
 /**
  *  What changed in one step of an issue's history. Each kind carries its own typed values, so the
  *  timeline can say "changed priority from Medium to High" without parsing text.
@@ -1165,6 +1175,9 @@ export type IssueDetail = {
 	/**  Markdown. */
 	description: string,
 	texts: IssueText[],
+	fields: IssueField[],
+	related: RelatedIssue[],
+	attachments: IssueAttachment[],
 	comments: IssueComment[],
 	events: IssueEvent[],
 	requests: LinkedRequest[],
@@ -1192,12 +1205,38 @@ export type IssueEvent = {
 	change: IssueChange,
 };
 
+/**  A plain field of an issue that has no place of its own in the model, such as remaining work. */
+export type IssueField = {
+	/**  The host's own name for the field, which an edit sends back. */
+	field: string,
+	name: string,
+	kind: IssueFieldKind,
+	/**  A number, a date in ISO form or `true` as text. */
+	value: string | null,
+	/**  The values the host takes. Empty when it takes any. */
+	options: string[],
+};
+
+/**  What a plain field of an issue holds. */
+export type IssueFieldKind = "text" | "number" | "date" | 
+/**  True or false. */
+"flag";
+
+/**  The new value of one plain field. `None` clears it. */
+export type IssueFieldPatch = {
+	field: string,
+	kind: IssueFieldKind,
+	value: string | null,
+};
+
 /**
  *  Which issues a list shows. Every filter that is set narrows the list on the host, so a list that
  *  is longer than one page is still filtered as a whole. An empty list means no filter.
  */
 export type IssueFilter = {
 	scope: IssueScope,
+	/**  Takes the place of `scope`. */
+	savedQuery: SavedQueryRef | null,
 	/**  Words to search in the title. */
 	query: string | null,
 	project: string | null,
@@ -1224,6 +1263,23 @@ export type IssueLabel = {
 	/**  A CSS colour such as `#f59e0b`, when the host has one. */
 	color: string | null,
 };
+
+/**  A link to another issue, other than parent and child. */
+export type IssueLink = {
+	kind: IssueLinkKind,
+	id: number,
+};
+
+/**  How another issue relates to this one. */
+export type IssueLinkKind = "related" | 
+/**  The other issue comes first. */
+"predecessor" | 
+/**  The other issue comes after this one. */
+"successor" | 
+/**  The other issue is a copy of this one. */
+"duplicate" | 
+/**  This issue is a copy of the other. */
+"duplicateOf";
 
 /**  What a picker can offer for a project: who can be assigned, which states and kinds exist. */
 export type IssueOptions = {
@@ -1259,6 +1315,9 @@ export type IssuePatch = {
 	/**  Markdown. */
 	description?: string | null,
 	texts?: IssueTextPatch[],
+	fields?: IssueFieldPatch[],
+	link?: IssueLink | null,
+	unlink?: IssueLink | null,
 	state?: string | null,
 	assigneeId?: Field<string>,
 	priority?: Field<number>,
@@ -1958,6 +2017,11 @@ export type RefLabel = {
 	kind: RefKind,
 };
 
+export type RelatedIssue = {
+	kind: IssueLinkKind,
+	issue: Issue,
+};
+
 /**  What a delete from the remote will run. The confirm dialog shows `command` as it is. */
 export type RemoteDeletePlan = {
 	remote: string,
@@ -2110,6 +2174,21 @@ export type S3Config = {
 	/**  Put the bucket in the path (`host/bucket/key`) and not in the host name (`bucket.host/key`). */
 	pathStyle?: boolean,
 	accessKeyId?: string,
+};
+
+/**  A query someone saved on the host. */
+export type SavedQuery = {
+	id: string,
+	name: string,
+	project: string,
+	/**  The folder it is in, such as "Shared Queries/Team A". */
+	folder: string,
+};
+
+/**  The saved query a list shows in place of a scope. */
+export type SavedQueryRef = {
+	id: string,
+	project: string,
 };
 
 export type Segment = { type: "text"; lines: string[] } | { type: "conflict"; id: number; source: string[]; target: string[]; base: string[] | null; sourceLabel: string; targetLabel: string; startLine: number };

@@ -22,6 +22,7 @@ import {
   fixtureOptions,
   fixtureRefreshDetail,
   fixtureRefreshList,
+  fixtureSavedQueries,
   fixtureUpdate,
   fixtureUpload
 } from '@/lib/issues-fixtures/issues';
@@ -87,6 +88,7 @@ export function api(fixtures: boolean) {
       upload: (_target: UploadTarget, source: UploadSource) => fixtureUpload(sourceName(source)),
       create: (_instanceId: number, issue: NewIssue) => fixtureCreate(issue),
       options: () => fixtureOptions(),
+      savedQueries: () => fixtureSavedQueries(),
       changeKinds: (_instanceId: number, ids: number[], kind: string) =>
         fixtureChangeKinds(ids, kind),
       remove: (_instanceId: number, _project: string, id: number, destroy: boolean) =>
@@ -113,6 +115,7 @@ export function api(fixtures: boolean) {
     upload: uploadAttachment,
     create: commands.createIssue,
     options: commands.listIssueOptions,
+    savedQueries: commands.listSavedQueries,
     changeKinds: commands.changeIssueKinds,
     remove: (instanceId: number, project: string, id: number, destroy: boolean) =>
       commands.deleteIssue(instanceId, project, id, destroy),

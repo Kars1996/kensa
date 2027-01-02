@@ -231,6 +231,80 @@ pub struct IssueTextPatch {
     pub body: String,
 }
 
+/// What a plain field of an issue holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum IssueFieldKind {
+    Text,
+    Number,
+    Date,
+    /// True or false.
+    Flag,
+}
+
+/// A plain field of an issue that has no place of its own in the model, such as remaining work.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueField {
+    /// The host's own name for the field, which an edit sends back.
+    pub field: String,
+    pub name: String,
+    pub kind: IssueFieldKind,
+    /// A number, a date in ISO form or `true` as text.
+    pub value: Option<String>,
+    /// The values the host takes. Empty when it takes any.
+    pub options: Vec<String>,
+}
+
+/// The new value of one plain field. `None` clears it.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueFieldPatch {
+    pub field: String,
+    pub kind: IssueFieldKind,
+    pub value: Option<String>,
+}
+
+/// How another issue relates to this one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum IssueLinkKind {
+    Related,
+    /// The other issue comes first.
+    Predecessor,
+    /// The other issue comes after this one.
+    Successor,
+    /// The other issue is a copy of this one.
+    Duplicate,
+    /// This issue is a copy of the other.
+    DuplicateOf,
+}
+
+/// A link to another issue, other than parent and child.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueLink {
+    pub kind: IssueLinkKind,
+    pub id: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RelatedIssue {
+    pub kind: IssueLinkKind,
+    pub issue: Issue,
+}
+
+/// A file attached to an issue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct IssueAttachment {
+    pub name: String,
+    pub web_url: String,
+    /// In bytes, when the host says it.
+    pub size: Option<u32>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IssueDetail {
@@ -238,6 +312,9 @@ pub struct IssueDetail {
     /// Markdown.
     pub description: String,
     pub texts: Vec<IssueText>,
+    pub fields: Vec<IssueField>,
+    pub related: Vec<RelatedIssue>,
+    pub attachments: Vec<IssueAttachment>,
     pub comments: Vec<IssueComment>,
     pub events: Vec<IssueEvent>,
     pub requests: Vec<LinkedRequest>,
@@ -292,12 +369,33 @@ pub const MAX_PAGE: u32 = 400;
 /// The rows of a page when the caller asks for none.
 pub const DEFAULT_PAGE: u32 = 200;
 
+/// A query someone saved on the host.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedQuery {
+    pub id: String,
+    pub name: String,
+    pub project: String,
+    /// The folder it is in, such as "Shared Queries/Team A".
+    pub folder: String,
+}
+
+/// The saved query a list shows in place of a scope.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedQueryRef {
+    pub id: String,
+    pub project: String,
+}
+
 /// Which issues a list shows. Every filter that is set narrows the list on the host, so a list that
 /// is longer than one page is still filtered as a whole. An empty list means no filter.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct IssueFilter {
     pub scope: IssueScope,
+    /// Takes the place of `scope`.
+    pub saved_query: Option<SavedQueryRef>,
     /// Words to search in the title.
     pub query: Option<String>,
     pub project: Option<String>,
@@ -351,6 +449,9 @@ pub struct IssuePatch {
     /// Markdown.
     pub description: Option<String>,
     pub texts: Vec<IssueTextPatch>,
+    pub fields: Vec<IssueFieldPatch>,
+    pub link: Option<IssueLink>,
+    pub unlink: Option<IssueLink>,
     pub state: Option<String>,
     pub assignee_id: Field<String>,
     pub priority: Field<u8>,
@@ -461,6 +562,9 @@ mod tests {
             issue: Issue { id, ..row(1, &[]) },
             description: String::new(),
             texts: Vec::new(),
+            fields: Vec::new(),
+            related: Vec::new(),
+            attachments: Vec::new(),
             comments: Vec::new(),
             events: Vec::new(),
             requests: Vec::new(),

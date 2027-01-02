@@ -15,6 +15,8 @@ import {
 /** What the Issues list shows. It is saved, so the list opens the way it was left. */
 export type IssuesView = {
   scope: 'assigned' | 'sprint' | 'recent' | 'created' | 'all';
+  /** A query saved on the host, which then takes the place of the scope and of "Show closed". */
+  savedQuery: { instanceId: number; project: string; id: string; name: string } | null;
   status: string[];
   priority: number[];
   assignee: string[];
@@ -34,6 +36,7 @@ export type IssuesView = {
 
 export const DEFAULT_ISSUES_VIEW: IssuesView = {
   scope: 'assigned',
+  savedQuery: null,
   status: [],
   priority: [],
   assignee: [],

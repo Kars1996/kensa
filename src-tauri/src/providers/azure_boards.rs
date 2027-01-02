@@ -19,7 +19,8 @@ use crate::providers::azure_people;
 use crate::providers::azure_boards_model::{
     LIST_FIELDS, PullRequestLink, assignee_value, attachment_markdown, build_wiql, category_in, closed_names,
     done_state, state_operation,
-    DESCRIPTION, FieldDef, description_field, fields_from, is_markdown_comment, text_of, texts_of,
+    DESCRIPTION, FieldDef, description_field, fields_from, is_markdown_comment, plain_fields_of,
+    narrow_ids_wiql, saved_queries_from, text_of, texts_of,
     comment_from, create_operations, deleted_from, delete_path, events_from,
     is_identity_id, issue_from, iteration_paths_from, me_from_connection, order_ids_wiql, page_of,
     parse_relations, patch_needs_item, patch_operations, person_from, recycle_bin_details_path,
@@ -31,7 +32,7 @@ use crate::util::percent_encode;
 use crate::providers::issues::{
     DeletedIssue, Field, Issue, IssueComment, IssueDetail, IssueFilter, IssueLabel, IssueOptions,
     IssuePatch, IssuePerson, IssueScope, IssueState, KindChangeResult, KindStates, LinkedRequest,
-    NewIssue, StatusCategory, kind_change_result,
+    NewIssue, RelatedIssue, SavedQuery, SavedQueryRef, StatusCategory, kind_change_result,
 };
 
 /// Azure answers a batch of at most 200 work items.
@@ -125,7 +126,7 @@ async fn type_fields(org: &Org, project: &str, kind: &str) -> Vec<FieldDef> {
         return found;
     }
     let path = format!(
-        "{}/_apis/wit/workitemtypes/{}/fields?api-version={API_VERSION}",
+        "{}/_apis/wit/workitemtypes/{}/fields?$expand=all&api-version={API_VERSION}",
         percent_encode(project),
         percent_encode(kind)
     );
@@ -366,7 +367,66 @@ async fn sprint_ids(org: &Org, filter: &IssueFilter, closed: &[String]) -> AppRe
     Ok(ids)
 }
 
+/// The ids of a saved query, in its own order, that pass the filters of the list.
+async fn saved_query_ids(
+    org: &Org,
+    saved: &SavedQueryRef,
+    filter: &IssueFilter,
+    closed: &[String],
+) -> AppResult<Vec<i32>> {
+    let path = format!(
+        "{}/_apis/wit/wiql/{}?$top={ID_CAP}&api-version={API_VERSION}",
+        percent_encode(&saved.project),
+        percent_encode(&saved.id)
+    );
+    let ids = wiql_ids(&get(org, &path).await?);
+    let kept = join_all(ids.chunks(ORDER_CAP).map(|chunk| async move {
+        run_wiql(org, None, &narrow_ids_wiql(filter, closed, chunk)).await
+    }))
+    .await;
+    let mut passing = HashSet::new();
+    for part in kept {
+        passing.extend(part?);
+    }
+    Ok(ids.into_iter().filter(|id| passing.contains(id)).collect())
+}
+
+/// How many times folders inside folders are read, and the most folders each time.
+const QUERY_ROUNDS: usize = 4;
+const QUERY_FOLDER_CAP: usize = 30;
+
+async fn queries_of_project(org: &Org, project: &str) -> AppResult<Vec<SavedQuery>> {
+    let base = format!("{}/_apis/wit/queries", percent_encode(project));
+    let answer = get(org, &format!("{base}?$depth=2&api-version={API_VERSION}")).await?;
+    let (mut queries, mut unread) =
+        saved_queries_from(project, answer["value"].as_array().map(Vec::as_slice).unwrap_or_default());
+    for _ in 0..QUERY_ROUNDS {
+        unread.truncate(QUERY_FOLDER_CAP);
+        let folders = join_all(unread.iter().map(|id| {
+            let path = format!("{base}/{}?$depth=2&api-version={API_VERSION}", percent_encode(id));
+            async move { get(org, &path).await }
+        }))
+        .await;
+        let folders: Vec<Value> = folders.into_iter().flatten().collect();
+        if folders.is_empty() {
+            break;
+        }
+        let (found, more) = saved_queries_from(project, &folders);
+        queries.extend(found);
+        unread = more;
+    }
+    Ok(queries)
+}
+
+/// The saved queries of a project, or of the first projects of the organisation.
+pub async fn list_saved_queries(org: &Org, project: Option<&str>) -> AppResult<Vec<SavedQuery>> {
+    of_projects(org, project, |project| async move { queries_of_project(org, &project).await }).await
+}
+
 async fn list_ids(org: &Org, filter: &IssueFilter, closed: &[String]) -> AppResult<Vec<i32>> {
+    if let Some(saved) = &filter.saved_query {
+        return saved_query_ids(org, saved, filter, closed).await;
+    }
     if filter.scope == IssueScope::Sprint {
         return sprint_ids(org, filter, closed).await;
     }
@@ -463,7 +523,12 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
         .ok_or_else(|| AppError::NotFound(format!("work item {id}")))?;
     issue.child_count = u32::try_from(relations.children.len()).ok();
     let parent_id = relations.parent.or(issue.parent_id);
-    let related_ids: Vec<i32> = parent_id.into_iter().chain(relations.children.iter().copied()).collect();
+    let mut related_ids: Vec<i32> = parent_id.into_iter().chain(relations.children.iter().copied()).collect();
+    for link in &relations.links {
+        if !related_ids.contains(&link.id) {
+            related_ids.push(link.id);
+        }
+    }
     let (comments, events, (related, related_ok), requests, commits, me, fields) = tokio::join!(
         comments_of(org, &project, id),
         history_of(org, id),
@@ -473,8 +538,17 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
         current_user(org),
         type_fields(org, &project, &kind),
     );
-    let (parents, children): (Vec<Issue>, Vec<Issue>) =
+    let linked = relations
+        .links
+        .iter()
+        .filter_map(|link| {
+            let issue = related.iter().find(|row| row.id == link.id)?.clone();
+            Some(RelatedIssue { kind: link.kind, issue })
+        })
+        .collect();
+    let (parents, others): (Vec<Issue>, Vec<Issue>) =
         related.into_iter().partition(|row| Some(row.id) == parent_id);
+    let children = others.into_iter().filter(|row| relations.children.contains(&row.id)).collect();
     // A pull request that cannot be read is left out of the list, so a short list is a partial one.
     let unique_requests = relations.pull_requests.iter().map(|link| link.id).collect::<HashSet<_>>().len();
     // The page read each request, so its row knows the state a list could only guess.
@@ -483,6 +557,9 @@ pub async fn get_issue(org: &Org, id: i32) -> AppResult<IssueDetail> {
     Ok(IssueDetail {
         description: text_of(&item, DESCRIPTION),
         texts: texts_of(&item, &fields),
+        fields: plain_fields_of(&item, &fields),
+        related: linked,
+        attachments: relations.attachments,
         comments: comments?,
         events: events?,
         partial: !related_ok || requests.len() < unique_requests,
@@ -522,31 +599,29 @@ pub async fn destroy_deleted(org: &Org, project: &str, id: i32) -> AppResult<()>
     Ok(())
 }
 
-/// The most projects whose recycle bins are read when no project is named.
-const BIN_PROJECT_CAP: usize = 25;
+/// The most projects that are read one by one when no project is named.
+const PROJECT_CAP: usize = 25;
 
-/// The deleted work items of a project, or of the first projects of the organisation. A project
-/// whose bin cannot be read is left out, as one without the permission is no failure of the others.
-pub async fn list_deleted(org: &Org, project: Option<&str>) -> AppResult<Vec<DeletedIssue>> {
-    let projects: Vec<String> = match project.filter(|project| !project.is_empty()) {
-        Some(project) => vec![project.to_owned()],
-        None => {
-            let path = format!("_apis/projects?$top=200&api-version={API_VERSION}");
-            names_of(&get(org, &path).await?, "name").into_iter().take(BIN_PROJECT_CAP).collect()
-        }
-    };
-    let named = project.is_some_and(|project| !project.is_empty());
-    let loaded = join_all(projects.iter().map(|project| deleted_of_project(org, project))).await;
-    let mut deleted: Vec<DeletedIssue> = Vec::new();
-    for answer in loaded {
-        match answer {
-            Ok(items) => deleted.extend(items),
-            // With one project named, its failure is the answer. Among many, one that cannot be read
-            // is left out.
-            Err(error) if named => return Err(error),
-            Err(_) => {}
-        }
+/// What `read` answers for a project, or for the first projects of the organisation together. With
+/// one project named, its failure is the answer. Among many, one that cannot be read is left out,
+/// as one without the permission is no failure of the others.
+async fn of_projects<T, F>(org: &Org, project: Option<&str>, read: impl Fn(String) -> F) -> AppResult<Vec<T>>
+where
+    F: Future<Output = AppResult<Vec<T>>>,
+{
+    if let Some(project) = project.filter(|project| !project.is_empty()) {
+        return read(project.to_owned()).await;
     }
+    let path = format!("_apis/projects?$top=200&api-version={API_VERSION}");
+    let projects = names_of(&get(org, &path).await?, "name");
+    let loaded = join_all(projects.into_iter().take(PROJECT_CAP).map(read)).await;
+    Ok(loaded.into_iter().flatten().flatten().collect())
+}
+
+/// The deleted work items of a project, or of the first projects of the organisation.
+pub async fn list_deleted(org: &Org, project: Option<&str>) -> AppResult<Vec<DeletedIssue>> {
+    let mut deleted =
+        of_projects(org, project, |project| async move { deleted_of_project(org, &project).await }).await?;
     deleted.sort_by(|a, b| b.deleted_at.cmp(&a.deleted_at));
     Ok(deleted)
 }

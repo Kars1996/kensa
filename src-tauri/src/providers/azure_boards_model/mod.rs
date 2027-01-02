@@ -19,7 +19,7 @@ mod tests;
 pub use delete::{
     delete_path, deleted_from, recycle_bin_details_path, recycle_bin_path, restore_body,
 };
-pub use fields::{DESCRIPTION, FieldDef, description_field, fields_from, text_of, texts_of};
+pub use fields::{DESCRIPTION, FieldDef, description_field, fields_from, plain_fields_of, text_of, texts_of};
 pub use history::{comment_from, events_from, is_markdown_comment};
 pub use mentions::suggestion_candidates;
 pub use patch::{create_operations, patch_needs_item, patch_operations};
@@ -31,8 +31,8 @@ pub use relations::{
 };
 pub use states::{category_in, closed_names, done_state, state_operation, states_from};
 pub use wiql::{
-    build_wiql, iteration_paths_from, order_ids_wiql, page_of, team_wiql_path,
-    teams_from, union_ids, wiql_ids,
+    build_wiql, iteration_paths_from, narrow_ids_wiql, order_ids_wiql, page_of, saved_queries_from,
+    team_wiql_path, teams_from, union_ids, wiql_ids,
 };
 pub use work_items::{
     LIST_FIELDS, attachment_markdown, issue_from, request_state_of, reviewer_tally,

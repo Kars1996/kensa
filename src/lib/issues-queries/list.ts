@@ -88,11 +88,16 @@ export function useIssueList(
   const fixtures = useIssueFixtures();
   const { instances, loaded } = useIssueInstances();
   const client = useQueryClient();
+  const { savedQuery } = narrowing.view;
+  const only = savedQuery?.instanceId ?? focus;
   const targets = useMemo(
-    () => instances.filter((instance) => focus === 0 || instance.id === focus),
-    [instances, focus]
+    () => instances.filter((instance) => only === 0 || instance.id === only),
+    [instances, only]
   );
-  const base = useMemo(() => baseFilter(scope, includeClosed), [scope, includeClosed]);
+  const base = useMemo(
+    () => baseFilter(scope, includeClosed, savedQuery),
+    [scope, includeClosed, savedQuery]
+  );
 
   const baseOut = useQueries({
     queries: targets.map((instance) => issueListQuery(fixtures, instance.id, base)),

@@ -176,6 +176,7 @@ mod tests {
     fn filter(scope: IssueScope) -> IssueFilter {
         IssueFilter {
             scope,
+            saved_query: None,
             query: None,
             project: None,
             include_closed: false,
@@ -306,6 +307,9 @@ mod tests {
             issue: issue(1, "One"),
             description: String::new(),
             texts: Vec::new(),
+            fields: Vec::new(),
+            related: Vec::new(),
+            attachments: Vec::new(),
             comments: Vec::new(),
             events: Vec::new(),
             requests: Vec::new(),

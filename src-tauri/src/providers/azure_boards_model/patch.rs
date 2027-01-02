@@ -2,8 +2,8 @@ use serde_json::{json, Value};
 
 use crate::providers::issues::{Field, IssuePatch, NewIssue};
 
-use super::fields::{DESCRIPTION, text_operations};
-use super::relations::{parse_relations, remove_relation_operation};
+use super::fields::{DESCRIPTION, field_value, text_operations};
+use super::relations::{add_link_operation, link_index, parse_relations, remove_relation_operation};
 use super::work_items::{estimate_field, work_item_url};
 
 fn field_op(op: &str, field: &str, value: Value) -> Value {
@@ -14,12 +14,14 @@ fn tags_text(labels: &[String]) -> String {
     labels.join("; ")
 }
 
-/// Whether an edit has to read the work item first: a parent change needs the relation to replace,
+/// Whether an edit has to read the work item first: a parent or link change needs the relations,
 /// an estimate needs the field this process uses, a cleared sprint needs the project root, and a
 /// long text needs the format it is kept in.
 pub fn patch_needs_item(patch: &IssuePatch) -> bool {
     patch.description.is_some()
         || !patch.texts.is_empty()
+        || patch.link.is_some()
+        || patch.unlink.is_some()
         || patch.estimate != Field::Keep
         || patch.parent_id != Field::Keep
         || patch.iteration == Field::Clear
@@ -57,8 +59,8 @@ fn remove_field_op(field: &str) -> Value {
     json!({ "op": "remove", "path": format!("/fields/{field}") })
 }
 
-/// The operations of an edit. Only fields that are set are sent. `item` is the work item as it is now, with relations, and is
-/// needed when `patch_needs_item` says so.
+/// The operations of an edit. Only fields that are set are sent. `item` is the work item as it is
+/// now, with relations, and is needed when `patch_needs_item` says so.
 pub fn patch_operations(patch: &IssuePatch, org_url: &str, item: Option<&Value>) -> Vec<Value> {
     let mut ops = Vec::new();
     if let Some(title) = &patch.title {
@@ -113,6 +115,14 @@ pub fn patch_operations(patch: &IssuePatch, org_url: &str, item: Option<&Value>)
             Field::Set(points) => ops.push(field_op("add", estimate_field(item), json!(points))),
         }
         ops.extend(parent_operations(org_url, item, &patch.parent_id));
+        ops.extend(patch.link.and_then(|link| add_link_operation(item, org_url, link)));
+        ops.extend(patch.unlink.and_then(|link| link_index(item, link)).map(remove_relation_operation));
+    }
+    for change in &patch.fields {
+        ops.push(match field_value(change) {
+            Some(value) => field_op("add", &change.field, value),
+            None => remove_field_op(&change.field),
+        });
     }
     ops
 }

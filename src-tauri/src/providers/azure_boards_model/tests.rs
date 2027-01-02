@@ -1,20 +1,21 @@
 use serde_json::{json, Value};
 
 use crate::providers::issues::{
-    Field, IssueFilter, IssuePatch, IssuePerson, IssueScope, IssueState, NewIssue,
+    Field, IssueFilter, IssueLink, IssueLinkKind, IssuePatch, IssuePerson, IssueScope, IssueState, NewIssue,
     RequestState, ReviewerTally, StatusCategory,
 };
 
 use super::fields::{DESCRIPTION, text_of};
 use super::patch::{create_operations, patch_needs_item, patch_operations};
 use super::people::{assignee_value, is_identity_id, person_from};
+use super::relations::parse_relations;
 use super::states::{
     category_from_azure, category_from_name, category_in, closed_names, priority_from_azure,
     done_state, state_operation, states_from,
 };
 use super::wiql::{
-    build_wiql, iteration_paths_from, order_ids_wiql, page_of, team_wiql_path, teams_from,
-    union_ids, wiql_ids,
+    build_wiql, iteration_paths_from, narrow_ids_wiql, order_ids_wiql, page_of, saved_queries_from,
+    team_wiql_path, teams_from, union_ids, wiql_ids,
 };
 use super::work_items::{
     estimate_field, issue_from, request_state_of,
@@ -24,6 +25,7 @@ use super::work_items::{
 fn filter(scope: IssueScope) -> IssueFilter {
     IssueFilter {
         scope,
+        saved_query: None,
         query: None,
         project: None,
         include_closed: true,
@@ -262,6 +264,31 @@ fn reads_ids_from_a_wiql_answer() {
     let answer = json!({"workItems": [{"id": 5, "url": "x"}, {"id": 9, "url": "y"}]});
     assert_eq!(wiql_ids(&answer), [5, 9]);
     assert!(wiql_ids(&json!({})).is_empty());
+    let tree = json!({"queryType": "tree", "workItemRelations": [
+        {"rel": null, "source": null, "target": {"id": 4}},
+        {"rel": "System.LinkTypes.Hierarchy-Forward", "source": {"id": 4}, "target": {"id": 6}},
+        {"rel": "System.LinkTypes.Hierarchy-Forward", "source": {"id": 5}, "target": {"id": 6}}
+    ]});
+    assert_eq!(wiql_ids(&tree), [4, 6]);
+    let open = IssueFilter { include_closed: false, ..filter(IssueScope::Assigned) };
+    let narrowed = narrow_ids_wiql(&open, &["Done".to_owned()], &[4, 6]);
+    assert!(narrowed.contains("WHERE [System.Id] IN (4, 6) AND [System.State] NOT IN ('Done')"));
+}
+
+#[test]
+fn lists_saved_queries_and_the_folders_still_to_read() {
+    let items = json!([
+        {"id": "a", "name": "Shared Queries", "path": "Shared Queries", "isFolder": true, "hasChildren": true,
+         "children": [
+            {"id": "b", "name": "Bugs", "path": "Shared Queries/Bugs"},
+            {"id": "c", "name": "Team", "path": "Shared Queries/Team", "isFolder": true, "hasChildren": true},
+            {"id": "d", "name": "Empty", "path": "Shared Queries/Empty", "isFolder": true}
+         ]}
+    ]);
+    let (queries, unread) = saved_queries_from("P", items.as_array().unwrap());
+    assert_eq!(queries.len(), 1);
+    assert_eq!((queries[0].name.as_str(), queries[0].folder.as_str()), ("Bugs", "Shared Queries"));
+    assert_eq!(unread, ["c"]);
 }
 
 const ORG: &str = "https://dev.azure.com/o";
@@ -357,6 +384,26 @@ fn moves_and_detaches_a_parent() {
     let clear = IssuePatch { parent_id: Field::Clear, ..Default::default() };
     assert_eq!(patch_operations(&clear, ORG, Some(&item)), [json!({"op": "remove", "path": "/relations/1"})]);
     assert!(patch_operations(&clear, ORG, Some(&json!({}))).is_empty());
+}
+
+#[test]
+fn links_and_unlinks_another_work_item() {
+    let item = json!({"relations": [
+        {"rel": "System.LinkTypes.Dependency-Reverse", "url": "https://dev.azure.com/o/_apis/wit/workItems/7"},
+        {"rel": "AttachedFile", "url": "https://x/a", "attributes": {"name": "a b.log", "resourceSize": 12}}
+    ]});
+    let relations = parse_relations(&item);
+    let blocker = IssueLink { kind: IssueLinkKind::Predecessor, id: 7 };
+    assert_eq!(relations.links, [blocker]);
+    assert_eq!(relations.attachments[0].web_url, "https://x/a?fileName=a%20b.log");
+    let link = |link| IssuePatch { link: Some(link), ..Default::default() };
+    assert!(patch_needs_item(&link(blocker)));
+    assert!(patch_operations(&link(blocker), ORG, Some(&item)).is_empty());
+    let related = IssueLink { kind: IssueLinkKind::Related, id: 9 };
+    let ops = patch_operations(&link(related), ORG, Some(&item));
+    assert_eq!(ops[0]["value"]["rel"], "System.LinkTypes.Related");
+    let unlink = IssuePatch { unlink: Some(blocker), ..Default::default() };
+    assert_eq!(patch_operations(&unlink, ORG, Some(&item)), [json!({"op": "remove", "path": "/relations/0"})]);
 }
 
 #[test]

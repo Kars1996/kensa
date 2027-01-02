@@ -7,6 +7,7 @@ import type {
   IssuePerson,
   IssueScope,
   IssueState,
+  SavedQueryRef,
   StatusCategory
 } from '@/lib/bindings.gen';
 import { formatAge } from '@/lib/format';
@@ -43,6 +44,12 @@ export function joinedText(detail: Pick<IssueDetail, 'description' | 'texts'>, n
   const parts = textParts(detail, name).filter((part) => part.body.trim());
   if (parts.length === 1) return parts[0].body;
   return parts.map((part) => `## ${part.name}\n\n${part.body.trim()}`).join('\n\n');
+}
+
+/** A typed number, with a comma or a point, or `null` when it is none. */
+export function numberFrom(text: string): number | null {
+  const number = Number(text.trim().replace(',', '.'));
+  return text.trim() !== '' && Number.isFinite(number) ? number : null;
 }
 
 /** How a click on a row or card changes the selection: one more or fewer, or everything up to it. */
@@ -96,9 +103,17 @@ export function childProgress(issues: Issue[]): Map<string, { done: number; tota
   return byParent;
 }
 
-/** The list a screen starts from: a scope and whether finished issues count, with no narrowing. */
-export const baseFilter = (scope: IssueScope, includeClosed: boolean): IssueFilter => ({
+/**
+ * The list a screen starts from: a scope and whether finished issues count, with no narrowing. A
+ * saved query takes the place of both.
+ */
+export const baseFilter = (
+  scope: IssueScope,
+  includeClosed: boolean,
+  savedQuery: SavedQueryRef | null = null
+): IssueFilter => ({
   scope,
+  savedQuery: savedQuery && { id: savedQuery.id, project: savedQuery.project },
   query: null,
   project: null,
   includeClosed,

@@ -45,6 +45,7 @@ export function useIssuesState() {
   const [openScope] = useSetting('issuesOpenScope');
   const [openClosed] = useSetting('issuesOpenClosed');
   const [showDeleted, setShowDeleted] = useState(false);
+  const [showQueries, setShowQueries] = useState(false);
 
   const [query, setQuery] = useState('');
   // The loaded rows are filtered at once. A long list also asks the host once typing pauses.
@@ -62,7 +63,9 @@ export function useIssuesState() {
   const anchorKeyRef = useRef<string | null>(null);
   const undoCountRef = useRef(0);
 
-  const rawList = useIssueList(view.scope, view.showClosed, 0, { view, query: hostQuery });
+  // A saved query decides itself which states it shows.
+  const showClosed = view.showClosed || view.savedQuery !== null;
+  const rawList = useIssueList(view.scope, showClosed, 0, { view, query: hostQuery });
   // The rows with the state of their pull requests refined from what is known without the host.
   const requests = useIssueRequests(rawList.issues);
   const allIssues = requests.issues;
@@ -96,9 +99,9 @@ export function useIssuesState() {
       allIssues.filter(
         (issue) =>
           (focus === 0 || issue.instanceId === focus) &&
-          (view.showClosed || !CLOSED_CATEGORIES.includes(issue.category))
+          (showClosed || !CLOSED_CATEGORIES.includes(issue.category))
       ),
-    [allIssues, focus, view.showClosed]
+    [allIssues, focus, showClosed]
   );
   const visible = useMemo(
     () => scoped.filter((issue) => matchesView(issue, view) && matchesQuery(issue, query)),
@@ -132,6 +135,8 @@ export function useIssuesState() {
     creating,
     showDeleted,
     setShowDeleted,
+    showQueries,
+    setShowQueries,
     query,
     setQuery,
     peeking,

@@ -1,5 +1,10 @@
 use serde_json::{json, Value};
 
+use crate::providers::issues::{IssueAttachment, IssueLink, IssueLinkKind};
+use crate::util::percent_encode;
+
+use super::work_items::work_item_url;
+
 /// A pull request named by a work item link.
 #[derive(Debug, PartialEq, Eq)]
 pub struct PullRequestLink {
@@ -22,6 +27,55 @@ pub struct Relations {
     pub children: Vec<i32>,
     pub pull_requests: Vec<PullRequestLink>,
     pub commits: Vec<CommitLink>,
+    pub links: Vec<IssueLink>,
+    pub attachments: Vec<IssueAttachment>,
+}
+
+/// Azure's names for the links between work items that are not parent and child.
+const LINK_KINDS: &[(&str, IssueLinkKind)] = &[
+    ("System.LinkTypes.Related", IssueLinkKind::Related),
+    ("System.LinkTypes.Dependency-Reverse", IssueLinkKind::Predecessor),
+    ("System.LinkTypes.Dependency-Forward", IssueLinkKind::Successor),
+    ("System.LinkTypes.Duplicate-Forward", IssueLinkKind::Duplicate),
+    ("System.LinkTypes.Duplicate-Reverse", IssueLinkKind::DuplicateOf),
+];
+
+fn link_kind(relation: &Value) -> Option<IssueLinkKind> {
+    let name = relation["rel"].as_str()?;
+    LINK_KINDS.iter().find(|(known, _)| *known == name).map(|(_, kind)| *kind)
+}
+
+fn link_of(relation: &Value) -> Option<IssueLink> {
+    Some(IssueLink { kind: link_kind(relation)?, id: trailing_id(relation["url"].as_str()?)? })
+}
+
+/// The operation that links a work item to another, or `None` when the link is there already.
+pub fn add_link_operation(item: &Value, org_url: &str, link: IssueLink) -> Option<Value> {
+    if link_index(item, link).is_some() {
+        return None;
+    }
+    let (name, _) = LINK_KINDS.iter().find(|(_, kind)| *kind == link.kind)?;
+    Some(json!({
+        "op": "add",
+        "path": "/relations/-",
+        "value": { "rel": name, "url": work_item_url(org_url, link.id) },
+    }))
+}
+
+/// Where a link to another work item sits in the relations.
+pub fn link_index(item: &Value, link: IssueLink) -> Option<usize> {
+    item["relations"].as_array()?.iter().position(|relation| link_of(relation) == Some(link))
+}
+
+/// An attached file. The address of Azure's store shows the file only with its name in it.
+fn attachment(relation: &Value) -> Option<IssueAttachment> {
+    let url = relation["url"].as_str()?;
+    let name = relation["attributes"]["name"].as_str()?;
+    Some(IssueAttachment {
+        name: name.to_owned(),
+        web_url: format!("{url}?fileName={}", percent_encode(name)),
+        size: relation["attributes"]["resourceSize"].as_u64().and_then(|size| u32::try_from(size).ok()),
+    })
 }
 
 /// The work item id at the end of a relation address such as `.../_apis/wit/workItems/123`.
@@ -64,7 +118,8 @@ pub fn parse_relations(item: &Value) -> Relations {
                 relations.pull_requests.extend(pull_request_link(url));
                 relations.commits.extend(commit_link(url));
             }
-            _ => {}
+            "AttachedFile" => relations.attachments.extend(attachment(relation)),
+            _ => relations.links.extend(link_of(relation)),
         }
     }
     relations

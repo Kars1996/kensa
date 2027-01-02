@@ -12,78 +12,46 @@ import {
   CommandItem,
   CommandList
 } from '@/components/ui/command';
-import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useDebounced } from '@/hooks/use-debounced';
 import type { Issue, IssuePatch } from '@/lib/bindings.gen';
-import type { RowChange } from '@/lib/issues-model';
+import { numberFrom, type RowChange } from '@/lib/issues-model';
 import { useIssueSearch } from '@/lib/issues-queries/detail';
 import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
 import { StatusIcon } from '../../-components/issue-icons';
-
-const VALUE =
-  'flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1 text-left text-[13px] transition-colors outline-none hover:bg-white/6 focus-visible:ring-2 focus-visible:ring-ring/60 data-popup-open:bg-white/8 motion-reduce:transition-none';
+import { ValueBox } from './value-box';
 
 type Patch = (patch: IssuePatch, change: RowChange) => void;
 
 /** The estimate. A click opens a small box for the points; an empty box clears the estimate. */
 export function EstimateValue({ issue, onPatch }: { issue: Issue; onPatch: Patch }) {
   const copy = COPY.issues.detail;
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState('');
   const save = (text: string) => {
-    const points = Number(text.replace(',', '.'));
-    setOpen(false);
-    if (text.trim() === '') {
-      if (issue.estimate !== null) onPatch({ estimate: { op: 'clear' } }, { estimate: null });
+    if (text === '') {
+      onPatch({ estimate: { op: 'clear' } }, { estimate: null });
       return;
     }
+    const points = numberFrom(text);
     // Negative and non-numeric entries are not estimates. The box simply closes.
-    if (!Number.isFinite(points) || points < 0 || points === issue.estimate) return;
+    if (points === null || points < 0) return;
     onPatch({ estimate: { op: 'set', value: points } }, { estimate: points });
   };
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) setDraft(issue.estimate === null ? '' : String(issue.estimate));
-      }}
+    <ValueBox
+      label={copy.setEstimate}
+      value={issue.estimate === null ? '' : String(issue.estimate)}
+      placeholder={copy.estimatePlaceholder}
+      clearLabel={copy.clearEstimate}
+      numeric
+      onSave={save}
     >
-      <PopoverTrigger aria-label={copy.setEstimate} className={cn(VALUE)}>
-        <span className={cn(issue.estimate === null && 'text-foreground-subtle')}>
-          {issue.estimate === null ? copy.noEstimate : COPY.issues.estimate(issue.estimate)}
-        </span>
-      </PopoverTrigger>
-      <PopoverContent align='start' className='flex w-56 flex-col gap-2 p-2'>
-        <Input
-          autoFocus
-          inputMode='decimal'
-          aria-label={copy.setEstimate}
-          placeholder={copy.estimatePlaceholder}
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onFocus={(event) => event.currentTarget.select()}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') save(draft);
-          }}
-          className='h-8'
-        />
-        <div className='flex justify-end gap-1.5'>
-          {issue.estimate !== null && (
-            <Button variant='ghost' size='sm' onClick={() => save('')}>
-              {copy.clearEstimate}
-            </Button>
-          )}
-          <Button size='sm' onClick={() => save(draft)}>
-            {copy.save}
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+      <span className={cn(issue.estimate === null && 'text-foreground-subtle')}>
+        {issue.estimate === null ? copy.noEstimate : COPY.issues.estimate(issue.estimate)}
+      </span>
+    </ValueBox>
   );
 }
 

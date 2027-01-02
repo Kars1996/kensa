@@ -1,9 +1,9 @@
 import { useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { openUrl } from '@tauri-apps/plugin-opener';
-import { FaCodeBranch, FaPlus, FaSearch, FaTimes } from 'react-icons/fa';
+import { FaCodeBranch, FaPaperclip, FaPlus, FaSearch, FaTimes } from 'react-icons/fa';
 import { FaCodeCommit } from 'react-icons/fa6';
 
 import { Card } from '@/components/global/card';
@@ -16,13 +16,21 @@ import {
   CommandList
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import type { Issue, LinkedCommit, LinkedRequest, MergeRequestRow } from '@/lib/bindings.gen';
+import type {
+  Issue,
+  IssueAttachment,
+  LinkedCommit,
+  LinkedRequest,
+  MergeRequestRow
+} from '@/lib/bindings.gen';
+import { formatBytes } from '@/lib/format';
 import { hostOf } from '@/lib/hosts';
 import { pullRequestNumber } from '@/lib/issues-model';
 import { useIssueFixtures, useIssueInstances } from '@/lib/issues-queries/core';
 import { useRequestLinks, useRequestSearch } from '@/lib/issues-queries/requests';
 import { mrKeyOf } from '@/lib/keys';
 import { inboxQuery } from '@/lib/queries';
+import { cn } from '@/lib/utils';
 
 import { COPY } from '@/constants';
 
@@ -34,10 +42,34 @@ import { CreatePrButton } from './issue-create-pr';
 const ROW =
   'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-[13.5px] transition-colors hover:bg-white/5';
 
+/** A link to the page of another issue: its state, number, title and who has it. */
+export function IssueLinkRow({
+  issue,
+  meta,
+  className
+}: {
+  issue: Issue;
+  meta?: string;
+  className?: string;
+}) {
+  return (
+    <Link
+      to='/issues/$instance/$id'
+      params={{ instance: String(issue.instanceId), id: String(issue.id) }}
+      className={cn(ROW, className)}
+    >
+      <StatusIcon category={issue.category} />
+      <span className='w-14 shrink-0 font-mono text-xs text-foreground-subtle'>{issue.key}</span>
+      <span className='min-w-0 flex-1 truncate'>{issue.title}</span>
+      {meta && <span className='shrink-0 text-xs text-foreground-subtle'>{meta}</span>}
+      <PersonAvatar person={issue.assignee} instanceId={issue.instanceId} size={20} />
+    </Link>
+  );
+}
+
 /** The issues under this one, with how many are done. Each opens its own page. */
 export function SubIssues({ children: issues }: { children: Issue[] }) {
   const copy = COPY.issues.detail;
-  const navigate = useNavigate();
   if (issues.length === 0) return null;
   const done = issues.filter((issue) => issue.category === 'done').length;
   return (
@@ -63,23 +95,7 @@ export function SubIssues({ children: issues }: { children: Issue[] }) {
       <ul>
         {issues.map((issue) => (
           <li key={issue.id}>
-            <button
-              type='button'
-              className={ROW}
-              onClick={() =>
-                void navigate({
-                  to: '/issues/$instance/$id',
-                  params: { instance: String(issue.instanceId), id: String(issue.id) }
-                })
-              }
-            >
-              <StatusIcon category={issue.category} />
-              <span className='w-14 shrink-0 font-mono text-xs text-foreground-subtle'>
-                {issue.key}
-              </span>
-              <span className='min-w-0 flex-1 truncate'>{issue.title}</span>
-              <PersonAvatar person={issue.assignee} instanceId={issue.instanceId} size={20} />
-            </button>
+            <IssueLinkRow issue={issue} />
           </li>
         ))}
       </ul>
@@ -343,6 +359,30 @@ export function LinkedRequests({ issue, requests }: { issue: Issue; requests: Li
           ))}
         </ul>
       )}
+    </Card>
+  );
+}
+
+/** Files attached to the issue. They open on the host, which asks for its own sign-in. */
+export function Attachments({ files }: { files: IssueAttachment[] }) {
+  if (files.length === 0) return null;
+  return (
+    <Card title={COPY.issues.detail.attachments} meta={String(files.length)} bodyClassName='p-1.5'>
+      <ul>
+        {files.map((file) => (
+          <li key={file.webUrl}>
+            <button type='button' className={ROW} onClick={() => void openUrl(file.webUrl)}>
+              <FaPaperclip size={12} className='text-foreground-subtle' />
+              <span className='min-w-0 flex-1 truncate'>{file.name}</span>
+              {file.size !== null && (
+                <span className='shrink-0 text-xs text-foreground-subtle'>
+                  {formatBytes(file.size)}
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

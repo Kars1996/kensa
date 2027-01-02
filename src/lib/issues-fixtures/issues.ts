@@ -10,7 +10,8 @@ import type {
   IssuePatch,
   KindChangeResult,
   LinkedRequest,
-  NewIssue
+  NewIssue,
+  SavedQuery
 } from '@/lib/bindings.gen';
 import {
   FIXTURE_INSTANCE_ID,
@@ -22,6 +23,7 @@ import {
   PEOPLE,
   PROJECTS,
   STATES_BY_KIND,
+  fieldsFor,
   find,
   inScope,
   rows,
@@ -39,10 +41,19 @@ const SAMPLE_PAGE = 24;
 /** When the sample list was last "read from the host". The first answer is a few minutes old. */
 let savedAt = Date.now() - 4 * 60_000;
 
+const SAVED_QUERIES: Array<SavedQuery & { kind: string }> = [
+  { id: 'q-1', name: 'All bugs', kind: 'Bug', folder: 'Shared Queries' },
+  { id: 'q-2', name: 'Stories for refinement', kind: 'User Story', folder: 'Shared Queries/Team' },
+  { id: 'q-3', name: 'Tasks I watch', kind: 'Task', folder: 'My Queries' }
+].map((query) => ({ ...query, project: PROJECTS[0] }));
+
+export const fixtureSavedQueries = (): Promise<SavedQuery[]> => wait(clone(SAVED_QUERIES), 200);
+
 function matches(issue: Issue, filter: IssueFilter) {
   const query = filter.query?.trim().toLowerCase() ?? '';
+  const saved = SAVED_QUERIES.find((item) => item.id === filter.savedQuery?.id);
   return (
-    inScope(issue, filter.scope) &&
+    (saved ? issue.kind === saved.kind : inScope(issue, filter.scope)) &&
     (filter.includeClosed || !['done', 'canceled'].includes(issue.category)) &&
     (!filter.project || issue.project === filter.project) &&
     (filter.states.length === 0 || filter.states.includes(issue.state)) &&
@@ -95,6 +106,21 @@ function detailOf(row: Fixture): IssueDetail {
     },
     description: row.description,
     texts: row.texts,
+    fields: row.fields,
+    related: row.links.flatMap((link) => {
+      const other = all.find((item) => item.issue.id === link.id);
+      return other ? [{ kind: link.kind, issue: other.issue }] : [];
+    }),
+    attachments:
+      row.issue.id % 4 === 0
+        ? [
+            {
+              name: 'redirect-trace.har',
+              webUrl: 'https://dev.azure.com/example/_apis/wit/attachments/1',
+              size: 184_320
+            }
+          ]
+        : [],
     comments: row.comments,
     events: row.events,
     requests: requestsOf(row),
@@ -145,6 +171,15 @@ export function fixtureUpdate(id: number, patch: IssuePatch) {
   if (patch.description != null) row.description = patch.description;
   for (const text of row.texts) {
     text.body = patch.texts?.find((item) => item.field === text.field)?.body ?? text.body;
+  }
+  for (const field of row.fields) {
+    const change = patch.fields?.find((item) => item.field === field.field);
+    if (change) field.value = change.value;
+  }
+  const { link, unlink } = patch;
+  if (link) row.links.push(link);
+  if (unlink) {
+    row.links = row.links.filter((item) => item.kind !== unlink.kind || item.id !== unlink.id);
   }
   if (patch.state) {
     const state = statesOf(issue.kind).find((item) => item.name === patch.state);
@@ -247,6 +282,8 @@ export function fixtureCreate(issue: NewIssue) {
     issue: created,
     description: bug ? '' : issue.description,
     texts: textsFor(issue.kind, bug ? issue.description : ''),
+    fields: fieldsFor(issue.kind),
+    links: [],
     comments: [],
     events: []
   });

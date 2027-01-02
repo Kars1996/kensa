@@ -32,6 +32,7 @@ import { ParentsContext } from './-components/issue-parents';
 import { IssuePeek } from './-components/issue-peek';
 import { AnchoredPicker } from './-components/issue-picker';
 import { RequestsContext } from './-components/request-chip';
+import { QueryChip, SavedQueriesDialog } from './-components/saved-queries';
 import { IssueSelectionBar } from './-components/selection-bar';
 import { StatusDrag } from './-components/status-drag';
 import { UndoBar } from './-components/undo-bar';
@@ -99,6 +100,8 @@ function IssuesPage() {
     creating,
     showDeleted,
     setShowDeleted,
+    showQueries,
+    setShowQueries,
     query,
     setQuery,
     peeking,
@@ -217,7 +220,7 @@ function IssuesPage() {
     keys,
     setLayout,
     creating,
-    showDeleted,
+    dialogOpen: showDeleted || showQueries,
     peeking,
     setPeeking,
     setFilterOpen,
@@ -344,6 +347,7 @@ function IssuesPage() {
                   onApply={(next) => changeView(completeView(next))}
                   onSave={saveView}
                   onDelete={(id) => setSaved(saved.filter((item) => item.id !== id))}
+                  onShowQueries={() => setShowQueries(true)}
                   onShowDeleted={() => setShowDeleted(true)}
                 />
                 <Button
@@ -358,10 +362,17 @@ function IssuesPage() {
                 </Button>
               </div>
               <div className='mt-4 flex flex-wrap items-center gap-2 pb-2.5'>
-                <ScopeSwitch
-                  value={view.scope}
-                  onChange={(scope) => changeView({ ...view, scope })}
-                />
+                {view.savedQuery ? (
+                  <QueryChip
+                    name={view.savedQuery.name}
+                    onClear={() => changeView({ ...view, savedQuery: null })}
+                  />
+                ) : (
+                  <ScopeSwitch
+                    value={view.scope}
+                    onChange={(scope) => changeView({ ...view, scope })}
+                  />
+                )}
                 <FilterMenu
                   view={view}
                   issues={scoped}
@@ -371,10 +382,12 @@ function IssuesPage() {
                 />
                 <FilterChips view={view} issues={scoped} onChange={changeView} />
                 <span className='flex-1' />
-                <ClosedToggle
-                  checked={view.showClosed}
-                  onChange={(showClosed) => changeView({ ...view, showClosed })}
-                />
+                {!view.savedQuery && (
+                  <ClosedToggle
+                    checked={view.showClosed}
+                    onChange={(showClosed) => changeView({ ...view, showClosed })}
+                  />
+                )}
                 <Input
                   ref={searchRef}
                   type='search'
@@ -448,6 +461,15 @@ function IssuesPage() {
             />
             {deletion.dialog}
             <RecentlyDeleted open={showDeleted} onOpenChange={setShowDeleted} />
+            <SavedQueriesDialog
+              open={showQueries}
+              onOpenChange={setShowQueries}
+              instanceIds={list.instances
+                .filter((instance) => focus === 0 || instance.id === focus)
+                .map((instance) => instance.id)}
+              project={view.projects.length === 1 ? view.projects[0] : null}
+              onChoose={(savedQuery) => changeView({ ...view, savedQuery })}
+            />
             <AnchoredPicker
               request={picker}
               resolve={resolve}
