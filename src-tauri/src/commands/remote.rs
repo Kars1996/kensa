@@ -249,7 +249,7 @@ pub async fn clone_repo(
         let on_azure = HostKind::of(&instance.kind) == HostKind::Azure
             && azure::organisation_url(&url)
                 .is_ok_and(|org_url| org_url.eq_ignore_ascii_case(&instance.base_url));
-        let on_host = url.starts_with(&instance.base_url)
+        let on_host = crate::util::is_on_host(&url, &instance.base_url)
             || on_azure
             || (instance.kind == "github" && url.starts_with("https://github.com/"));
         if on_host {

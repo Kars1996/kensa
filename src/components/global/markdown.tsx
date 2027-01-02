@@ -13,6 +13,7 @@ import { RowMenu } from '@/components/global/row-menu';
 import { VideoPlayer } from '@/components/global/video-player';
 import { useAsset } from '@/hooks/use-asset';
 import { isVideo, useMediaSrc } from '@/hooks/use-media';
+import { isOnHost } from '@/lib/host-address';
 import { hostOf } from '@/lib/hosts';
 import { ISSUE_LINK_SCHEME, linkIssueMentions } from '@/lib/issues-model';
 import { MENTION_LINK_SCHEME, linkMentions } from '@/lib/mention-model';
@@ -62,7 +63,7 @@ export function MarkdownImage({
   const { data: instances = [] } = useQuery(instancesQuery);
   const baseUrl = instances.find((instance) => instance.id === instanceId)?.baseUrl ?? '';
   const resolved = src ? resolveGitlabPath(src, projectPath) : '';
-  const onHost = resolved.startsWith('/') || (baseUrl !== '' && resolved.startsWith(baseUrl));
+  const onHost = isOnHost(resolved, baseUrl);
   const video = isVideo(resolved);
   const loaded = useAsset(
     onHost && !video ? instanceId : undefined,

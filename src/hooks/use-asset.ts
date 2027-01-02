@@ -12,13 +12,12 @@ export function useAsset(
   url: string | null | undefined,
   projectId?: number
 ) {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: queryKeys.asset(instanceId ?? 0, projectId ?? 0, url ?? ''),
     queryFn: () => commands.getAsset(instanceId ?? 0, projectId ?? null, url ?? ''),
     enabled: instanceId !== undefined && Boolean(url),
     staleTime: Infinity,
     gcTime: Infinity
   });
-  // `undefined` while it loads, `null` when GitLab would not give the picture.
-  return data;
+  return isError ? null : data;
 }

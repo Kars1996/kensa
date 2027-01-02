@@ -9,7 +9,7 @@ export function isVideo(url: string) {
 }
 
 /**
- * A video behind GitLab's login, as an address the player can stream. The core saves it to the
+ * A video behind the host's login, as an address the player can stream. The core saves it to the
  * cache folder once. `undefined` while it loads, `null` when it cannot be had.
  */
 export function useMediaSrc(
@@ -17,7 +17,7 @@ export function useMediaSrc(
   url: string | null | undefined,
   projectId?: number
 ) {
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ['media', instanceId ?? 0, projectId ?? 0, url ?? ''],
     queryFn: async () => {
       const path = await commands.getMedia(instanceId ?? 0, projectId ?? null, url ?? '');
@@ -27,5 +27,5 @@ export function useMediaSrc(
     staleTime: Infinity,
     gcTime: Infinity
   });
-  return data;
+  return isError ? null : data;
 }

@@ -6,7 +6,7 @@ use reqwest::multipart::{Form, Part};
 use crate::devtools;
 use crate::error::{AppError, AppResult};
 use crate::providers::model::UploadedFile;
-use crate::util::percent_encode;
+use crate::util::{is_on_host, percent_encode};
 
 use super::http::{Api, api_message, describe_network_error, safe_headers, sent_headers};
 
@@ -18,7 +18,7 @@ impl Api {
         const MAX_BYTES: usize = 10 * 1024 * 1024;
         let (full, send_token) = if url.starts_with('/') {
             (format!("{}/{}", self.base_url, url.trim_start_matches('/')), true)
-        } else if url.starts_with(&self.base_url) {
+        } else if is_on_host(url, &self.base_url) {
             (url.to_owned(), true)
         } else if url.starts_with("https://secure.gravatar.com/")
             || url.starts_with("https://www.gravatar.com/")
@@ -43,8 +43,9 @@ impl Api {
         // fetched without it first. Anything else under the host still goes with the token.
         let is_avatar = full.contains("/uploads/-/system/");
         let mut builder = self.client.get(&full);
+        // A bearer token is dropped when the host redirects to another one. `PRIVATE-TOKEN` is not.
         if send_token && !is_avatar {
-            builder = builder.header("PRIVATE-TOKEN", &self.token);
+            builder = builder.bearer_auth(&self.token);
         }
         let host = full
             .split_once("://")

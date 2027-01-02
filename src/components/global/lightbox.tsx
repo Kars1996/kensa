@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { FaChevronDown, FaChevronUp, FaDownload, FaLink, FaTimes } from 'react-icons/fa';
 
 import { useAsset } from '@/hooks/use-asset';
+import { isOnHost } from '@/lib/host-address';
 import { commands, describeError } from '@/lib/ipc';
 import { fileNameOf } from '@/lib/paths';
 import { instancesQuery } from '@/lib/queries';
@@ -86,8 +87,7 @@ function Viewer({
   const image = images[index];
   const { data: instances = [] } = useQuery(instancesQuery);
   const baseUrl = instances.find((instance) => instance.id === instanceId)?.baseUrl ?? '';
-  const onHost =
-    image.resolved.startsWith('/') || (baseUrl !== '' && image.resolved.startsWith(baseUrl));
+  const onHost = isOnHost(image.resolved, baseUrl);
   const loaded = useAsset(
     onHost ? instanceId : undefined,
     onHost ? image.resolved : null,

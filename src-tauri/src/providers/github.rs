@@ -332,3 +332,48 @@ pub async fn search_people(
         .collect())
 }
 
+
+/// The repository, ref and path in the web address of a file, `/owner/repo/blob/ref/path`. A branch
+/// name can hold slashes. Files Kensa stores are under `kensa/`, so those split there.
+fn blob_parts(path: &str) -> Option<(String, &str, &str)> {
+    let mut parts = path.trim_start_matches('/').splitn(4, '/');
+    let (owner, repo, view, rest) = (parts.next()?, parts.next()?, parts.next()?, parts.next()?);
+    if view != "blob" && view != "raw" {
+        return None;
+    }
+    let at = rest.find("/kensa/").or_else(|| rest.find('/'))?;
+    Some((format!("{owner}/{repo}"), &rest[..at], &rest[at + 1..]))
+}
+
+/// A file at a web address on github.com, with the token, for pictures and videos of a private
+/// repository. The caller checks that the address is on github.com.
+pub async fn web_file(token: &str, url: &str) -> Option<Vec<u8>> {
+    let path = url.strip_prefix(BASE_URL)?.split(['?', '#']).next()?;
+    // The page of a file wants a browser session. The API takes the token.
+    if let Some((full_name, git_ref, file)) = blob_parts(path) {
+        return crate::providers::github_pulls::file_bytes(token, &full_name, git_ref, file).await;
+    }
+    let response = client().ok()?.get(url).bearer_auth(token).send().await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    response.bytes().await.ok().map(|bytes| bytes.to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_the_address_of_a_file() {
+        assert_eq!(
+            blob_parts("/acme/web/blob/main/docs/a.png"),
+            Some(("acme/web".to_owned(), "main", "docs/a.png"))
+        );
+        assert_eq!(
+            blob_parts("/acme/web/blob/kensa/uploads/kensa/2026/ab-a.png"),
+            Some(("acme/web".to_owned(), "kensa/uploads", "kensa/2026/ab-a.png"))
+        );
+        assert_eq!(blob_parts("/user-attachments/assets/1234"), None);
+    }
+}
