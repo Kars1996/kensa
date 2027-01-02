@@ -15,6 +15,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { SelectField } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useSetting } from '@/hooks/use-setting';
 import { hostWords } from '@/lib/host-words';
@@ -180,9 +181,12 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
         </span>
         <div>
           <div className='font-medium'>{mergeable ? copy.ready : copy.notReady}</div>
-          {!mergeable && (
-            <div className='text-foreground-muted'>{[...new Set(blockers)].join(' · ')}</div>
-          )}
+          {!mergeable &&
+            [...new Set(blockers)].map((blocker) => (
+              <div key={blocker} className='text-foreground-muted'>
+                {blocker}
+              </div>
+            ))}
           {detail.mergeError && <div className='mt-1 text-negative'>{detail.mergeError}</div>}
         </div>
       </div>
@@ -209,20 +213,15 @@ export function MergeBox({ detail, merging, rebasing, onMerge, onRebase }: Props
         </div>
       )}
       {picksStrategy ? (
-        <label className='flex flex-col gap-1.5 text-[13px] text-foreground-muted'>
-          {copy.strategy}
-          <select
-            value={strategy}
-            onChange={(event) => setStrategy(event.target.value as MergeStrategy)}
-            className='h-8 rounded-lg bg-surface-2 px-2 text-[13.5px] text-foreground ring-1 ring-line-strong outline-none focus-visible:ring-2 focus-visible:ring-ring'
-          >
-            {host.mergeStrategies.map((item) => (
-              <option key={item} value={item} className='bg-card'>
-                {copy.strategies[item]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          label={copy.strategy}
+          value={strategy}
+          onValueChange={setStrategy}
+          options={host.mergeStrategies.map((item) => ({
+            value: item,
+            label: copy.strategies[item]
+          }))}
+        />
       ) : (
         <Option checked={squash} onChange={setSquash} label={copy.squash} />
       )}

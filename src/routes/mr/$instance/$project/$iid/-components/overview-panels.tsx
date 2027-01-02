@@ -37,6 +37,8 @@ import { cn } from '@/lib/utils';
 import { AI_TOKENS, COPY } from '@/constants';
 import type { FlagSeverity } from '@/constants/flags';
 
+import { AiStart } from './ai-start';
+
 type Ids = { instanceId: number; projectId: number; iid: number; headSha: string };
 
 const copy = COPY.mr.overview;
@@ -151,39 +153,30 @@ export function SummaryPanel({ instanceId, projectId, iid, headSha }: Ids) {
       setBusy(false);
     }
   };
+  if (!text) {
+    return (
+      <AiStart
+        label={busy ? copy.summarising : copy.summarise}
+        disabled={busy || !patch || !!prepared?.tooBig}
+        problem={error ?? prepared?.tooBig ?? null}
+        onStart={() => void run()}
+      />
+    );
+  }
   return (
     <Card
       variant='plain'
+      className='basis-full'
       title={copy.summary}
-      action={
-        text ? (
-          <SparkLabel onDismiss={() => ai.forget(key)}>{copy.writtenBy(ai.model)}</SparkLabel>
-        ) : undefined
-      }
+      action={<SparkLabel onDismiss={() => ai.forget(key)}>{copy.writtenBy(ai.model)}</SparkLabel>}
     >
-      {text ? (
-        <Markdown
-          source={text}
-          instanceId={instanceId}
-          projectId={projectId}
-          projectPath={detail?.row.projectPath ?? ''}
-          className='text-[14.5px] leading-6 text-foreground'
-        />
-      ) : (
-        <div className='flex items-center gap-3'>
-          <Button
-            variant='secondary'
-            size='sm'
-            disabled={busy || !patch || !!prepared?.tooBig}
-            onClick={() => void run()}
-          >
-            {busy ? copy.summarising : copy.summarise}
-          </Button>
-          {(error ?? prepared?.tooBig) && (
-            <span className='text-xs text-foreground-subtle'>{error ?? prepared?.tooBig}</span>
-          )}
-        </div>
-      )}
+      <Markdown
+        source={text}
+        instanceId={instanceId}
+        projectId={projectId}
+        projectPath={detail?.row.projectPath ?? ''}
+        className='text-[14.5px] leading-6 text-foreground'
+      />
     </Card>
   );
 }
@@ -381,13 +374,13 @@ export function PipelinePanel({ instanceId, projectId, iid, headSha }: Ids) {
   const total = pipeline.jobs.reduce((sum, job) => sum + (job.durationSecs ?? 0), 0);
   return (
     <Card title={hostWords(copy.pipeline, host)} bodyClassName='px-4 pt-[18px] pb-3.5'>
-      <div className='flex items-center'>
+      <div className='flex items-start'>
         {stages.map((stage, index) => {
           const status = worst(stage.jobs);
           const color = STAGE_TONE[status] ?? 'var(--subtle-foreground)';
           const bad = stage.jobs.filter((job) => job === 'failed').length;
           return (
-            <div key={stage.name} className='flex flex-1 flex-col items-center gap-2'>
+            <div key={stage.name} className='flex min-w-0 flex-1 flex-col items-center gap-2'>
               <div className='flex w-full items-center'>
                 <span
                   className={cn('h-0.5 flex-1', index === 0 ? 'bg-transparent' : 'bg-surface-3')}
@@ -405,7 +398,7 @@ export function PipelinePanel({ instanceId, projectId, iid, headSha }: Ids) {
                   )}
                 />
               </div>
-              <span className='text-[13px]'>{stage.name}</span>
+              <span className='text-center text-[13px]'>{stage.name}</span>
               <span className='text-xs text-foreground-muted'>
                 {bad > 0 ? copy.failedJobs(bad) : copy.jobs(stage.jobs.length)}
               </span>

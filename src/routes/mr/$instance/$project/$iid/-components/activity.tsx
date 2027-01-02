@@ -235,11 +235,11 @@ export function Thread({ discussion, drafts, context, showCode }: ThreadProps) {
         discussion.resolved && 'opacity-75'
       )}
     >
-      <header className='flex h-[38px] items-center gap-2 bg-inset px-4 edge-b'>
+      <header className='flex min-h-[38px] flex-wrap items-center gap-x-2 bg-inset px-4 py-1 edge-b'>
         {path ? (
           <>
             <FaRegFileAlt size={11} className='shrink-0 text-foreground-subtle' />
-            <span className='min-w-0 flex-1 truncate font-mono text-xs'>
+            <span className='min-w-28 flex-1 truncate font-mono text-xs'>
               {line ? path : COPY.fileComments.on(path)}
             </span>
             {line && (
@@ -443,7 +443,7 @@ export function Activity({ context }: { context: Context }) {
 
   return (
     <section className='flex min-w-0 flex-col gap-3.5'>
-      <div className='flex items-center gap-2'>
+      <div className='flex flex-wrap items-center gap-2'>
         <h2 className='text-base font-semibold'>{copy.activity}</h2>
         <button
           type='button'

@@ -45,9 +45,13 @@ export function Card({
         className
       )}
     >
-      <div className='flex h-11 items-center gap-2 px-4 edge-b'>
-        <h2 className='text-[13.5px] font-semibold'>{title}</h2>
-        {meta && <span className='text-xs text-foreground-subtle'>{meta}</span>}
+      <div className='@container/card flex h-11 items-center gap-2 px-4 edge-b'>
+        <h2 className='text-[13.5px] font-semibold whitespace-nowrap'>{title}</h2>
+        {meta && (
+          <span className='text-xs whitespace-nowrap text-foreground-subtle @max-[18rem]/card:hidden'>
+            {meta}
+          </span>
+        )}
         <span className='flex-1' />
         {action}
       </div>
