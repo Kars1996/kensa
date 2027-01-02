@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 
 import { useSetting } from '@/hooks/use-setting';
+import { keysClash, stepsOf } from '@/lib/key-steps';
 import { isMac } from '@/lib/platform';
 
 import { SHORTCUT_PRESETS, SHORTCUTS } from '@/constants';
@@ -49,14 +50,19 @@ export function isPrintKey(
   );
 }
 
-/** A key combination such as `mod+shift+o` as the text a person reads on this system. */
-export function keysLabel(keys: string) {
+function pressLabel(keys: string) {
   const parts = keys.split('+').map((part) => {
     const symbol = SYMBOLS[part];
     return symbol ? symbol[isMac ? 0 : 1] : part.length === 1 ? part.toUpperCase() : part;
   });
   return isMac ? parts.join('') : parts.join(' ');
 }
+
+/** Keys such as `mod+shift+o` or `g>i` as the text a person reads on this system. */
+export const keysLabel = (keys: string) => stepsOf(keys).map(pressLabel).join(' then ');
+
+/** Whether the shortcut is two presses by default, so a new one is recorded as two as well. */
+export const isSequence = (id: ShortcutId) => stepsOf(SHORTCUTS[id].keys).length > 1;
 
 /** The combination a key press makes, in the form the hotkey library reads. `null` for a bare modifier. */
 export function keysFromEvent(event: KeyboardEvent) {
@@ -72,8 +78,24 @@ export function keysFromEvent(event: KeyboardEvent) {
 
 export type ShortcutScope = 'global' | 'repo' | 'review' | 'issues';
 
-const REPO_SHORTCUTS: ShortcutId[] = ['createPullRequest', 'push', 'pull', 'focusCommit'];
+const REPO_SHORTCUTS: ShortcutId[] = [
+  'createPullRequest',
+  'push',
+  'pull',
+  'focusCommit',
+  'goHistory',
+  'goBranches',
+  'goPreview'
+];
 const REVIEW_SHORTCUTS: ShortcutId[] = [
+  'openFiles',
+  'openBranch',
+  'openPipeline',
+  'goOverview',
+  'goGuide',
+  'goCommits',
+  'goPipeline',
+  'goConflicts',
   'openWeb',
   'checkOut',
   'filesPanel',
@@ -104,7 +126,7 @@ export function conflictsOf(
 ): ShortcutId[] {
   const mine = shortcutScope(id);
   return ids.filter((other) => {
-    if (other === id || keysOf(other) !== keysOf(id)) return false;
+    if (other === id || !keysClash(keysOf(other), keysOf(id))) return false;
     const theirs = shortcutScope(other);
     return mine === 'global' || theirs === 'global' || mine === theirs;
   });

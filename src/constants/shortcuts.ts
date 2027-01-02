@@ -56,7 +56,31 @@ export const SHORTCUTS = {
   tabNext: { keys: 'ctrl+tab', mac: '⌃Tab', other: 'Ctrl Tab' },
   tabPrev: { keys: 'ctrl+shift+tab', mac: '⌃⇧Tab', other: 'Ctrl Shift Tab' },
   tabClose: { keys: 'mod+w', mac: '⌘W', other: 'Ctrl W' },
-  tabGo: { keys: 'mod+1', mac: '⌘1-9', other: 'Ctrl 1-9' }
+  tabGo: { keys: 'mod+1', mac: '⌘1-9', other: 'Ctrl 1-9' },
+  // Two presses. `useKeySequences` runs these, since the hotkey library would also run the second
+  // key on its own.
+  openHost: { keys: 'o>g', mac: 'O then G', other: 'O then G' },
+  openFiles: { keys: 'o>f', mac: 'O then F', other: 'O then F' },
+  openBranch: { keys: 'o>b', mac: 'O then B', other: 'O then B' },
+  openPipeline: { keys: 'o>p', mac: 'O then P', other: 'O then P' },
+  openLinked: { keys: 'o>l', mac: 'O then L', other: 'O then L' },
+  goInbox: { keys: 'g>r', mac: 'G then R', other: 'G then R' },
+  goReviewing: { keys: 'g>v', mac: 'G then V', other: 'G then V' },
+  goMine: { keys: 'g>m', mac: 'G then M', other: 'G then M' },
+  goMentions: { keys: 'g>n', mac: 'G then N', other: 'G then N' },
+  goFlagged: { keys: 'g>f', mac: 'G then F', other: 'G then F' },
+  goIssues: { keys: 'g>i', mac: 'G then I', other: 'G then I' },
+  goTodos: { keys: 'g>t', mac: 'G then T', other: 'G then T' },
+  goSettings: { keys: 'g>s', mac: 'G then S', other: 'G then S' },
+  goChanges: { keys: 'g>d', mac: 'G then D', other: 'G then D' },
+  goOverview: { keys: 'g>o', mac: 'G then O', other: 'G then O' },
+  goGuide: { keys: 'g>u', mac: 'G then U', other: 'G then U' },
+  goCommits: { keys: 'g>c', mac: 'G then C', other: 'G then C' },
+  goPipeline: { keys: 'g>p', mac: 'G then P', other: 'G then P' },
+  goConflicts: { keys: 'g>x', mac: 'G then X', other: 'G then X' },
+  goHistory: { keys: 'g>h', mac: 'G then H', other: 'G then H' },
+  goBranches: { keys: 'g>b', mac: 'G then B', other: 'G then B' },
+  goPreview: { keys: 'g>w', mac: 'G then W', other: 'G then W' }
 } as const;
 
 /** Sets of keys that replace the defaults. A user's own choices go on top of the chosen set. */

@@ -41,6 +41,7 @@ import { mrKeyOf } from '@/lib/keys';
 import { fileNameOf } from '@/lib/paths';
 import { requestRefresh } from '@/lib/refresh-request';
 import { openRequestReview } from '@/lib/request-review';
+import type { ShortcutId } from '@/lib/shortcuts';
 
 import { CONFLICT_COPY, COPY, PR_COPY, WORK_COPY } from '@/constants';
 
@@ -121,17 +122,24 @@ export function useCommandEntries({
   const peopleList: Array<{ name: string; count: number }> = [];
   if (commandMenuOpen && !scoped && !choiceFor) {
     const open = (path: string) => () => void navigate({ to: path });
-    const goTo = (id: string, title: string, icon: ReactNode, path: string, words?: string[]) =>
-      entries.push({ id: `go:${id}`, group: 'goTo', title, icon, words, onSelect: open(path) });
-    goTo('inbox', COPY.sidebar.reviewRequests, <FaInbox />, '/inbox');
-    goTo('reviewing', COPY.sidebar.reviewing, <FaInbox />, '/reviewing');
-    goTo('mine', COPY.sidebar.mine, <FaCodeBranch />, '/mine');
-    goTo('mentions', COPY.sidebar.mentions, <FaInbox />, '/mentions');
-    goTo('flagged', COPY.sidebar.flagged, <FaInbox />, '/flagged');
+    const goTo = (id: string, title: string, icon: ReactNode, path: string, shortcut: ShortcutId) =>
+      entries.push({
+        id: `go:${id}`,
+        group: 'goTo',
+        title,
+        icon,
+        shortcut: label(shortcut),
+        onSelect: open(path)
+      });
+    goTo('inbox', COPY.sidebar.reviewRequests, <FaInbox />, '/inbox', 'goInbox');
+    goTo('reviewing', COPY.sidebar.reviewing, <FaInbox />, '/reviewing', 'goReviewing');
+    goTo('mine', COPY.sidebar.mine, <FaCodeBranch />, '/mine', 'goMine');
+    goTo('mentions', COPY.sidebar.mentions, <FaInbox />, '/mentions', 'goMentions');
+    goTo('flagged', COPY.sidebar.flagged, <FaInbox />, '/flagged', 'goFlagged');
     if (issueHosts.length > 0) {
-      goTo('issues', COPY.issues.command.goTo, <FaRegCircle />, '/issues');
+      goTo('issues', COPY.issues.command.goTo, <FaRegCircle />, '/issues', 'goIssues');
     }
-    goTo('settings', COPY.sidebar.settings, <FaCog />, '/settings');
+    goTo('settings', COPY.sidebar.settings, <FaCog />, '/settings', 'goSettings');
 
     const requestEntry = (row: MergeRequestRow, group: EntryGroup): Entry => ({
       id: `request:${mrKeyOf(row)}`,
