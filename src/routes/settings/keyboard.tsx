@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { createFileRoute } from '@tanstack/react-router';
 
@@ -8,6 +8,7 @@ import { SelectField } from '@/components/ui/select';
 import { useSetting } from '@/hooks/use-setting';
 import {
   conflictsOf,
+  isSequence,
   keysFromEvent,
   keysLabel,
   shortcutScope,
@@ -36,33 +37,45 @@ function KeyboardPage() {
   const [, setOverrides] = useSetting('shortcutOverrides');
   const [recording, setRecording] = useState<ShortcutId | null>(null);
   const [conflict, setConflict] = useState<string | null>(null);
+  const [firstPress, setFirstPress] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const record = useCallback((id: ShortcutId | null) => {
+    setRecording(id);
+    setFirstPress(null);
+    setConflict(null);
+  }, []);
 
-  // While a row is recording, the next combination becomes its shortcut. Escape cancels.
+  // While a row is recording, the next combination becomes its shortcut. Escape cancels. A shortcut
+  // of two presses takes two plain keys, or one combination.
   useEffect(() => {
     if (!recording) return;
     const onKey = (event: KeyboardEvent) => {
       event.preventDefault();
       event.stopPropagation();
       if (event.key === 'Escape') {
-        setRecording(null);
+        record(null);
+        return;
+      }
+      const press = keysFromEvent(event);
+      if (!press) return;
+      if (isSequence(recording) && !firstPress && !press.includes('+')) {
+        setFirstPress(press);
         setConflict(null);
         return;
       }
-      const combo = keysFromEvent(event);
-      if (!combo) return;
+      const combo = firstPress ? `${firstPress}>${press}` : press;
+      setFirstPress(null);
       const taken = conflictsOf(recording, IDS, (id) => (id === recording ? combo : keys(id)));
       if (taken.length > 0) {
         setConflict(copy.taken(taken.map((id) => NAMES[id]).join(', ')));
         return;
       }
       setOverrides({ ...overrides, [recording]: combo });
-      setRecording(null);
-      setConflict(null);
+      record(null);
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [recording, keys, overrides, setOverrides, copy]);
+  }, [recording, firstPress, record, keys, overrides, setOverrides, copy]);
 
   // A match is on the name of the action, the keys as shown, or the words of the screen it is for.
   const needle = query.trim().toLowerCase();
@@ -137,10 +150,8 @@ function KeyboardPage() {
                 )}
                 <button
                   type='button'
-                  onClick={() => {
-                    setConflict(null);
-                    setRecording(active ? null : id);
-                  }}
+                  onClick={() => record(active ? null : id)}
+                  data-recording-keys={active || undefined}
                   data-tip={copy.change}
                   className={cn(
                     'min-w-16 rounded-md bg-secondary px-2.5 py-1 font-mono text-xs text-foreground-muted transition-colors hover:text-foreground',
@@ -149,7 +160,11 @@ function KeyboardPage() {
                     shares.length > 0 && !active && 'ring-1 ring-warning/70'
                   )}
                 >
-                  {active ? copy.recording : label(id)}
+                  {active
+                    ? firstPress
+                      ? copy.recordingNext(keysLabel(firstPress))
+                      : copy.recording
+                    : label(id)}
                 </button>
               </SettingsRow>
             );

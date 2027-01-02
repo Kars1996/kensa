@@ -12,6 +12,7 @@ import { useSetting } from '@/hooks/use-setting';
 import { openWorkFlow } from '@/hooks/use-work-flow';
 import type { Issue, MergeRequestRow } from '@/lib/bindings.gen';
 import { clock } from '@/lib/command-rank';
+import { hostOf } from '@/lib/hosts';
 import { commands, describeError } from '@/lib/ipc';
 import { asArray, issuesFrom } from '@/lib/issue-cache';
 import { useIssueFixtures, useIssueInstances } from '@/lib/issues-queries/core';
@@ -30,6 +31,8 @@ import { useShell } from '@/lib/shell-context';
 import { useShortcuts } from '@/lib/shortcuts';
 
 import { COPY } from '@/constants';
+
+import { useGoShortcuts } from './use-go-shortcuts';
 
 /** Every issue any list has loaded, once each, the newest change first. */
 export function readCachedIssues(client: QueryClient): Issue[] {
@@ -178,6 +181,13 @@ export function useCommandMenuState() {
   });
   useHotkeys(keys('checkOut'), workOnRequest, {
     enabled: Boolean(current && current.state === 'opened')
+  });
+  useGoShortcuts({
+    params,
+    request: current,
+    host: hostOf(instances.find((item) => item.id === current?.row.instanceId)),
+    issue: issueDetail,
+    hasIssues: issueHosts.length > 0
   });
 
   // Close the menu and forget what was typed, so the next time it opens clean.

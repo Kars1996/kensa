@@ -113,6 +113,7 @@ export const SETTINGS_PAGES_COPY = {
     change: 'Click, then press the new keys',
     pressKeys: 'Press the new keys. Escape cancels.',
     recording: 'Press keys…',
+    recordingNext: (first: string) => `${first} then…`,
     taken: (name: string) => `Already used for: ${name}`,
     sharedWith: (names: string) => `Shares its key with: ${names}`,
     groups: {
