@@ -32,7 +32,7 @@ export const FLAG_ENTRIES: SettingEntry[] = [
     {
       id: 'flag-rules',
       title: COPY.settings.nav.flagRules,
-      hint: COPY.settings.overview.pages.flags,
+      hint: COPY.settings.pages.flags,
       keywords: ['flags', 'risk', 'migration', 'secrets', 'ci', 'pattern', 'severity', 'rule'],
       page: 'flags'
     },

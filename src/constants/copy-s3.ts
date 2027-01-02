@@ -5,8 +5,6 @@ export const S3_COPY = {
     nav: 'Uploads',
     description:
       'Send pasted and dropped images and files to a bucket you own, and not to the host. Works with Amazon S3, Cloudflare R2, Backblaze B2 and MinIO.',
-    onShort: 'Your bucket is on',
-    offShort: 'Host uploads',
     useAll: 'Use for all pasted and dropped images and files',
     useAllHint:
       'Comments and descriptions on GitLab, GitHub and Azure DevOps put the file in your bucket and link to it. Readers need to be able to open that address.',

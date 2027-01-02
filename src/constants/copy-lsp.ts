@@ -40,8 +40,6 @@ export const LSP_COPY = {
   },
   settings: {
     nav: 'Language servers',
-    summaryOn: 'Hover and definitions on',
-    summaryOff: 'Hover and definitions off',
     title: 'Language servers',
     description:
       'Hover a name in a diff to see its type, and click it with Ctrl or Cmd to go to its definition. Kensa looks for language servers on your PATH, in the usual tool folders and in VS Code, and works in your local clone.',

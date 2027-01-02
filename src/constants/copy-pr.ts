@@ -101,8 +101,6 @@ export const PR_COPY = {
     target: 'Target branch',
     targetHint: 'The branch a new request starts out aimed at.',
     targetOptions: { default: 'The repository default', last: 'The one I used last' },
-    draftsOn: 'Starts as a draft',
-    draftsOff: 'Starts ready for review',
     draft: 'Create as draft',
     draftHint: 'New requests start as drafts. You can still switch the draft off in the dialog.',
     titleFrom: 'Fill the title from',

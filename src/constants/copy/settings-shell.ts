@@ -13,7 +13,6 @@ export const SETTINGS_SHELL_COPY = {
   },
   searchHint: 'Search settings…',
   nav: {
-    overview: 'All settings',
     account: 'Account',
     profile: 'Profile',
     notifications: 'Notifications',
@@ -33,68 +32,26 @@ export const SETTINGS_SHELL_COPY = {
     appearance: 'Appearance',
     general: 'General'
   },
-  overview: {
-    title: 'Settings',
-    description:
-      'Everything you can change in Kensa. Pick a page, or search for one setting from the command menu.',
-    recent: 'Recently changed',
-    suggested: 'Suggested',
-    noRecent: 'Settings you change will show here.',
-    open: 'Open',
-    pages: {
-      profile: 'Your name, your picture and the accounts you are signed in with.',
-      appearance: 'Interface size, density, motion, fonts, and how dates and times read.',
-      notifications: 'Which events show a pop-up, a dot or a sound, and when Kensa stays quiet.',
-      keyboard: 'Choose a set of shortcuts, and change any single shortcut.',
-      diff: 'How changes look, and how a review behaves: layout, theme, font and viewed marks.',
-      flags: 'The rules that flag risky changes, such as migrations or edits to CI.',
-      categories: 'Which kinds of file are shown, collapsed or hidden.',
-      pullRequests: 'What the create pull request dialog fills in, and what it does by default.',
-      issues: 'How the Issues page opens, and what deleting an issue asks.',
-      ai: 'Bring your own model for guides and summaries. Off until you turn it on.',
-      editor:
-        'The editor Kensa opens files in, your local clones, and how a branch is checked out.',
-      connections: 'GitLab, GitHub and Azure DevOps accounts Kensa reads from',
-      general: 'Updates, start at login, the tray, the sidebar and the cache.',
-      privacy: 'Hide or blur names and text, so you can share your screen.'
-    },
-    accounts: (count: number) =>
-      count === 0
-        ? 'No account connected'
-        : `${count} ${count === 1 ? 'account' : 'accounts'} connected`,
-    signedInAs: (name: string) => `Signed in as ${name}`,
-    alertsOn: (count: number, total: number) => `Pop-ups on for ${count} of ${total} events`,
-    quietOn: 'Quiet hours: on',
-    quietOff: 'Quiet hours: off',
-    soundIs: (volume: number) => (volume === 0 ? 'Sound off' : `Sound volume ${volume}%`),
-    presetIs: (name: string) => `Shortcuts: ${name}`,
-    customShortcuts: (count: number) =>
-      count === 0
-        ? 'No custom shortcuts'
-        : `${count} custom ${count === 1 ? 'shortcut' : 'shortcuts'}`,
-    layoutIs: (name: string) => `Layout: ${name}`,
-    themeIs: (name: string) => `Theme: ${name}`,
-    fontIs: (size: number) => `Code size: ${size} px`,
-    rulesOn: (on: number, total: number) => `${on} of ${total} rules on`,
-    categoryCount: (count: number) => `${count} categories`,
-    hiddenCount: (count: number) =>
-      count === 0 ? 'Nothing hidden' : `${count} ${count === 1 ? 'kind' : 'kinds'} hidden`,
-    aiOff: 'AI: off',
-    aiOn: (provider: string) => `AI: on · ${provider}`,
-    editorIs: (name: string) => `Opens in ${name}`,
-    checkoutIs: (name: string) => `Checkout: ${name}`,
-    repoCount: (count: number) => `${count} local ${count === 1 ? 'repo' : 'repos'}`,
-    trayIs: (on: boolean) => `Close to tray: ${on ? 'on' : 'off'}`,
-    updatesIs: (on: boolean) => `Updates: ${on ? 'automatic' : 'by hand'}`,
-    versionIs: (version: string) => `Version ${version}`,
-    privacyIs: (name: string) => `Private mode: ${name}`,
-    scaleIs: (percent: number) => `Size ${percent}%`
+  pages: {
+    profile: 'Your name, your picture and the accounts you are signed in with.',
+    appearance: 'Interface size, density, motion, fonts, and how dates and times read.',
+    notifications: 'Which events show a pop-up, a dot or a sound, and when Kensa stays quiet.',
+    keyboard: 'Choose a set of shortcuts, and change any single shortcut.',
+    diff: 'How changes look, and how a review behaves: layout, theme, font and viewed marks.',
+    flags: 'The rules that flag risky changes, such as migrations or edits to CI.',
+    categories: 'Which kinds of file are shown, collapsed or hidden.',
+    pullRequests: 'What the create pull request dialog fills in, and what it does by default.',
+    issues: 'How the Issues page opens, and what deleting an issue asks.',
+    ai: 'Bring your own model for guides and summaries. Off until you turn it on.',
+    editor: 'The editor Kensa opens files in, your local clones, and how a branch is checked out.',
+    connections: 'GitLab, GitHub and Azure DevOps accounts Kensa reads from',
+    general: 'Updates, start at login, the tray, the sidebar and the cache.',
+    privacy: 'Hide or blur names and text, so you can share your screen.'
   },
   issues: {
     title: 'Issues',
     description: 'How the Issues page opens, and what deleting an issue asks.',
     confirmDelete: 'Ask before deleting an issue',
-    noConfirmDelete: 'Deletes without asking',
     confirmDeleteHint:
       'Deleting moves an issue to the recycle bin, so you can turn the question off.',
     openAs: 'Open Issues as',
