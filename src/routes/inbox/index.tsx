@@ -7,6 +7,7 @@ import { FilterChip, FilterToggle } from '@/components/global/filter-chip';
 import { FocusSwitch } from '@/components/global/focus-switch';
 import { useMrSelection } from '@/components/global/mr-selection';
 import { TableGroup, TableHeader } from '@/components/global/mr-table';
+import { TableColumns } from '@/components/global/mr-table-columns';
 import { Segmented } from '@/components/global/segmented';
 import { InboxSyncStatus } from '@/components/global/sync-status';
 import { Button } from '@/components/ui/button';
@@ -200,40 +201,44 @@ function InboxPage() {
   return (
     <section className='relative flex min-h-0 flex-1 flex-col'>
       {header}
-      <TableHeader />
-      <div className='flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-6 pb-6'>
-        {loading ? (
-          <p className='py-10 text-center text-xs text-foreground-subtle'>{COPY.mrList.loading}</p>
-        ) : oldestFirst.length === 0 ? (
-          empty
-        ) : (
-          groups.map((group) => (
-            <TableGroup
-              key={group.title}
-              title={group.title}
-              rows={group.rows}
-              onOpen={openOverview}
-              snoozeFor={(row) => ({
-                active: snooze.isSnoozed(row),
-                toggle: () => snooze.toggle(row)
-              })}
-              selection={selection}
-            />
-          ))
-        )}
-        {tab !== 'snoozed' && snooze.snoozedCount > 0 && (
-          <p className='pt-1 text-xs text-foreground-subtle'>
-            {copy.snoozedFooter(snooze.snoozedCount)} ·{' '}
-            <button
-              type='button'
-              onClick={() => setTab('snoozed')}
-              className='text-foreground-muted underline-offset-2 hover:text-foreground hover:underline'
-            >
-              {copy.showSnoozed}
-            </button>
-          </p>
-        )}
-      </div>
+      <TableColumns>
+        <TableHeader />
+        <div className='flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-6 pb-6'>
+          {loading ? (
+            <p className='py-10 text-center text-xs text-foreground-subtle'>
+              {COPY.mrList.loading}
+            </p>
+          ) : oldestFirst.length === 0 ? (
+            empty
+          ) : (
+            groups.map((group) => (
+              <TableGroup
+                key={group.title}
+                title={group.title}
+                rows={group.rows}
+                onOpen={openOverview}
+                snoozeFor={(row) => ({
+                  active: snooze.isSnoozed(row),
+                  toggle: () => snooze.toggle(row)
+                })}
+                selection={selection}
+              />
+            ))
+          )}
+          {tab !== 'snoozed' && snooze.snoozedCount > 0 && (
+            <p className='pt-1 text-xs text-foreground-subtle'>
+              {copy.snoozedFooter(snooze.snoozedCount)} ·{' '}
+              <button
+                type='button'
+                onClick={() => setTab('snoozed')}
+                className='text-foreground-muted underline-offset-2 hover:text-foreground hover:underline'
+              >
+                {copy.showSnoozed}
+              </button>
+            </p>
+          )}
+        </div>
+      </TableColumns>
       {bar}
     </section>
   );

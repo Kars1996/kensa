@@ -23,7 +23,6 @@ export const SHELL_COPY = {
     mentions: 'Mentions',
     flagged: 'Flagged for me',
     settings: 'Settings',
-    notSynced: 'Not connected',
     hide: 'Hide sidebar',
     show: 'Show sidebar',
     resize: 'Resize sidebar'

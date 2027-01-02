@@ -36,7 +36,6 @@ export const INBOX_COPY = {
       copyTitle: 'Copy title'
     },
     snooze: 'Snooze until morning',
-    noFlags: 'None',
     flaggedFiles: (count: number) => `${count} flagged`,
     filesChanged: (count: number) => `${count} ${count === 1 ? 'file' : 'files'} changed`,
     snoozedFooter: (count: number) => `${count} snoozed until morning`,
@@ -60,7 +59,7 @@ export const INBOX_COPY = {
       ci: 'CI',
       flags: 'Flags',
       size: 'Size',
-      approvals: 'Appr.',
+      approvals: 'Approved',
       waiting: 'Waiting'
     },
     startReview: 'Review changes',

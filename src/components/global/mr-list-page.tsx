@@ -4,6 +4,7 @@ import { FilterChip, FilterToggle } from '@/components/global/filter-chip';
 import { FocusSwitch } from '@/components/global/focus-switch';
 import { useMrSelection } from '@/components/global/mr-selection';
 import { TableGroup, TableHeader } from '@/components/global/mr-table';
+import { TableColumns } from '@/components/global/mr-table-columns';
 import { InboxSyncStatus } from '@/components/global/sync-status';
 import { useInboxRows } from '@/hooks/use-focus';
 import { useOpenMergeRequest } from '@/hooks/use-open-merge-request';
@@ -79,25 +80,27 @@ export function MrListPage({ title, pick, badgesFor }: Props) {
           </div>
         )}
       </div>
-      <TableHeader />
-      <div className='flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-6 pb-6'>
-        {rows.length === 0 ? (
-          <p className='px-4 py-16 text-center text-[13px] text-foreground-subtle'>
-            {copy.emptyTitle}
-          </p>
-        ) : (
-          groups.map((group) => (
-            <TableGroup
-              key={group.title}
-              title={group.title}
-              rows={group.rows}
-              onOpen={open}
-              badgesFor={badgesFor}
-              selection={selection}
-            />
-          ))
-        )}
-      </div>
+      <TableColumns>
+        <TableHeader />
+        <div className='flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-6 pb-6'>
+          {rows.length === 0 ? (
+            <p className='px-4 py-16 text-center text-[13px] text-foreground-subtle'>
+              {copy.emptyTitle}
+            </p>
+          ) : (
+            groups.map((group) => (
+              <TableGroup
+                key={group.title}
+                title={group.title}
+                rows={group.rows}
+                onOpen={open}
+                badgesFor={badgesFor}
+                selection={selection}
+              />
+            ))
+          )}
+        </div>
+      </TableColumns>
       {bar}
     </section>
   );
